@@ -17,7 +17,7 @@ $entidadMateriales = $entidadMateriales ?? $actividad;
     <small class="text-muted">Indica qué materiales del catálogo necesita esta actividad o subactividad. Sirve para saber si puede ejecutarse (Planificador) y para la fecha de instalación del MSR.</small>
 </div>
 <div class="campo campo-full" id="seccion-materiales" <?php echo empty($gestionarMateriales) ? 'hidden' : ''; ?>>
-    <h3>Materiales</h3>
+    <?php if (empty($sinTituloMateriales)): ?><h3>Materiales</h3><?php endif; ?>
     <div class="accesos msr-partida">
         <div class="accesos-barra">
             <input type="search" id="mat-buscar" placeholder="Buscar material del catálogo…" autocomplete="off">
@@ -59,7 +59,12 @@ $entidadMateriales = $entidadMateriales ?? $actividad;
         return lbl;
     });
     if (!catalogo.length) lista.append(el('p', { class: 'text-muted text-sm', text: 'El catálogo de materiales está vacío. Agrega materiales primero.' }));
-    const contar = () => contador.textContent = filas.filter(l => l.querySelector('input[type=checkbox]').checked).length + ' seleccionado(s)';
+    const contar = () => {
+        const activo = chk.checked && !sin.checked;
+        const n = activo ? filas.filter(l => l.querySelector('input[type=checkbox]').checked).length : 0;
+        contador.textContent = n + ' seleccionado(s)';
+        document.querySelectorAll('[data-act-count="materiales"], [data-act-nav-count="materiales"], [data-act-tab-count="materiales"]').forEach(b => { b.textContent = n; });
+    };
     buscar.addEventListener('input', () => {
         const q = buscar.value.trim().toLowerCase();
         filas.forEach(l => l.style.display = !q || l.dataset.texto.includes(q) ? '' : 'none');
@@ -68,8 +73,9 @@ $entidadMateriales = $entidadMateriales ?? $actividad;
     const alternar = () => {
         if (sin.checked) { chk.checked = false; sec.hidden = true; }
         chk.disabled = sin.checked;
+        contar();
     };
-    chk.addEventListener('change', () => { sec.hidden = !chk.checked; });
+    chk.addEventListener('change', () => { sec.hidden = !chk.checked; contar(); });
     sin.addEventListener('change', alternar);
     alternar();
     contar();

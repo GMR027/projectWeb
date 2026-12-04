@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Nuevo material · Project Web</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-primary": "#9d4300",
+            "on-surface-variant": "#e0c0b1",
+            "surface-container-low": "#151b2b",
+            "primary-container": "#f97316",
+            "on-tertiary-container": "#003b26",
+            "inverse-surface": "#dde2f8",
+            "on-secondary": "#00354a",
+            "outline": "#a78b7d",
+            "surface-bright": "#33394a",
+            "tertiary": "#4edea3",
+            "tertiary-container": "#00b07a",
+            "on-secondary-fixed": "#001e2c",
+            "on-background": "#dde2f8",
+            "on-tertiary": "#003824",
+            "surface-container-highest": "#2f3445",
+            "on-primary-container": "#582200",
+            "on-primary-fixed-variant": "#783200",
+            "surface": "#0d1322",
+            "error-container": "#93000a",
+            "background": "#0d1322",
+            "primary-fixed-dim": "#ffb690",
+            "primary-fixed": "#ffdbca",
+            "tertiary-fixed-dim": "#4edea3",
+            "inverse-on-surface": "#2a3040",
+            "surface-tint": "#ffb690",
+            "outline-variant": "#584237",
+            "secondary-fixed": "#c4e7ff",
+            "on-secondary-fixed-variant": "#004c69",
+            "surface-dim": "#0d1322",
+            "surface-container-lowest": "#080e1d",
+            "error": "#ffb4ab",
+            "surface-variant": "#2f3445",
+            "on-primary": "#552100",
+            "surface-container-high": "#242a3a",
+            "on-error": "#690005",
+            "on-surface": "#dde2f8",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-primary-fixed": "#341100",
+            "secondary": "#7bd0ff",
+            "secondary-fixed-dim": "#7bd0ff",
+            "tertiary-fixed": "#6ffbbe",
+            "on-error-container": "#ffdad6",
+            "primary": "#ffb690",
+            "on-tertiary-fixed": "#002113",
+            "secondary-container": "#00a6e0",
+            "on-secondary-container": "#00374d",
+            "surface-container": "#191f2f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-lg": "1.25rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem",
+            "space-md": "1rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "title-md": ["Inter"],
+            "title-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "body-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    /* Custom subtle scrollbar for modal body */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex items-center justify-center p-6 relative overflow-hidden">
+<!-- Blurred Deep Slate Backdrop -->
+<div class="fixed inset-0 bg-surface-container-lowest/85 backdrop-blur-md z-0 pointer-events-none"></div>
+<div class="fixed inset-0 bg-gradient-to-br from-primary-container/5 via-transparent to-secondary/5 z-0 pointer-events-none"></div>
+<!-- Modal Dialog (920px wide) -->
+<div aria-labelledby="modal-title" aria-modal="true" class="relative z-10 w-full max-w-[920px] bg-surface-container/85 backdrop-blur-xl border border-on-surface/10 rounded-[16px] shadow-2xl flex flex-col max-h-[942px] overflow-hidden" role="dialog">
+<!-- 1. Cabecera -->
+<header class="flex items-start justify-between px-6 py-5 border-b border-on-surface/10 bg-surface-container-low/60 shrink-0">
+<div class="flex items-center gap-4">
+<div class="w-11 h-11 rounded-xl bg-primary-container/15 border border-primary-container/30 flex items-center justify-center text-primary-container shrink-0">
+<span class="material-symbols-outlined text-[24px]">deployed_code</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-primary-container tracking-wider">CATÁLOGO DE MATERIALES</span>
+<h1 class="font-headline-sm text-headline-sm text-on-surface mt-0.5" id="modal-title">Nuevo material</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant/80 mt-0.5 flex items-center gap-1.5">
+<span>Torre Corporativa</span>
+<span class="text-on-surface-variant/40">·</span>
+<span>Centro de datos</span>
+</p>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<button class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg font-label-md text-label-md text-secondary hover:bg-secondary/10 transition-colors duration-150" type="button">
+<span>Abrir ficha completa</span>
+<span class="material-symbols-outlined text-[16px]">open_in_new</span>
+</button>
+<button aria-label="Cerrar diálogo" class="w-9 h-9 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+</header>
+<!-- 2. Cuerpo con dos columnas -->
+<form class="overflow-y-auto px-6 py-5 space-y-6" id="material-form">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+<!-- Columna Izquierda: Sección Identificación -->
+<section class="space-y-4">
+<div class="flex items-center justify-between pb-2 border-b border-on-surface/10">
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+              Identificación
+            </h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">* Obligatorio</span>
+</div>
+<!-- Nombre del material (base)* -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-name">
+              Nombre del material (base) <span class="text-primary-container">*</span>
+</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-name" placeholder="Ej. Tubería conduit galvanizada" type="text" value="Tubería conduit galvanizada"/>
+</div>
+<!-- Marca y Modelo o tipo -->
+<div class="grid grid-cols-2 gap-3">
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-brand">Marca</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-brand" placeholder="Ej. Wheatland, Omega, Rymco" type="text"/>
+</div>
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-model">Modelo o tipo</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-model" placeholder="Ej. 3/4" type="text" value="3/4"/>
+</div>
+</div>
+<!-- Valor extra -->
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-extra">Valor extra</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-extra" placeholder="Ej. 10 ft, cédula 40, calibre 12" type="text" value="10 ft"/>
+</div>
+<!-- Caja destacada de Nombre completo en vivo -->
+<div class="p-3.5 rounded-xl bg-surface-container-low/90 border border-secondary/25 flex flex-col gap-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px]">auto_awesome</span>
+                Nombre completo
+              </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/60">Vista previa en vivo</span>
+</div>
+<p class="font-title-md text-title-md text-on-surface" id="live-full-name">
+              Tubería conduit galvanizada 3/4 · 10 ft
+            </p>
+</div>
+<!-- Referencia (Spec Number) y Especialidad -->
+<div class="grid grid-cols-2 gap-3">
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-spec">Referencia (Spec Number)</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-mono-md text-mono-md text-secondary placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-spec" placeholder="Ej. 26 05 33.13" type="text" value="26 05 33.13-EMT-075"/>
+</div>
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-specialty">Especialidad</label>
+<select class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-specialty">
+<option selected="" value="">Sin especialidad</option>
+<option value="electrica">Instalaciones Eléctricas</option>
+<option value="hidrosanitaria">Hidrosanitaria</option>
+<option value="hvac">HVAC / Climatización</option>
+<option value="estructura">Estructura Metálica</option>
+</select>
+</div>
+</div>
+</section>
+<!-- Columna Derecha: Sección Compra y entrega + Carga de imagen -->
+<section class="space-y-4">
+<div class="flex items-center justify-between pb-2 border-b border-on-surface/10">
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+              Compra y entrega
+            </h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70">Presupuesto</span>
+</div>
+<!-- Cantidad y Unidad -->
+<div class="grid grid-cols-12 gap-3">
+<div class="col-span-5 space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-qty">Cantidad</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-mono-md text-mono-md text-right text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-qty" placeholder="0" type="text" value="120"/>
+</div>
+<div class="col-span-7 space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-unit">Unidad</label>
+<select class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-body-md text-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-unit">
+<option selected="" value="pza">pza (Pieza 10 ft)</option>
+<option value="m">m (Metro lineal)</option>
+<option value="kg">kg (Kilogramo)</option>
+<option value="lote">lote (Lote)</option>
+</select>
+</div>
+</div>
+<!-- Costo unitario y Estado de compra -->
+<div class="grid grid-cols-12 gap-3">
+<div class="col-span-6 space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-cost">Costo unitario</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-mono-md text-mono-md text-right text-on-surface placeholder:text-on-surface-variant/40 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-cost" placeholder="$ 0.00 MXN" type="text" value="$ 184.50 MXN"/>
+</div>
+<div class="col-span-6 space-y-1.5">
+<span class="block font-label-md text-label-md text-on-surface-variant">Estado de compra</span>
+<div class="grid grid-cols-2 p-1 rounded-lg bg-surface-container-lowest border border-surface-container-highest h-[42px]">
+<button class="status-toggle rounded-md font-label-md text-label-md bg-primary-container/15 text-primary-container border border-primary-container/30 transition-all" data-status="pendiente" type="button">
+                  Pendiente
+                </button>
+<button class="status-toggle rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all" data-status="comprado" type="button">
+                  Comprado
+                </button>
+</div>
+</div>
+</div>
+<!-- Fechas -->
+<div class="grid grid-cols-2 gap-3">
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-buy-date">Fecha compra programada</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-buy-date" type="date"/>
+</div>
+<div class="space-y-1.5">
+<label class="block font-label-md text-label-md text-on-surface-variant" for="mat-delivery-date">Fecha entrega programada</label>
+<input class="w-full bg-surface-container-lowest border border-surface-container-highest rounded-lg px-3.5 py-2.5 font-mono-sm text-mono-sm text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="mat-delivery-date" type="date"/>
+</div>
+</div>
+<!-- Zona de carga opcional para imagen -->
+<div class="space-y-1.5 pt-1">
+<span class="block font-label-md text-label-md text-on-surface-variant">Imagen de referencia (opcional)</span>
+<label class="flex flex-col items-center justify-center gap-2 py-5 px-4 rounded-xl border border-dashed border-on-surface/20 bg-surface-container-lowest/60 hover:bg-surface-container-low hover:border-secondary/50 cursor-pointer transition-colors group" for="mat-image">
+<div class="w-9 h-9 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant group-hover:text-secondary transition-colors">
+<span class="material-symbols-outlined text-[20px]">photo_camera</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant group-hover:text-on-surface transition-colors">
+                Arrastra una imagen o haz clic
+              </span>
+<input accept="image/*" class="hidden" id="mat-image" type="file"/>
+</label>
+</div>
+</section>
+</div>
+<!-- Nota inferior informativa -->
+<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-surface-container-low/80 border border-on-surface/10 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0">info</span>
+<p class="font-body-sm text-body-sm">
+          La ficha técnica, las especificaciones y la normativa se agregan en la ficha completa
+        </p>
+</div>
+</form>
+<!-- 3. Pie fijo del diálogo -->
+<footer class="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-t border-on-surface/10 bg-surface-container-low/80 shrink-0">
+<!-- Izquierda: barra de progreso / contador -->
+<div class="flex items-center gap-3 min-w-[210px]">
+<div class="w-28 h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-300" id="progress-bar" style="width: 40%;"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant" id="progress-text">2 de 5 datos esenciales</span>
+</div>
+<!-- Derecha: botones de acción -->
+<div class="flex items-center gap-2.5">
+<button class="px-4 py-2.5 rounded-lg font-label-md text-label-md text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors duration-150" type="button">
+          Cancelar
+        </button>
+<button class="px-4 py-2.5 rounded-lg font-label-md text-label-md bg-on-surface/5 border border-on-surface/15 text-on-surface hover:bg-on-surface/10 transition-colors duration-150" type="button">
+          Crear y completar ficha
+        </button>
+<button class="px-5 py-2.5 rounded-lg font-label-md text-label-md bg-primary-container text-on-primary-fixed hover:brightness-110 shadow-lg shadow-primary-container/20 transition-all duration-150" form="material-form" type="submit">
+          Crear material
+        </button>
+</div>
+</footer>
+</div>
+<script>
+    // Live preview for "Nombre completo"
+    const nameInput = document.getElementById('mat-name');
+    const modelInput = document.getElementById('mat-model');
+    const extraInput = document.getElementById('mat-extra');
+    const livePreview = document.getElementById('live-full-name');
+
+    function updateFullName() {
+      const base = nameInput.value.trim();
+      const model = modelInput.value.trim();
+      const extra = extraInput.value.trim();
+      let result = base || 'Sin nombre';
+      if (model) result += ` ${model}`;
+      if (extra) result += ` · ${extra}`;
+      livePreview.textContent = result;
+    }
+
+    [nameInput, modelInput, extraInput].forEach(el => {
+      el.addEventListener('input', updateFullName);
+    });
+
+    // Toggle for "Estado de compra"
+    const statusButtons = document.querySelectorAll('.status-toggle');
+    statusButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        statusButtons.forEach(b => {
+          b.className = 'status-toggle rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-all';
+        });
+        if (btn.dataset.status === 'pendiente') {
+          btn.className = 'status-toggle rounded-md font-label-md text-label-md bg-primary-container/15 text-primary-container border border-primary-container/30 transition-all';
+        } else {
+          btn.className = 'status-toggle rounded-md font-label-md text-label-md bg-tertiary/15 text-tertiary border border-tertiary/30 transition-all';
+        }
+      });
+    });
+  </script>
+</body></html>

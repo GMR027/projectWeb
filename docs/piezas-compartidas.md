@@ -49,6 +49,7 @@ Estilos que comparten varias herramientas (antes, copias en `src/scss/paginas/`)
 | Pieza | Clases | Para qué | Quién la usa |
 |---|---|---|---|
 | `_tabs.scss` | `.pestanas` (alias `.vp-pestanas`, `.ve-pestanas`, `.rd-pestanas`, `.sf-pestanas`) | Barra de pestañas de página; la activa se marca con `.activo`/`.activa` o `aria-selected` | Vplan, Editor de marcas, Redactor, SheetFlow |
+| `_normativa-form.scss` | `.normativa-seccion`, `.norm-lista`, `.norm-vinculo`, `.norm-filas`, `.norm-fila`, `.norm-acciones` | Sección «Normativa y especificaciones» de los formularios: vínculos, propuestas, filas manuales y diseño móvil | Ficha de actividad, ficha de material y página de Normativa |
 | `_workspace.scss` | `.page-header`, `.programa-header`, `.card`, `.card-titulo`, `.pestanas`, `.btn-primary`, `.herr-meta`/`.herr-chip` (+ acentos de cada herramienta) | Capa visual del «espacio de trabajo»: cabecera con icono y halo, superficies, pestañas y barras. Se activa con `body[data-vista]`, así que la usan **todas las herramientas** (las cabeceras de formulario, sin icono en el `h2`, quedan ligeras). Nació en Vplan, Editor, SheetFlow, Anotador y Archivo | Todas las herramientas de la app |
 | `_paneles.scss` | `.pn-cab`, `.pn-cab-ico`, `.pn-cab-txt`, `.pn-cab-acc` | Cabecera de panel lateral (icono + título + acciones) | Vplan (modo diseño), Editor de marcas, Redactor («Páginas» y «Panel») |
 | | `.pn-tabs` (alias `.ve-tabs`, `.rd-tabs`), `.pn-cont` | Pestañas del panel: píldoras de 2×2 con contador | ídem |

@@ -52,7 +52,7 @@ class ProgramaController
         $filtros = [
             'partida' => filter_var($_GET['partida'] ?? null, FILTER_VALIDATE_INT) ?: 0,
             'status' => in_array($_GET['status'] ?? '', ['no_iniciada', 'en_proceso', 'completada'], true) ? $_GET['status'] : '',
-            'prioridad' => in_array($_GET['prioridad'] ?? '', ['baja', 'media', 'alta', 'critica'], true) ? $_GET['prioridad'] : '',
+            'prioridad' => in_array($_GET['prioridad'] ?? '', array_keys(Actividad::PRIORIDADES), true) ? $_GET['prioridad'] : '',
             'restriccion' => in_array($_GET['restriccion'] ?? '', ['con', 'sin'], true) ? $_GET['restriccion'] : '',
             'riesgo' => ($_GET['riesgo'] ?? '') === '1' ? '1' : '',
         ];
@@ -120,6 +120,13 @@ class ProgramaController
         }
 
         $pid = (int)$proyecto->id;
+        // URL de vuelta al Programa sin el foco/aviso de la petición: es la que llevan
+        // los enlaces a la ficha completa para no perder filtros, búsqueda ni vista.
+        $qVolver = $_GET;
+        foreach (['foco', 'cambio', 'editado', 'creado', 'eliminado', 'modal', 'nueva'] as $k) unset($qVolver[$k]);
+        $volverPrograma = '/programa?' . http_build_query($qVolver);
+        $contextoActividad = self::contextoActividad($todas, $filas, $pid, $volverPrograma);
+
         $router->render('programa/index', [
             'columnas' => ProgramaColumnas::columnas($proyecto),
             'indicador' => ProgramaColumnas::indicador($proyecto),
@@ -146,7 +153,86 @@ class ProgramaController
             'totalFilas' => $totalFilas,
             'calendario' => $calendario,
             'mostrarSub' => $mostrarSub,
+            'contextoActividad' => $contextoActividad,
+            'volverPrograma' => $volverPrograma,
         ]);
+    }
+
+    /**
+     * «Estás en…»: datos de la fila enfocada después de guardar o actualizar en línea.
+     * Busca en TODAS las filas del proyecto para poder avisar cuando un filtro la oculta.
+     */
+    private static function contextoActividad(array $todas, array $filas, int $proyectoId, string $volverPrograma): ?array
+    {
+        $foco = is_string($_GET['foco'] ?? null) ? trim((string)$_GET['foco']) : '';
+        if (!preg_match('/^([as])(\d+)$/', $foco, $m)) return null;
+        $tipo = $m[1] === 's' ? 'subactividad' : 'actividad';
+        $id = (int)$m[2];
+
+        $nodo = null;
+        foreach ($todas as $f) {
+            if (($f['tipo'] ?? '') === $tipo && (int)($f['id'] ?? 0) === $id) { $nodo = $f; break; }
+        }
+        if (!$nodo) return null;
+
+        $partidaId = (int)($nodo['partida_id'] ?? 0);
+        $partida = null;
+        foreach ($todas as $f) {
+            if (($f['tipo'] ?? '') === 'partida' && (int)($f['id'] ?? 0) === $partidaId) { $partida = $f; break; }
+        }
+
+        $visible = self::indiceFoco($filas, $tipo, $id) !== null;
+
+        $cambio = is_string($_GET['cambio'] ?? null) ? trim((string)$_GET['cambio']) : '';
+        if ($cambio === '') {
+            $creado = is_string($_GET['creado'] ?? null) ? $_GET['creado'] : '';
+            $cambio = $creado === 'actividad' ? 'creada' : 'guardada';
+        }
+        $motivos = [
+            'fechas' => 'Fechas actualizadas',
+            'duracion' => 'Duración actualizada',
+            'avance' => 'Avance actualizado',
+            'subactividad' => 'Subactividad actualizada',
+            'dependencia' => 'Dependencia guardada',
+            'campo' => 'Campo actualizado',
+            'prioridad' => 'Prioridad actualizada',
+            'creada' => 'Actividad creada',
+            'guardada' => 'Actividad guardada',
+        ];
+        $motivo = t($motivos[$cambio] ?? 'Actividad actualizada');
+
+        $mostrar = ['proyecto' => $proyectoId, 'vista' => 'tabla', 'sub' => 1, 'foco' => $foco];
+        if ($cambio !== '') $mostrar['cambio'] = $cambio;
+        // Al limpiar filtros la fila puede quedar detrás del tramo renderizado (y las
+        // subactividades desplazan posiciones): «Mostrar» pide el tope máximo una vez.
+        if (!$visible) $mostrar['filas'] = 5000;
+
+        $editarUrl = '/programa/actividades/editar?id=' . ($tipo === 'subactividad' ? (int)($nodo['actividad_id'] ?? 0) : $id);
+        $editarUrl .= '&volver=' . rawurlencode($volverPrograma);
+        if ($tipo === 'subactividad') $editarUrl .= '#subactividades';
+
+        return [
+            'foco' => $foco,
+            'tipo' => $tipo,
+            'id' => $id,
+            'codigo' => (string)($nodo['codigo'] ?? ''),
+            'nombre' => (string)($nodo['nombre'] ?? ''),
+            'partida_codigo' => (string)($partida['codigo'] ?? ''),
+            'partida_nombre' => (string)($partida['nombre'] ?? ''),
+            'motivo' => $motivo,
+            'visible' => $visible,
+            'mostrar_url' => '/programa?' . http_build_query($mostrar),
+            'editar_url' => $editarUrl,
+        ];
+    }
+
+    /** Posición de un nodo aX/sX dentro de una lista de filas (null si no está) */
+    private static function indiceFoco(array $filas, string $tipo, int $id): ?int
+    {
+        foreach ($filas as $i => $f) {
+            if (($f['tipo'] ?? '') === $tipo && (int)($f['id'] ?? 0) === $id) return (int)$i;
+        }
+        return null;
     }
 
     // ==================== DISEÑO DEL PROGRAMA (columnas y campos, al estilo MSR) ====================
@@ -272,7 +358,7 @@ class ProgramaController
             echo json_encode(['success' => false, 'error' => 'No autorizado']);
             exit;
         }
-        $calendario = new Calendario($partida->proyecto_id);
+        $calendario = new Calendario((int)$partida->proyecto_id, (int)($actividad->calendario_id ?? 0));
 
         try {
             if ($actividad->tieneSubactividades()) {
@@ -302,6 +388,9 @@ class ProgramaController
                 $actividad->fecha_fin = $calendario->calcularFechaFin($nuevaFecha, (int)$actividad->duracion_dias);
             } else {
                 // Cambiar fecha fin → recalcular duración
+                if ($nuevaFecha < (string)$actividad->fecha_inicio) {
+                    json_respuesta(['success' => false, 'error' => 'La fecha de fin no puede ser anterior a la de inicio'], 422);
+                }
                 $actividad->fecha_fin = $nuevaFecha;
                 $nuevaDuracion = $calendario->calcularDuracion($actividad->fecha_inicio, $nuevaFecha);
                 $actividad->duracion_dias = max(1, (int)ceil($nuevaDuracion));
@@ -327,6 +416,81 @@ class ProgramaController
                 throw new \Exception('Error al guardar');
             }
         } catch (\Exception $e) {
+            http_response_code(500);
+            echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+        }
+        exit;
+    }
+
+    /** Endpoint AJAX para actualizar la duración en días hábiles de una actividad y recalcular su fin */
+    public static function actualizarDuracionAjax()
+    {
+        header('Content-Type: application/json');
+
+        if (!is_auth()) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'No autorizado']);
+            exit;
+        }
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(405);
+            echo json_encode(['success' => false, 'error' => 'Método no permitido']);
+            exit;
+        }
+
+        $actividadId = filter_var($_POST['actividad_id'] ?? null, FILTER_VALIDATE_INT);
+        $duracion = filter_var($_POST['duracion_dias'] ?? null, FILTER_VALIDATE_INT);
+        if (!$actividadId || $duracion === false || $duracion < 1 || $duracion > 3650) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'error' => 'La duración debe ser un número entero entre 1 y 3650 días hábiles']);
+            exit;
+        }
+
+        $actividad = Actividad::find($actividadId);
+        if (!$actividad) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'error' => 'Actividad no encontrada']);
+            exit;
+        }
+
+        $partida = Partida::find($actividad->partida_id);
+        $proyecto = $partida ? Proyecto::find($partida->proyecto_id) : null;
+        if (!$partida || !$proyecto || !puede_gestionar_proyecto($proyecto)) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'error' => 'No autorizado']);
+            exit;
+        }
+
+        if ($actividad->tieneSubactividades()) {
+            json_respuesta(['success' => false, 'error' => 'La duración se calcula de sus subactividades. Edítalas en la ficha de la actividad.'], 422);
+        }
+        if ($actividad->esHito()) {
+            json_respuesta(['success' => false, 'error' => 'Un hito no tiene duración. Quita la marca de hito desde la ficha de la actividad.'], 422);
+        }
+
+        $calendario = new Calendario((int)$proyecto->id, (int)($actividad->calendario_id ?? 0));
+        $actividad->duracion_dias = $duracion;
+        $actividad->fecha_fin = $calendario->calcularFechaFin($actividad->fecha_inicio, $duracion);
+
+        try {
+            $resultado = $actividad->guardar();
+            if (!$resultado) throw new \Exception('Error al guardar');
+
+            $partida->recalcularFechas();
+            \Model\ActividadMaterial::sincronizarInstalacion((int)$proyecto->id);
+            $movidas = \Classes\Dependencias::propagar($proyecto);
+            \Classes\DependenciasMateriales::propagar($proyecto);
+
+            echo json_encode([
+                'success' => true,
+                'dependientes_movidas' => $movidas,
+                'fecha_inicio' => $actividad->fecha_inicio,
+                'fecha_fin' => $actividad->fecha_fin,
+                'duracion_dias' => (int)$actividad->duracion_dias,
+                'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),
+            ]);
+        } catch (\Throwable $e) {
             http_response_code(500);
             echo json_encode(['success' => false, 'error' => $e->getMessage()]);
         }
@@ -473,6 +637,29 @@ class ProgramaController
             'actividad_status' => (string)($actividad->status ?? ''),
             'bloqueo' => $bloqueo,
         ]);
+    }
+
+    /** Endpoint AJAX para cambiar la prioridad de una subactividad (solo ese dato) */
+    public static function actualizarPrioridadSubactividadAjax()
+    {
+        $sub = Subactividad::find(filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT));
+        $actividad = $sub ? Actividad::find((int)$sub->actividad_id) : null;
+        $partida = $actividad ? Partida::find((int)$actividad->partida_id) : null;
+        $proyecto = $partida ? Proyecto::find((int)$partida->proyecto_id) : null;
+        if (!$sub || !$actividad || !$proyecto || !puede_gestionar_proyecto($proyecto)) {
+            json_respuesta(['success' => false, 'error' => 'Subactividad no encontrada o sin permiso'], 403);
+        }
+        $prioridad = texto_param($_POST['prioridad'] ?? '');
+        if (!in_array($prioridad, Subactividad::PRIORIDADES, true)) {
+            json_respuesta(['success' => false, 'error' => 'Prioridad no válida'], 422);
+        }
+        $sub->prioridad = $prioridad;
+        if (!$sub->guardar()) {
+            json_respuesta(['success' => false, 'error' => 'No se pudo guardar la prioridad'], 500);
+        }
+        // La prioridad también vive en la tabla vinculada de SheetFlow, si existe.
+        try { \Model\SubactividadHoja::reflejar($actividad); } catch (\Throwable $e) { error_log('Prioridad de subactividad · SheetFlow: ' . $e->getMessage()); }
+        json_respuesta(['success' => true, 'prioridad' => $sub->prioridad]);
     }
 
     /** Día hábil más cercano (hacia delante si hay empate) */
@@ -848,8 +1035,9 @@ class ProgramaController
             exit;
         }
         exigir_gestionar_proyecto($proyecto);
+        $volver = volver_programa_valido($_GET['volver'] ?? ($_POST['volver'] ?? ''), (int)$proyecto->id);
         $partidas = $proyecto->getPartidas();
-        $partidaIdSeleccionada = $_GET['partida'] ?? null;
+        $partidaIdSeleccionada = filter_var($_GET['partida'] ?? null, FILTER_VALIDATE_INT) ?: null;
 
         $alertas = [];
         $actividad = new Actividad();
@@ -891,7 +1079,11 @@ class ProgramaController
                     Cantidades::recalcularPartida((int)$proyectoId, (int)$partida->id);   // una actividad nueva sin valuar puede volver manual la partida
                     self::guardarMaterialesActividad((int)$resultado['id'], (int)$proyectoId);
                     \Classes\DependenciasMateriales::propagar($proyecto);
-                    terminar_guardado('/programa?proyecto=' . $proyectoId . '&creado=actividad&foco=a' . (int)$resultado['id']);
+                    $destino = es_modal()
+                        ? '/programa?proyecto=' . $proyectoId . '&creado=actividad&foco=a' . (int)$resultado['id']
+                        : '/programa/actividades/editar?id=' . (int)$resultado['id'] . '&nueva=1'
+                            . ($volver !== '' ? '&volver=' . rawurlencode($volver) : '');
+                    terminar_guardado($destino);
                 }
             }
         }
@@ -927,6 +1119,7 @@ class ProgramaController
             'partidaIdSeleccionada' => $partidaIdSeleccionada,
             'actividad' => $actividad,
             'alertas' => $alertas,
+            'volver' => $volver,
             'catalogo' => self::catalogoMateriales((int)$proyectoId),
             'seleccion' => !empty($_POST['gestionar_materiales'])
                 ? array_map('intval', (array)($_POST['materiales'] ?? [])) : [],
@@ -1118,6 +1311,7 @@ class ProgramaController
         $partida = Partida::find($actividad->partida_id);
         $proyecto = Proyecto::find($partida->proyecto_id);
         exigir_gestionar_proyecto($proyecto);
+        $volver = volver_programa_valido($_GET['volver'] ?? ($_POST['volver'] ?? ''), (int)$proyecto->id);
         $partidas = $proyecto->getPartidas();
         $calendario = new Calendario($proyecto->id);
         $alertas = [];
@@ -1165,7 +1359,10 @@ class ProgramaController
                     \Classes\Dependencias::propagar($proyecto);   // modo automático: las sucesoras siguen a la actividad
                     self::guardarMaterialesActividad((int)$id, (int)$proyecto->id);
                     \Classes\DependenciasMateriales::propagar($proyecto);   // los materiales prerrequisito siguen a la actividad
-                    terminar_guardado('/programa?proyecto=' . $proyecto->id . '&editado=actividad&foco=a' . (int)$id);
+                    $destino = (!es_modal() && $volver !== '')
+                        ? programa_url_con_foco($volver, 'a' . (int)$id, ['editado' => 'actividad'])
+                        : '/programa?proyecto=' . $proyecto->id . '&editado=actividad&foco=a' . (int)$id;
+                    terminar_guardado($destino);
                 }
             }
         }
@@ -1177,6 +1374,7 @@ class ProgramaController
             'partida' => $partida,
             'actividad' => $actividad,
             'alertas' => $alertas,
+            'volver' => $volver,
             'duplicado' => $duplicado,
             'subactividades' => $actividad->getSubactividades(),
             'hojaSubactividades' => SubactividadHoja::hojaDeActividad((int)$id),
@@ -1626,6 +1824,10 @@ class ProgramaController
         $partida = Partida::find($actividad->partida_id);
         $proyecto = Proyecto::find($partida->proyecto_id);
         exigir_gestionar_proyecto($proyecto);
+        $volver = ($_GET['volver'] ?? $_POST['volver'] ?? '') === 'actividad' ? 'actividad' : '';
+        $volverUrl = $volver === 'actividad'
+            ? '/programa/actividades/editar?id=' . (int)$actividad->id . '#restricciones'
+            : '/programa?proyecto=' . (int)$proyecto->id;
         $tipos = TipoRestriccion::all('id ASC');
 
         $alertas = [];
@@ -1643,6 +1845,10 @@ class ProgramaController
             if (empty($alertas)) {
                 $resultado = $restriccion->guardar();
                 if ($resultado['resultado']) {
+                    if ($volver === 'actividad') {
+                        header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=creada#restricciones');
+                        exit;
+                    }
                     header('Location: /programa?proyecto=' . $proyecto->id . ($subId ? '&sub=1&foco=s' . $subId : '&creado=restriccion'));
                     exit;
                 }
@@ -1656,7 +1862,9 @@ class ProgramaController
             'subactividad' => $subactividad,
             'tipos' => $tipos,
             'restriccion' => $restriccion,
-            'alertas' => $alertas
+            'alertas' => $alertas,
+            'volver' => $volver,
+            'volverUrl' => $volverUrl
         ]);
     }
 
@@ -1675,6 +1883,9 @@ class ProgramaController
         $tipos = TipoRestriccion::all('id ASC');
         $subactividad = $restriccion->subactividad_id ? Subactividad::find((int)$restriccion->subactividad_id) : null;
         $volver = ($_GET['volver'] ?? $_POST['volver'] ?? '') === '/acciones' ? '/acciones' : '';
+        $volverUrl = $volver === '/acciones'
+            ? '/acciones?proyecto=' . (int)$proyecto->id . '#acc-restr'
+            : '/programa/actividades/editar?id=' . (int)$actividad->id . '#restricciones';
 
         $alertas = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -1694,7 +1905,7 @@ class ProgramaController
                 $restriccion->guardar();
                 $destino = $volver ? '/acciones?proyecto=' . $proyecto->id . '#acc-restr'
                     : ($subactividad ? '/programa?proyecto=' . $proyecto->id . '&sub=1&foco=s' . (int)$subactividad->id
-                        : '/programa/actividades/editar?id=' . $actividad->id);
+                        : '/programa/actividades/editar?id=' . $actividad->id . '&restriccion=editada#restricciones');
                 header('Location: ' . $destino);
                 exit;
             }
@@ -1710,6 +1921,7 @@ class ProgramaController
             'alertas' => $alertas,
             'editando' => true,
             'volver' => $volver,
+            'volverUrl' => $volverUrl,
         ]);
     }
 
@@ -1724,7 +1936,12 @@ class ProgramaController
                 $partida = Partida::find($actividad->partida_id);
                 $proyectoId = $partida->proyecto_id;
                 exigir_gestionar_proyecto(Proyecto::find($proyectoId));
+                $volverFicha = !empty($_POST['volver_ficha']);
                 $restriccion->eliminar();
+                if ($volverFicha && $actividad) {
+                    header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=eliminada#restricciones');
+                    exit;
+                }
                 header('Location: ' . (self::volverA('/acciones', $proyectoId) ?? '/programa?proyecto=' . $proyectoId . '&eliminado=restriccion'));
                 exit;
             }
@@ -1743,8 +1960,13 @@ class ProgramaController
                 $actividad = Actividad::find($restriccion->actividad_id);
                 $partida = Partida::find($actividad->partida_id);
                 exigir_gestionar_proyecto(Proyecto::find($partida->proyecto_id));
+                $volverFicha = !empty($_POST['volver_ficha']);
                 $restriccion->estado = 'resuelta';
                 $restriccion->guardar();
+                if ($volverFicha && $actividad) {
+                    header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=resuelta#restricciones');
+                    exit;
+                }
                 header('Location: ' . (self::volverA('/acciones', $partida->proyecto_id) ?? '/programa?proyecto=' . $partida->proyecto_id));
                 exit;
             }

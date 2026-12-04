@@ -784,6 +784,41 @@ function terminar_guardado(string $destino, string $evento = 'actividad-guardada
     exit;
 }
 
+/**
+ * URL de vuelta al Programa si es segura: ruta /programa, mismo proyecto y sin host externo.
+ * Devuelve '' cuando no se puede usar (así el llamador conserva su destino de siempre).
+ */
+function volver_programa_valido($url, int $proyectoId): string
+{
+    if (!is_string($url)) return '';
+    $url = trim($url);
+    if ($url === '') return '';
+    $partes = parse_url($url);
+    if (!is_array($partes) || !empty($partes['scheme']) || !empty($partes['host'])) return '';
+    if (($partes['path'] ?? '') !== '/programa') return '';
+    $q = [];
+    parse_str($partes['query'] ?? '', $q);
+    if ((int)($q['proyecto'] ?? 0) !== $proyectoId) return '';
+    return $url;
+}
+
+/**
+ * Devuelve una URL del Programa conservando filtros, vista y búsqueda, y cambia
+ * el foco/aviso de la fila. Se usa al volver de la ficha completa o al guardar.
+ */
+function programa_url_con_foco(string $url, string $foco, array $extra = []): string
+{
+    $q = [];
+    $query = parse_url($url, PHP_URL_QUERY);
+    if (is_string($query) && $query !== '') parse_str($query, $q);
+    foreach (['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'] as $k) unset($q[$k]);
+    if ($foco !== '') $q['foco'] = $foco;
+    foreach ($extra as $k => $v) {
+        if ($v === '' || $v === null) unset($q[$k]); else $q[$k] = $v;
+    }
+    return '/programa?' . http_build_query($q);
+}
+
 
 // ========== HERRAMIENTAS VISIBLES PARA EL VISITANTE ==========
 

@@ -18,8 +18,8 @@ if (!empty($filtros['partida'])) {
 }
 $etiqStatus = ['no_iniciada' => 'No iniciada', 'en_proceso' => 'En proceso', 'completada' => 'Completada'];
 if (!empty($filtros['status'])) $chipsFiltro[] = ['etq' => t('Estatus') . ': ' . ($etiqStatus[$filtros['status']] ?? $filtros['status']), 'url' => $prgUrlCon([], ['status'])];
-$etiqPrioridad = ['baja' => 'Baja', 'media' => 'Media', 'alta' => 'Alta', 'critica' => 'Crítica'];
-if (!empty($filtros['prioridad'])) $chipsFiltro[] = ['etq' => t('Prioridad') . ': ' . ($etiqPrioridad[$filtros['prioridad']] ?? $filtros['prioridad']), 'url' => $prgUrlCon([], ['prioridad'])];
+$etiqPrioridad = \Model\Actividad::PRIORIDADES;
+if (!empty($filtros['prioridad'])) $chipsFiltro[] = ['etq' => t('Prioridad') . ': ' . t($etiqPrioridad[$filtros['prioridad']] ?? $filtros['prioridad']), 'url' => $prgUrlCon([], ['prioridad'])];
 if (!empty($filtros['restriccion'])) $chipsFiltro[] = ['etq' => $filtros['restriccion'] === 'con' ? t('Con restricción') : t('Sin restricción'), 'url' => $prgUrlCon([], ['restriccion'])];
 if (!empty($filtros['riesgo'])) $chipsFiltro[] = ['etq' => t('Solo en riesgo'), 'url' => $prgUrlCon([], ['riesgo'])];
 foreach ($camposCp as $cf) {
@@ -48,7 +48,7 @@ $total = (int)($totalFilas ?? $mostrando);
 
             <div class="prg-estados" role="group" aria-label="<?php echo s(t('Filtrar por estatus')); ?>">
                 <?php foreach (['' => 'Todas', 'no_iniciada' => 'No iniciada', 'en_proceso' => 'En proceso', 'completada' => 'Completada'] as $kEstado => $etqEstado): ?>
-                    <a href="<?php echo s($prgUrlCon(['status' => $kEstado], ['foco'])); ?>" class="prg-estado<?php echo (string)$filtros['status'] === (string)$kEstado ? ' activo' : ''; ?>">
+                    <a href="<?php echo s($prgUrlCon(['status' => $kEstado], ['foco', 'cambio'])); ?>" class="prg-estado<?php echo (string)$filtros['status'] === (string)$kEstado ? ' activo' : ''; ?>">
                         <i class="prg-punto prg-punto-<?php echo $kEstado === '' ? 'todas' : s($kEstado); ?>" aria-hidden="true"></i><?php echo s(t($etqEstado)); ?>
                     </a>
                 <?php endforeach; ?>
@@ -74,7 +74,7 @@ $total = (int)($totalFilas ?? $mostrando);
                             <label for="prg-f-prioridad"><?php echo s(t('Prioridad')); ?></label>
                             <select id="prg-f-prioridad" name="prioridad">
                                 <option value=""><?php echo s(t('Todas')); ?></option>
-                                <?php foreach (['baja' => 'Baja', 'media' => 'Media', 'alta' => 'Alta', 'critica' => 'Crítica'] as $k => $etq): ?>
+                                <?php foreach (\Model\Actividad::PRIORIDADES as $k => $etq): ?>
                                     <option value="<?php echo $k; ?>"<?php echo $filtros['prioridad'] === $k ? ' selected' : ''; ?>><?php echo s(t($etq)); ?></option>
                                 <?php endforeach; ?>
                             </select>
@@ -123,7 +123,7 @@ $total = (int)($totalFilas ?? $mostrando);
 
             <div class="prg-vistas" role="group" aria-label="<?php echo s(t('Cambiar vista')); ?>">
                 <?php foreach (['tabla' => 'Tabla', 'gantt' => 'Gantt', 'ambos' => 'Ambos'] as $kVista => $etqVista): ?>
-                    <a href="<?php echo s($prgUrlCon(['vista' => $kVista], ['foco'])); ?>" class="prg-vista<?php echo $vistaActual === $kVista ? ' activo' : ''; ?>"<?php echo $vistaActual === $kVista ? ' aria-current="page"' : ''; ?>>
+                    <a href="<?php echo s($prgUrlCon(['vista' => $kVista], ['foco', 'cambio'])); ?>" class="prg-vista<?php echo $vistaActual === $kVista ? ' activo' : ''; ?>"<?php echo $vistaActual === $kVista ? ' aria-current="page"' : ''; ?>>
                         <?php echo s(t($etqVista)); ?>
                     </a>
                 <?php endforeach; ?>
@@ -142,4 +142,6 @@ $total = (int)($totalFilas ?? $mostrando);
             <a class="prg-chips-limpiar" href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>&vista=<?php echo s($vistaActual); ?>"><?php echo s(t('Limpiar todo')); ?></a>
         </div>
     <?php endif; ?>
+
+    <?php if (!empty($contextoActividad)) include __DIR__ . '/_contexto.php'; ?>
 </div>

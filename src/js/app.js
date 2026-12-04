@@ -457,20 +457,37 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Al elegir una fecha de inicio, la de fin se propone como inicio + 1 día
-  // (si está vacía o quedó igual/anterior al inicio) para ajustarla a mano con facilidad.
-  const sumarDia = (iso) => {
+  // (si está vacía) o conserva la duración que ya tenían (si quedó inválida),
+  // para ajustarla a mano con facilidad. La modal de fechas tiene su propio cálculo.
+  const sumarDiasISO = (iso, dias) => {
     const d = new Date(iso + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
+    d.setDate(d.getDate() + dias);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   };
-  [['fecha_inicio', 'fecha_fin'], ['p-desde', 'p-hasta'], ['mf-inicio', 'mf-fin'], ['fecha_compra_prog', 'fecha_entrega_prog']].forEach(([a, b]) => {
+  const sumarDia = (iso) => sumarDiasISO(iso, 1);
+  const diasEntre = (a, b) => {
+    if (!a || !b) return 1;
+    return Math.max(1, Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000) + 1);
+  };
+  [['fecha_inicio', 'fecha_fin'], ['p-desde', 'p-hasta'], ['fecha_compra_prog', 'fecha_entrega_prog']].forEach(([a, b]) => {
     const ini = document.getElementById(a), fin = document.getElementById(b);
     if (!ini || !fin) return;
+    let inicioAnterior = ini.value;
+    const recordar = () => { inicioAnterior = ini.value; };
+    ini.addEventListener('focus', recordar);
+    ini.addEventListener('pointerdown', recordar);
+    ini.addEventListener('keydown', recordar);
     const proponer = () => {
-      if (ini.value && (!fin.value || fin.value <= ini.value)) {
+      if (!ini.value) return;
+      if (!fin.value) {
         fin.value = sumarDia(ini.value);
         fin.dispatchEvent(new Event('change'));
+      } else if (fin.value <= ini.value) {
+        const dias = diasEntre(inicioAnterior || ini.defaultValue || ini.value, fin.value);
+        fin.value = sumarDiasISO(ini.value, dias - 1);
+        fin.dispatchEvent(new Event('change'));
       }
+      inicioAnterior = ini.value;
     };
     ini.addEventListener('change', proponer);
     if (!fin.value) proponer();
@@ -491,6 +508,16 @@ document.addEventListener('DOMContentLoaded', () => {
     fechaFin.addEventListener('change', validarRango);
   }
 
+  // ============ RECARGA CONSERVANDO LA FILA Y EL SCROLL DEL PROGRAMA ============
+  // programa.js define el ayudante; en otras páginas no existe y se recarga normal.
+  const prgRecargar = (datos) => {
+    if (window.prgContexto && typeof window.prgContexto.recargar === 'function') {
+      window.prgContexto.recargar(datos);
+      return;
+    }
+    window.location.reload();
+  };
+
   // ============ EDICIÓN INLINE DE FECHAS EN TABLA DE PROGRAMA ============
   const inputsFecha = document.querySelectorAll('.input-fecha');
   inputsFecha.forEach(input => {
@@ -502,6 +529,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const tipo = e.target.dataset.tipo; // 'inicio' o 'fin'
       const nuevaFecha = e.target.value;
 
+      if (tipo !== 'inicio' && tipo !== 'fin') return; // campos personalizados: los maneja programa.js
       if (!nuevaFecha || nuevaFecha === valorOriginal) return;
 
       // Validar que fecha fin no sea menor a inicio
@@ -509,12 +537,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const inputInicio = fila.querySelector('.fecha-inicio-input');
       const inputFin = fila.querySelector('.fecha-fin-input');
 
-      if (inputInicio && inputFin) {
-        if (inputFin.value < inputInicio.value) {
+      if (inputInicio && inputFin && tipo === 'fin' && inputFin.value < inputInicio.value) {
           window.avisoModal('Fechas no válidas', 'La fecha de fin no puede ser anterior a la fecha de inicio.');
           e.target.value = valorOriginal;
           return;
-        }
       }
 
       // Mostrar indicador de guardando
@@ -539,10 +565,16 @@ document.addEventListener('DOMContentLoaded', () => {
           if (inputInicio) inputInicio.value = data.fecha_inicio;
           if (inputFin) inputFin.value = data.fecha_fin;
 
-          // Actualizar duración
-          const duracionCell = fila.querySelector('.duracion-cell');
-          if (duracionCell) {
-            duracionCell.textContent = parseFloat(data.duracion_real).toFixed(1) + ' d';
+          // Actualizar duración (input en línea o texto de solo lectura)
+          const duracionInput = fila.querySelector('.input-duracion');
+          if (duracionInput) {
+            duracionInput.value = data.duracion_dias;
+          } else {
+            const duracionValor = fila.querySelector('.duracion-valor');
+            const duracionCell = fila.querySelector('.duracion-cell');
+            if (duracionValor && (!duracionCell || duracionCell.dataset.hito !== '1')) {
+              duracionValor.textContent = parseFloat(data.duracion_dias).toFixed(1) + ' d';
+            }
           }
 
           // Efecto visual de éxito
@@ -551,10 +583,15 @@ document.addEventListener('DOMContentLoaded', () => {
             e.target.style.borderColor = '';
           }, 2000);
 
-          // Recargar página después de 1 segundo para actualizar Gantt
+          // Recargar conservando la fila, el campo y el scroll para actualizar el Gantt
           setTimeout(() => {
-            window.location.reload();
-          }, 1000);
+            prgRecargar({
+              foco: 'a' + actividadId,
+              cambio: 'fechas',
+              campo: { tipo: tipo, id: Number(actividadId), sub: false },
+              flash: 'Fechas actualizadas'
+            });
+          }, 450);
         } else {
           window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la actividad.');
           e.target.value = valorOriginal;
@@ -566,6 +603,57 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         e.target.style.opacity = '1';
         e.target.disabled = false;
+      }
+    });
+  });
+
+  // ============ EDICIÓN INLINE DE LA DURACIÓN ============
+  document.querySelectorAll('.input-duracion').forEach(input => {
+    const original = input.value;
+    input.addEventListener('change', async () => {
+      const actividadId = input.dataset.actividadId;
+      const nueva = Number(input.value);
+      if (!actividadId || !Number.isInteger(nueva) || nueva < 1 || nueva > 3650) {
+        window.avisoModal('Duración no válida', 'Escribe un número entero de días hábiles entre 1 y 3650.');
+        input.value = original;
+        return;
+      }
+      if (String(nueva) === String(original)) return;
+
+      input.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('actividad_id', actividadId);
+        fd.append('duracion_dias', String(nueva));
+        const resp = await fetch('/api/actividad/actualizar-duracion', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!data.success) {
+          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la duración.');
+          input.value = original;
+          return;
+        }
+
+        const fila = input.closest('tr');
+        const inputFin = fila ? fila.querySelector('.fecha-fin-input') : null;
+        if (inputFin) inputFin.value = data.fecha_fin;
+        input.value = data.duracion_dias;
+
+        input.style.borderColor = '#10b981';
+        setTimeout(() => { input.style.borderColor = ''; }, 2000);
+        setTimeout(() => {
+          prgRecargar({
+            foco: 'a' + actividadId,
+            cambio: 'duracion',
+            campo: { tipo: 'duracion', id: Number(actividadId), sub: false },
+            flash: 'Duración actualizada'
+          });
+        }, 450);
+      } catch (error) {
+        console.error('Error:', error);
+        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
+        input.value = original;
+      } finally {
+        input.disabled = false;
       }
     });
   });
@@ -584,7 +672,12 @@ document.addEventListener('DOMContentLoaded', () => {
         const resp = await fetch('/api/actividad/actualizar-progreso', { method: 'POST', body: fd });
         const data = await resp.json();
         if (data.success) {
-          window.location.reload();
+          prgRecargar({
+            foco: 'a' + input.dataset.actividadId,
+            cambio: 'avance',
+            campo: { tipo: 'progreso', id: Number(input.dataset.actividadId), sub: false },
+            flash: 'Avance actualizado'
+          });
         } else {
           window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar el avance.');
           input.value = original;
@@ -609,7 +702,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const fila = input.closest('tr');
       const ini = fila && fila.querySelector('.input-fecha-sub[data-tipo="inicio"]');
       const fin = fila && fila.querySelector('.input-fecha-sub[data-tipo="fin"]');
-      if (ini && fin && fin.value < ini.value) {
+      if (tipo === 'fin' && ini && fin && fin.value < ini.value) {
         window.avisoModal('Fechas no válidas', 'La fecha de fin no puede ser anterior a la fecha de inicio.');
         input.value = original;
         return;
@@ -627,7 +720,12 @@ document.addEventListener('DOMContentLoaded', () => {
           input.value = original;
           return;
         }
-        window.location.reload();
+        prgRecargar({
+          foco: 's' + id,
+          cambio: 'subactividad',
+          campo: { tipo: tipo, id: Number(id), sub: true },
+          flash: 'Subactividad actualizada'
+        });
       } catch (error) {
         window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
         input.value = original;
@@ -653,7 +751,12 @@ document.addEventListener('DOMContentLoaded', () => {
           input.value = original;
           return;
         }
-        window.location.reload();
+        prgRecargar({
+          foco: 's' + input.dataset.subactividadId,
+          cambio: 'subactividad',
+          campo: { tipo: 'progreso', id: Number(input.dataset.subactividadId), sub: true },
+          flash: 'Subactividad actualizada'
+        });
       } catch (error) {
         window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
         input.value = original;

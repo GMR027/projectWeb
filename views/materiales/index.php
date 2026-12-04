@@ -29,7 +29,7 @@ $qExp = http_build_query(array_filter([
             </div>
         </details>
         <?php endif; ?>
-        <a href="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nuevo material</a>
+        <a href="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-primary" data-material-modal-url="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>&amp;modal=1" data-material-modal-titulo="Nuevo material"><i class="fa-solid fa-plus"></i> Nuevo material</a>
     </div>
 </div>
 
@@ -174,3 +174,23 @@ $malos = array_filter($materiales, fn($m) => ($v = $verif[(int)$m->id] ?? null) 
     });
 })();
 </script>
+
+<div class="modal-overlay mat-modal-overlay" id="mat-modal-crear" aria-hidden="true">
+    <div class="modal-card ventana-modal mat-modal-card" role="dialog" aria-modal="true" aria-labelledby="mat-modal-titulo">
+        <div class="ventana-cab">
+            <span class="ventana-icono" aria-hidden="true"><i class="fa-solid fa-cubes"></i></span>
+            <div class="ventana-cab-txt">
+                <span class="ventana-eyebrow">Catálogo de materiales</span>
+                <h3 id="mat-modal-titulo">Nuevo material</h3>
+                <p><?php echo s($proyecto->nombre); ?> · captura rápida; después puedes completar documentos y normativa.</p>
+            </div>
+            <a href="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>" target="_blank" rel="noopener" class="btn btn-ghost btn-sm mat-modal-completo">
+                <i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> <span class="hide-m">Abrir ficha completa</span>
+            </a>
+            <button type="button" class="ventana-x" id="mat-modal-cerrar" aria-label="Cerrar" title="Cerrar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </div>
+        <div class="mat-modal-cargando" id="mat-modal-cargando"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Cargando…</div>
+        <iframe id="mat-modal-frame" title="Formulario de material"></iframe>
+    </div>
+</div>
+<script src="/vendor/materiales.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/materiales.js'); ?>"></script>

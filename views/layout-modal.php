@@ -20,6 +20,7 @@ if (isset($proyecto) && $proyecto instanceof \Model\Proyecto) {
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css?v=<?php echo filemtime(__DIR__ . '/../public/vendor/fontawesome/css/all.min.css'); ?>">
     <link rel="stylesheet" href="/build/css/app.css?v=<?php echo filemtime(__DIR__ . '/../public/build/css/app.css'); ?>">
     <?php if ($temaCssProyecto): ?><style><?php echo $temaCssProyecto; ?></style><?php endif; ?>
+    <noscript><style>.act-tabs{display:none!important}.act-tab-panel[hidden]{display:flex!important}</style></noscript>
     <script>
         (function() {
             let tema = 'dark';
@@ -30,7 +31,7 @@ if (isset($proyecto) && $proyecto instanceof \Model\Proyecto) {
         })();
     </script>
 </head>
-<body class="body-modal">
+<body class="body-modal<?php echo in_array($__vista ?? '', ['programa/crear-actividad', 'programa/editar-actividad'], true) ? ' body-modal-actividad' : ''; ?>">
     <main class="modal-contenido">
         <?php include_once __DIR__ . '/templates/alertas.php'; ?>
         <?php echo $contenido; ?>

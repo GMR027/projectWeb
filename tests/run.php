@@ -88,6 +88,53 @@ $mesesPrueba = \Classes\ProgramaResumen::mesesDeSemanas([
     ['inicio' => '2026-12-07', 'fin' => '2026-12-13'],
 ]);
 $ok('agrupa las semanas en bandas de mes consecutivas', count($mesesPrueba) === 2 && $mesesPrueba[0]['span'] === 2 && $mesesPrueba[1]['span'] === 1 && $mesesPrueba[0]['corto'] === 'NOV 26');
+$ok('el Programa permite editar la duración en línea y recalcular el fin', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/_tabla.php');
+    $j = (string)@file_get_contents(__DIR__ . '/../src/js/app.js');
+    $r = (string)@file_get_contents(__DIR__ . '/../public/index.php');
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/ProgramaController.php');
+    return str_contains($v, 'input-duracion')
+        && str_contains($j, '/api/actividad/actualizar-duracion')
+        && str_contains($r, "'/api/actividad/actualizar-duracion'")
+        && str_contains($c, 'function actualizarDuracionAjax')
+        && str_contains($c, 'calcularFechaFin($actividad->fecha_inicio, $duracion)');
+})());
+
+echo "Contexto del Programa\n";
+$ok('la URL de vuelta solo acepta el mismo proyecto y la ruta /programa',
+    volver_programa_valido('/programa?proyecto=3&status=en_proceso', 3) === '/programa?proyecto=3&status=en_proceso'
+    && volver_programa_valido('https://otro.example/programa?proyecto=3', 3) === ''
+    && volver_programa_valido('/programa?proyecto=4', 3) === ''
+    && volver_programa_valido('/ajustes?proyecto=3', 3) === '');
+$urlContexto = programa_url_con_foco('/programa?proyecto=3&status=en_proceso&foco=a9&cambio=fechas', 'a10', ['editado' => 'actividad']);
+$ok('la vuelta conserva filtros y cambia el foco sin duplicarlo',
+    str_contains($urlContexto, 'status=en_proceso') && str_contains($urlContexto, 'foco=a10')
+    && !str_contains($urlContexto, 'foco=a9') && str_contains($urlContexto, 'editado=actividad'));
+$ok('el Programa guarda y restaura fila, campo y scroll tras actualizar', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/_contexto.php');
+    $b = (string)@file_get_contents(__DIR__ . '/../views/programa/_barra.php');
+    $j = (string)@file_get_contents(__DIR__ . '/../public/vendor/programa.js');
+    $a = (string)@file_get_contents(__DIR__ . '/../src/js/app.js');
+    return str_contains($v, 'prg-contexto') && str_contains($v, 'No coincide con los filtros actuales')
+        && str_contains($b, "_contexto.php")
+        && str_contains($j, 'window.prgContexto')
+        && str_contains($j, 'sessionStorage')
+        && str_contains($j, 'restaurar')
+        && str_contains($j, 'prgExpandirPartida')
+        && str_contains($j, 'fusionar')
+        && str_contains($a, "cambio: 'duracion'")
+        && str_contains($a, "cambio: 'fechas'")
+        && str_contains($a, 'campo:');
+})());
+$ok('la ficha completa vuelve al Programa filtrado', (function () {
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/ProgramaController.php');
+    $x = (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/contexto.php');
+    $t = (string)@file_get_contents(__DIR__ . '/../views/programa/_tabla.php');
+    return str_contains($c, 'volver_programa_valido')
+        && str_contains($c, 'programa_url_con_foco')
+        && str_contains($x, '$volverPrograma')
+        && str_contains($t, 'volverPrograma');
+})());
 
 echo "Contacto\n";
 $ok('el interés agrupa plataforma, servicio y ambos', in_array('Plan Pro', \Model\Contacto::planesValidos(), true)
@@ -808,7 +855,8 @@ $ok('la migración y el esquema traen precio unitario y el respaldo del presupue
 })());
 $ok('la ruta para guardar el concepto de obra está registrada', str_contains((string)@file_get_contents(__DIR__ . '/../public/index.php'), "'/programa/actividades/cantidad'"));
 $ok('la actividad tiene el selector de conceptos del catálogo', (function () {
-    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/editar-actividad.php');
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/editar-actividad.php')
+        . (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/conceptos.php');
     return str_contains($v, '/conceptos/asignar') && str_contains($v, 'conceptosActividad') && str_contains($v, '/conceptos/desasignar');
 })());
 $ok('Costos toma el presupuesto del catálogo y aplica los cargos', str_contains((string)@file_get_contents(__DIR__ . '/../classes/Costos.php'), 'Conceptos::resumenPartidas(')
@@ -918,9 +966,47 @@ $ok('las rutas del almacén están registradas', (function () {
         && str_contains($t, "'/almacen/recibir'") && str_contains($t, "'/almacen/salida'") && str_contains($t, "'/almacen/ajuste'");
 })());
 $ok('el material guarda su existencia mínima', str_contains((string)@file_get_contents(__DIR__ . '/../models/Material.php'), 'stock_minimo')
-    && str_contains((string)@file_get_contents(__DIR__ . '/../views/materiales/formulario.php'), 'name="stock_minimo"'));
+    && str_contains((string)@file_get_contents(__DIR__ . '/../views/materiales/_form/inventario.php'), 'name="stock_minimo"'));
 $ok('la existencia se calcula con entradas menos salidas y ajustes', str_contains((string)@file_get_contents(__DIR__ . '/../classes/Almacen.php'), "tipo IN ('entrada','ajuste_entrada')")
     && str_contains((string)@file_get_contents(__DIR__ . '/../classes/Almacen.php'), 'stockMaterial('));
+
+echo "Prioridad en línea y material rápido\n";
+$ok('la prioridad es editable y valida sus cuatro valores', (function () {
+    $c = (string)@file_get_contents(__DIR__ . '/../classes/ProgramaColumnas.php');
+    $m = (string)@file_get_contents(__DIR__ . '/../models/Actividad.php');
+    return isset(\Classes\ProgramaColumnas::EDITABLES['prioridad'])
+        && \Classes\ProgramaColumnas::EDITABLES['prioridad'][0] === 'opcion'
+        && str_contains($c, "array_key_exists(\$valor, \\Model\\Actividad::PRIORIDADES)")
+        && \Model\Actividad::PRIORIDADES === ['baja' => 'Baja', 'media' => 'Media', 'alta' => 'Alta', 'critica' => 'Crítica'];
+})());
+$ok('la tabla pinta el selector y el JS guarda actividad y subactividad', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/_tabla.php');
+    $j = (string)@file_get_contents(__DIR__ . '/../public/vendor/programa.js');
+    $r = (string)@file_get_contents(__DIR__ . '/../public/index.php');
+    return str_contains($v, 'prg-prio-select') && str_contains($v, 'data-actividad-id')
+        && str_contains($v, 'data-subactividad-id')
+        && str_contains($j, "'/api/subactividad/actualizar-prioridad'")
+        && str_contains($j, "cambio: 'prioridad'")
+        && str_contains($r, "'/api/subactividad/actualizar-prioridad'");
+})());
+$ok('el material tiene modal rápida con dos destinos', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/materiales/crear-modal.php');
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/MaterialController.php');
+    $i = (string)@file_get_contents(__DIR__ . '/../views/materiales/index.php');
+    $j = (string)@file_get_contents(__DIR__ . '/../public/vendor/materiales.js');
+    return str_contains($v, 'name="destino"') && str_contains($v, 'value="ficha"') && str_contains($v, 'value="catalogo"')
+        && str_contains($c, 'es_modal()') && str_contains($c, "'material-guardado'")
+        && str_contains($i, 'data-material-modal-url') && str_contains($i, 'mat-modal-frame')
+        && str_contains($j, "'material-guardado'");
+})());
+$ok('la ficha de material conserva sus secciones y campos', (function () {
+    $base = __DIR__ . '/../views/materiales/_form/';
+    $requeridos = ['identificacion.php' => 'name="nombre_base"', 'documentos.php' => 'name="ficha_tecnica"', 'inventario.php' => 'name="costo_unitario"', 'logistica.php' => 'name="fecha_entrega_prog"', 'especificaciones.php' => 'name="atributo_codigo[]"', 'resumen.php' => 'data-mat-preview', 'pie.php' => 'form="form-material"'];
+    foreach ($requeridos as $archivo => $texto) {
+        if (!is_file($base . $archivo) || !str_contains((string)@file_get_contents($base . $archivo), $texto)) return false;
+    }
+    return str_contains((string)@file_get_contents(__DIR__ . '/../views/materiales/formulario.php'), '_form/identificacion.php');
+})());
 $ok('la página de almacén tiene orden, recepción, salida y ajuste', (function () {
     $v = (string)@file_get_contents(__DIR__ . '/../views/almacen/index.php');
     return str_contains($v, '/almacen/orden') && str_contains($v, '/almacen/recibir')
@@ -1117,7 +1203,8 @@ $ok('las rutas de calendarios propios están registradas', (function () {
         && str_contains($t, "'/ajustes/calendario/festivo'");
 })());
 $ok('la actividad tiene los campos de fecha real, calendario y restricción', (function () {
-    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/editar-actividad.php');
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/editar-actividad.php')
+        . (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/general.php');
     return str_contains($v, 'name="fecha_inicio_real"') && str_contains($v, 'name="calendario_id"')
         && str_contains($v, 'name="restriccion_tipo"') && str_contains($v, 'name="duracion_restante"');
 })());

@@ -214,13 +214,16 @@ HTML],
 <li>Escribe el <strong>código WBS*</strong> (por ejemplo 4.0) y el <strong>nombre*</strong>. Opcionalmente descripción, un color de fondo (se usa en el Gantt) y el orden.</li>
 </ol>
 <h4>Crear una actividad</h4>
+<p>La actividad se puede capturar de dos formas. La <strong>ventana rápida</strong> (la que se abre desde el Programa o el Calendario) tiene tres pestañas: <strong>General</strong>, <strong>Materiales</strong> y <strong>Normativa</strong>; al guardar vuelve a la página desde donde la abriste. La <strong>ficha completa</strong> agrupa todo en un índice lateral: <strong>Edición</strong> (Identificación, Programación y avance), <strong>Recursos</strong> (Materiales, Conceptos), <strong>Control</strong> (Restricciones de obra, Subactividades) y <strong>Documentos</strong> (Normativa). Arriba, el resumen muestra el avance, las fechas, la duración y las restricciones activas. En el celular, el índice se convierte en una fila de secciones desplazable.</p>
 <ol>
-<li>Pulsa <strong>+ Nueva Actividad</strong> (o el botón <em>+</em> de la fila de una partida, que ya elige esa partida). El formulario se abre en una ventana y, al guardar, vuelve al programa con la fila resaltada.</li>
-<li>Completa: <strong>partida*</strong>, <strong>código*</strong>, <strong>nombre*</strong>, descripción, <strong>fecha de inicio*</strong>, <strong>duración en días hábiles*</strong>, <strong>progreso (%)*</strong>, prioridad y orden.</li>
-<li>La <strong>fecha de fin se calcula sola</strong> usando el calendario del proyecto: salta los días no laborables y los festivos.</li>
+<li>Pulsa <strong>+ Nueva Actividad</strong> (o el botón <em>+</em> de la fila de una partida, que ya elige esa partida). En la ventana rápida completas lo esencial; con <strong>Abrir ficha completa</strong> pasas a la ficha para agregar conceptos, restricciones de obra y subactividades. Si creas desde la ficha completa, al guardar te quedas en ella para seguir capturando.</li>
+<li>Completa: <strong>partida*</strong>, <strong>código*</strong>, <strong>nombre*</strong>, descripción, <strong>fecha de inicio*</strong>, <strong>duración en días hábiles*</strong> y <strong>progreso (%)*</strong>; la prioridad y el orden están en la misma tarjeta.</li>
+<li>La <strong>fecha de fin se calcula sola</strong> usando el calendario del proyecto: salta los días no laborables y los festivos. El campo «Fin calculado» es solo de lectura.</li>
 <li>Marca <strong>Es un hito</strong> si es un punto de control: dura 0 días y empieza y termina el mismo día.</li>
+<li>En <strong>Opciones avanzadas</strong> están el <strong>límite de fechas</strong> (no iniciar antes de, no terminar después de…), el orden y el icono. El límite de fechas no es una restricción de obra: solo acota cuándo puede ejecutarse la actividad. Las restricciones de obra (RFI, material, permiso, etc.) están en <strong>Control → Restricciones de obra</strong>.</li>
 <li><strong>Icono de la actividad</strong> (opcional): sube una imagen pequeña. Se muestra en forma circular sobre la barra de la actividad en la <a href="#lineatiempo">Línea de tiempo activa</a> (con la casilla «Icono de actividad») y en el programa si activas la columna <strong>Icono</strong> en <em>Diseñar programa</em>. Al editar puedes reemplazarla o quitarla.</li>
-<li>En <em>Materiales</em> puedes indicar qué materiales del catálogo necesita la actividad, o marcar <strong>Actividad sin material</strong> si no requiere (así deja de aparecer en las Acciones rápidas).</li>
+<li>En <em>Materiales</em> puedes indicar qué materiales del catálogo necesita la actividad, o marcar <strong>Actividad sin material</strong> si no requiere (así deja de aparecer en las Acciones rápidas). Los materiales se guardan con <strong>Guardar cambios</strong>.</li>
+<li>En la ficha completa, <strong>Conceptos</strong> liga cantidades del catálogo de presupuesto, <strong>Restricciones de obra</strong> registra los bloqueos y <strong>Subactividades</strong> divide la actividad en partes con avance propio. Si hay subactividades, el progreso y las fechas de la actividad se calculan de ellas.</li>
 </ol>
 <h4>Cosas que el sistema hace por ti</h4>
 <ul>
@@ -231,10 +234,13 @@ HTML],
 <ul>
 <li><strong>Alta rápida:</strong> al final de cada partida hay una fila para escribir solo el nombre y pulsar Enter. El código sigue al de la partida (2.1, 2.2…) y, si no pones fecha, empieza el día hábil siguiente a la última actividad.</li>
 <li><strong>Subir y bajar:</strong> las flechas de cada actividad la mueven dentro de su partida y la partida <strong>renumera</strong> sus actividades automáticamente. El cambio queda en el historial de «Ordenar y renumerar» y se puede deshacer.</li>
+<li><strong>Duración en el Programa:</strong> en la columna <em>Duración</em> puedes escribir los días hábiles directamente. Al cambiarla, la fecha de fin se recalcula con el calendario y se actualizan la partida y el Gantt. En hitos y actividades con subactividades queda bloqueada; usa la ficha o las subactividades.</li>
+<li><strong>Prioridad en el Programa:</strong> en escritorio, la insignia de <em>Prioridad</em> es un selector: elige Baja, Media, Alta o Crítica y se guarda al instante, sin abrir la modal. Funciona en actividades y subactividades; en tablet y móvil la prioridad se cambia desde la ficha.</li>
 <li><strong>Eliminar una partida</strong> elimina también todas sus actividades (con sus restricciones, dependencias y materiales vinculados).</li>
 </ul>
 <h4>Cambiar las fechas rápidamente</h4>
 <p>En el celular, el icono de <em>Cambiar fechas</em> de una actividad abre una ventana con las fechas de inicio y fin, la duración en días hábiles y atajos <em>Hoy</em>, <em>+1 día</em> y <em>+1 semana</em>. En escritorio puedes editar las fechas directamente en la tabla; si mueves el inicio, el fin se corre con la misma duración.</p>
+<p><strong>No pierdes el lugar:</strong> al cambiar una fecha, la duración o el avance, el Programa vuelve a la misma vista, conserva la búsqueda y los filtros, restaura el desplazamiento de la tabla y del Gantt y deja el cursor en el campo que estabas editando. Debajo de los filtros aparece la barra <strong>Estás en</strong> con la partida, el código y el nombre de la actividad, el cambio realizado y los botones <em>Ver fila</em>, <em>Abrir</em> y <em>Cerrar</em>. Si el cambio hizo que la actividad ya no cumpla los filtros, la barra lo avisa y ofrece <strong>Mostrar</strong> para limpiar los filtros y llevarte a su fila. Lo mismo ocurre al guardar en la ventana rápida o en la ficha completa: al volver se conservan los filtros, la vista y la posición.</p>
 <h4>Copiar y pegar fechas</h4>
 <p>Haz clic sobre cualquier fecha visible (en el programa, en tablas, en el Vplan o en el Gantt) y pulsa <strong>Ctrl + C</strong>; se copia el día completo como <span class="mono">AAAA-MM-DD</span>, aunque solo hayas seleccionado una parte del texto. Después entra al campo de fecha de destino y pulsa <strong>Ctrl + V</strong>. Acepta fechas escritas como <span class="mono">AAAA-MM-DD</span>, <span class="mono">DD/MM/AAAA</span>, <span class="mono">20 oct 2026</span> o <span class="mono">20 de octubre de 2026</span>. Al pegar en una fecha editable se guarda igual que si la escribieras; el campo se marca en verde un instante para confirmar.</p>
 <h4>Restricciones</h4>
@@ -661,14 +667,15 @@ HTML],
 ['id' => 'materiales', 'titulo' => 'Catálogo de materiales', 'icono' => 'fa-cubes', 'roles' => $gestion, 'herr' => null, 'cuerpo' => <<<'HTML'
 <p>La lista maestra de materiales del proyecto. Se usa en submittals, MSR, Planificador y curvas.</p>
 <h4>Dar de alta un material</h4>
+<p>Al pulsar <strong>+ Nuevo material</strong> se abre una <strong>ventana rápida</strong> con lo esencial: nombre, marca, modelo, especialidad, cantidad, unidad, costo, compra y fechas. Puedes <strong>Crear material</strong> y volver al catálogo, o <strong>Crear y completar ficha</strong> para seguir en la ficha completa con documentos, especificaciones y normativa. La ficha completa también se abre desde el enlace «Abrir ficha completa».</p>
 <ol>
-<li>Pulsa <strong>+ Nuevo material</strong>.</li>
 <li>Escribe el <strong>nombre base*</strong>, la marca, el modelo o tipo y un valor extra (dimensiones, capacidad…). El <strong>nombre completo</strong> se arma solo uniendo esas partes; las que dejes vacías se omiten.</li>
 <li>Indica la <strong>referencia (Spec Number)</strong>, la <strong>especialidad</strong>, certificado de calidad, link web, cantidad y unidad.</li>
 <li>Sube una <strong>imagen</strong> (se guarda a 640 px para que también sirva como símbolo en planos) y la <strong>ficha técnica</strong> en PDF.</li>
 <li>En <strong>Normas, certificaciones y especificaciones</strong> agrega los códigos y valores que identifican el material (NOM, UL, calibre, voltaje, temperatura…). La búsqueda de normativa los usa, junto con marca, modelo, referencia y certificado.</li>
 <li>En <strong>Logística y entrega</strong> captura: fecha de compra programada y real, fecha de entrega programada y real. Estas fechas se reflejan solas en el MSR.</li>
 </ol>
+<p>La ficha completa se organiza en secciones: <strong>Identificación</strong>, <strong>Documentos y cumplimiento</strong>, <strong>Inventario y costo</strong>, <strong>Logística y entrega</strong>, <strong>Normas, certificaciones y especificaciones</strong> y <strong>Normativa y especificaciones</strong>. A la derecha, la <strong>vista previa</strong> y el <strong>checklist de captura</strong> se actualizan mientras escribes. En especificaciones puedes usar <strong>Agregar especificación</strong> para crear más filas.</p>
 <ul>
 <li>En el listado, los botones de <strong>Compra</strong> y <strong>Entregado</strong> registran esos eventos con un clic.</li>
 <li>Puedes importar materiales desde el MSR.</li>

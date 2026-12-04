@@ -57,6 +57,7 @@
 @use 'paginas/cambios';
 @use 'paginas/fase3';
 @use 'paginas/administracion';
+@use 'paginas/materiales';
 @use 'paginas/personalizacion';
 @use 'paginas/inicio';
 @use 'paginas/empezar';
@@ -64,6 +65,7 @@
 @use 'componentes/divisor';
 @use 'componentes/workspace';
 @use 'componentes/suite';
+@use 'componentes/normativa-form';
 @use 'componentes/ia';
 @use 'layout/notificaciones';
 @use 'paginas/ventanas';

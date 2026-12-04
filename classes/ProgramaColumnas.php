@@ -23,7 +23,7 @@ class ProgramaColumnas
         'duracion' => ['Duración', 'calculado', false],
         'progreso' => ['Progreso', 'numero', true],
         'status' => ['Status', 'calculado', false],
-        'prioridad' => ['Prioridad', 'calculado', false],
+        'prioridad' => ['Prioridad', 'opcion', true],
         'restriccion' => ['Restricción', 'calculado', false],
         'responsable' => ['Responsable', 'texto', true],
         'rec_inicio' => ['Fecha inicial de recuperación', 'fecha', true],
@@ -44,6 +44,7 @@ class ProgramaColumnas
     public const OBLIGATORIAS = ['nombre', 'acciones'];
     /** Campos de la actividad que se guardan con guardarCampo(): campo => [tipo, largo máximo] */
     public const EDITABLES = [
+        'prioridad' => ['opcion', 0],
         'responsable' => ['texto', 150], 'rec_inicio' => ['fecha', 0], 'rec_fin' => ['fecha', 0],
         'libre_texto' => ['texto', 255], 'libre_numero' => ['numero', 0], 'libre_fecha' => ['fecha', 0],
     ];
@@ -280,6 +281,7 @@ class ProgramaColumnas
         if (!isset(self::EDITABLES[$campo])) return [false, 'Campo no editable'];
         [$tipo, $max] = self::EDITABLES[$campo];
         $valor = trim($valor);
+        if ($campo === 'prioridad' && $valor === '') return [false, 'Prioridad no válida'];
         if ($valor === '') {
             $dato = null;
         } elseif ($tipo === 'fecha') {
@@ -290,6 +292,11 @@ class ProgramaColumnas
             $valor = str_replace(',', '.', $valor);
             if (!is_numeric($valor) || abs((float)$valor) > 9999999999) return [false, 'Número no válido'];
             $dato = (string)(float)$valor;
+        } elseif ($tipo === 'opcion') {
+            if ($campo === 'prioridad' && !array_key_exists($valor, \Model\Actividad::PRIORIDADES)) {
+                return [false, 'Prioridad no válida'];
+            }
+            $dato = $valor;
         } else {
             $dato = mb_substr(strip_tags($valor), 0, $max);
         }

@@ -7,16 +7,18 @@
  */
 if (!is_admin()) return;
 $pidN = (int)$proyecto->id;
-$docsN = \Classes\Normativa::listar($pidN);
-$vinculosN = !empty($entidadId) ? \Classes\Normativa::deEntidad($pidN, $tipoEntidad, (int)$entidadId) : [];
+$docsN = $normativaDocs ?? \Classes\Normativa::listar($pidN);
+$vinculosN = $normativaVinculos ?? (!empty($entidadId) ? \Classes\Normativa::deEntidad($pidN, $tipoEntidad, (int)$entidadId) : []);
 $puedeN = puede_gestionar_proyecto($proyecto);
 if (!$puedeN) return;
+$formAttr = !empty($normativaForm) ? ' form="' . s($normativaForm) . '"' : '';
+$sinTituloN = !empty($sinTituloNormativa);
 $origenN = ['manual' => 'Manual', 'csi' => 'Sección CSI', 'palabras' => 'Palabras', 'ia' => 'IA'];
 $aplN = count(array_filter($vinculosN, fn($v) => $v['estado'] === 'aceptada'));
 $propN = count($vinculosN) - $aplN;
 ?>
 <div class="campo campo-full normativa-seccion" id="normativa-seccion" data-proyecto="<?php echo $pidN; ?>" data-tipo="<?php echo s($tipoEntidad); ?>" data-entidad="<?php echo (int)($entidadId ?? 0); ?>" data-norm-raiz>
-    <h3><i class="fa-solid fa-scale-balanced"></i> Normativa y especificaciones</h3>
+    <?php if (!$sinTituloN): ?><h3><i class="fa-solid fa-scale-balanced"></i> Normativa y especificaciones</h3><?php endif; ?>
     <?php if (!empty($entidadId)):
         $refN = (string)(int)$entidadId; $dataN = \Classes\Revisiones::elementos($pidN, $tipoEntidad);
         $estN = null; foreach ($dataN as $x) if ($x['ref'] === $refN) { $estN = $x; break; } ?>
@@ -67,9 +69,9 @@ $propN = count($vinculosN) - $aplN;
         <small class="text-muted"><?php echo empty($entidadId) ? 'Se guardan al crear.' : 'Las filas nuevas se guardan con el botón Guardar del formulario.'; ?> Elige el documento (opcional) y escribe la referencia: cláusula, artículo o sección.</small>
         <template id="norm-plantilla">
             <div class="norm-fila">
-                <select name="normativa_doc[]"><option value="0">(sin documento)</option><?php foreach ($docsN as $d): ?><option value="<?php echo (int)$d['id']; ?>"><?php echo s($d['titulo']); ?></option><?php endforeach; ?></select>
-                <input type="text" name="normativa_ref[]" maxlength="200" placeholder="Referencia: cláusula, artículo, sección…">
-                <input type="text" name="normativa_nota[]" maxlength="500" placeholder="Nota (opcional)">
+                <select name="normativa_doc[]"<?php echo $formAttr; ?> aria-label="Documento de normativa"><option value="0">(sin documento)</option><?php foreach ($docsN as $d): ?><option value="<?php echo (int)$d['id']; ?>"><?php echo s($d['titulo']); ?></option><?php endforeach; ?></select>
+                <input type="text" name="normativa_ref[]"<?php echo $formAttr; ?> maxlength="200" placeholder="Referencia: cláusula, artículo, sección…" aria-label="Referencia de normativa">
+                <input type="text" name="normativa_nota[]"<?php echo $formAttr; ?> maxlength="500" placeholder="Nota (opcional)" aria-label="Nota de normativa">
                 <button type="button" class="btn btn-sm btn-ghost" data-norm-quitar-fila aria-label="Quitar fila">✕</button>
             </div>
         </template>
@@ -86,7 +88,7 @@ $propN = count($vinculosN) - $aplN;
             var q = e.target.closest('[data-norm-quitar-fila]'); if (q) { q.closest('.norm-fila').remove(); return; }
         });
         var sug = document.getElementById('norm-sugerir');
-        if (sug) sug.addEventListener('click', function () { msg.textContent = 'Buscando…'; post('/normativa/sugerir', { tipo: raiz.dataset.tipo, entidad: raiz.dataset.entidad }).then(function (j) { msg.textContent = j.propuestas ? j.propuestas + ' propuesta(s) nueva(s)' : 'No se encontraron cláusulas nuevas'; if (j.propuestas) setTimeout(function () { location.reload(); }, 600); }); });
+        if (sug) sug.addEventListener('click', function () { msg.textContent = 'Buscando…'; post('/normativa/sugerir', { tipo: raiz.dataset.tipo, entidad: raiz.dataset.entidad }).then(function (j) { msg.textContent = j.propuestas ? j.propuestas + ' propuesta(s) nueva(s)' : 'No se encontraron cláusulas nuevas'; if (j.propuestas) setTimeout(function () { location.hash = 'normativa'; location.reload(); }, 600); }); });
     })();
 </script>
 <?php include __DIR__ . '/_resolver-js.php'; ?>

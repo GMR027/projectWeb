@@ -1,4 +1,5 @@
 @use '../base/variables' as *;
+@use 'actividad';
 
 // ============================================================
 // Programa de obra — rediseño «centro de control»
@@ -389,6 +390,109 @@
     z-index: 40;
     margin-bottom: 1.2rem;
     padding-top: .2rem;
+  }
+
+  // «Estás en…»: contexto de la fila después de guardar.
+  .prg-contexto {
+    display: flex;
+    align-items: center;
+    gap: .7rem;
+    margin-top: .55rem;
+    padding: .55rem .7rem;
+    border: 1px solid var(--primary-line);
+    border-radius: .85rem;
+    background: linear-gradient(90deg, var(--primary-soft), color-mix(in srgb, var(--surface) 92%, transparent) 55%);
+    box-shadow: 0 10px 28px -24px color-mix(in srgb, var(--primary) 70%, transparent);
+    animation: prg-contexto-entra .22s ease-out;
+
+    .prg-contexto-pin {
+      display: inline-grid;
+      place-items: center;
+      flex: 0 0 auto;
+      width: 3.2rem;
+      height: 3.2rem;
+      border-radius: 50%;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 1.3rem;
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent);
+    }
+
+    .prg-contexto-txt {
+      display: flex;
+      flex-direction: column;
+      gap: .15rem;
+      flex: 1 1 26rem;
+      min-width: 0;
+    }
+
+    .prg-contexto-eyebrow {
+      color: var(--primary-ink);
+      font-family: $font-mono;
+      font-size: .95rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .prg-contexto-fila {
+      display: flex;
+      align-items: baseline;
+      gap: .5rem;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .prg-contexto-partida {
+      max-width: 30rem;
+      overflow: hidden;
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .prg-contexto-actividad {
+      color: var(--text);
+      font-weight: 600;
+      font-size: 1.25rem;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .prg-contexto-motivo {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      i { color: var(--success-ink); }
+    }
+
+    .prg-contexto-sep { color: var(--text-dim); }
+
+    .prg-contexto-acciones {
+      display: flex;
+      align-items: center;
+      gap: .35rem;
+      flex: 0 0 auto;
+      margin-left: auto;
+    }
+
+    .prg-contexto-x { width: 3.2rem; height: 3.2rem; padding: 0; }
+
+    &.prg-contexto-oculto {
+      border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+      background: linear-gradient(90deg, color-mix(in srgb, var(--warning) 13%, transparent), color-mix(in srgb, var(--surface) 92%, transparent) 55%);
+      .prg-contexto-pin { background: var(--warning); color: #1f1300; box-shadow: 0 0 0 4px color-mix(in srgb, var(--warning) 16%, transparent); }
+      .prg-contexto-eyebrow { color: var(--warning-ink); }
+      .prg-contexto-motivo i { color: var(--warning-ink); }
+    }
+  }
+
+  @keyframes prg-contexto-entra {
+    from { opacity: 0; transform: translateY(-.35rem); }
+    to { opacity: 1; transform: none; }
   }
 
   .prg-cmd {
@@ -802,6 +906,8 @@
   .tabla-programa th[data-col="fecha_inicio"],
   .tabla-programa th[data-col="fecha_fin"],
   .tabla-programa td.fecha-editable { width: 11.2rem; max-width: 11.2rem; }
+  .tabla-programa th[data-col="duracion"],
+  .tabla-programa td.duracion-cell { width: 9rem; max-width: 9rem; }
   .tabla-programa th[data-col="progreso"],
   .tabla-programa td.prg-progreso-cell { width: 11.2rem; max-width: 11.2rem; }
   .tabla-programa th[data-col="status"],
@@ -827,6 +933,7 @@
   }
 
   .tabla-programa .input-fecha,
+  .tabla-programa .input-duracion,
   .tabla-programa .input-progreso,
   .tabla-programa .prg-campo,
   .tabla-programa .prg-dep {
@@ -848,7 +955,16 @@
   .tabla-programa .prg-dep { max-width: 16rem; font-family: $font-body; }
   .tabla-programa .prg-campo { width: 100%; min-width: 6rem; }
   .tabla-programa .input-fecha { color-scheme: dark; width: 10.2rem; }
+  .tabla-programa .input-duracion { width: 6.4rem; text-align: right; }
   :root[data-theme="light"] & .tabla-programa .input-fecha { color-scheme: light; }
+
+  .duracion-cell {
+    white-space: nowrap;
+
+    .duracion-valor { display: inline-flex; align-items: center; gap: .35rem; }
+    .duracion-sufijo { margin-left: .15rem; color: var(--text-muted); font-size: 1.05rem; }
+    .fa-lock { margin-left: .3rem; font-size: 1rem; }
+  }
 
   .tabla-programa .badge-status,
   .tabla-programa .badge-prio,
@@ -857,6 +973,49 @@
     font-size: 1rem;
     padding: .22rem .55rem;
     white-space: nowrap;
+  }
+
+  // Prioridad editable: la insignia se convierte en un selector discreto.
+  .prg-prio-cell { white-space: nowrap; }
+
+  .prg-prio-edit {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+
+    .prg-prio-select {
+      appearance: none;
+      -webkit-appearance: none;
+      width: auto;
+      min-width: 8.8rem;
+      max-width: 13rem;
+      padding: .22rem 1.9rem .22rem .6rem;
+      border-radius: 99px;
+      font-family: $font-body;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      cursor: pointer;
+      outline: 0;
+      transition: filter .15s ease, box-shadow .15s ease;
+
+      &:hover { filter: brightness(1.08); }
+      &:focus-visible { box-shadow: 0 0 0 2px var(--primary), 0 0 0 4px var(--primary-soft); }
+      &:disabled { cursor: progress; opacity: .65; }
+      option { text-transform: none; color: var(--text); background: var(--surface); font-weight: 500; }
+    }
+
+    > i {
+      position: absolute;
+      right: .65rem;
+      color: currentColor;
+      font-size: .8rem;
+      opacity: .72;
+      pointer-events: none;
+    }
   }
 
   .prg-acciones {
@@ -1486,6 +1645,15 @@
   .fila-foco td { animation: prg-fila-foco 2.4s ease-out; }
   @keyframes prg-fila-foco { 0%, 60% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
 
+  .prg-gantt-barra.prg-gantt-foco,
+  .prg-gantt-label.prg-gantt-foco {
+    box-shadow: 0 0 0 2px var(--primary), 0 0 0 5px var(--primary-soft);
+  }
+  .prg-gantt-label.prg-gantt-foco {
+    border-radius: .45rem;
+    background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  }
+
   .prg-icono { width: 2.2rem; height: 2.2rem; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); vertical-align: middle; }
   .prg-icono-vista { display: inline-flex; margin-bottom: .6rem; img { width: 4rem; height: 4rem; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); } }
 
@@ -1565,6 +1733,14 @@
 
     .prg-cmd-wrap { position: static; }
     .prg-cmd { padding: .55rem; }
+    .prg-contexto {
+      flex-wrap: wrap;
+      gap: .5rem;
+      padding: .6rem;
+      .prg-contexto-txt { flex-basis: 100%; }
+      .prg-contexto-partida { max-width: 100%; }
+      .prg-contexto-acciones { width: 100%; margin-left: 0; justify-content: flex-end; flex-wrap: wrap; }
+    }
     .prg-cmd-principal { gap: .4rem; }
     .prg-busca { flex-basis: 100%; }
     .prg-estados { width: 100%; overflow-x: auto; flex-wrap: nowrap; justify-content: flex-start; }

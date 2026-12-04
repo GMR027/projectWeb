@@ -51,10 +51,13 @@ function cssMovil() {
 function cssPaginas(done) {
   const dir = 'src/scss/paginas';
   const out = paths.cssDest + '/paginas';
+  // Parciales compartidos que se importan desde otra hoja y no generan CSS propio.
+  const parciales = new Set(['_actividad.scss']);
   fs.mkdirSync(out, { recursive: true });
   let n = 0;
   for (const f of fs.readdirSync(dir)) {
     if (!f.startsWith('_') || !f.endsWith('.scss')) continue;
+    if (parciales.has(f)) continue;
     const nombre = f.slice(1, -5);
     try {
       const r = sassCompiler.compile(path.join(dir, f), { style: 'compressed', loadPaths: ['src/scss'] });

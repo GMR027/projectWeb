@@ -7,6 +7,7 @@ foreach ($semanas as $iSemana => $semanaGantt) {
 $totalSemanas = count($semanas);
 $colMesGantt = 2; // la columna 1 es la etiqueta fija
 $filaGridGantt = 3; // las filas 1 y 2 son la cabecera
+$volverGantt = !empty($volverPrograma) ? '&volver=' . rawurlencode($volverPrograma) : '';
 ?>
 <div class="card prg-gantt-card" id="prg-gantt">
     <div class="prg-card-cab">
@@ -70,17 +71,18 @@ $filaGridGantt = 3; // las filas 1 y 2 son la cabecera
                 $esPartida = $fila['tipo'] === 'partida';
                 $esSub = $fila['tipo'] === 'subactividad';
                 $claseLabel = $esPartida ? 'label-partida' : ($esSub ? 'label-subactividad' : 'label-actividad');
-                $dataNodo = $esPartida ? '' : ($esSub ? ' data-nodo="s' . (int)$fila['id'] . '"' : ' data-nodo="a' . (int)$fila['id'] . '"');
+                $focoNodo = $esPartida ? '' : ($esSub ? 's' . (int)$fila['id'] : 'a' . (int)$fila['id']);
+                $dataNodo = $focoNodo !== '' ? ' data-nodo="' . $focoNodo . '"' : '';
                 $urlEditar = $esPartida
-                    ? '/programa/partidas/editar?id=' . (int)$fila['id'] . '&modal=1'
+                    ? '/programa/partidas/editar?id=' . (int)$fila['id'] . '&modal=1' . $volverGantt
                     : ($esSub
                         ? '/programa/subactividades/editar?id=' . (int)$fila['id'] . '&volver=programa&modal=1'
-                        : '/programa/actividades/editar?id=' . (int)$fila['id'] . '&modal=1');
+                        : '/programa/actividades/editar?id=' . (int)$fila['id'] . '&modal=1' . $volverGantt);
                 $tituloModal = $esPartida ? t('Editar partida') : ($esSub ? t('Editar subactividad') : t('Editar actividad'));
                 $styleLabel = 'grid-column: 1; grid-row: ' . $filaGridGantt . ';' . ($esPartida && $fila['color_bg'] ? ' --partida-color: ' . s($fila['color_bg']) . ';' : '');
                 $styleBarra = 'grid-column: ' . ($colI + 1) . ' / span ' . $span . '; grid-row: ' . $filaGridGantt . ';' . ($esPartida && $fila['color_bg'] ? ' --partida-color: ' . s($fila['color_bg']) . ';' : '');
             ?>
-                <div class="gantt-cell gantt-label <?php echo $claseLabel; ?> prg-gantt-label" style="<?php echo $styleLabel; ?>">
+                <div class="gantt-cell gantt-label <?php echo $claseLabel; ?> prg-gantt-label" style="<?php echo $styleLabel; ?>"<?php echo $focoNodo !== '' ? ' data-fila="' . $focoNodo . '"' : ''; ?>>
                     <span class="mono text-sm prg-gantt-codigo"><?php echo s($fila['codigo']); ?></span>
                     <span class="gantt-label-nombre"><?php if ($esSub): ?><i class="fa-solid fa-turn-up fa-rotate-90 text-dim" aria-hidden="true"></i> <?php endif; ?><?php echo s($fila['nombre']); ?></span>
                 </div>

@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>Nuevo material · Project Web</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#004c69",
+            "outline-variant": "#584237",
+            "secondary-container": "#00a6e0",
+            "primary": "#ffb690",
+            "surface-tint": "#ffb690",
+            "on-primary-container": "#582200",
+            "surface-container": "#191f2f",
+            "secondary": "#7bd0ff",
+            "surface-container-high": "#242a3a",
+            "secondary-fixed": "#c4e7ff",
+            "primary-fixed": "#ffdbca",
+            "on-tertiary-container": "#003b26",
+            "on-tertiary": "#003824",
+            "error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-secondary": "#00354a",
+            "surface-container-lowest": "#080e1d",
+            "on-primary-fixed": "#341100",
+            "surface-container-highest": "#2f3445",
+            "on-primary-fixed-variant": "#783200",
+            "surface-container-low": "#151b2b",
+            "on-secondary-container": "#00374d",
+            "on-secondary-fixed": "#001e2c",
+            "surface-variant": "#2f3445",
+            "inverse-surface": "#dde2f8",
+            "primary-container": "#f97316",
+            "tertiary-fixed-dim": "#4edea3",
+            "error": "#ffb4ab",
+            "on-primary": "#552100",
+            "surface-bright": "#33394a",
+            "surface-dim": "#0d1322",
+            "on-surface": "#dde2f8",
+            "on-surface-variant": "#e0c0b1",
+            "surface": "#0d1322",
+            "tertiary-fixed": "#6ffbbe",
+            "tertiary": "#4edea3",
+            "primary-fixed-dim": "#ffb690",
+            "on-error-container": "#ffdad6",
+            "outline": "#a78b7d",
+            "tertiary-container": "#00b07a",
+            "on-error": "#690005",
+            "background": "#0d1322",
+            "inverse-on-surface": "#2a3040",
+            "inverse-primary": "#9d4300",
+            "on-background": "#dde2f8",
+            "on-tertiary-fixed": "#002113",
+            "secondary-fixed-dim": "#7bd0ff"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.25rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-xl": "1.5rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "title-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "title-lg": ["Inter"],
+            "body-lg": ["Inter"]
+          },
+          "fontSize": {
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-panel {
+      background: rgba(21, 27, 43, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-header {
+      background: rgba(13, 19, 34, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .glass-footer {
+      background: rgba(13, 19, 34, 0.92);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- Mobile 390px Frame -->
+<div class="w-full max-w-[390px] mx-auto min-h-screen flex flex-col relative pb-24">
+<!-- 1. Cabecera compacta -->
+<header class="glass-header sticky top-0 z-40 px-4 pt-3 pb-3.5">
+<div class="flex items-center justify-between gap-2 mb-2">
+<button class="inline-flex items-center gap-1.5 min-h-[44px] pr-3 -ml-1 text-secondary hover:text-secondary-fixed transition-colors active:scale-95" onclick="history.back()" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+<span class="font-label-md text-label-md">Volver</span>
+</button>
+<nav aria-label="Breadcrumb" class="font-body-sm text-body-sm text-on-surface-variant truncate">
+<span>Materiales</span>
+<span class="mx-1 text-outline">/</span>
+<span class="text-on-surface font-medium">Nuevo material</span>
+</nav>
+</div>
+<div class="flex flex-col gap-1">
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">Nuevo material</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-primary">domain</span>
+<span>Torre Corporativa · Centro de datos</span>
+</p>
+</div>
+<div class="flex flex-wrap items-center gap-2 mt-3">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-sm text-label-sm bg-secondary-container/15 text-secondary border border-secondary/30">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+          Nuevo
+        </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-sm text-label-sm bg-surface-variant/60 text-on-surface-variant border border-outline-variant/40" id="specialty-chip">
+          Sin especialidad
+        </span>
+</div>
+</header>
+<!-- Main Worksheet Content -->
+<main class="flex-1 px-4 pt-4 flex flex-col gap-4">
+<!-- 2. Tarjeta resumen compacta al inicio -->
+<section class="glass-panel rounded-xl p-4 shadow-sm">
+<div class="flex items-start gap-3">
+<!-- Miniatura técnica vectorial sin foto de stock -->
+<div class="w-14 h-14 rounded-lg bg-surface-container-lowest border border-outline-variant/40 flex items-center justify-center shrink-0 relative overflow-hidden">
+<svg class="w-9 h-9 text-secondary" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 48 48">
+<circle class="text-outline-variant" cx="24" cy="24" r="14" stroke-dasharray="3 2"></circle>
+<path d="M12 30L30 12M18 36L36 18" stroke-linecap="round"></path>
+<circle class="text-primary" cx="15" cy="33" r="4"></circle>
+<circle class="text-secondary" cx="33" cy="15" r="4"></circle>
+</svg>
+<span class="absolute bottom-0.5 right-1 font-mono-sm text-[9px] text-outline">CAD</span>
+</div>
+<div class="flex-1 min-w-0">
+<span class="font-label-sm text-label-sm text-on-surface-variant block mb-0.5">Vista previa del catálogo</span>
+<p class="font-title-md text-title-md text-on-surface leading-snug break-words" id="summary-live-name">
+              Tubería conduit galvanizada 3/4 · 10 ft
+            </p>
+</div>
+</div>
+<div class="mt-3.5 pt-3 border-t border-outline-variant/25">
+<div class="flex items-center justify-between mb-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Progreso de captura</span>
+<span class="font-mono-sm text-mono-sm text-secondary" id="progress-label">40% · 2 de 5 completados</span>
+</div>
+<div class="w-full h-1.5 bg-surface-container-lowest rounded-full overflow-hidden">
+<div class="h-full bg-primary-container rounded-full transition-all duration-300" id="progress-bar" style="width: 40%;"></div>
+</div>
+</div>
+</section>
+<!-- 3. Secciones apiladas en tarjetas glass -->
+<!-- Sección 1: Identificación -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3.5">
+<div class="flex items-center gap-2 pb-2.5 border-b border-outline-variant/25">
+<span class="material-symbols-outlined text-[20px] text-primary">fingerprint</span>
+<h2 class="font-title-md text-title-md text-on-surface">1. Identificación</h2>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-base">Nombre del material (base)</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="mat-base" oninput="updateLiveName()" type="text" value="Tubería conduit galvanizada"/>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-brand">Marca</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="mat-brand" placeholder="Ej. Omega" type="text" value="Omega"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-model">Modelo o tipo</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="mat-model" placeholder="Ej. EMT" type="text" value="EMT Pared Gruesa"/>
+</div>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-extra">Valor extra (medida / capacidad)</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="mat-extra" oninput="updateLiveName()" type="text" value="3/4 · 10 ft"/>
+</div>
+<!-- Bloque destacado de Nombre completo en vivo en Fira Code -->
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-secondary/30">
+<span class="font-label-sm text-label-sm text-secondary block mb-1">Nombre completo en vivo</span>
+<p class="font-mono-md text-mono-md text-on-surface break-words" id="live-code-name">
+            Tubería conduit galvanizada 3/4 · 10 ft
+          </p>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-spec">Referencia (Spec Number)</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-secondary font-mono-md text-mono-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="mat-spec" type="text" value="26 05 33.13"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="mat-specialty">Especialidad</label>
+<select class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="mat-specialty" onchange="updateSpecialty(this.value)">
+<option value="">Sin especialidad</option>
+<option value="Instalaciones Eléctricas">Instalaciones Eléctricas</option>
+<option value="HVAC y Climatización">HVAC y Climatización</option>
+<option value="Hidrosanitaria">Hidrosanitaria</option>
+<option value="Estructura Metálica">Estructura Metálica</option>
+</select>
+</div>
+</section>
+<!-- Sección 2: Documentos -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3.5">
+<div class="flex items-center gap-2 pb-2.5 border-b border-outline-variant/25">
+<span class="material-symbols-outlined text-[20px] text-primary">folder_open</span>
+<h2 class="font-title-md text-title-md text-on-surface">2. Documentos</h2>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="doc-cert">Certificado de calidad</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-mono-sm text-mono-sm focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="doc-cert" placeholder="Folio o código de certificado" type="text"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="doc-url">Link web del fabricante</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-secondary font-body-md text-body-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="doc-url" placeholder="https://fabricante.com/ficha" type="url"/>
+</div>
+<div class="grid grid-cols-1 gap-3 pt-1">
+<label class="min-h-[64px] p-3 rounded-lg border border-dashed border-outline-variant/60 bg-surface-container-lowest/60 flex items-center gap-3 cursor-pointer hover:border-secondary transition-colors">
+<span class="material-symbols-outlined text-[24px] text-secondary">add_photo_alternate</span>
+<div class="flex-1 min-w-0">
+<span class="font-label-md text-label-md text-on-surface block">Imagen del material</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">PNG, JPG · Máx. 5 MB</span>
+</div>
+<input accept=".png,.jpg,.jpeg" class="hidden" type="file"/>
+</label>
+<label class="min-h-[64px] p-3 rounded-lg border border-dashed border-outline-variant/60 bg-surface-container-lowest/60 flex items-center gap-3 cursor-pointer hover:border-primary transition-colors">
+<span class="material-symbols-outlined text-[24px] text-primary">upload_file</span>
+<div class="flex-1 min-w-0">
+<span class="font-label-md text-label-md text-on-surface block">Ficha técnica PDF</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Documento PDF · Máx. 15 MB</span>
+</div>
+<input accept=".pdf" class="hidden" type="file"/>
+</label>
+</div>
+</section>
+<!-- Sección 3: Inventario y costo -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3.5">
+<div class="flex items-center gap-2 pb-2.5 border-b border-outline-variant/25">
+<span class="material-symbols-outlined text-[20px] text-primary">inventory_2</span>
+<h2 class="font-title-md text-title-md text-on-surface">3. Inventario y costo</h2>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="inv-qty">Cantidad</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-mono-md text-mono-md text-right focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="inv-qty" type="number" value="120"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="inv-unit">Unidad</label>
+<select class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-mono-md text-mono-md focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="inv-unit">
+<option value="PZA">PZA</option>
+<option selected="" value="TRAMO">TRAMO</option>
+<option value="M">M</option>
+<option value="KG">KG</option>
+</select>
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="inv-min">Existencia mínima</label>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-on-surface font-mono-md text-mono-md text-right focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="inv-min" type="number" value="25"/>
+</div>
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="inv-cost">Costo unitario (MXN)</label>
+<div class="relative">
+<span class="absolute left-3 top-1/2 -translate-y-1/2 font-mono-md text-mono-md text-on-surface-variant">$</span>
+<input class="w-full min-h-[44px] pl-7 pr-3 rounded-lg bg-surface-container-lowest border border-surface-variant text-tertiary font-mono-md text-mono-md text-right focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="inv-cost" step="0.01" type="number" value="185.50"/>
+</div>
+</div>
+</div>
+</section>
+<!-- Sección 4: Logística -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3.5">
+<div class="flex items-center justify-between pb-2.5 border-b border-outline-variant/25">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">local_shipping</span>
+<h2 class="font-title-md text-title-md text-on-surface">4. Logística</h2>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-label-sm text-label-sm bg-primary-container/15 text-primary border border-primary/30">
+            Compra pendiente
+          </span>
+</div>
+<div class="flex flex-col gap-2.5">
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="date-buy">Fecha compra programada</label>
+<input class="w-full min-h-[44px] px-2.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-sm text-mono-sm focus:border-secondary outline-none" id="date-buy" type="date" value="2025-05-12"/>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="date-eta">Fecha entrega programada</label>
+<input class="w-full min-h-[44px] px-2.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-sm text-mono-sm focus:border-secondary outline-none" id="date-eta" type="date" value="2025-05-20"/>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="date-real">Fecha entrega real</label>
+<input class="w-full min-h-[44px] px-2.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-sm text-mono-sm focus:border-secondary outline-none" id="date-real" type="date"/>
+</div>
+</div>
+</section>
+<!-- Sección 5: Normas y especificaciones -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3.5">
+<div class="flex items-center gap-2 pb-2.5 border-b border-outline-variant/25">
+<span class="material-symbols-outlined text-[20px] text-primary">engineering</span>
+<h2 class="font-title-md text-title-md text-on-surface">5. Normas y especificaciones</h2>
+</div>
+<div class="flex flex-col gap-2.5" id="specs-list">
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">Norma mexicana</span>
+<span class="font-mono-sm text-mono-sm text-outline">ATR-01</span>
+</div>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-md text-mono-md focus:border-secondary outline-none" type="text" value="NOM-063-SCFI-2001"/>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-secondary">Estándar internacional</span>
+<span class="font-mono-sm text-mono-sm text-outline">ATR-02</span>
+</div>
+<input class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-md text-mono-md focus:border-secondary outline-none" type="text" value="UL 797 · ANSI C80.3"/>
+</div>
+</div>
+<button class="w-full min-h-[44px] px-4 rounded-lg bg-surface-container-high/70 border border-outline-variant/40 text-secondary font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-surface-container-high transition-colors active:scale-95" onclick="addSpec()" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>+ Agregar especificación</span>
+</button>
+</section>
+<!-- Sección 6: Normativa -->
+<section class="glass-panel rounded-xl p-4 flex flex-col gap-3">
+<button class="w-full min-h-[44px] flex items-center justify-between text-left" onclick="toggleNormativa()" type="button">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-primary">gavel</span>
+<h2 class="font-title-md text-title-md text-on-surface">6. Normativa</h2>
+</div>
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform duration-200" id="normativa-chevron">expand_more</span>
+</button>
+<div class="flex flex-col gap-3 pt-2 border-t border-outline-variant/25" id="normativa-body">
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex items-center justify-between gap-2">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">NOM-001-SEDE-2012</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Instalaciones Eléctricas (Utilización)</p>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0">open_in_new</span>
+</div>
+<div class="p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex items-center justify-between gap-2">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">NFPA 70 · NEC Art. 358</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Electrical Metallic Tubing (EMT)</p>
+</div>
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0">open_in_new</span>
+</div>
+<button class="w-full min-h-[44px] px-4 rounded-lg bg-surface-container-high/70 border border-outline-variant/40 text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 hover:bg-surface-container-high transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px] text-primary">edit_note</span>
+<span>Agregar normativa a mano</span>
+</button>
+</div>
+</section>
+</main>
+<!-- 4. Barra de acciones fija sobre el borde inferior -->
+<footer class="glass-footer fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-50 px-4 py-3 flex items-center gap-3">
+<button class="flex-1 min-h-[44px] px-4 rounded-lg text-on-surface-variant font-label-md text-label-md hover:text-on-surface hover:bg-surface-container-high/50 transition-colors active:scale-95" onclick="history.back()" type="button">
+        Cancelar
+      </button>
+<button class="flex-[2] min-h-[44px] px-5 rounded-lg bg-primary-container text-on-primary-fixed font-label-md text-label-md font-bold shadow-lg shadow-primary-container/25 hover:brightness-110 transition-all active:scale-95 flex items-center justify-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+<span>Guardar material</span>
+</button>
+</footer>
+</div>
+<script>
+    function updateLiveName() {
+      const base = document.getElementById('mat-base').value.trim();
+      const extra = document.getElementById('mat-extra').value.trim();
+      const full = [base, extra].filter(Boolean).join(' ') || 'Sin nombre definido';
+      document.getElementById('summary-live-name').textContent = full;
+      document.getElementById('live-code-name').textContent = full;
+    }
+
+    function updateSpecialty(val) {
+      const chip = document.getElementById('specialty-chip');
+      chip.textContent = val || 'Sin especialidad';
+    }
+
+    let specCount = 2;
+    function addSpec() {
+      specCount++;
+      const list = document.getElementById('specs-list');
+      const card = document.createElement('div');
+      card.className = 'p-3 rounded-lg bg-surface-container-lowest border border-surface-variant flex flex-col gap-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-label-sm text-label-sm text-secondary">Especificación adicional</span>
+          <span class="font-mono-sm text-mono-sm text-outline">ATR-0${specCount}</span>
+        </div>
+        <input type="text" placeholder="Ej. ASTM A53 / Grado B"
+          class="w-full min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface font-mono-md text-mono-md focus:border-secondary outline-none">
+      `;
+      list.appendChild(card);
+    }
+
+    function toggleNormativa() {
+      const body = document.getElementById('normativa-body');
+      const chevron = document.getElementById('normativa-chevron');
+      const isHidden = body.classList.toggle('hidden');
+      chevron.style.transform = isHidden ? 'rotate(-90deg)' : 'rotate(0deg)';
+    }
+  </script>
+</body></html>

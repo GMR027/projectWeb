@@ -6,6 +6,8 @@ $estadoMovil = function ($st) {
         default => '<i class="fa-solid fa-circle"></i> No iniciada',
     };
 };
+// Al abrir la ficha completa se conserva la búsqueda, los filtros y la vista.
+$volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverPrograma) : '';
 ?>
 <div class="card prg-tabla-card">
     <div class="prg-card-cab">
@@ -19,7 +21,7 @@ $estadoMovil = function ($st) {
             </p>
         </div>
         <div class="prg-card-acciones">
-            <a class="prg-switch<?php echo $mostrarSub ? ' on' : ''; ?>" href="<?php echo s($prgUrlCon(['sub' => $mostrarSub ? 0 : 1], ['foco'])); ?>" role="switch" aria-checked="<?php echo $mostrarSub ? 'true' : 'false'; ?>">
+            <a class="prg-switch<?php echo $mostrarSub ? ' on' : ''; ?>" href="<?php echo s($prgUrlCon(['sub' => $mostrarSub ? 0 : 1], ['foco', 'cambio'])); ?>" role="switch" aria-checked="<?php echo $mostrarSub ? 'true' : 'false'; ?>">
                 <span class="prg-switch-pista"><span></span></span> <?php echo s(t('Mostrar subactividades')); ?>
             </a>
             <button type="button" class="btn btn-ghost btn-sm prg-colapsar" id="prg-colapsar" title="<?php echo s(t('Contraer o expandir todas las partidas')); ?>">
@@ -132,10 +134,10 @@ $estadoMovil = function ($st) {
                             <td class="hide-m"><?php if ($col): ?><span class="prg-ind" style="--ind: <?php echo s($col); ?>" title="<?php echo s($fila['progreso']); ?>%"></span><?php else: ?>—<?php endif; ?></td>
                             <?php break; case 'acciones': ?>
                                 <td class="acciones prg-acciones">
-                                    <a href="/programa/actividades/crear?proyecto=<?php echo s($proyecto->id); ?>&partida=<?php echo s($fila['id']); ?>" class="btn-action btn-action-add prg-modal-link" data-modal-url="/programa/actividades/crear?proyecto=<?php echo s($proyecto->id); ?>&partida=<?php echo s($fila['id']); ?>&modal=1" data-modal-titulo="<?php echo s(t('Nueva actividad')); ?>" title="Agregar actividad">
+                                    <a href="/programa/actividades/crear?proyecto=<?php echo s($proyecto->id); ?>&partida=<?php echo s($fila['id']); ?><?php echo $volverQ; ?>" class="btn-action btn-action-add prg-modal-link" data-modal-url="/programa/actividades/crear?proyecto=<?php echo s($proyecto->id); ?>&partida=<?php echo s($fila['id']); ?>&modal=1<?php echo $volverQ; ?>" data-modal-titulo="<?php echo s(t('Nueva actividad')); ?>" title="Agregar actividad">
                                         <i class="fa-solid fa-plus"></i>
                                     </a>
-                                    <a href="/programa/partidas/editar?id=<?php echo s($fila['id']); ?>" class="btn-action btn-action-edit prg-modal-link" data-modal-url="/programa/partidas/editar?id=<?php echo s($fila['id']); ?>&modal=1" data-modal-titulo="<?php echo s(t('Editar partida')); ?>" title="Editar partida">
+                                    <a href="/programa/partidas/editar?id=<?php echo s($fila['id']); ?><?php echo $volverQ; ?>" class="btn-action btn-action-edit prg-modal-link" data-modal-url="/programa/partidas/editar?id=<?php echo s($fila['id']); ?>&modal=1<?php echo $volverQ; ?>" data-modal-titulo="<?php echo s(t('Editar partida')); ?>" title="Editar partida">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </a>
                                     <?php if (!empty($fila['cerrada'])): ?>
@@ -195,8 +197,22 @@ $estadoMovil = function ($st) {
                                     <span class="mono hide-m"><?php echo formatear_fecha($fila['fecha_fin']); ?></span><span class="mono solo-movil"><?php echo fecha_movil($fila['fecha_fin']); ?></span>
                                 <?php endif; ?>
                             </td>
-                            <?php break; case 'duracion': $dur = $calendario->calcularDuracion($fila['fecha_inicio'], $fila['fecha_fin']); ?>
-                            <td class="mono duracion-cell hide-m"><?php echo !empty($fila['hito']) ? 'Hito' : s(number_format($dur, 1)) . ' d'; ?></td>
+                            <?php break; case 'duracion': ?>
+                            <td class="mono duracion-cell hide-m"<?php echo !empty($fila['hito']) ? ' data-hito="1"' : ''; ?>>
+                                <?php if (!empty($fila['hito'])): ?>
+                                    <span class="duracion-valor">Hito</span>
+                                <?php elseif ($puedeGestionar && !$conSub): ?>
+                                    <input type="number" class="input-duracion" min="1" max="3650" step="1"
+                                           value="<?php echo (int)$fila['duracion_dias']; ?>"
+                                           data-actividad-id="<?php echo (int)$fila['id']; ?>"
+                                           aria-label="<?php echo s(t('Duración en días hábiles')); ?> <?php echo s($fila['codigo']); ?>"
+                                           title="<?php echo s(t('Duración en días hábiles')); ?>">
+                                    <span class="duracion-sufijo" aria-hidden="true">d</span>
+                                <?php else: ?>
+                                    <span class="duracion-valor"><?php echo s(number_format((float)$fila['duracion_dias'], 1)); ?> d</span>
+                                    <?php if ($conSub): ?><i class="fa-solid fa-lock text-muted" title="<?php echo s(t('Se calcula de sus subactividades')); ?>" aria-label="<?php echo s(t('Se calcula de sus subactividades')); ?>"></i><?php endif; ?>
+                                <?php endif; ?>
+                            </td>
                             <?php break; case 'progreso': ?>
                             <td class="hide-m prg-progreso-cell">
                                 <div class="progreso-cell">
@@ -237,7 +253,24 @@ $estadoMovil = function ($st) {
                                 </span>
                             </td>
                             <?php break; case 'prioridad': ?>
-                            <td class="hide-m prg-prio-cell"><span class="badge-prio prio-<?php echo s($fila['prioridad']); ?>"><?php echo s(ucfirst($fila['prioridad'])); ?></span></td>
+                            <td class="hide-m prg-prio-cell">
+                                <?php if ($puedeGestionar): ?>
+                                    <label class="prg-prio-edit" title="<?php echo s(t('Cambiar prioridad')); ?>">
+                                        <select class="badge-prio prg-campo prg-prio-select prio-<?php echo s($fila['prioridad']); ?>"
+                                                data-actividad-id="<?php echo (int)$fila['id']; ?>"
+                                                data-campo="prioridad"
+                                                data-previo="<?php echo s($fila['prioridad']); ?>"
+                                                aria-label="<?php echo s(t('Cambiar prioridad')); ?> <?php echo s($fila['codigo']); ?>">
+                                            <?php foreach (\Model\Actividad::PRIORIDADES as $kp => $vp): ?>
+                                                <option value="<?php echo s($kp); ?>"<?php echo $fila['prioridad'] === $kp ? ' selected' : ''; ?>><?php echo s(t($vp)); ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                    </label>
+                                <?php else: ?>
+                                    <span class="badge-prio prio-<?php echo s($fila['prioridad']); ?>"><?php echo s(t(\Model\Actividad::PRIORIDADES[$fila['prioridad']] ?? ucfirst((string)$fila['prioridad']))); ?></span>
+                                <?php endif; ?>
+                            </td>
                             <?php break; case 'restriccion': ?>
                             <td class="hide-m prg-restr-cell">
                                 <?php if ($fila['tiene_restriccion']): ?>
@@ -300,7 +333,7 @@ $estadoMovil = function ($st) {
                                         <button type="submit" name="dir" value="arriba" class="btn-action btn-action-move" title="Subir (renumera la partida)"<?php echo $posI <= 0 ? ' disabled' : ''; ?>><i class="fa-solid fa-arrow-up"></i></button>
                                         <button type="submit" name="dir" value="abajo" class="btn-action btn-action-move" title="Bajar (renumera la partida)"<?php echo $posI >= $posN - 1 ? ' disabled' : ''; ?>><i class="fa-solid fa-arrow-down"></i></button>
                                     </form>
-                                    <a href="/programa/actividades/editar?id=<?php echo s($fila['id']); ?>" class="btn-action btn-action-edit prg-modal-link" data-modal-url="/programa/actividades/editar?id=<?php echo s($fila['id']); ?>&modal=1" data-modal-titulo="<?php echo s(t('Editar actividad')); ?>" title="Editar actividad">
+                                    <a href="/programa/actividades/editar?id=<?php echo s($fila['id']); ?><?php echo $volverQ; ?>" class="btn-action btn-action-edit prg-modal-link" data-modal-url="/programa/actividades/editar?id=<?php echo s($fila['id']); ?>&modal=1<?php echo $volverQ; ?>" data-modal-titulo="<?php echo s(t('Editar actividad')); ?>" title="Editar actividad">
                                         <i class="fa-solid fa-pen-to-square"></i>
                                     </a>
                                     <?php if (puede_borrar_contenido($proyecto)): ?>
@@ -366,7 +399,24 @@ $estadoMovil = function ($st) {
                                 </span>
                             </td>
                             <?php break; case 'prioridad': ?>
-                            <td class="hide-m prg-prio-cell"><span class="badge-prio prio-<?php echo s($fila['prioridad']); ?>"><?php echo s(ucfirst((string)$fila['prioridad'])); ?></span></td>
+                            <td class="hide-m prg-prio-cell">
+                                <?php if ($puedeGestionar): ?>
+                                    <label class="prg-prio-edit" title="<?php echo s(t('Cambiar prioridad')); ?>">
+                                        <select class="badge-prio prg-campo prg-prio-select prio-<?php echo s($fila['prioridad']); ?>"
+                                                data-subactividad-id="<?php echo (int)$fila['id']; ?>"
+                                                data-campo="prioridad"
+                                                data-previo="<?php echo s($fila['prioridad']); ?>"
+                                                aria-label="<?php echo s(t('Cambiar prioridad')); ?> <?php echo s($fila['codigo']); ?>">
+                                            <?php foreach (\Model\Actividad::PRIORIDADES as $kp => $vp): ?>
+                                                <option value="<?php echo s($kp); ?>"<?php echo $fila['prioridad'] === $kp ? ' selected' : ''; ?>><?php echo s(t($vp)); ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                        <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                    </label>
+                                <?php else: ?>
+                                    <span class="badge-prio prio-<?php echo s($fila['prioridad']); ?>"><?php echo s(t(\Model\Actividad::PRIORIDADES[$fila['prioridad']] ?? ucfirst((string)$fila['prioridad']))); ?></span>
+                                <?php endif; ?>
+                            </td>
                             <?php break; case 'restriccion': ?>
                             <td class="hide-m prg-restr-cell">
                                 <?php if (!empty($fila['restricciones'])): ?>

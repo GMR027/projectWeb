@@ -111,14 +111,30 @@ class MaterialController
     public static function crear(Router $router)
     {
         $proyecto = self::proyecto($_SERVER['REQUEST_METHOD'] === 'POST' ? 'POST' : 'GET');
+        $esModal = es_modal();
         $material = new Material();
         $alertas = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $alertas = self::guardarDesdePost($material, $proyecto);
             if (!$alertas) {
-                header('Location: /materiales?proyecto=' . $proyecto->id . '&ok=1');
+                // El modal puede quedarse en el catálogo o abrir la ficha completa para
+                // terminar documentos, especificaciones y normativa.
+                $destino = (texto_param($_POST['destino'] ?? '') === 'ficha' && $material->id)
+                    ? '/materiales/editar?proyecto=' . (int)$proyecto->id . '&id=' . (int)$material->id
+                    : '/materiales?proyecto=' . (int)$proyecto->id . '&ok=1';
+                if ($esModal) {
+                    terminar_guardado($destino, 'material-guardado');
+                }
+                header('Location: ' . $destino);
                 exit;
             }
+        }
+        if ($esModal) {
+            $router->render('materiales/crear-modal', [
+                'titulo' => 'Nuevo material', 'proyecto' => $proyecto, 'material' => $material, 'alertas' => $alertas,
+                'catalogoEspecialidades' => \Model\Especialidad::nombres((int)$proyecto->id),
+            ]);
+            return;
         }
         $router->render('materiales/formulario', [
             'titulo' => 'Nuevo material', 'proyecto' => $proyecto, 'material' => $material, 'alertas' => $alertas,

@@ -182,3 +182,77 @@ diálogos propios de cada página sin pelearse con sus estilos.
 
 **Sin cambios de rutas ni APIs.** Se conservan todos los `id`, `name` y selectores que usan los
 JavaScript de cada herramienta.
+
+## Ficha de actividad: alta y edición
+
+La ficha de actividad se reorganizó para que la información se encuentre por grupos y no por una lista larga de secciones. La propuesta visual se generó en Google Stitch dentro del proyecto **ProjectWeb · Programa de Obra V2** (`projects/3585367008641246780`):
+
+- **ProjectWeb · Editar Actividad ACT-03.02**: ficha completa de escritorio.
+- **ProjectWeb · Modal Editar Actividad ACT-03.02**: edición rápida con pestañas.
+- **ProjectWeb · Ficha de Actividad Móvil (ACT-03.02)**: versión móvil.
+
+Se usó el sistema **Vanguard CivilTech** y se adaptó al tema de ProjectWeb: no se pega el HTML de Stitch ni se agregan campos que no existan en la base.
+
+### Estructura
+
+- **Página completa**: cabecera con identidad y acciones, resumen fijo (avance, inicio, fin, duración y restricciones activas), índice lateral agrupado y tarjetas.
+  - **Edición**: Identificación · Programación y avance.
+  - **Recursos**: Materiales · Conceptos.
+  - **Control**: Restricciones de obra · Subactividades.
+  - **Documentos**: Normativa y especificaciones.
+- **Modal**: franja de contexto, pestañas **General · Materiales · Normativa** (Normativa solo administrador), cuerpo con scroll propio y pie fijo. Los conceptos, restricciones y subactividades no se editan aquí: se muestran como resumen con enlace a la ficha completa.
+- **Alta**: la ficha completa muestra solo las secciones disponibles antes de guardar y, al crear, se queda en la ficha con el aviso «Actividad creada». La modal de alta sigue volviendo al Programa.
+- **Nomenclatura**: el campo de la actividad se llama **Límite de fechas** para no confundirlo con las **Restricciones de obra** (RFI, material, permiso, etc.).
+- **Secciones plegables**: conceptos, restricciones, subactividades y normativa se pliegan para no alargar la ficha; el índice y los contadores indican qué hay dentro. Subactividades se abre si la actividad ya tiene.
+
+### Archivos
+
+| Archivo | Cambio |
+|---|---|
+| `views/programa/crear-actividad.php`, `editar-actividad.php` | Vistas del alta/edición, completas y en modal |
+| `views/programa/_actividad/*` | Parciales de contexto, cabecera, índice, campos generales, materiales, conceptos, restricciones, subactividades, normativa, pie y datos del JS |
+| `views/programa/_materiales-actividad.php` | Título opcional y contadores sincronizados en índice, tarjeta y pestaña |
+| `views/normativa/_seccion.php` | Título opcional, asociación al formulario principal y filas manuales fuera del formulario |
+| `views/layout-modal.php` | Clase `body-modal-actividad` y altura completa del iframe |
+| `src/scss/paginas/_actividad.scss` | Lenguaje visual de la ficha, índice, tarjetas, campos, pestañas y responsive |
+| `src/js/actividad.js` | Pestañas, índice, scrollspy, hito, fin calculado, progreso, errores y cambios sin guardar |
+| `controllers/ProgramaController.php` | Alta completa redirige a la ficha; restricciones vuelven a la ficha tras crear, resolver o eliminar |
+| `tests/run.php` | Las comprobaciones de la vista leen también los parciales |
+
+No hay cambios de esquema, rutas, permisos ni nombres de campos. El guardado, los endpoints de conceptos, materiales, restricciones y subactividades siguen siendo los mismos.
+
+### Cómo probar
+
+```bash
+npx gulp
+php tests/run.php
+php bin/idioma_cobertura.php
+cd public && php -S localhost:8000 router.php
+```
+
+Abrir una actividad desde el Programa y desde el Calendario; probar la modal, la página completa, el alta, los errores de validación, el código duplicado, materiales, conceptos, restricciones, subactividades, normativa, tema claro/oscuro, 320/360/390 px y el modo de menú `panel`.
+
+## Contexto: no perder la fila ni la posición
+
+Las actualizaciones en línea del Programa (fechas, duración, avance, subactividades, dependencias y campos) recargan la vista para refrescar el Gantt. Para que el usuario no pierda su ubicación:
+
+- `public/vendor/programa.js` guarda en `sessionStorage` la fila (`aID`/`sID`), el campo activo y el scroll de la página, de la tabla y del Gantt; después de la recarga restaura todo, expande la partida si estaba colapsada y resalta la fila y su barra del Gantt. La memoria caduca a los 10 minutos.
+- `views/programa/_contexto.php` pinta la barra **Estás en** debajo de los filtros con la partida, la actividad, el cambio realizado y las acciones **Ver fila**, **Abrir** y **Cerrar**. Si los filtros actuales ocultan la fila, avisa y ofrece **Mostrar**, que limpia búsqueda/filtros, activa la tabla y amplía el tramo si hace falta.
+- Los formularios de actividad conservan un `volver` validado (`volver_programa_valido()`) con la URL filtrada de origen. Al guardar desde la ficha completa se regresa a esa URL con `foco` y `editado` (`programa_url_con_foco()`); la modal fusiona su destino con la URL actual para no perder `q`, `vista`, `sub`, filtros ni campos personalizados.
+- Los enlaces de edición de la tabla y del Gantt llevan el `volver` actual; los de la ficha usan el mismo parámetro para Volver, Cancelar y Ver en Gantt.
+
+No hay cambios de esquema. Las pruebas estáticas de `tests/run.php` cubren los helpers, la barra, el guardado de contexto y el `volver` de la ficha.
+
+## Prioridad editable en la tabla
+
+La columna **Prioridad** ya no es solo una insignia: en escritorio se convierte en un
+selector compacto con las cuatro prioridades (`baja`, `media`, `alta`, `critica`) para
+actividades y subactividades. El cambio se guarda por AJAX, pasa por el historial de cambios
+y recarga con el mismo contexto de fila, scroll y foco descrito arriba.
+
+- Actividades: `POST /api/programa/campo` (`campo=prioridad`).
+- Subactividades: `POST /api/subactividad/actualizar-prioridad`.
+- Validación central: `ProgramaColumnas::guardarCampo()` y
+  `Actividad::PRIORIDADES`; `Subactividad::guardar()` registra el cambio de la hija.
+- La columna se marca como tipo **Opción** en `ProgramaColumnas::COLUMNAS` para que
+  «Diseñar programa» la describa correctamente.

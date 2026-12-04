@@ -4,6 +4,9 @@ namespace Model;
 
 class Actividad extends ActiveRecord
 {
+    /** Prioridades de la actividad: clave guardada => etiqueta para la interfaz */
+    public const PRIORIDADES = ['baja' => 'Baja', 'media' => 'Media', 'alta' => 'Alta', 'critica' => 'Crítica'];
+
     protected static $tabla = 'actividades';
     protected static $columnasDB = ['id', 'partida_id', 'calendario_id', 'frente_id', 'codigo', 'nombre', 'descripcion', 'fecha_inicio', 'duracion_dias', 'fecha_fin', 'fecha_inicio_real', 'fecha_fin_real', 'duracion_restante', 'restriccion_tipo', 'restriccion_fecha', 'restriccion_motivo', 'progreso', 'prioridad', 'status', 'pta', 'hito', 'sin_material', 'fecha_fija', 'orden'];
 
@@ -89,6 +92,9 @@ class Actividad extends ActiveRecord
         }
         if ((int)$this->progreso < 0 || (int)$this->progreso > 100) {
             self::setAlertaCampo('progreso', 'El progreso debe estar entre 0 y 100');
+        }
+        if (!array_key_exists((string)$this->prioridad, self::PRIORIDADES)) {
+            self::setAlertaCampo('prioridad', 'La prioridad debe ser Baja, Media, Alta o Crítica');
         }
         return self::$alertas;
     }

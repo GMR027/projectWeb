@@ -1,6 +1,6 @@
 <div class="page-header">
     <h2><?php echo !empty($editando) ? 'Editar' : 'Nueva'; ?> Restricción — <?php echo s($actividad->codigo); ?><?php if (!empty($subactividad)): ?> · <?php echo s($subactividad->codigo ?: $subactividad->nombre); ?><?php endif; ?></h2>
-    <a href="/programa?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-ghost">← Volver</a>
+    <a href="<?php echo s($volverUrl ?? ('/programa?proyecto=' . $proyecto->id)); ?>" class="btn btn-ghost">← Volver</a>
 </div>
 
 <div class="card">

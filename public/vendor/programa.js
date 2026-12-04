@@ -45,21 +45,201 @@
     };
     window.prgToast = toast;
 
-    // ============ FOCO EN LA FILA TRAS GUARDAR ============
-    (function () {
-        const params = new URLSearchParams(location.search);
-        const m = /^([pa]s?\d+|s\d+)$/.exec(params.get('foco') || '');
-        if (!m) return;
-        const fila = document.getElementById('fila-' + m[1]);
-        if (fila) {
-            fila.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            fila.classList.add('fila-foco');
-        }
-        params.delete('foco');
-        const url = new URL(location.href);
-        url.search = params.toString();
-        history.replaceState(null, '', url);
+    // ============ CONTEXTO: VOLVER A LA MISMA FILA, CAMPO Y POSICIÓN ============
+    const contexto = (function () {
+        const CLAVE = 'po_prg_ctx_' + (PRG.proyecto || '0');
+        const VIGENCIA = 10 * 60 * 1000;
+        const esMovil = () => !!(window.matchMedia && window.matchMedia('(max-width: 48rem)').matches);
+        const urlActual = () => location.pathname + location.search + location.hash;
+        const urlCon = (foco, cambio) => {
+            const u = new URL(location.href);
+            if (foco) u.searchParams.set('foco', foco); else u.searchParams.delete('foco');
+            if (cambio) u.searchParams.set('cambio', cambio); else u.searchParams.delete('cambio');
+            u.searchParams.delete('editado');
+            u.searchParams.delete('creado');
+            u.searchParams.delete('eliminado');
+            return u.pathname + u.search + u.hash;
+        };
+        const guardar = (datos = {}) => {
+            const tabla = document.querySelector('.prg-tabla-scroll');
+            const gantt = document.getElementById('prg-gantt-scroll');
+            const d = {
+                proyecto: Number(PRG.proyecto || 0),
+                ts: Date.now(),
+                path: location.pathname,
+                scrollY: window.scrollY || window.pageYOffset || 0,
+                tablaTop: tabla ? tabla.scrollTop : 0,
+                tablaLeft: tabla ? tabla.scrollLeft : 0,
+                ganttTop: gantt ? gantt.scrollTop : 0,
+                ganttLeft: gantt ? gantt.scrollLeft : 0,
+                foco: '',
+                campo: null,
+                ...datos
+            };
+            try { sessionStorage.setItem(CLAVE, JSON.stringify(d)); } catch (e) {}
+            return d;
+        };
+        const recargar = (datos = {}) => {
+            const d = guardar(datos);
+            if (d.flash) guardarFlash(d.flash);
+            const destino = urlCon(d.foco, datos.cambio || '');
+            if (destino === urlActual()) location.reload();
+            else location.href = destino;
+        };
+        // Conserva los parámetros de la página (q, vista, filtros, sub…) y aplica
+        // los del destino del modal (proyecto, foco, editado/creado).
+        const fusionar = (destino) => {
+            try {
+                const u = new URL(destino, location.origin);
+                const q = new URLSearchParams(location.search);
+                ['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'].forEach((k) => q.delete(k));
+                u.searchParams.forEach((v, k) => q.set(k, v));
+                return u.pathname + (q.toString() ? '?' + q.toString() : '') + (u.hash || '');
+            } catch (e) { return destino; }
+        };
+        const selectorCampo = (campo) => {
+            if (!campo || !campo.tipo) return '';
+            const id = Number(campo.id || 0);
+            if (!id) return '';
+            if (campo.sub) {
+                if (campo.tipo === 'progreso') return '.input-progreso-sub[data-subactividad-id="' + id + '"]';
+                if (campo.tipo === 'prioridad') return '.prg-prio-select[data-subactividad-id="' + id + '"]';
+                return '.input-fecha-sub[data-subactividad-id="' + id + '"][data-tipo="' + campo.tipo + '"]';
+            }
+            switch (campo.tipo) {
+                case 'duracion': return '.input-duracion[data-actividad-id="' + id + '"]';
+                case 'prioridad': return '.prg-prio-select[data-actividad-id="' + id + '"]';
+                case 'inicio':
+                case 'fin': return '.input-fecha[data-actividad-id="' + id + '"][data-tipo="' + campo.tipo + '"]:not([data-subactividad-id])';
+                case 'progreso': return '.input-progreso[data-actividad-id="' + id + '"]:not([data-subactividad-id])';
+                case 'campo': return '.prg-campo[data-actividad-id="' + id + '"][data-campo="' + String(campo.k || '') + '"]';
+                case 'dep': return '.prg-dep[data-actividad-id="' + id + '"][data-lado="' + String(campo.lado || '') + '"]';
+            }
+            return '';
+        };
+        const enfocar = (campo) => {
+            if (!campo || esMovil()) return;
+            const el = document.querySelector(selectorCampo(campo));
+            if (!el || el.disabled || el.offsetParent === null) return;
+            try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+            if (el.tagName === 'INPUT' && ['number', 'text', 'search'].includes(el.type)) {
+                try { el.select(); } catch (e) {}
+            }
+        };
+        const marcar = (foco) => {
+            if (!foco) return null;
+            const fila = document.getElementById('fila-' + foco);
+            if (fila) fila.classList.add('fila-foco');
+            $$('[data-nodo="' + foco + '"], [data-fila="' + foco + '"]').forEach((el) => el.classList.add('prg-gantt-foco'));
+            return fila;
+        };
+        const irAFila = (foco, suave) => {
+            if (!foco) return false;
+            const fila = document.getElementById('fila-' + foco);
+            if (fila) {
+                if (fila.dataset.partidaId && typeof window.prgExpandirPartida === 'function') window.prgExpandirPartida(fila.dataset.partidaId);
+                const wrap = fila.closest('.prg-tabla-scroll');
+                if (wrap) {
+                    const r = fila.getBoundingClientRect();
+                    const w = wrap.getBoundingClientRect();
+                    if (r.top < w.top || r.bottom > w.bottom) {
+                        if (wrap.scrollHeight > wrap.clientHeight + 4) {
+                            wrap.scrollTo({ top: wrap.scrollTop + (r.top - w.top) - (w.height - r.height) / 2, behavior: suave ? 'smooth' : 'auto' });
+                        } else {
+                            fila.scrollIntoView({ block: 'center', behavior: suave ? 'smooth' : 'auto' });
+                        }
+                    }
+                }
+                fila.classList.add('fila-foco');
+                return true;
+            }
+            const gantt = document.getElementById('prg-gantt-scroll');
+            const barra = gantt ? gantt.querySelector('.prg-gantt-barra[data-nodo="' + foco + '"]') : null;
+            if (gantt && barra) {
+                gantt.scrollTo({
+                    left: Math.max(0, barra.offsetLeft - gantt.clientWidth / 2 + barra.offsetWidth / 2),
+                    top: Math.max(0, barra.offsetTop - gantt.clientHeight / 2 + barra.offsetHeight / 2),
+                    behavior: suave ? 'smooth' : 'auto'
+                });
+                marcar(foco);
+                return true;
+            }
+            return false;
+        };
+        const restaurarScroll = (d) => {
+            if (typeof d.scrollY === 'number') window.scrollTo(0, d.scrollY);
+            const tabla = document.querySelector('.prg-tabla-scroll');
+            if (tabla) {
+                if (typeof d.tablaTop === 'number') tabla.scrollTop = d.tablaTop;
+                if (typeof d.tablaLeft === 'number') tabla.scrollLeft = d.tablaLeft;
+            }
+            const gantt = document.getElementById('prg-gantt-scroll');
+            if (gantt) {
+                if (typeof d.ganttTop === 'number') gantt.scrollTop = d.ganttTop;
+                if (typeof d.ganttLeft === 'number') gantt.scrollLeft = d.ganttLeft;
+            }
+        };
+        const restaurar = () => {
+            let d = null;
+            let habia = false;
+            try {
+                const raw = sessionStorage.getItem(CLAVE);
+                if (raw) { d = JSON.parse(raw); sessionStorage.removeItem(CLAVE); habia = !!d; }
+            } catch (e) { d = null; }
+            const q = new URLSearchParams(location.search);
+            const focoUrl = (q.get('foco') || '').trim();
+            if (d && (Number(d.proyecto) !== Number(PRG.proyecto || 0) || d.path !== location.pathname || Date.now() - Number(d.ts || 0) > VIGENCIA)) {
+                d = null;
+                habia = false;
+            }
+            const foco = /^[asp]\d+$/.test(focoUrl) ? focoUrl : (d && /^[asp]\d+$/.test(d.foco || '') ? d.foco : '');
+            if (!foco && !d) return;
+            if (!d) d = {};
+            const arrancar = () => {
+                const fila = document.getElementById('fila-' + foco);
+                if (fila && fila.dataset.partidaId && typeof window.prgExpandirPartida === 'function') {
+                    window.prgExpandirPartida(fila.dataset.partidaId);
+                }
+                restaurarScroll(d);
+                marcar(foco);
+                if (d.campo) enfocar(d.campo);
+                if (foco && !fila && !habia) {
+                    // Vista Gantt sin memoria de scroll: centrar la barra resaltada.
+                    if (document.querySelector('.prg-gantt-barra[data-nodo="' + foco + '"]')) irAFila(foco, false);
+                } else if (foco && !habia) {
+                    // Llegada directa con ?foco=… sin memoria de scroll: ir a la fila.
+                    irAFila(foco, true);
+                }
+            };
+            requestAnimationFrame(() => requestAnimationFrame(arrancar));
+            if (q.has('foco') || q.has('cambio')) {
+                q.delete('foco');
+                q.delete('cambio');
+                const u = new URL(location.href);
+                u.search = q.toString();
+                history.replaceState(null, '', u);
+            }
+        };
+        return { guardar, recargar, fusionar, restaurar, irAFila, marcar };
     })();
+    window.prgContexto = contexto;
+
+    // Acciones de la barra «Estás en…»
+    (function () {
+        const barra = document.getElementById('prg-contexto');
+        if (!barra) return;
+        const foco = barra.dataset.foco || '';
+        barra.querySelector('[data-prg-contexto-ir]')?.addEventListener('click', () => {
+            if (foco) contexto.irAFila(foco, true);
+        });
+        barra.querySelector('[data-prg-contexto-cerrar]')?.addEventListener('click', () => {
+            barra.remove();
+            $$('.fila-foco').forEach((el) => el.classList.remove('fila-foco'));
+            $$('.prg-gantt-foco').forEach((el) => el.classList.remove('prg-gantt-foco'));
+        });
+    })();
+
+    contexto.restaurar();
 
     // ============ COLAPSAR PARTIDAS ============
     (function () {
@@ -104,6 +284,13 @@
                 btnTodo.setAttribute('aria-pressed', todas ? 'true' : 'false');
             }
         };
+        // El contexto puede necesitar mostrar una fila dentro de una partida colapsada.
+        window.prgExpandirPartida = (id) => {
+            const key = String(id || '');
+            if (!key) return false;
+            if (colapsadas.delete(key)) { persistir(); aplicar(); }
+            return true;
+        };
         tabla.addEventListener('click', (e) => {
             const btn = e.target.closest('.prg-partida-toggle');
             if (!btn) return;
@@ -142,6 +329,7 @@
             try {
                 const u = new URL(url, location.origin);
                 u.searchParams.delete('modal');
+                if (!u.searchParams.get('volver')) u.searchParams.set('volver', location.pathname + location.search);
                 return u.pathname + (u.search || '') + (u.hash || '');
             } catch (e) {
                 return String(url || '').replace(/([?&])modal=1&?/, '$1').replace(/[?&]$/, '');
@@ -226,9 +414,19 @@
             if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
             if (e.data.tipo === 'cerrar-modal') { cerrar(); return; }
             if (!String(e.data.tipo || '').endsWith('guardada')) return;
-            const destino = typeof e.data.destino === 'string' ? e.data.destino : '';
-            if (destino) location.href = destino;
-            else location.reload();
+            let destino = typeof e.data.destino === 'string' ? e.data.destino : '';
+            if (!destino) { contexto.recargar({}); return; }
+            let foco = '';
+            try {
+                const u = new URL(destino, location.origin);
+                foco = u.searchParams.get('foco') || '';
+                if (e.data.tipo === 'subactividad-guardada') u.searchParams.set('cambio', 'subactividad');
+                if (e.data.tipo === 'partida-guardada') u.searchParams.set('cambio', 'partida');
+                destino = u.pathname + u.search + u.hash;
+            } catch (err) {}
+            // Guarda el scroll del Programa y conserva la búsqueda, filtros y vista actuales.
+            contexto.guardar({ foco });
+            location.href = contexto.fusionar(destino);
         });
     })();
 
@@ -350,8 +548,12 @@
                     const d2 = await enviar('fin', fin.value);
                     if (!d2.success) throw new Error(d2.error || 'No se pudo guardar');
                 }
-                guardarFlash('Fechas actualizadas');
-                location.reload();
+                contexto.recargar({
+                    foco: 'a' + actual.id,
+                    cambio: 'fechas',
+                    campo: { tipo: 'inicio', id: Number(actual.id), sub: false },
+                    flash: 'Fechas actualizadas'
+                });
             } catch (e) {
                 if (err) { err.textContent = e.message || 'No se pudo guardar'; err.hidden = false; }
             } finally {
@@ -424,7 +626,7 @@
             e.preventDefault();
             const { ok, d } = await post('/api/programa/columna', { proyecto, k: colActual, n: nom.value });
             dlg.close();
-            if (ok && d.success) { guardarFlash('Columna renombrada'); location.reload(); }
+            if (ok && d.success) contexto.recargar({ flash: 'Columna renombrada' });
             else toast(d.error || 'No se pudo renombrar la columna', 'error');
         });
 
@@ -440,7 +642,7 @@
                 const orden = [...tabla.querySelectorAll('thead th[data-col]')].map((x) => x.dataset.col).filter((k) => k !== arrastrada.dataset.col);
                 orden.splice(orden.indexOf(th.dataset.col), 0, arrastrada.dataset.col);
                 const { ok } = await post('/api/programa/orden', { proyecto, orden: orden.join(',') });
-                if (ok) { guardarFlash('Orden de columnas guardado'); location.reload(); }
+                if (ok) contexto.recargar({ flash: 'Orden de columnas guardado' });
                 else toast('No se pudo guardar el orden', 'error');
             });
         });
@@ -455,11 +657,45 @@
         tabla.addEventListener('change', async (e) => {
             const inp = e.target.closest('.prg-campo');
             if (inp) {
+                if (inp.dataset.campo === 'prioridad') {
+                    const subId = inp.dataset.subactividadId || '';
+                    const id = Number(subId || inp.dataset.actividadId || 0);
+                    const datos = subId
+                        ? { subactividad_id: subId, prioridad: inp.value }
+                        : { actividad_id: inp.dataset.actividadId, campo: 'prioridad', valor: inp.value };
+                    inp.disabled = true;
+                    let ok = false, d = {};
+                    try {
+                        ({ ok, d } = await post(subId ? '/api/subactividad/actualizar-prioridad' : '/api/programa/campo', datos));
+                    } catch (e) {
+                        d = { error: 'Error de conexión. Intenta de nuevo.' };
+                    }
+                    inp.disabled = false;
+                    marcar(inp, ok && d.success, d.error);
+                    if (ok && d.success) {
+                        contexto.recargar({
+                            foco: (subId ? 's' : 'a') + id,
+                            cambio: 'prioridad',
+                            campo: { tipo: 'prioridad', id, sub: !!subId },
+                            flash: 'Prioridad actualizada'
+                        });
+                    } else {
+                        inp.value = inp.dataset.previo || inp.value;
+                        toast(d.error || 'No se pudo guardar la prioridad', 'error');
+                    }
+                    return;
+                }
                 const { ok, d } = await post('/api/programa/campo', { actividad_id: inp.dataset.actividadId, campo: inp.dataset.campo, valor: inp.value });
                 marcar(inp, ok && d.success, d.error);
                 if (ok && d.success) {
-                    if (inp.dataset.campo === 'libre_numero') { guardarFlash('Campo actualizado'); location.reload(); }
-                    else toast('Campo actualizado');
+                    if (inp.dataset.campo === 'libre_numero') {
+                        contexto.recargar({
+                            foco: 'a' + inp.dataset.actividadId,
+                            cambio: 'campo',
+                            campo: { tipo: 'campo', id: Number(inp.dataset.actividadId), k: inp.dataset.campo },
+                            flash: 'Campo actualizado'
+                        });
+                    } else toast('Campo actualizado');
                 } else toast(d.error || 'No se pudo guardar el campo', 'error');
                 return;
             }
@@ -467,8 +703,14 @@
             if (sel) {
                 const { ok, d } = await post('/api/programa/dependencia', { actividad_id: sel.dataset.actividadId, lado: sel.dataset.lado, valor: sel.value });
                 marcar(sel, ok && d.success, d.error);
-                if (ok && d.success) { guardarFlash('Dependencia guardada'); location.reload(); }
-                else { if (d.error) await window.avisoModal('No se pudo guardar la dependencia', d.error); location.reload(); }
+                const ctxDep = {
+                    foco: 'a' + sel.dataset.actividadId,
+                    cambio: 'dependencia',
+                    campo: { tipo: 'dep', id: Number(sel.dataset.actividadId), lado: sel.dataset.lado },
+                    flash: 'Dependencia guardada'
+                };
+                if (ok && d.success) contexto.recargar(ctxDep);
+                else { if (d.error) await window.avisoModal('No se pudo guardar la dependencia', d.error); contexto.recargar(ctxDep); }
             }
         });
     })();
