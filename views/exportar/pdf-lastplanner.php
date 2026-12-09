@@ -8,6 +8,9 @@ $anchoGrid = $cols * $wcm + ($cols - 1) * $gap;
 $altoGrid = $filas * $hcm + ($filas - 1) * $gap;
 $x0 = (21.59 - $anchoGrid) / 2;
 $y0 = (27.94 - $altoGrid) / 2;
+$ceComp = \Classes\ColoresEstado::colorAvance('completada', $proyecto);
+$ceProc = \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto);
+$ceRestr = \Classes\ColoresEstado::colorAvance('restriccion', $proyecto);
 ?>
 <!DOCTYPE html>
 <html><head><meta charset="UTF-8">
@@ -30,7 +33,7 @@ $y0 = (27.94 - $altoGrid) / 2;
     .nom { font-size: 6.4pt; line-height: 1.15; }
     .act td { border-bottom: 0.5pt dotted #888; padding: 0.06cm 0.1cm; vertical-align: middle; }
     .dias { font-size: 10pt; font-weight: bold; text-align: center; width: 1.1cm; }
-    .verde { color: #059669; } .amarillo { color: #d97706; } .rojo { color: #dc2626; }
+    .verde { color: <?php echo \Classes\Color::ink($ceComp, '#ffffff'); ?>; } .amarillo { color: <?php echo \Classes\Color::ink($ceProc, '#ffffff'); ?>; } .rojo { color: <?php echo \Classes\Color::ink($ceRestr, '#ffffff'); ?>; }
     .rb { font-size: 14pt; line-height: 0.8; }      /* rombos de las actividades */
     .ind { font-size: 4.4pt; line-height: 1.2; white-space: nowrap; } .ind .rb { font-size: 11pt; }
     .leyenda { position: absolute; left: 0.8cm; top: 0.35cm; font-size: 6pt; color: #444; }

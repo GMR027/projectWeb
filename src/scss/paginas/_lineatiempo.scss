@@ -524,15 +524,16 @@ body[data-vista^="lineatiempo"] {
     height: 22px;
     border-color: #fff;
     svg { width: 13px; height: 13px; }
-    &.st-no_iniciada { background: var(--danger); box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
-    &.st-en_proceso { background: var(--warning); box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
-    &.st-completada { background: var(--success); box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
+    &.st-no_iniciada { background: var(--estado-no-iniciada, #64748b); color: var(--estado-no-iniciada-tinta, #fff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--estado-no-iniciada, #64748b) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
+    &.st-en_proceso { background: var(--estado-en-proceso, var(--warning)); color: var(--estado-en-proceso-tinta, #fff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--estado-en-proceso, var(--warning)) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
+    &.st-completada { background: var(--estado-completada, var(--success)); color: var(--estado-completada-tinta, #fff); box-shadow: 0 0 0 2px color-mix(in srgb, var(--estado-completada, var(--success)) 28%, transparent), 0 2px 6px rgba(0, 0, 0, .45); }
   }
 
   .lt-chip-restr {
     width: 24px;
     height: 24px;
-    background: var(--danger);
+    background: var(--estado-restriccion, var(--danger));
+    color: var(--estado-restriccion-tinta, #fff);
     border-color: #fff;
     pointer-events: auto;
     cursor: help;

@@ -177,9 +177,9 @@
     color: var(--text-muted);
   }
 
-  &.status-en_proceso { border-left-color: var(--warning); .dia-actividad-progreso { color: var(--warning-ink); } }
-  &.status-completada { border-left-color: var(--success); .dia-actividad-progreso { color: var(--success-ink); } }
-  &.status-no_iniciada { border-left-color: var(--text-dim); }
+  &.status-en_proceso { border-left-color: var(--estado-en-proceso, var(--warning)); .dia-actividad-progreso { color: var(--estado-en-proceso-ink, var(--warning-ink)); } }
+  &.status-completada { border-left-color: var(--estado-completada, var(--success)); .dia-actividad-progreso { color: var(--estado-completada-ink, var(--success-ink)); } }
+  &.status-no_iniciada { border-left-color: var(--estado-no-iniciada, var(--text-dim)); }
   &.dia-actividad-sub { border-left-style: dashed; opacity: .9; }
 }
 

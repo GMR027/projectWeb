@@ -1,11 +1,5 @@
 <?php
-$estadoMovil = function ($st) {
-    return match ((string)$st) {
-        'completada' => '<i class="fa-solid fa-check-circle"></i> Completada',
-        'en_proceso' => '<i class="fa-solid fa-spinner"></i> En proceso',
-        default => '<i class="fa-solid fa-circle"></i> No iniciada',
-    };
-};
+$estadoMovil = fn($st) => '<i class="' . \Classes\EstadoActividad::icono((string)$st) . '"></i> ' . s(\Classes\EstadoActividad::etiqueta((string)$st));
 // Al abrir la ficha completa se conserva la búsqueda, los filtros y la vista.
 $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverPrograma) : '';
 ?>

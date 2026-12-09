@@ -125,7 +125,7 @@
                 </select>
                 <?php $previas = []; foreach ($simbologias ?? [] as $sg) $previas[(int)$sg->id] = $sg->imagenSimbologia(); ?>
                 <div id="simb-previa" class="text-sm" style="margin-top:.5rem" aria-live="polite"></div>
-                <small class="text-muted">Se crean y editan en <a href="/simbolos?proyecto=<?php echo (int)$proyecto->id; ?>#simbologias">Símbolos → Simbologías</a>; si cambian, cambian en todas las láminas que las usan.</small>
+                <small class="text-muted">Se crean y editan en <a href="/simbolos?proyecto=<?php echo (int)$proyecto->id; ?>#simbologias">Símbolos → Simbologías</a>; si cambian, cambian en todas las láminas que las usan. Si el proyecto tiene una paleta en <a href="/ajustes?proyecto=<?php echo (int)$proyecto->id; ?>#colores-avance">Ajustes → Colores de avance</a>, la tabla usa esa paleta; si no, se toman las filas COMPLETE / IN PROGRESS / ON HOLD / CONSTRAIN de la simbología y, en su defecto, el semáforo del tema.</small>
             </div>
         </div>
         <?php if ($esNueva): ?>

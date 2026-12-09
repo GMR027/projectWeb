@@ -28,6 +28,8 @@ if ($proyectoSidebar) {
     $temaModoProyecto = \Classes\TemaProyecto::temaForzado($proyectoSidebar->tema_modo ?? 'usuario');
     $temaPaletaProyecto = \Classes\TemaProyecto::normPaleta($proyectoSidebar->tema_paleta ?? 'naranja');
     $temaCssProyecto = \Classes\TemaProyecto::css($temaPaletaProyecto, \Classes\TemaProyecto::opciones($proyectoSidebar));
+    $estadosCssProyecto = \Classes\ColoresEstado::css($proyectoSidebar);
+    if ($estadosCssProyecto !== '') $temaCssProyecto .= $estadosCssProyecto;
     $nombresHerramientas = \Classes\TemaProyecto::nombresHerramientas($proyectoSidebar->nombres_herramientas ?? 0);
     $menuModoProyecto = \Classes\TemaProyecto::normMenu($proyectoSidebar->menu_superior ?? 'clasico');
     $ayudaBurbujas = \Classes\TemaProyecto::ayudasVisibles($proyectoSidebar->ayuda_burbujas ?? 1);

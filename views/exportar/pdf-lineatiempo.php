@@ -8,7 +8,11 @@
 // texto se calcula con  line-height = altoDeseado/2 + 0.26·fuente  para que quede centrado.
 $h = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
 $idxDe = fn($f) => (int)round((strtotime($f) - strtotime($lt['inicio'])) / 86400);
-$estados = ['no_iniciada' => ['#ef4444', '×'], 'en_proceso' => ['#d97706', '◐'], 'completada' => ['#22c55e', '✓']];
+$ceComp = \Classes\ColoresEstado::colorAvance('completada', $proyecto);
+$ceProc = \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto);
+$ceNo = \Classes\ColoresEstado::colorAvance('no_iniciada', $proyecto);
+$ceRestr = \Classes\ColoresEstado::colorAvance('restriccion', $proyecto);
+$estados = ['no_iniciada' => [$ceNo, '×'], 'en_proceso' => [$ceProc, '◐'], 'completada' => [$ceComp, '✓']];
 $filtrosTexto = \Classes\Exportadores\LineatiempoPdfExporter::textoFiltros($filtros, $partidasSel);
 
 // Métrica de ancho de texto (misma tabla que la estimación de la vista): sirve para recortar
@@ -53,10 +57,10 @@ $leyenda = [
     ['#3b82f6', '', 'Color de la partida'],
     ['#d4d4d8', '', 'Día no hábil'],
     ['#ff5a1f', '', 'Hoy'],
-    ['#ef4444', '×', 'No iniciada'],
-    ['#d97706', '◐', 'En proceso'],
-    ['#22c55e', '✓', 'Completada'],
-    ['#dc2626', '⚠', 'Con restricción'],
+    [$ceNo, '×', 'No iniciada'],
+    [$ceProc, '◐', 'En proceso'],
+    [$ceComp, '✓', 'Completada'],
+    [$ceRestr, '⚠', 'Con restricción'],
     ['#111827', '◆', 'Hito'],
 ];
 ?>
@@ -98,7 +102,7 @@ $leyenda = [
     .lab b { color: #0f172a; }
     .lab.lab-sub { padding-left: 28px; font-size: 8.5px; color: #475569; background: #fafafa; }
     .barra.barra-sub { border: 1px dashed rgba(0, 0, 0, .35); }
-    .warn { color: #dc2626; font-weight: bold; }
+    .warn { color: <?php echo \Classes\Color::ink($ceRestr, '#ffffff'); ?>; font-weight: bold; }
 
     /* Filas del lienzo y barras */
     .grp { background: #e9ecf3; border-bottom: 1px solid #d8dce6; font-size: 9px; font-weight: bold; color: #334155; padding: 0 6px; }
@@ -217,9 +221,9 @@ $leyenda = [
                 if ($xCip > $maxCip) $xCip = max($x0 + 2, $maxCip);
                 $yChip = $y + (int)(($alto - 16) / 2);
                 ?>
-                <div class="chip" style="left:<?php echo $xCip; ?>px;top:<?php echo $yChip; ?>px;background:<?php echo $chipColor; ?>;line-height:<?php echo $lhChip; ?>px"><?php echo $chipGlifo; ?></div>
+                <div class="chip" style="left:<?php echo $xCip; ?>px;top:<?php echo $yChip; ?>px;background:<?php echo $chipColor; ?>;color:<?php echo \Classes\Color::tinta($chipColor); ?>;line-height:<?php echo $lhChip; ?>px"><?php echo $chipGlifo; ?></div>
                 <?php if ($a['restriccion']): ?>
-                    <div class="chip" style="left:<?php echo $xCip + 25; ?>px;top:<?php echo $yChip; ?>px;background:#dc2626;line-height:<?php echo $lhChip; ?>px">⚠</div>
+                    <div class="chip" style="left:<?php echo $xCip + 25; ?>px;top:<?php echo $yChip; ?>px;background:<?php echo $ceRestr; ?>;color:<?php echo \Classes\Color::tinta($ceRestr); ?>;line-height:<?php echo $lhChip; ?>px">⚠</div>
                 <?php endif; ?>
 
                 <!-- Icono de actividad (si la casilla está activada) -->

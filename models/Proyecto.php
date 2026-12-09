@@ -33,6 +33,8 @@ class Proyecto extends ActiveRecord
     public $programa_columnas_json;
     public $programa_indicador_json;
     public $tema_paleta;
+    // Colores de avance y salud del proyecto (Ajustes → Apariencia; migración database/migracion_colores_estado.sql)
+    public $tema_estados_json;
     // Fondo del proyecto: textura y halo radial (Ajustes → Apariencia)
     public $tema_textura;
     public $tema_textura_intensidad;

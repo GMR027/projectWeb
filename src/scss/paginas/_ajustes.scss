@@ -347,27 +347,27 @@
   }
 
   &.status-completada {
-    background-color: rgba(5, 150, 105, 0.12);
-    color: var(--success-ink);
-    border-color: rgba(5, 150, 105, 0.3);
+    background-color: color-mix(in srgb, var(--estado-completada, #{$success}) 12%, transparent);
+    color: var(--estado-completada-ink, var(--success-ink));
+    border-color: color-mix(in srgb, var(--estado-completada, #{$success}) 30%, transparent);
     border-left-width: 3px;
-    border-left-color: var(--success);
+    border-left-color: var(--estado-completada, var(--success));
   }
 
   &.status-en_proceso {
-    background-color: rgba(217, 119, 6, 0.12);
-    color: var(--warning-ink);
-    border-color: rgba(217, 119, 6, 0.3);
+    background-color: color-mix(in srgb, var(--estado-en-proceso, #{$warning}) 12%, transparent);
+    color: var(--estado-en-proceso-ink, var(--warning-ink));
+    border-color: color-mix(in srgb, var(--estado-en-proceso, #{$warning}) 30%, transparent);
     border-left-width: 3px;
-    border-left-color: var(--warning);
+    border-left-color: var(--estado-en-proceso, var(--warning));
   }
 
   &.status-no_iniciada {
-    background-color: rgba(148, 163, 184, 0.12);
-    color: var(--neutral-ink);
-    border-color: rgba(148, 163, 184, 0.3);
+    background-color: color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 12%, transparent);
+    color: var(--estado-no-iniciada-ink, var(--neutral-ink));
+    border-color: color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 30%, transparent);
     border-left-width: 3px;
-    border-left-color: var(--text-muted);
+    border-left-color: var(--estado-no-iniciada, var(--text-muted));
   }
 
   &:hover {
@@ -613,3 +613,110 @@ body.body-modal { background: transparent; .modal-contenido { padding: .4rem; } 
   }
 }
 .ajustes-busca-vacio { font-size: 1.2rem; color: var(--text-muted); padding: .6rem .4rem; }
+
+// Formulario y vista previa de Ajustes → Colores de avance
+.colores-avance-form {
+  display: grid;
+  gap: 1.2rem;
+
+  .colores-avance-usar {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  .colores-avance-grupo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: 0.8rem 1.4rem;
+    margin: 0;
+    padding: 1rem 1.2rem 1.2rem;
+    border: 1px solid var(--border);
+    border-radius: 0.8rem;
+    legend {
+      padding: 0 0.4rem;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+  }
+
+  .colores-avance-color {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-width: 0;
+    input[type='color'] {
+      flex: none;
+      width: 4.2rem;
+      height: 3.4rem;
+      padding: 0.2rem;
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      background: var(--surface);
+      cursor: pointer;
+      &:disabled { opacity: 0.45; cursor: not-allowed; }
+    }
+    > span { display: grid; gap: 0.1rem; min-width: 0; }
+    b { font-size: 1.2rem; }
+    small { color: var(--text-muted); font-size: 1.05rem; }
+  }
+
+  .colores-avance-copiar {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    label { font-weight: 600; font-size: 1.2rem; }
+    select { min-width: 24rem; max-width: 100%; }
+    small { flex-basis: 100%; color: var(--text-muted); font-size: 1.05rem; }
+  }
+}
+
+.colores-avance-previa {
+  display: grid;
+  gap: 1rem;
+  padding: 1.2rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--bg-secondary);
+  .colores-avance-fila {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+  }
+  .colores-avance-titulo {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .salud {
+    margin: 0;
+    padding: 0.8rem 1rem;
+  }
+  .colores-avance-salud {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+  .salud-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 99px;
+    background: color-mix(in srgb, var(--salud-color) 15%, transparent);
+    color: var(--salud-ink);
+    border: 1px solid color-mix(in srgb, var(--salud-color) 30%, transparent);
+    font-size: 1.1rem;
+    font-weight: 600;
+    i { width: 0.8rem; height: 0.8rem; border-radius: 50%; background: var(--salud-color); }
+  }
+}

@@ -41,7 +41,12 @@ class LineatiempoSheetExporter extends BaseExporter
         @set_time_limit(300);
 
         $idxDe = fn($f) => (int)round((strtotime($f) - strtotime($lt['inicio'])) / 86400);
-        $estados = ['no_iniciada' => ['No iniciada', 'ef4444'], 'en_proceso' => ['En proceso', 'd97706'], 'completada' => ['Completada', '22c55e']];
+        $estadoHex = function (string $clave, bool $texto = false): string {
+            $color = \Classes\ColoresEstado::colorAvance($clave, $this->proyecto);
+            if ($texto) $color = \Classes\Color::ink($color, '#ffffff');
+            return strtolower(ltrim($color, '#'));
+        };
+        $estados = ['no_iniciada' => ['No iniciada', $estadoHex('no_iniciada', true)], 'en_proceso' => ['En proceso', $estadoHex('en_proceso', true)], 'completada' => ['Completada', $estadoHex('completada', true)]];
         $MESES = ['', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
         $DOW = ['', 'L', 'M', 'M', 'J', 'V', 'S', 'D'];
         $L = fn(int $c) => Coordinate::stringFromColumnIndex($c);
@@ -151,7 +156,7 @@ class LineatiempoSheetExporter extends BaseExporter
                 $hoja->setCellValueExplicit('G' . $r, $a['hito'] ? 'Hito' : (int)$a['duracion_dias'], $a['hito'] ? DataType::TYPE_STRING : DataType::TYPE_NUMERIC);
                 if ($a['restriccion']) {
                     $hoja->setCellValue('H' . $r, '⚠ ' . implode(' · ', array_map('strval', $a['restriccion']['texto'] ?? [])));
-                    $hoja->getStyle('H' . $r)->getFont()->getColor()->setRGB('dc2626');
+                    $hoja->getStyle('H' . $r)->getFont()->getColor()->setRGB($estadoHex('restriccion', true));
                 }
 
                 [$i0, $i1] = [max(0, $idxDe($a['fecha_inicio'])), min($nDias - 1, $idxDe($a['fecha_fin']))];

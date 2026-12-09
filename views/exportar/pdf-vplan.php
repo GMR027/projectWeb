@@ -6,6 +6,16 @@ $meses = ['', 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'A
 $fechaReferencia = $fechaReferencia ?? null;
 $fechaBase = $fechaReferencia ?: date('Y-m-d');
 $actualizado = $meses[(int)date('n', strtotime($fechaBase))] . ' | ' . date('d', strtotime($fechaBase)) . ' | ' . date('Y', strtotime($fechaBase));
+// Colores de estado: la paleta del proyecto manda; si no existe, la simbología de cada hoja.
+$paletaProyecto = \Classes\ColoresEstado::configuradoAvance($proyecto);
+$ceProyecto = $paletaProyecto ? [
+    'completo' => \Classes\ColoresEstado::colorAvance('completada', $proyecto),
+    'proceso' => \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto),
+    'espera' => \Classes\ColoresEstado::colorAvance('no_iniciada', $proyecto),
+    'restriccion' => \Classes\ColoresEstado::colorAvance('restriccion', $proyecto),
+] : [];
+$coloresEstado = [];
+foreach ($paginas as $pi => $d) $coloresEstado[$pi] = $paletaProyecto ? $ceProyecto : $d['lamina']->coloresSimbologiaSchedule();
 /**
  * Dompdf ignora <colgroup> (sus anchos se pierden): repite el reparto de columnas de `VplanDiseno::repartoColumnas()`
  * en la celda de la PRIMERA fila de datos de cada tabla adicional, así las columnas quedan como en la lámina de trabajo.
@@ -49,8 +59,11 @@ $conAnchos = function (string $tabla, array $pct): string {
     .tit { font-size: 1.25em; letter-spacing: 0.04em; }
     .punch th { background: #fff0c4; color: #000; } .sec th { background: #bfe3f7; color: #000; } .otro th { background: #d9d9d9; color: #000; }
     .t .subt td { background: #e2e8f0; font-weight: bold; }
-    .verde { background: #059669; } .amarillo { background: #d97706; } .rojo { background: #dc2626; color: #fff; }
+    .verde { background: #059669; } .amarillo { background: #d97706; } .rojo { background: #dc2626; color: #fff; } .gris { background: #6b7280; color: #fff; }
     .rojotxt { color: #dc2626; }
+    <?php foreach ($coloresEstado as $pi => $ce): foreach (['completo' => 'verde', 'proceso' => 'amarillo', 'espera' => 'gris', 'restriccion' => 'rojo'] as $k => $cl): if (empty($ce[$k])) continue; ?>
+    .h<?php echo (int)$pi; ?> .<?php echo $cl; ?> { background: <?php echo s($ce[$k]); ?>; color: <?php echo s(\Classes\Vplan::tintaSobre($ce[$k])); ?>; }
+    <?php endforeach; endforeach; ?>
     .leg { border: 0.8pt solid #000; background: #fff; } .leg td { border: none; padding: 0 4pt; white-space: nowrap; } .leg td.sw { border: 0.7pt solid #000; width: 22pt; } .leg td.leg-tit { text-decoration: underline; font-weight: bold; padding: 2pt 4pt; border-bottom: 0.8pt solid #000; }
 </style></head><body>
 <?php
@@ -58,6 +71,7 @@ $fd = fn($f) => $f ? date('d/m/Y', strtotime($f)) : '';
 $MM = 72 / 25.4;   // mm -> pt
 foreach ($paginas as $pi => $d):
     $l = $d['lamina'];
+    $ce = $coloresEstado[$pi] ?? [];
     $K = \Classes\VplanDiseno::factor($l);
     $W = $l->ancho_mm * $MM; $H = $l->alto_mm * $MM;
     $nRec = (int)$d['nRec'];
@@ -72,7 +86,7 @@ foreach ($paginas as $pi => $d):
         return '<img src="' . $src . '" style="position:absolute;left:' . round(($bw - $w) * $ax, 2) . 'pt;top:' . round(($bh - $h) * $ay, 2) . 'pt;width:' . round($w, 2) . 'pt;height:' . round($h, 2) . 'pt;' . $extra . '">';
     };
 ?>
-<div class="hoja <?php echo $pi === count($paginas) - 1 ? 'ultima' : ''; ?>" style="width:<?php echo floor($W); ?>pt;height:<?php echo floor($H) - 2; ?>pt">
+<div class="hoja h<?php echo (int)$pi; ?> <?php echo $pi === count($paginas) - 1 ? 'ultima' : ''; ?>" style="width:<?php echo floor($W); ?>pt;height:<?php echo floor($H) - 2; ?>pt">
 <?php foreach ($d['bloques'] as $bi => $b):
     $cfg = $b->config();
     if (!empty($cfg['oculto'])) continue;
@@ -137,7 +151,8 @@ foreach ($paginas as $pi => $d):
             <?php endif;
             break;
         case 'schedule':
-            if (!empty($d['simb_schedule'])): ?>
+            // Con paleta de proyecto se usa la leyenda estándar (colores del proyecto); la imagen de la simbología es la biblioteca.
+            if (!$paletaProyecto && !empty($d['simb_schedule'])): ?>
                 <div class="blk" style="<?php echo $caja; ?>"><?php echo $ajustar($l->imagenSimbologiaSchedule(), $d['simb_schedule'], $bw, $bh, 1, 1); ?></div>
             <?php else: $fs = 7 * $K; ?>
                 <div class="blk" style="<?php echo $caja; ?>"><table style="width:<?php echo round($bw, 2); ?>pt;height:<?php echo round($bh, 2); ?>pt"><tr><td class="text-right" style="vertical-align:bottom; padding:0"><table class="leg" align="right" style="font-size:<?php echo round($fs, 2); ?>pt;width:<?php echo round(5.6 / 2.54 * 72 * $K, 1); ?>pt">
@@ -145,7 +160,7 @@ foreach ($paginas as $pi => $d):
                     <tr><td class="sw verde"></td><td>COMPLETE</td></tr>
                     <tr><td class="sw amarillo"></td><td>IN PROGRESS</td></tr>
                     <tr><td class="sw rojo"></td><td>ON HOLD</td></tr>
-                    <tr><td class="sw c"><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo(0); ?>" style="width:<?php echo round(9 * $K, 1); ?>pt"></td><td>CONSTRAIN</td></tr>
+                    <tr><td class="sw c"><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo(0, $ce['restriccion'] ?? null); ?>" style="width:<?php echo round(9 * $K, 1); ?>pt"></td><td>CONSTRAIN</td></tr>
                 </table></td></tr></table></div>
             <?php endif;
             break;
@@ -197,7 +212,7 @@ foreach ($paginas as $pi => $d):
                                     case 'fin': ?><td class="c"><?php echo s($fd($a->fecha_fin)); ?></td><?php break;
                                     case 'rec': foreach ($t['rec'] as $r => $rc): ?><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['inicio'])); ?></td><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['fin'])); ?></td><?php endforeach; break;
                                     case 'pct': ?><td class="c <?php echo $pg >= 100 ? 'verde' : ($pg > 0 ? 'amarillo' : ''); ?>"><?php echo $pg; ?>%</td><?php break;
-                                    case 'restr': ?><td class="c"><?php if ($t['restricciones']): foreach ($t['restricciones'] as $n): ?><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo((int)$n); ?>" style="width:<?php echo round($fz * 1.45 * $K, 1); ?>pt"> <?php endforeach; elseif ($t['estado'] === 'completo'): ?>COMPLETE<?php endif; ?></td><?php break;
+                                    case 'restr': ?><td class="c"><?php if ($t['restricciones']): foreach ($t['restricciones'] as $n): ?><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo((int)$n, $ce['restriccion'] ?? null); ?>" style="width:<?php echo round($fz * 1.45 * $K, 1); ?>pt"> <?php endforeach; elseif ($t['estado'] === 'completo'): ?>COMPLETE<?php endif; ?></td><?php break;
                                     case 'responsable': case 'libre_texto': case 'libre_numero': case 'rec_inicio': case 'rec_fin': case 'libre_fecha': case 'predecesora': case 'sucesora': case 'indicador':
                                         $vp = \Classes\ProgramaColumnas::valorVplan($o, $a, $prg); ?>
                                         <td<?php echo in_array($o, ['responsable', 'libre_texto'], true) ? '' : ' class="c"'; ?>><?php if ($o === 'indicador'): if ($vp['color']): ?><span style="display:inline-block;width:<?php echo round($fz * 1.1, 2); ?>pt;height:<?php echo round($fz * 1.1, 2); ?>pt;border-radius:50%;background:<?php echo s($vp['color']); ?>;border:0.7pt solid rgba(0,0,0,.25);vertical-align:middle"></span><?php endif; else: echo s($vp['texto']); endif; ?></td><?php break;
@@ -229,7 +244,7 @@ foreach ($paginas as $pi => $d):
                         <?php echo $colgroup; ?>
                         <tr><th colspan="2" class="tit"><?php echo s($tb->titulo); ?></th></tr>
                         <?php foreach ($b2['filas'] as $f): ?>
-                            <tr><td class="c"><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo((int)$f['n']); ?>" style="width:<?php echo round($fz * 1.55 * $K, 1); ?>pt"></td><td><?php echo s($f['descripcion'] ?? ''); ?></td></tr>
+                            <tr><td class="c"><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo((int)$f['n'], $ce['restriccion'] ?? null); ?>" style="width:<?php echo round($fz * 1.55 * $K, 1); ?>pt"></td><td><?php echo s($f['descripcion'] ?? ''); ?></td></tr>
                         <?php endforeach; ?>
                     </table>
                 <?php elseif ($tb->tipo === 'secundarias'): ?>
@@ -237,7 +252,7 @@ foreach ($paginas as $pi => $d):
                         <?php echo $colgroup; ?>
                         <tr><th colspan="3" class="tit"><?php echo s($tb->titulo); ?></th></tr>
                         <tr><th>ELEMENTO</th><th>FECHA</th><th>FECHA (RECOVERY)</th></tr>
-                        <?php foreach ($b2['filas'] as $f): $est = $f['estado'] ?? 'proceso'; $cl = ['completo' => 'verde', 'proceso' => 'amarillo', 'espera' => 'rojo'][$est] ?? ''; ?>
+                        <?php foreach ($b2['filas'] as $f): $est = $f['estado'] ?? 'proceso'; $cl = ['completo' => 'verde', 'proceso' => 'amarillo', 'espera' => 'gris'][$est] ?? ''; ?>
                             <tr class="<?php echo $cl; ?>"><td class="<?php echo $cl; ?>"><?php echo s($f['elemento'] ?? ''); ?></td><td class="c <?php echo $cl; ?>"><?php echo s($f['fecha'] ?? ''); ?></td><td class="c <?php echo $cl; ?>"><?php echo s($f['recovery'] ?? ''); ?></td></tr>
                         <?php endforeach; ?>
                     </table>

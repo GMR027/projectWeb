@@ -19,6 +19,10 @@ Antes de agregar código nuevo, revisa si ya existe aquí. Cada pieza reemplazó
 | `TablaDeDocumento::deHoja()` | Lector de hojas de cálculo (csv, xls, xlsx, ods) | `Sheetflow::importar` tenía su copia |
 | `Classes\Catalogo` + `/directorio` | Departamentos, categorías (Archivo, Punch, Evidencias) y su renombrado en todas las herramientas; ver `docs/directorio.md` | listas de departamento copiadas en Redactor, SheetFlow, Bitácora, Minutas y Personal |
 | `pestanas_herramienta($grupo, $activa, $proyecto)` (`views/templates/herramientas-proyecto.php`) | Pestañas de las herramientas que comparten una entrada del menú | — |
+| `Classes\Color` | Normaliza hex, calcula contraste WCAG (`tinta`, `ink`), oscurece y mezcla. Base de los colores de estado y de las exportaciones | matemática de color repetida en `TemaProyecto`, `Vplan` y `Sheetflow` |
+| `Classes\ColoresEstado` | Paleta por proyecto de **avance** (`completada`, `en_proceso`, `no_iniciada`, `restriccion`; `atrasada` = restricción) y **salud** (`ok`, `aviso`, `critico`). Genera `--estado-*`/`--salud-*` (base, tinta sobre relleno e ink sobre superficie clara/oscura) | colores fijos dispersos en Lookahead, Programa, Línea de tiempo, Last Planner y exportaciones |
+| `Classes\EstadoActividad` | Etiqueta, icono, clase y badge de un estado; conserva `status-*` para no romper vistas ni JS | arrays y `match` duplicados en Programa y la ficha de actividad |
+| `src/scss/componentes/_avance.scss` | `.estado-badge`, `.estado-punto`, `.estado-barra` y modificadores; `Ajustes → Colores de avance` los previsualiza | — |
 
 Notas:
 - Una entrada del menú que agrupa herramientas lleva `['/otra-ruta']` como sexto elemento en `herramientas_proyecto()`; se ve si el visitante puede usar cualquiera de sus rutas.

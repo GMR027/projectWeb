@@ -962,6 +962,7 @@ $router->post('/ajustes/calendario/festivo', [AjustesController::class, 'calenda
 $router->post('/ajustes/calendario/festivo/eliminar', [AjustesController::class, 'calendarioFestivoEliminar']);
 $router->post('/ajustes/registros', [AjustesController::class, 'guardarRegistros']);
 $router->post('/ajustes/tema', [AjustesController::class, 'guardarTema']);
+$router->post('/ajustes/colores-avance', [AjustesController::class, 'guardarColoresAvance']);
 $router->post('/ajustes/subactividades', [AjustesController::class, 'guardarSubactividades']);
 $router->post('/ajustes/festivo/agregar', [AjustesController::class, 'agregarFestivo']);
 $router->post('/ajustes/almacenamiento', [AjustesController::class, 'guardarAlmacenamiento']);

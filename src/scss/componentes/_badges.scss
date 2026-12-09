@@ -40,34 +40,34 @@
   font-weight: 600;
 
   &.status-completada {
-    background-color: rgba(5, 150, 105, 0.15);
-    color: var(--success-ink);
-    border: 1px solid rgba(5, 150, 105, 0.3);
+    background-color: color-mix(in srgb, var(--estado-completada, #{$success}) 15%, transparent);
+    color: var(--estado-completada-ink, var(--success-ink));
+    border: 1px solid color-mix(in srgb, var(--estado-completada, #{$success}) 30%, transparent);
   }
   &.status-en_proceso {
-    background-color: rgba(217, 119, 6, 0.15);
-    color: var(--warning-ink);
-    border: 1px solid rgba(217, 119, 6, 0.3);
+    background-color: color-mix(in srgb, var(--estado-en-proceso, #{$warning}) 15%, transparent);
+    color: var(--estado-en-proceso-ink, var(--warning-ink));
+    border: 1px solid color-mix(in srgb, var(--estado-en-proceso, #{$warning}) 30%, transparent);
   }
   &.status-no_iniciada {
-    background-color: rgba(148, 163, 184, 0.15);
-    color: var(--text-muted);
-    border: 1px solid rgba(148, 163, 184, 0.3);
+    background-color: color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 15%, transparent);
+    color: var(--estado-no-iniciada-ink, var(--text-muted));
+    border: 1px solid color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 30%, transparent);
   }
   &.status-activa {
-    background-color: rgba(220, 38, 38, 0.15);
-    color: var(--danger-ink);
-    border: 1px solid rgba(220, 38, 38, 0.3);
+    background-color: color-mix(in srgb, var(--estado-restriccion, #{$danger}) 15%, transparent);
+    color: var(--estado-restriccion-ink, var(--danger-ink));
+    border: 1px solid color-mix(in srgb, var(--estado-restriccion, #{$danger}) 30%, transparent);
   }
   &.status-resuelta {
-    background-color: rgba(5, 150, 105, 0.15);
-    color: var(--success-ink);
-    border: 1px solid rgba(5, 150, 105, 0.3);
+    background-color: color-mix(in srgb, var(--estado-completada, #{$success}) 15%, transparent);
+    color: var(--estado-completada-ink, var(--success-ink));
+    border: 1px solid color-mix(in srgb, var(--estado-completada, #{$success}) 30%, transparent);
   }
   &.status-cancelada {
-    background-color: rgba(148, 163, 184, 0.15);
-    color: var(--text-muted);
-    border: 1px solid rgba(148, 163, 184, 0.3);
+    background-color: color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 15%, transparent);
+    color: var(--estado-no-iniciada-ink, var(--text-muted));
+    border: 1px solid color-mix(in srgb, var(--estado-no-iniciada, #{$text-dim}) 30%, transparent);
   }
 }
 
@@ -105,7 +105,7 @@
 
 // Restricción dot (indicador en Gantt)
 .restriccion-dot {
-  color: $danger;
+  color: var(--estado-restriccion, #{$danger});
   font-size: 1.6rem;
   display: inline-block;
   animation: pulse 1.6s ease-in-out infinite;
@@ -128,9 +128,9 @@
   font-family: $font-mono;
   font-size: 1.15rem;
   font-weight: 600;
-  background-color: rgba(220, 38, 38, 0.12);
-  color: var(--danger-ink);
-  border: 1px solid rgba(220, 38, 38, 0.4);
+  background-color: color-mix(in srgb, var(--estado-restriccion, #{$danger}) 12%, transparent);
+  color: var(--estado-restriccion-ink, var(--danger-ink));
+  border: 1px solid color-mix(in srgb, var(--estado-restriccion, #{$danger}) 40%, transparent);
   white-space: nowrap;
   max-width: 100%;
 
@@ -163,9 +163,9 @@
     height: 0.4rem;
   }
 
-  &.barra-status-completada .barra-fill { background: linear-gradient(90deg, $success, $info); }
-  &.barra-status-en_proceso .barra-fill { background: linear-gradient(90deg, $warning, $info); }
-  &.barra-status-no_iniciada .barra-fill { background: #6b7280; }
+  &.barra-status-completada .barra-fill { background: linear-gradient(90deg, var(--estado-completada, #{$success}), #{$info}); }
+  &.barra-status-en_proceso .barra-fill { background: linear-gradient(90deg, var(--estado-en-proceso, #{$warning}), #{$info}); }
+  &.barra-status-no_iniciada .barra-fill { background: var(--estado-no-iniciada, #6b7280); }
 }
 
 .input-avance {

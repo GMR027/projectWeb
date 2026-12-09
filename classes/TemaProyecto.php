@@ -392,6 +392,21 @@ class TemaProyecto
         return $hay = (bool)($r && $r->num_rows);
     }
 
+    /** @return bool ¿Existe la columna de colores de avance/salud? (database/migracion_colores_estado.sql) */
+    public static function disponibleEstados(): bool
+    {
+        static $hay = null;
+        if ($hay !== null) return $hay;
+        $db = $GLOBALS['db'] ?? null;
+        if (!is_object($db)) return $hay = false;
+        try {
+            $r = $db->query("SHOW COLUMNS FROM proyectos LIKE 'tema_estados_json'");
+        } catch (\Throwable $e) {
+            return $hay = false;
+        }
+        return $hay = (bool)($r && $r->num_rows);
+    }
+
     private static function rango($valor, int $min, int $max, int $defecto): int
     {
         if (!is_numeric($valor)) return $defecto;

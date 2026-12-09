@@ -74,17 +74,17 @@
     .la-nombre { text-align: left; min-width: 36rem; width: 36rem; position: sticky; left: 5.4rem; background: var(--surface); z-index: 2; }
     &:hover td:not(.la-barra) { background-color: var(--surface-hover); }
   }
-  .la-atrasada { color: var(--danger-ink); }
-  .la-tag { margin-left: 0.6rem; padding: 0 0.5rem; border-radius: 0.4rem; background: var(--danger); color: var(--on-danger); font-size: 1rem; }
+  .la-atrasada { color: var(--estado-atrasada-ink, var(--danger-ink)); }
+  .la-tag { margin-left: 0.6rem; padding: 0 0.5rem; border-radius: 0.4rem; background: var(--estado-atrasada, var(--danger)); color: var(--estado-atrasada-tinta, var(--on-danger)); font-size: 1rem; }
 
   .la-barra { font-weight: 800; font-size: 1.3rem; line-height: 1; }
 
-  .la-comp-ok { background: var(--success); color: var(--on-success); font-weight: 600; }
-  .la-comp-parcial { background: var(--warning); color: var(--on-primary); font-weight: 600; }
+  .la-comp-ok { background: var(--estado-completada, var(--success)); color: var(--estado-completada-tinta, var(--on-success)); font-weight: 600; }
+  .la-comp-parcial { background: var(--estado-en-proceso, var(--warning)); color: var(--estado-en-proceso-tinta, var(--on-warning)); font-weight: 600; }
   .la-pta-btn { border: 0; background: transparent; cursor: pointer; font: inherit; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 0.4rem;
     &:hover { background: var(--surface-hover); } &:disabled { opacity: 0.5; } }
-  .la-pta-ok { color: var(--success); font-weight: 700; }
-  .la-pta-no { color: var(--danger); font-weight: 700; }
+  .la-pta-ok { color: var(--success-ink); font-weight: 700; }
+  .la-pta-no { color: var(--danger-ink); font-weight: 700; }
   .la-lim-on { color: var(--tipo); font-size: 1.4rem; }
   .la-vacio { padding: 3rem; }
 }
@@ -95,10 +95,10 @@
 }
 
 // Color de la X según estado (fuera del scope de la tabla para reutilizar en la leyenda)
-.la-completada { color: var(--success-ink); }
-.la-en_proceso { color: #ca8a04; }
-.la-no_iniciada { color: var(--text-muted); }
-.la-restriccion { color: var(--danger-ink); }
+.la-completada { color: var(--estado-completada-ink, var(--success-ink)); }
+.la-en_proceso { color: var(--estado-en-proceso-ink, #ca8a04); }
+.la-no_iniciada { color: var(--estado-no-iniciada-ink, var(--text-muted)); }
+.la-restriccion { color: var(--estado-restriccion-ink, var(--danger-ink)); }
 
 @media print {
   @page { size: 17in 11in landscape; margin: 8mm; }
@@ -195,9 +195,9 @@ td.msr-atraso, b.msr-atraso { background: rgba(220, 38, 38, .35); color: #fff; p
 .lp-leyenda { margin: 1rem 0; }
 .lp-rombo { font-style: normal; line-height: 1; }
 // Mismos colores de estado que el programa de obra
-.lp-verde { color: var(--success-ink); }
-.lp-amarillo { color: var(--warning-ink); }
-.lp-rojo { color: var(--danger-ink); }
+.lp-verde { color: var(--estado-completada-ink, var(--success-ink)); }
+.lp-amarillo { color: var(--estado-en-proceso-ink, var(--warning-ink)); }
+.lp-rojo { color: var(--estado-restriccion-ink, var(--danger-ink)); }
 .lp-naranja { color: var(--primary-ink); }
 // En pantalla los post-it se ven ampliados ($e veces) para leerlos mejor; el PDF mantiene 7 x 7 cm
 $e: 1.7;

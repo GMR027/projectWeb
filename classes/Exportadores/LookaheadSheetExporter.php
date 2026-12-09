@@ -18,7 +18,12 @@ class LookaheadSheetExporter extends BaseExporter
     private ?string $fechaRef = null;
     private string $formato = 'xlsx';
 
-    private const COLOR_X = ['completada' => '16A34A', 'en_proceso' => 'B7791F', 'no_iniciada' => '555555', 'restriccion' => 'DC2626'];
+    /** Color de estado del proyecto para texto sobre la hoja, en el formato que espera PhpSpreadsheet (sin #, mayúsculas) */
+    private function colorEstado(string $clave): string
+    {
+        $color = \Classes\ColoresEstado::colorAvance($clave, $this->proyecto);
+        return strtoupper(ltrim(\Classes\Color::ink($color, '#ffffff'), '#'));
+    }
 
     public function setFechaReferencia(string $fechaYmd): self
     {
@@ -149,9 +154,9 @@ class LookaheadSheetExporter extends BaseExporter
                 $hoja->setCellValueExplicit('A' . $r, (string)$act->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 $hoja->setCellValue('B' . $r, ($esSub ? '↳ ' : '') . $act->nombre);
                 if ($esSub) $hoja->getStyle('A' . $r . ':B' . $r)->getFont()->getColor()->setRGB('475569');
-                if ($f['atrasada']) $hoja->getStyle('B' . $r)->getFont()->getColor()->setRGB('DC2626');
+                if ($f['atrasada']) $hoja->getStyle('B' . $r)->getFont()->getColor()->setRGB($this->colorEstado('atrasada'));
 
-                $colorX = self::COLOR_X[$f['con_restriccion'] ? 'restriccion' : $act->status] ?? '555555';
+                $colorX = $this->colorEstado($f['con_restriccion'] ? 'restriccion' : (string)$act->status);
                 foreach ($semanas as $sem) {
                     foreach ($sem['dias'] as $dia) {
                         $c = $L($colDia[$dia['fecha']]) . $r;

@@ -69,12 +69,7 @@ if (!$partida && !empty($actividad->partida_id)) {
     $partida = \Model\Partida::find((int)$actividad->partida_id);
 }
 
-$estadosActividad = [
-    'no_iniciada' => ['texto' => t('No iniciada'), 'icono' => 'fa-regular fa-circle', 'clase' => 'status-no_iniciada'],
-    'en_proceso' => ['texto' => t('En proceso'), 'icono' => 'fa-solid fa-spinner', 'clase' => 'status-en_proceso'],
-    'completada' => ['texto' => t('Completada'), 'icono' => 'fa-solid fa-circle-check', 'clase' => 'status-completada'],
-];
-$estadoAct = $estadosActividad[$actividad->status ?? 'no_iniciada'] ?? $estadosActividad['no_iniciada'];
+$estadoAct = \Classes\EstadoActividad::opcion($actividad->status ?? 'no_iniciada');
 
 $finTexto = '—';
 if ($esEdicion) {

@@ -45,26 +45,38 @@ class VplanPdfExporter extends BaseExporter
         return $this;
     }
 
-    /** Rombo rojo con número como imagen (Dompdf no gira texto) */
-    public static function rombo(int $n): string
+    /** Rombo con número como imagen (Dompdf no gira texto); $color = relleno de la simbología del schedule */
+    public static function rombo(int $n, ?string $color = null): string
     {
         static $cache = [];
-        if (isset($cache[$n])) return $cache[$n];
+        $clave = $n . '|' . ($color ?? '');
+        if (isset($cache[$clave])) return $cache[$clave];
+        [$r, $g, $b] = self::rgb($color);
+        [$tr, $tg, $tb] = self::rgb($color ? Vplan::tintaSobre($color) : '#ffffff', [255, 255, 255]);
         $t = 48;
         $im = imagecreatetruecolor($t, $t);
         imagesavealpha($im, true);
         imagealphablending($im, false);
         imagefill($im, 0, 0, imagecolorallocatealpha($im, 255, 255, 255, 127));
         imagealphablending($im, true);
-        imagefilledpolygon($im, [24, 1, 47, 24, 24, 47, 1, 24], imagecolorallocate($im, 220, 38, 38));
-        $blanco = imagecolorallocate($im, 255, 255, 255);
+        imagefilledpolygon($im, [24, 1, 47, 24, 24, 47, 1, 24], imagecolorallocate($im, $r, $g, $b));
+        $texto = imagecolorallocate($im, $tr, $tg, $tb);
         $f = __DIR__ . '/../../vendor/dompdf/dompdf/lib/fonts/DejaVuSans-Bold.ttf';
         $caja = imagettfbbox(15, 0, $f, (string)$n);
         $w = abs($caja[2] - $caja[0]);
-        imagettftext($im, 15, 0, (int)(24 - $w / 2), 31, $blanco, $f, (string)$n);
+        imagettftext($im, 15, 0, (int)(24 - $w / 2), 31, $texto, $f, (string)$n);
         ob_start();
         imagepng($im);
-        return $cache[$n] = 'data:image/png;base64,' . base64_encode(ob_get_clean());
+        return $cache[$clave] = 'data:image/png;base64,' . base64_encode(ob_get_clean());
+    }
+
+    /** #rrggbb => [r, g, b]; si no es un color válido, devuelve el respaldo */
+    private static function rgb(?string $hex, array $def = [220, 38, 38]): array
+    {
+        if ($hex && preg_match('/^#[0-9a-fA-F]{6}$/', $hex)) {
+            return [(int)hexdec(substr($hex, 1, 2)), (int)hexdec(substr($hex, 3, 2)), (int)hexdec(substr($hex, 5, 2))];
+        }
+        return $def;
     }
 
     // Geometría de la hoja tabloide horizontal (cm): contenido de 41.18 de ancho; el plano usa la mitad

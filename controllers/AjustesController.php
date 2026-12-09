@@ -12,6 +12,7 @@ use Model\Exportacion;
 use Classes\Calendario;
 use Classes\TemaProyecto;
 use Classes\Calendarios;
+use Classes\ColoresEstado;
 
 class AjustesController
 {
@@ -44,6 +45,27 @@ class AjustesController
 
         $calendarios = [];
         if (Calendarios::disponible()) foreach (Calendarios::lista($proyectoId) as $c) $calendarios[] = Calendarios::calendario($proyectoId, (int)$c['id']);
+
+        // Simbologías con colores para el botón «Copiar de una simbología» de Ajustes → Colores de avance
+        $simbologiasAvance = [];
+        foreach (\Model\Grafico::simbologias((int)$proyecto->id) as $g) {
+            $shapes = [];
+            foreach ($g->laminas() as $l) {
+                if (!$l->marcas_png || !$l->marcas_json) continue;
+                $d = json_decode((string)$l->marcas_json, true);
+                $shapes = is_array($d) && !empty($d['shapes']) ? $d['shapes'] : [];
+                break;
+            }
+            $c = \Classes\Vplan::coloresDeSimbologia($shapes, (float)$g->ancho, (float)$g->alto);
+            $colores = array_filter([
+                'completada' => $c['completo'] ?? null,
+                'en_proceso' => $c['proceso'] ?? null,
+                'no_iniciada' => $c['espera'] ?? null,
+                'restriccion' => $c['restriccion'] ?? null,
+            ]);
+            if ($colores) $simbologiasAvance[] = ['id' => (int)$g->id, 'nombre' => $g->nombre, 'colores' => $colores];
+        }
+
         $router->render('ajustes/index', [
             'almacenamiento' => ['desglose' => \Classes\Almacenamiento::desglose((int)$proyecto->id)],
             'titulo' => 'Ajustes - ' . $proyecto->nombre,
@@ -58,6 +80,11 @@ class AjustesController
             'calendarios' => $calendarios,
             'sesiones' => \Classes\Sesiones::listar((int)($_SESSION['id'] ?? 0), \Classes\Sesiones::tokenActual()),
             'apk' => \Classes\ApkAndroid::ultima(),
+            'coloresAvance' => ColoresEstado::avance($proyecto),
+            'coloresSalud' => ColoresEstado::salud($proyecto),
+            'estadosPersonalizados' => ColoresEstado::configurado($proyecto),
+            'estadosDisponibles' => TemaProyecto::disponibleEstados(),
+            'simbologiasAvance' => $simbologiasAvance,
         ]);
     }
 
@@ -319,6 +346,34 @@ class AjustesController
         $sqlFondo = TemaProyecto::disponibleTexturas() ? ", tema_textura = '$textura', tema_textura_intensidad = $texturaInt, tema_halo_color = '$haloColor', tema_halo_intensidad = $haloInt, tema_halo_expansion = $haloExp" : '';
         $GLOBALS['db']->query("UPDATE proyectos SET tema_modo = '$modo', tema_paleta = '$paleta', nombres_herramientas = $nombres, menu_superior = '$menu'$sqlAyuda$sqlFondo, color = '$color' WHERE id = " . (int)$proyecto->id);
         header('Location: /ajustes?proyecto=' . (int)$proyecto->id . '&tema=ok#tema');
+        exit;
+    }
+
+    /** Colores de avance (actividades) y salud del proyecto (Ajustes → Apariencia → Colores de avance) */
+    public static function guardarColoresAvance()
+    {
+        redirigir_si_no_auth();
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            header('Location: /proyectos');
+            exit;
+        }
+        $proyectoId = filter_var($_POST['proyecto_id'] ?? null, FILTER_VALIDATE_INT);
+        $proyecto = $proyectoId ? Proyecto::find($proyectoId) : null;
+        if (!$proyecto) {
+            header('Location: /proyectos');
+            exit;
+        }
+        exigir_gestionar_proyecto($proyecto);
+        if (!TemaProyecto::disponibleEstados()) {
+            header('Location: /ajustes?proyecto=' . (int)$proyecto->id . '&colores_error=' . urlencode('Falta aplicar database/migracion_colores_estado.sql') . '#colores-avance');
+            exit;
+        }
+        // «Usar los colores del tema» guarda NULL: cada tema (claro/oscuro) vuelve a mandar.
+        $datos = !empty($_POST['usar_tema']) ? [] : ColoresEstado::normalizar($_POST);
+        $json = $datos ? json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+        $sql = $json === null ? 'NULL' : "'" . $GLOBALS['db']->escape_string($json) . "'";
+        $GLOBALS['db']->query('UPDATE proyectos SET tema_estados_json = ' . $sql . ' WHERE id = ' . (int)$proyecto->id);
+        header('Location: /ajustes?proyecto=' . (int)$proyecto->id . '&colores=ok#colores-avance');
         exit;
     }
 

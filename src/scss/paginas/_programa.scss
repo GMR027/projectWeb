@@ -564,10 +564,10 @@
     height: .7rem;
     border-radius: 50%;
     background: var(--text-dim);
-    &.prg-punto-completada { background: var(--success); }
-    &.prg-punto-en_proceso { background: var(--warning); }
-    &.prg-punto-no_iniciada { background: color-mix(in srgb, var(--text-dim) 70%, transparent); }
-    &.prg-punto-todas { background: conic-gradient(var(--success) 0 33%, var(--warning) 0 66%, var(--text-dim) 0); }
+    &.prg-punto-completada { background: var(--estado-completada, var(--success)); }
+    &.prg-punto-en_proceso { background: var(--estado-en-proceso, var(--warning)); }
+    &.prg-punto-no_iniciada { background: color-mix(in srgb, var(--estado-no-iniciada, var(--text-dim)) 70%, transparent); }
+    &.prg-punto-todas { background: conic-gradient(var(--estado-completada, var(--success)) 0 33%, var(--estado-en-proceso, var(--warning)) 0 66%, var(--estado-no-iniciada, var(--text-dim)) 0); }
   }
 
   .prg-filtros-detalles {
@@ -919,16 +919,16 @@
   .prg-nombre-actividad { font-weight: 500; }
   .prg-nombre-sub { color: var(--text-muted); font-size: .95em; }
 
-  .prg-actividad[data-estado="completada"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 88%, var(--success)); }
-  .prg-actividad[data-estado="en_proceso"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 90%, var(--warning)); }
+  .prg-actividad[data-estado="completada"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 88%, var(--estado-completada, var(--success))); }
+  .prg-actividad[data-estado="en_proceso"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 90%, var(--estado-en-proceso, var(--warning))); }
 
   .prg-progreso-cell {
     .progreso-cell { display: flex; align-items: center; gap: .45rem; flex-wrap: nowrap; }
     .barra-progreso { width: 5.5rem; min-width: 4.5rem; height: .55rem; border-radius: 99rem; background: color-mix(in srgb, var(--text-dim) 24%, transparent); overflow: hidden; }
     .barra-fill { height: 100%; border-radius: inherit; background: var(--secondary); }
-    .barra-status-completada .barra-fill { background: var(--success); }
-    .barra-status-en_proceso .barra-fill { background: var(--warning); }
-    .barra-status-no_iniciada .barra-fill { background: var(--text-dim); }
+    .barra-status-completada .barra-fill { background: var(--estado-completada, var(--success)); }
+    .barra-status-en_proceso .barra-fill { background: var(--estado-en-proceso, var(--warning)); }
+    .barra-status-no_iniciada .barra-fill { background: var(--estado-no-iniciada, var(--text-dim)); }
     .input-progreso { width: 4.6rem; padding: .28rem .35rem; text-align: right; }
   }
 
@@ -1318,9 +1318,9 @@
       .gantt-barra-texto { font-size: .95rem; }
     }
 
-    &.status-completada { border-color: color-mix(in srgb, var(--success) 55%, var(--border)); background: color-mix(in srgb, var(--success) 18%, transparent); }
-    &.status-en_proceso { border-color: color-mix(in srgb, var(--warning) 55%, var(--border)); background: color-mix(in srgb, var(--warning) 16%, transparent); }
-    &.status-no_iniciada { border-color: color-mix(in srgb, var(--text-dim) 38%, var(--border)); background: color-mix(in srgb, var(--text-dim) 15%, transparent); }
+    &.status-completada { border-color: color-mix(in srgb, var(--estado-completada, var(--success)) 55%, var(--border)); background: color-mix(in srgb, var(--estado-completada, var(--success)) 18%, transparent); }
+    &.status-en_proceso { border-color: color-mix(in srgb, var(--estado-en-proceso, var(--warning)) 55%, var(--border)); background: color-mix(in srgb, var(--estado-en-proceso, var(--warning)) 16%, transparent); }
+    &.status-no_iniciada { border-color: color-mix(in srgb, var(--estado-no-iniciada, var(--text-dim)) 38%, var(--border)); background: color-mix(in srgb, var(--estado-no-iniciada, var(--text-dim)) 15%, transparent); }
 
     &.gantt-hito {
       width: 1.7rem !important;
@@ -1343,9 +1343,9 @@
     transition: width .3s ease;
   }
 
-  .prg-gantt-barra.status-completada .gantt-barra-fill { background: linear-gradient(90deg, var(--success), color-mix(in srgb, var(--success) 55%, var(--secondary))); }
-  .prg-gantt-barra.status-en_proceso .gantt-barra-fill { background: linear-gradient(90deg, var(--warning), color-mix(in srgb, var(--warning) 55%, var(--primary))); }
-  .prg-gantt-barra.status-no_iniciada .gantt-barra-fill { background: color-mix(in srgb, var(--text-dim) 55%, transparent); }
+  .prg-gantt-barra.status-completada .gantt-barra-fill { background: linear-gradient(90deg, var(--estado-completada, var(--success)), color-mix(in srgb, var(--estado-completada, var(--success)) 55%, var(--secondary))); }
+  .prg-gantt-barra.status-en_proceso .gantt-barra-fill { background: linear-gradient(90deg, var(--estado-en-proceso, var(--warning)), color-mix(in srgb, var(--estado-en-proceso, var(--warning)) 55%, var(--primary))); }
+  .prg-gantt-barra.status-no_iniciada .gantt-barra-fill { background: color-mix(in srgb, var(--estado-no-iniciada, var(--text-dim)) 55%, transparent); }
 
   .prg-gantt-barra .gantt-barra-texto {
     position: relative;
@@ -1367,9 +1367,9 @@
     width: 1.1rem;
     height: 1.1rem;
     border-radius: 50%;
-    background: var(--danger);
+    background: var(--estado-restriccion, var(--danger));
     border: 2px solid var(--surface);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--estado-restriccion, var(--danger)) 25%, transparent);
   }
 
   .prg-gantt-deps { position: absolute; inset: 0; z-index: 8; pointer-events: none; overflow: visible; }

@@ -2,31 +2,33 @@
 
 // Semáforo de salud del proyecto y marca «En riesgo» de las actividades
 .salud {
-  --salud-color: var(--success);
-  --salud-tinta: var(--success-ink);
+  --salud-color: var(--salud-ok, #{$success});
+  --salud-ink: var(--salud-ok-ink, var(--success-ink));
   margin: 0 1.6rem 1.2rem;
   padding: 1rem 1.2rem;
   border: 1px solid var(--border);
   border-left: 0.4rem solid var(--salud-color);
   border-radius: 0.8rem;
-  &.salud-aviso { --salud-color: var(--warning); --salud-tinta: var(--warning-ink); }
-  &.salud-critico { --salud-color: var(--danger); --salud-tinta: var(--danger-ink); }
+  &.salud-ok { --salud-color: var(--salud-ok, #{$success}); --salud-ink: var(--salud-ok-ink, var(--success-ink)); }
+  &.salud-aviso { --salud-color: var(--salud-aviso, #{$warning}); --salud-ink: var(--salud-aviso-ink, var(--warning-ink)); }
+  &.salud-critico { --salud-color: var(--salud-critico, #{$danger}); --salud-ink: var(--salud-critico-ink, var(--danger-ink)); }
   &:not(.salud-compacto) { margin: 0; border-left-width: 0.4rem; }
 }
 .salud-cab { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .salud-luz { width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--salud-color); box-shadow: 0 0 0.8rem var(--salud-color); }
-.salud-estado { color: var(--salud-tinta); font-weight: 600; font-size: 1.3rem; }
+.salud-estado { color: var(--salud-ink); font-weight: 600; font-size: 1.3rem; }
 .salud-lista { display: grid; gap: 0.6rem; margin-top: 0.8rem; }
 .salud:not(.salud-compacto) .salud-lista { grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); }
 .salud-item {
-  --item-color: var(--success);
-  --item-tinta: var(--success-ink);
+  --item-color: var(--salud-ok, #{$success});
+  --item-ink: var(--salud-ok-ink, var(--success-ink));
   display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 0.6rem;
   padding: 0.6rem 0.9rem; border-radius: 0.6rem; border: 1px solid var(--border);
   color: inherit; text-decoration: none; font-size: 1.3rem;
-  &.salud-aviso { --item-color: var(--warning); --item-tinta: var(--warning-ink); }
-  &.salud-critico { --item-color: var(--danger); --item-tinta: var(--danger-ink); }
-  > i, .salud-valor { color: var(--item-tinta); }
+  &.salud-ok { --item-color: var(--salud-ok, #{$success}); --item-ink: var(--salud-ok-ink, var(--success-ink)); }
+  &.salud-aviso { --item-color: var(--salud-aviso, #{$warning}); --item-ink: var(--salud-aviso-ink, var(--warning-ink)); }
+  &.salud-critico { --item-color: var(--salud-critico, #{$danger}); --item-ink: var(--salud-critico-ink, var(--danger-ink)); }
+  > i, .salud-valor { color: var(--item-ink); }
   .salud-valor { font-weight: 700; }
   small { grid-column: 1 / -1; color: var(--text-muted, inherit); opacity: 0.8; font-size: 1.15rem; }
   &:hover { border-color: var(--item-color); }

@@ -1,3 +1,11 @@
+<?php
+$ceComp = \Classes\ColoresEstado::colorAvance('completada', $proyecto);
+$ceProc = \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto);
+$ceNo = \Classes\ColoresEstado::colorAvance('no_iniciada', $proyecto);
+$ceRestr = \Classes\ColoresEstado::colorAvance('restriccion', $proyecto);
+$ceBadgeBg = fn(string $c): string => \Classes\Color::mezclar($c, '#ffffff', 0.85) ?? '#ffffff';
+$ceBadgeInk = fn(string $c): string => \Classes\Color::ink($c, '#ffffff');
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -24,10 +32,10 @@
         tr.subactividad td:first-child { padding-left: 30px; }
         .mono { font-family: 'DejaVu Sans Mono', monospace; font-size: 7pt; }
         .badge { display: inline-block; padding: 2px 6px; border-radius: 3px; font-size: 7pt; }
-        .badge-completada { background: #d4edda; color: #155724; }
-        .badge-en_proceso { background: #fff3cd; color: #856404; }
-        .badge-no_iniciada { background: #e2e3e5; color: #383d41; }
-        .restriccion-dot { color: #dc3545; font-size: 12pt; }
+        .badge-completada { background: <?php echo $ceBadgeBg($ceComp); ?>; color: <?php echo $ceBadgeInk($ceComp); ?>; }
+        .badge-en_proceso { background: <?php echo $ceBadgeBg($ceProc); ?>; color: <?php echo $ceBadgeInk($ceProc); ?>; }
+        .badge-no_iniciada { background: <?php echo $ceBadgeBg($ceNo); ?>; color: <?php echo $ceBadgeInk($ceNo); ?>; }
+        .restriccion-dot { color: <?php echo $ceRestr; ?>; font-size: 12pt; }
         .gantt { margin-top: 8px; }
         .gantt-table { width: 100%; border-collapse: collapse; font-size: 7pt; }
         .gantt-table th, .gantt-table td { border: 1px solid #ddd; padding: 2px; }
@@ -38,9 +46,9 @@
         .fila-partida-gantt td { background: #eef0f5; font-weight: bold; }
         .barra { height: 12px; border-radius: 2px; position: relative; }
         .gantt-compacto .barra { height: 9px; }
-        .barra-completada { background: #28a745; }
-        .barra-en_proceso { background: #ffc107; }
-        .barra-no_iniciada { background: #adb5bd; }
+        .barra-completada { background: <?php echo $ceComp; ?>; }
+        .barra-en_proceso { background: <?php echo $ceProc; ?>; }
+        .barra-no_iniciada { background: <?php echo $ceNo; ?>; }
         .barra-partida { background: #212942; height: 8px; }
         .gantt-compacto .barra-partida { height: 6px; }
         .barra-subactividad { height: 8px; opacity: .85; }

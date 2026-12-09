@@ -121,10 +121,10 @@
     if (xDer + bloq > LT.dias.length * ppd) xDer = Math.max(x0 + 2, LT.dias.length * ppd - bloq - holg);
     const estTit = a.status === 'completada' ? 'Completada' : a.status === 'en_proceso' ? 'En proceso' : 'No iniciada';
     const estSvg = a.status === 'completada'
-      ? '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      ? '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.5 3.5L13 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
       : a.status === 'en_proceso'
-        ? '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 4.4V8l2.6 1.7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>'
-        : '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>';
+        ? '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 4.4V8l2.6 1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+        : '<svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
     const chipEst = '<span class="lt-chip-est st-' + esc(a.status) + '" title="' + estTit + '" style="left:' + xDer + 'px;top:' + (centro - estTam / 2) + 'px">' + estSvg + '</span>';
     const chipRest = a.restriccion
       ? '<span class="lt-chip-restr" data-id="' + a.id + '" style="left:' + (xDer + estTam + holg) + 'px;top:' + (centro - restTam / 2) + 'px"><svg viewBox="0 0 16 16"><path d="M8 2.4 14.6 13.6H1.4z" fill="#fff"/><rect x="7.2" y="6" width="1.6" height="4.4" rx=".8" fill="#ef4444"/><circle cx="8" cy="12.2" r="1" fill="#ef4444"/></svg></span>'

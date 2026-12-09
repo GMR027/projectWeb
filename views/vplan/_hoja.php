@@ -11,6 +11,14 @@ $nRec = (int)$nRec;
 $planoImg = $lamina->marcas_png ?: $lamina->plano;
 $lkW = $lkH = 0.0;
 $enlaces = $lamina->marcas_png ? \Classes\EnlacesLamina::de($lamina->marcas_json, $lkW, $lkH) : [];
+$paletaEstadoProyecto = \Classes\ColoresEstado::configuradoAvance($proyecto);
+// Colores de estado de la simbología del schedule: los usan la tabla y el rombo de restricciones (con el semáforo del tema como respaldo)
+$varsEstado = '';
+foreach ($lamina->coloresSimbologiaSchedule() as $clave => $hex) {
+    $varsEstado .= '--vp-est-' . $clave . ':' . s($hex) . ';';
+    $varsEstado .= '--vp-est-' . $clave . '-tinta:' . s(Vplan::tintaSobre($hex)) . ';';
+    if ($clave === 'restriccion') $varsEstado .= '--vp-est-restriccion-borde:' . s(Vplan::oscurecer($hex)) . ';';
+}
 $editarFila = fn($t, $n, $campo) => $puedeEditar
     ? '<input type="date" class="vp-rec" data-actividad="' . (int)$t['actividad']->id . '" data-n="' . $n . '" data-campo="' . $campo . '" data-titulo="' . s(Vplan::etiquetaRecovery($n) . ' · ' . ($campo === 'inicio' ? 'inicio' : 'fin')) . '" value="' . s($t['rec'][$n - 1][$campo]) . '">'
     : s($fd($t['rec'][$n - 1][$campo]));
@@ -29,7 +37,7 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
     return $img > $caja ? [100.0, round($caja / $img * 100, 3)] : [round($img / $caja * 100, 3), 100.0];
 };
 ?>
-<div class="vp-lamina vp-sheet<?php echo $modoDiseno ? ' vp-diseno' : ''; ?>" id="vp-sheet" style="aspect-ratio:<?php echo (int)$lamina->ancho_mm; ?> / <?php echo (int)$lamina->alto_mm; ?>;--vp-ratio:<?php echo round($lamina->ancho_mm / max(1, $lamina->alto_mm), 4); ?>" data-ancho="<?php echo (int)$lamina->ancho_mm; ?>" data-alto="<?php echo (int)$lamina->alto_mm; ?>">
+<div class="vp-lamina vp-sheet<?php echo $modoDiseno ? ' vp-diseno' : ''; ?>" id="vp-sheet" style="aspect-ratio:<?php echo (int)$lamina->ancho_mm; ?> / <?php echo (int)$lamina->alto_mm; ?>;--vp-ratio:<?php echo round($lamina->ancho_mm / max(1, $lamina->alto_mm), 4); ?>;<?php echo $varsEstado; ?>" data-ancho="<?php echo (int)$lamina->ancho_mm; ?>" data-alto="<?php echo (int)$lamina->alto_mm; ?>">
 <?php foreach ($bloques as $b):
     $cfg = $b->config();
     $estilo = 'left:' . (float)$b->x . '%;top:' . (float)$b->y . '%;width:' . (float)$b->w . '%;height:' . (float)$b->h . '%;z-index:' . (int)$b->z . ';';
@@ -81,7 +89,8 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
             <div class="vp-img" style="align-items:flex-end;justify-content:flex-start"><?php if ($lamina->simbologia): ?><img src="/uploads/vplan/<?php echo s($lamina->simbologia); ?>" alt="Simbología"><?php endif; ?></div>
             <?php break;
         case 'schedule':
-            $simbSchedule = $lamina->imagenSimbologiaSchedule(); ?>
+            // Con paleta de proyecto, la leyenda estándar usa los colores del proyecto (la imagen de la simbología queda como biblioteca).
+            $simbSchedule = $paletaEstadoProyecto ? null : $lamina->imagenSimbologiaSchedule(); ?>
             <?php if ($simbSchedule): ?>
                 <div class="vp-img" style="align-items:flex-end;justify-content:flex-end"><img src="/uploads/vplan/<?php echo s($simbSchedule); ?>" alt="Simbología del schedule"></div>
             <?php else: ?>

@@ -1,0 +1,65 @@
+@use '../base/variables' as *;
+
+// ============================================================
+// Estados de avance y salud — tokens compartidos
+// `ColoresEstado::css()` emite --estado-* y --salud-* cuando el proyecto
+// tiene una paleta; si no, se usan los colores del tema como respaldo.
+// ============================================================
+
+.estado-completada {
+  --estado-color: var(--estado-completada, #{$success});
+  --estado-tinta: var(--estado-completada-tinta, var(--on-success));
+  --estado-ink: var(--estado-completada-ink, var(--success-ink));
+}
+.estado-en_proceso {
+  --estado-color: var(--estado-en-proceso, #{$warning});
+  --estado-tinta: var(--estado-en-proceso-tinta, var(--on-warning));
+  --estado-ink: var(--estado-en-proceso-ink, var(--warning-ink));
+}
+.estado-no_iniciada {
+  --estado-color: var(--estado-no-iniciada, var(--text-dim));
+  --estado-tinta: var(--estado-no-iniciada-tinta, var(--on-primary));
+  --estado-ink: var(--estado-no-iniciada-ink, var(--text-muted));
+}
+.estado-restriccion,
+.estado-atrasada {
+  --estado-color: var(--estado-restriccion, #{$danger});
+  --estado-tinta: var(--estado-restriccion-tinta, var(--on-danger));
+  --estado-ink: var(--estado-restriccion-ink, var(--danger-ink));
+}
+
+.estado-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.9rem;
+  border-radius: 99px;
+  font-size: 1.15rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--estado-color) 15%, transparent);
+  color: var(--estado-ink);
+  border: 1px solid color-mix(in srgb, var(--estado-color) 30%, transparent);
+  white-space: nowrap;
+}
+
+.estado-punto {
+  display: inline-block;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--estado-color);
+  flex: none;
+}
+
+.estado-barra {
+  height: 0.5rem;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--estado-color) 18%, var(--border));
+  overflow: hidden;
+  > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--estado-color);
+  }
+}

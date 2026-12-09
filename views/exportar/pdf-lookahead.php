@@ -1,6 +1,12 @@
 <?php
 // Variables: $proyecto, $semanas, $tipos, $filas, $lunes, $logoBase64
-$colorX = ['completada' => '#16a34a', 'en_proceso' => '#b7791f', 'no_iniciada' => '#555555', 'restriccion' => '#dc2626'];
+$colorX = [
+    'completada' => \Classes\ColoresEstado::colorAvance('completada', $proyecto),
+    'en_proceso' => \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto),
+    'no_iniciada' => \Classes\ColoresEstado::colorAvance('no_iniciada', $proyecto),
+    'restriccion' => \Classes\ColoresEstado::colorAvance('restriccion', $proyecto),
+];
+$colorXInk = array_map(fn(string $c): string => \Classes\Color::ink($c, '#ffffff'), $colorX);
 $nDias = count($semanas) * 7;
 ?>
 <!DOCTYPE html>
@@ -33,9 +39,9 @@ $nDias = count($semanas) * 7;
     .x { font-weight: bold; font-size: 7pt; }
     .ok { color: #16a34a; font-weight: bold; }
     .no { color: #dc2626; font-weight: bold; }
-    .c100 { background: #22c55e; font-weight: bold; }
-    .cpar { background: #facc15; font-weight: bold; }
-    .atr { color: #dc2626; }
+    .c100 { background: <?php echo $colorX['completada']; ?>; color: <?php echo \Classes\Color::tinta($colorX['completada']); ?>; font-weight: bold; }
+    .cpar { background: <?php echo $colorX['en_proceso']; ?>; color: <?php echo \Classes\Color::tinta($colorX['en_proceso']); ?>; font-weight: bold; }
+    .atr { color: <?php echo $colorXInk['restriccion']; ?>; }
     .foot { margin-top: 6pt; font-size: 6pt; color: #555; }
 </style>
 </head>
@@ -92,7 +98,7 @@ if (!empty($fechaReferencia)) $optsEnc += ['corte' => $fechaReferencia, 'fecha' 
                 <td colspan="<?php echo $nDias + 3 + count($tipos); ?>"><?php echo s($partida->nombre); ?></td>
             </tr>
             <?php foreach ($bloque['actividades'] as $f): $act = $f['actividad']; $esSub = ($f['tipo'] ?? '') === 'subactividad'; ?>
-                <?php $color = $colorX[$f['con_restriccion'] ? 'restriccion' : $act->status] ?? '#555'; $prog = (int)$act->progreso; ?>
+                <?php $color = $colorXInk[$f['con_restriccion'] ? 'restriccion' : $act->status] ?? '#555'; $prog = (int)$act->progreso; ?>
                 <tr class="<?php echo $esSub ? 'sub' : ''; ?>">
                     <td class="id"><?php echo s($act->codigo); ?></td>
                     <td class="nom <?php echo $f['atrasada'] ? 'atr' : ''; ?> <?php echo $esSub ? 'sub' : ''; ?>"><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($act->nombre); ?></td>

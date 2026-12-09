@@ -708,6 +708,173 @@ $haloColorVista = $temaFondo['halo_color'] !== '' ? $temaFondo['halo_color'] : $
     </script>
 </div>
 
+<?php
+$caDefAvance = \Classes\ColoresEstado::avance(null);
+$caDefSalud = \Classes\ColoresEstado::salud(null);
+$caUsarTema = !$estadosPersonalizados;
+$caSimbologias = $simbologiasAvance ?? [];
+?>
+<div class="card" id="colores-avance">
+    <h3 class="card-titulo"><i class="fa-solid fa-palette"></i> Colores de avance y salud</h3>
+    <p class="text-muted text-sm">Se aplican al Programa, Lookahead, Línea de tiempo, Last Planner, Vplan, Inicio, Portafolio, Salud y las exportaciones PDF/ODS/XLSX. «Atrasada» usa el mismo rojo que «restricción». Sin configuración, cada tema (claro/oscuro) mantiene sus colores.</p>
+
+    <?php if (!($estadosDisponibles ?? false)): ?>
+        <div class="alerta alerta-error"><i class="fa-solid fa-triangle-exclamation"></i> Falta aplicar <code>database/migracion_colores_estado.sql</code> para guardar esta configuración.</div>
+    <?php else: ?>
+        <?php if (($_GET['colores'] ?? '') === 'ok'): ?><div class="alerta alerta-exito">Colores guardados.</div><?php endif; ?>
+        <?php if (($caError = (string)($_GET['colores_error'] ?? '')) !== ''): ?><div class="alerta alerta-error"><?php echo s($caError); ?></div><?php endif; ?>
+
+        <form method="POST" action="/ajustes/colores-avance" class="colores-avance-form" id="colores-avance-form">
+            <input type="hidden" name="proyecto_id" value="<?php echo (int)$proyecto->id; ?>">
+            <label class="colores-avance-usar" for="ca-usar-tema">
+                <input type="checkbox" name="usar_tema" id="ca-usar-tema" value="1"<?php echo $caUsarTema ? ' checked' : ''; ?>>
+                Usar los colores del tema (sin personalizar)
+            </label>
+
+            <fieldset class="colores-avance-grupo">
+                <legend>Avance de actividades</legend>
+                <?php
+                $caAvance = [
+                    'completada' => ['Completada', 'fa-solid fa-circle-check', 'Actividad terminada'],
+                    'en_proceso' => ['En proceso', 'fa-solid fa-spinner', 'Avance mayor que 0 y menor que 100'],
+                    'no_iniciada' => ['No iniciada', 'fa-regular fa-circle', 'Sin avance'],
+                    'restriccion' => ['Con restricción', 'fa-solid fa-lock', 'También pinta «Atrasada»'],
+                ];
+                foreach ($caAvance as $k => [$caEtq, $caIco, $caAyuda]): ?>
+                    <label class="colores-avance-color" for="ca-avance-<?php echo s($k); ?>">
+                        <input type="color" id="ca-avance-<?php echo s($k); ?>" name="avance[<?php echo s($k); ?>]" value="<?php echo s($coloresAvance[$k] ?? $caDefAvance[$k]); ?>" data-default="<?php echo s($caDefAvance[$k]); ?>"<?php echo $caUsarTema ? ' disabled' : ''; ?>>
+                        <span><b><i class="<?php echo s($caIco); ?>" aria-hidden="true"></i> <?php echo s($caEtq); ?></b><small><?php echo s($caAyuda); ?></small></span>
+                    </label>
+                <?php endforeach; ?>
+            </fieldset>
+
+            <fieldset class="colores-avance-grupo">
+                <legend>Salud del proyecto</legend>
+                <?php
+                $caSalud = [
+                    'ok' => ['En orden', 'fa-solid fa-circle-check', 'Semáforo verde'],
+                    'aviso' => ['Requiere atención', 'fa-solid fa-triangle-exclamation', 'Semáforo amarillo'],
+                    'critico' => ['Urgente', 'fa-solid fa-circle-exclamation', 'Semáforo rojo'],
+                ];
+                foreach ($caSalud as $k => [$caEtq, $caIco, $caAyuda]): ?>
+                    <label class="colores-avance-color" for="ca-salud-<?php echo s($k); ?>">
+                        <input type="color" id="ca-salud-<?php echo s($k); ?>" name="salud[<?php echo s($k); ?>]" value="<?php echo s($coloresSalud[$k] ?? $caDefSalud[$k]); ?>" data-default="<?php echo s($caDefSalud[$k]); ?>"<?php echo $caUsarTema ? ' disabled' : ''; ?>>
+                        <span><b><i class="<?php echo s($caIco); ?>" aria-hidden="true"></i> <?php echo s($caEtq); ?></b><small><?php echo s($caAyuda); ?></small></span>
+                    </label>
+                <?php endforeach; ?>
+            </fieldset>
+
+            <div class="colores-avance-copiar">
+                <label for="ca-copiar-simbologia">Copiar de una simbología</label>
+                <select id="ca-copiar-simbologia"<?php echo $caSimbologias ? '' : ' disabled'; ?>>
+                    <option value="">— Elegir —</option>
+                    <?php foreach ($caSimbologias as $sg): ?>
+                        <option value="<?php echo (int)$sg['id']; ?>" data-colores="<?php echo s(json_encode($sg['colores'], JSON_UNESCAPED_UNICODE)); ?>"><?php echo s($sg['nombre']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <small><?php echo $caSimbologias ? 'Rellena los colores de avance con los de la leyenda; no los guarda hasta pulsar «Guardar colores».' : 'No hay simbologías con colores COMPLETE / IN PROGRESS / ON HOLD / CONSTRAIN en este proyecto.'; ?></small>
+            </div>
+
+            <div class="colores-avance-previa" id="ca-previa">
+                <div class="colores-avance-fila">
+                    <span class="colores-avance-titulo">Vista previa</span>
+                    <span class="estado-badge estado-completada" id="ca-prev-completada" style="--estado-color:<?php echo s($coloresAvance['completada'] ?? $caDefAvance['completada']); ?>;--estado-ink:var(--estado-completada-ink, var(--success-ink))"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Completada</span>
+                    <span class="estado-badge estado-en_proceso" id="ca-prev-en_proceso" style="--estado-color:<?php echo s($coloresAvance['en_proceso'] ?? $caDefAvance['en_proceso']); ?>;--estado-ink:var(--estado-en-proceso-ink, var(--warning-ink))"><i class="fa-solid fa-spinner" aria-hidden="true"></i> En proceso</span>
+                    <span class="estado-badge estado-no_iniciada" id="ca-prev-no_iniciada" style="--estado-color:<?php echo s($coloresAvance['no_iniciada'] ?? $caDefAvance['no_iniciada']); ?>;--estado-ink:var(--estado-no-iniciada-ink, var(--text-muted))"><i class="fa-regular fa-circle" aria-hidden="true"></i> No iniciada</span>
+                    <span class="estado-badge estado-restriccion" id="ca-prev-restriccion" style="--estado-color:<?php echo s($coloresAvance['restriccion'] ?? $caDefAvance['restriccion']); ?>;--estado-ink:var(--estado-restriccion-ink, var(--danger-ink))"><i class="fa-solid fa-lock" aria-hidden="true"></i> Restricción</span>
+                </div>
+                <div class="estado-barra estado-completada" id="ca-prev-barra" style="--estado-color:<?php echo s($coloresAvance['completada'] ?? $caDefAvance['completada']); ?>"><span style="width:68%"></span></div>
+                <div class="colores-avance-fila">
+                    <span class="colores-avance-titulo">Salud</span>
+                    <span class="salud-chip" id="ca-prev-salud-ok" style="--salud-color:<?php echo s($coloresSalud['ok'] ?? $caDefSalud['ok']); ?>;--salud-ink:var(--salud-ok-ink, var(--success-ink))"><i></i> En orden</span>
+                    <span class="salud-chip" id="ca-prev-salud-aviso" style="--salud-color:<?php echo s($coloresSalud['aviso'] ?? $caDefSalud['aviso']); ?>;--salud-ink:var(--salud-aviso-ink, var(--warning-ink))"><i></i> Atención</span>
+                    <span class="salud-chip" id="ca-prev-salud-critico" style="--salud-color:<?php echo s($coloresSalud['critico'] ?? $caDefSalud['critico']); ?>;--salud-ink:var(--salud-critico-ink, var(--danger-ink))"><i></i> Urgente</span>
+                </div>
+            </div>
+
+            <div class="tema-guardar-acciones">
+                <button type="button" class="btn btn-secondary" id="ca-reset"><i class="fa-solid fa-rotate-left"></i> Usar los colores del tema</button>
+                <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save"></i> Guardar colores</button>
+            </div>
+        </form>
+
+        <script>
+        (function () {
+            const form = document.getElementById('colores-avance-form');
+            if (!form) return;
+            const usar = document.getElementById('ca-usar-tema');
+            const input = (grupo, clave) => form.querySelector('input[name="' + grupo + '[' + clave + ']"]');
+            const DEF = <?php echo json_encode(['avance' => $caDefAvance, 'salud' => $caDefSalud], JSON_UNESCAPED_UNICODE); ?>;
+            const rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+            const lum = ([r, g, b]) => {
+                const c = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+                return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b);
+            };
+            const contraste = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+            const fondo = () => {
+                const v = getComputedStyle(document.documentElement).getPropertyValue('--bg-secondary').trim();
+                return /^#[0-9a-f]{6}$/i.test(v) ? v : '#0f172a';
+            };
+            // Texto legible sobre la superficie (no encima del relleno sólido).
+            const ink = (h, f) => {
+                let c = rgb(h);
+                const cf = rgb(f);
+                if (contraste(c, cf) >= 4.5) return h;
+                const hacia = lum(cf) > 0.35 ? 0 : 255;
+                for (let i = 0; i < 16 && contraste(c, cf) < 4.5; i++) c = c.map(v => Math.round(v + (hacia - v) * 0.12));
+                return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+            };
+            const colorDe = (grupo, clave) => {
+                if (usar.checked) return DEF[grupo][clave];
+                const i = input(grupo, clave);
+                return i && i.value ? i.value : DEF[grupo][clave];
+            };
+            const pintar = () => {
+                const bg = fondo();
+                ['completada', 'en_proceso', 'no_iniciada', 'restriccion'].forEach(k => {
+                    const el = document.getElementById('ca-prev-' + k);
+                    if (!el) return;
+                    const c = colorDe('avance', k);
+                    el.style.setProperty('--estado-color', c);
+                    el.style.setProperty('--estado-ink', ink(c, bg));
+                });
+                const barra = document.getElementById('ca-prev-barra');
+                if (barra) barra.style.setProperty('--estado-color', colorDe('avance', 'completada'));
+                ['ok', 'aviso', 'critico'].forEach(k => {
+                    const el = document.getElementById('ca-prev-salud-' + k);
+                    if (!el) return;
+                    const c = colorDe('salud', k);
+                    el.style.setProperty('--salud-color', c);
+                    el.style.setProperty('--salud-ink', ink(c, bg));
+                });
+            };
+            const alternar = () => {
+                form.querySelectorAll('input[type=color]').forEach(i => i.disabled = usar.checked);
+                pintar();
+            };
+            usar.addEventListener('change', alternar);
+            form.querySelectorAll('input[type=color]').forEach(i => i.addEventListener('input', pintar));
+            document.getElementById('ca-reset').addEventListener('click', () => {
+                form.querySelectorAll('input[type=color]').forEach(i => { if (i.dataset.default) i.value = i.dataset.default; });
+                usar.checked = true;
+                alternar();
+            });
+            const copiar = document.getElementById('ca-copiar-simbologia');
+            if (copiar) copiar.addEventListener('change', () => {
+                const opt = copiar.options[copiar.selectedIndex];
+                if (!opt || !opt.dataset.colores) return;
+                let c;
+                try { c = JSON.parse(opt.dataset.colores); } catch (_) { return; }
+                Object.keys(c).forEach(k => { const i = input('avance', k); if (i) i.value = c[k]; });
+                usar.checked = false;
+                alternar();
+            });
+            alternar();
+        })();
+        </script>
+    <?php endif; ?>
+</div>
+
 </section>
 
 <section class="ajustes-seccion ctl-seccion" id="novedades">

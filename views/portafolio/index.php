@@ -6,7 +6,7 @@ $baseExport = '/portafolio/exportar?' . http_build_query($qs + ['formato' => 'pd
 $baseOds = '/portafolio/exportar?' . http_build_query($qs + ['formato' => 'ods']);
 $num = fn($v, $d = 2) => $v === null ? '—' : number_format((float)$v, $d);
 $pct = fn($v) => $v === null ? '—' : number_format((float)$v, 1) . ' %';
-$colSalud = ['ok' => 'var(--success, #10b981)', 'aviso' => 'var(--warning, #d97706)', 'critico' => 'var(--danger, #ef4444)'];
+$colSalud = ['ok' => 'var(--salud-ok, var(--success, #10b981))', 'aviso' => 'var(--salud-aviso, var(--warning, #d97706))', 'critico' => 'var(--salud-critico, var(--danger, #ef4444))'];
 $rotSalud = ['ok' => 'En orden', 'aviso' => 'Atención', 'critico' => 'Urgente'];
 $alertasTodas = [];
 foreach ($filas as $f) foreach ($f['alertas'] as $a) $alertasTodas[] = $a + ['proyecto' => $f['nombre'], 'codigo' => $f['codigo'], 'id' => $f['id'], 'nivel' => $a['nivel']];
@@ -37,11 +37,11 @@ usort($alertasTodas, fn($a, $b) => ($b['nivel'] === 'critico') <=> ($a['nivel'] 
 
 <?php if ($alertasTodas): ?>
 <div class="card" style="margin-bottom:1.2rem">
-    <h3><i class="fa-solid fa-triangle-exclamation" style="color:var(--danger,#ef4444)"></i> Tendencias que requieren atención <span class="badge badge-cliente"><?php echo count($alertasTodas); ?></span></h3>
+    <h3><i class="fa-solid fa-triangle-exclamation" style="color:var(--salud-critico, var(--danger, #ef4444))"></i> Tendencias que requieren atención <span class="badge badge-cliente"><?php echo count($alertasTodas); ?></span></h3>
     <ul style="list-style:none;padding:0;margin:0;display:grid;gap:.6rem">
         <?php foreach (array_slice($alertasTodas, 0, 10) as $a): ?>
-        <li style="display:flex;gap:.7rem;align-items:flex-start;border-left:3px solid <?php echo $a['nivel'] === 'critico' ? 'var(--danger,#ef4444)' : 'var(--warning,#d97706)'; ?>;padding:.4rem .8rem;background:var(--bg-secondary,#f8fafc);border-radius:.4rem">
-            <i class="fa-solid <?php echo $a['nivel'] === 'critico' ? 'fa-arrow-trend-down' : 'fa-triangle-exclamation'; ?>" style="color:<?php echo $a['nivel'] === 'critico' ? 'var(--danger,#ef4444)' : 'var(--warning,#d97706)'; ?>;margin-top:.3rem"></i>
+        <li style="display:flex;gap:.7rem;align-items:flex-start;border-left:3px solid <?php echo $a['nivel'] === 'critico' ? 'var(--salud-critico, var(--danger, #ef4444))' : 'var(--salud-aviso, var(--warning, #d97706))'; ?>;padding:.4rem .8rem;background:var(--bg-secondary,#f8fafc);border-radius:.4rem">
+            <i class="fa-solid <?php echo $a['nivel'] === 'critico' ? 'fa-arrow-trend-down' : 'fa-triangle-exclamation'; ?>" style="color:<?php echo $a['nivel'] === 'critico' ? 'var(--salud-critico, var(--danger, #ef4444))' : 'var(--salud-aviso, var(--warning, #d97706))'; ?>;margin-top:.3rem"></i>
             <div><a href="/programa?proyecto=<?php echo (int)$a['id']; ?>"><strong><?php echo s($a['codigo'] . ' · ' . $a['proyecto']); ?></strong></a><br><span class="text-sm"><?php echo s($a['mensaje']); ?></span></div>
         </li>
         <?php endforeach; ?>

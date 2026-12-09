@@ -121,7 +121,7 @@ $pestanas = [
 
 <section class="sim-panel" id="sim-p-simbologias" role="tabpanel" hidden>
     <div id="simbologias"></div>
-    <p class="text-muted text-sm">Las miniaturas son la imagen guardada: revísala aquí antes de usarla en una lámina. Leyendas (p. ej. «SYMBOLOGY FOR SCHEDULE») dibujadas con el Editor: formas, líneas, textos e imágenes. Se eligen en cada lámina del Vplan; si editas una, cambia en todas las láminas que la usan.</p>
+    <p class="text-muted text-sm">Las miniaturas son la imagen guardada: revísala aquí antes de usarla en una lámina. Leyendas (p. ej. «SYMBOLOGY FOR SCHEDULE») dibujadas con el Editor: formas, líneas, textos e imágenes. Se eligen en cada lámina del Vplan; si editas una, cambia en todas las láminas que la usan. Los colores de las filas COMPLETE / IN PROGRESS / ON HOLD / CONSTRAIN también pintan la tabla de la lámina (avance y restricciones).</p>
     <?php if ($puedeEditar): ?>
     <div class="la-controles">
         <a href="/graficos/crear?proyecto=<?php echo (int)$proyecto->id; ?>&tipo=simbologia" class="btn btn-primary"><i class="fa-solid fa-plus"></i> Nueva simbología</a>

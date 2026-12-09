@@ -190,6 +190,7 @@ CREATE TABLE proyectos (
     registros_por_pagina SMALLINT NOT NULL DEFAULT 10,
     tema_modo ENUM('usuario','claro','oscuro') NOT NULL DEFAULT 'usuario',
     tema_paleta VARCHAR(20) NOT NULL DEFAULT 'naranja',
+    tema_estados_json TEXT DEFAULT NULL,   -- colores de avance y salud del proyecto (Ajustes → Apariencia)
     tema_textura VARCHAR(20) NOT NULL DEFAULT 'ninguna',   -- textura de fondo (Ajustes → Apariencia)
     tema_textura_intensidad TINYINT UNSIGNED NOT NULL DEFAULT 35,   -- 0-100
     tema_halo_color VARCHAR(7) NOT NULL DEFAULT '',   -- vacío = color de acento de la paleta

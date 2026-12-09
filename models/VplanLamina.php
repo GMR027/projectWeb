@@ -308,11 +308,47 @@ class VplanLamina extends ActiveRecord
         return is_array($g) ? array_values($g) : [];
     }
 
+    /** Cache por petición: id del gráfico => objeto (la misma simbología se consulta varias veces en una lámina/PDF) */
+    private static array $simbologiaScheduleCache = [];
+    /** Cache por petición: id del gráfico => colores de estado */
+    private static array $coloresSimbologiaCache = [];
+
+    /** La simbología del schedule asignada a la lámina, si existe y es del proyecto */
+    private function simbologiaSchedule(): ?Grafico
+    {
+        if (!$this->simbologia_grafico_id) return null;
+        $id = (int)$this->simbologia_grafico_id;
+        if (!array_key_exists($id, self::$simbologiaScheduleCache)) self::$simbologiaScheduleCache[$id] = Grafico::find($id) ?: null;
+        $g = self::$simbologiaScheduleCache[$id];
+        return $g && $g->tipo === 'simbologia' && (int)$g->proyecto_id === (int)$this->proyecto_id ? $g : null;
+    }
+
     /** Imagen de la simbología del schedule elegida (siempre la versión actual del gráfico); null = tabla estándar */
     public function imagenSimbologiaSchedule(): ?string
     {
-        if (!$this->simbologia_grafico_id) return null;
-        $g = Grafico::find((int)$this->simbologia_grafico_id);
-        return $g && $g->tipo === 'simbologia' && (int)$g->proyecto_id === (int)$this->proyecto_id ? $g->imagenSimbologia() : null;
+        return $this->simbologiaSchedule()?->imagenSimbologia();
+    }
+
+    /**
+     * Colores de estado de la simbología del schedule (COMPLETE, IN PROGRESS, ON HOLD, CONSTRAIN) para pintar
+     * la tabla de la lámina y el PDF. Si no hay simbología o no se detectan, devuelve [] y se usa el semáforo del tema.
+     * @return array{completo?:string,proceso?:string,espera?:string,restriccion?:string}
+     */
+    public function coloresSimbologiaSchedule(): array
+    {
+        if (!$this->simbologia_grafico_id) return [];
+        $id = (int)$this->simbologia_grafico_id;
+        if (array_key_exists($id, self::$coloresSimbologiaCache)) return self::$coloresSimbologiaCache[$id];
+        $g = $this->simbologiaSchedule();
+        if (!$g) return self::$coloresSimbologiaCache[$id] = [];
+        $elegida = null;
+        foreach ($g->laminas() as $l) {   // la misma lámina con imagen que usa imagenSimbologiaSchedule()
+            if ($l->marcas_png) { $elegida = $l; break; }
+            if ($elegida === null && $l->marcas_json) $elegida = $l;
+        }
+        if (!$elegida) return self::$coloresSimbologiaCache[$id] = [];
+        $d = json_decode((string)$elegida->marcas_json, true);
+        $shapes = is_array($d) && isset($d['shapes']) && is_array($d['shapes']) ? $d['shapes'] : [];
+        return self::$coloresSimbologiaCache[$id] = \Classes\Vplan::coloresDeSimbologia($shapes, (float)$g->ancho, (float)$g->alto);
     }
 }

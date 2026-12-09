@@ -127,7 +127,8 @@ body.flotantes-ocultas .dv-boton:focus-visible {
 .main-content {
   padding: $space-lg;
   padding-bottom: 8rem;   // deja sitio al botón flotante del menú (también en escritorio)
-  overflow-x: hidden;
+  overflow-x: hidden;     // respaldo para navegadores sin `clip`
+  overflow-x: clip;       // `hidden` crea un contenedor de scroll que anula position:sticky en los paneles laterales
 
   @media (max-width: $bp-mobile) {
     padding: $space-md;

@@ -29,6 +29,118 @@ class Vplan
         return [$hex, $lum > 0.6 ? '#000000' : '#ffffff'];
     }
 
+    /** Texto negro o blanco, el que tenga mejor contraste WCAG sobre $hex (para las celdas de estado) */
+    public static function tintaSobre(?string $hex): string
+    {
+        return Color::tinta($hex);
+    }
+
+    /** Versión más oscura de un color #rrggbb (para el borde del rombo de restricciones) */
+    public static function oscurecer(?string $hex, float $factor = 0.72): ?string
+    {
+        return Color::oscurecer($hex, $factor);
+    }
+
+    /**
+     * Colores de estado que declara una simbología del schedule (COMPLETE, IN PROGRESS, ON HOLD y CONSTRAIN).
+     * Se leen de las formas del Editor: primero por los ids de la plantilla estándar (sd4/sd6/sd8/sd10)
+     * y, si no están, por la etiqueta de texto y el swatch (rect/diamond) que la acompaña.
+     * @param array $shapes Formas de la lámina de la simbología (marcas_json['shapes'])
+     * @return array{completo?:string,proceso?:string,espera?:string,restriccion?:string}
+     */
+    public static function coloresDeSimbologia(array $shapes, float $ancho = 0, float $alto = 0): array
+    {
+        $porId = ['sd4' => 'completo', 'sd6' => 'proceso', 'sd8' => 'espera', 'sd10' => 'restriccion'];
+        $etiquetas = [
+            'completo' => ['COMPLETE', 'COMPLETADO', 'TERMINADO'],
+            'proceso' => ['IN PROGRESS', 'EN PROCESO', 'EN EJECUCION'],
+            'espera' => ['ON HOLD', 'EN ESPERA', 'DETENIDO', 'PAUSADO'],
+            'restriccion' => ['CONSTRAIN', 'CONSTRAINT', 'RESTRICCION'],
+        ];
+        $out = [];
+        $formas = [];
+        $usados = [];
+        foreach ($shapes as $s) {
+            if (!is_array($s)) continue;
+            $tipo = (string)($s['type'] ?? '');
+            if (!in_array($tipo, ['rect', 'diamond', 'ellipse'], true)) continue;
+            $w = $tipo === 'ellipse' ? 2 * (float)($s['rx'] ?? 0) : (float)($s['w'] ?? 0);
+            $h = $tipo === 'ellipse' ? 2 * (float)($s['ry'] ?? 0) : (float)($s['h'] ?? 0);
+            if ($w <= 0 || $h <= 0) continue;
+            if ($ancho > 0 && $alto > 0 && $w * $h >= $ancho * $alto * 0.4) continue;   // rectángulo de fondo del lienzo
+            $fill = self::colorDeForma($s);
+            if ($fill === null) continue;
+            $x = (float)($s['x'] ?? 0);
+            $y = (float)($s['y'] ?? 0);
+            $j = count($formas);
+            $formas[] = ['id' => (string)($s['id'] ?? ''), 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h, 'cx' => $x + $w / 2, 'cy' => $y + $h / 2, 'fill' => $fill];
+            $claveId = $porId[$formas[$j]['id']] ?? null;
+            if ($claveId !== null && !isset($out[$claveId])) {
+                $out[$claveId] = $fill;
+                $usados[$j] = true;
+            }
+        }
+
+        foreach ($shapes as $s) {
+            if (!is_array($s) || (string)($s['type'] ?? '') !== 'text') continue;
+            $texto = self::normalizarEtiqueta((string)($s['text'] ?? ''));
+            if ($texto === '') continue;
+            $clave = null;
+            foreach ($etiquetas as $k => $lista) {
+                foreach ($lista as $etq) {
+                    if (preg_match('/\b' . preg_quote($etq, '/') . '\b/u', $texto)) { $clave = $k; break 2; }
+                }
+            }
+            if ($clave === null || isset($out[$clave])) continue;
+            $tx = (float)($s['x'] ?? 0);
+            $ty = (float)($s['y'] ?? 0) + (float)($s['fontSize'] ?? 20) / 2;
+            $tolerancia = max(18, (float)($s['fontSize'] ?? 20) * 1.35);
+            $mejor = null;
+            $mejorPunt = INF;
+            foreach ($formas as $j => $f) {
+                if (isset($usados[$j])) continue;
+                $dy = abs($f['cy'] - $ty);
+                if ($dy > $tolerancia) continue;
+                $punt = $dy + abs($f['cx'] - $tx) * 0.05;
+                if ($punt < $mejorPunt) { $mejorPunt = $punt; $mejor = $j; }
+            }
+            if ($mejor === null) {   // sin swatch a la misma altura: el último antes del texto
+                foreach ($formas as $j => $f) {
+                    if (!isset($usados[$j]) && $f['y'] <= $ty && ($mejor === null || $f['y'] > $formas[$mejor]['y'])) $mejor = $j;
+                }
+            }
+            if ($mejor !== null) {
+                $out[$clave] = $formas[$mejor]['fill'];
+                $usados[$mejor] = true;
+            }
+        }
+        if (!isset($out['restriccion']) && isset($out['espera'])) $out['restriccion'] = $out['espera'];
+        return array_filter($out);
+    }
+
+    /** Texto normalizado para comparar las etiquetas de una simbología (mayúsculas, sin acentos ni espacios repetidos) */
+    private static function normalizarEtiqueta(string $texto): string
+    {
+        $texto = strtr(mb_strtoupper(trim($texto)), ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U', 'Ñ' => 'N']);
+        return trim(preg_replace('/\s+/u', ' ', $texto) ?? '');
+    }
+
+    /** Color #rrggbb efectivo de una forma (respeta fillAlpha/opacidad y lo mezcla con el blanco de la hoja) */
+    private static function colorDeForma(array $s): ?string
+    {
+        $fill = trim((string)($s['fill'] ?? ''));
+        if (!preg_match('/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/', $fill, $m)) return null;
+        $h = $m[1];
+        if (strlen($h) === 3) $h = $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
+        $alfa = max(0, min(100, (int)($s['fillAlpha'] ?? 100))) / 100;
+        $alfa *= max(0, min(100, (int)($s['opacity'] ?? 100))) / 100;
+        if (strlen($h) === 8) $alfa *= hexdec(substr($h, 6, 2)) / 255;
+        if ($alfa <= 0) return null;
+        $rgb = [];
+        foreach ([0, 2, 4] as $i) $rgb[] = (int)round(hexdec(substr($h, $i, 2)) * $alfa + 255 * (1 - $alfa));
+        return sprintf('#%02x%02x%02x', ...$rgb);
+    }
+
     /** Cache por petición: partida => actividades, para no repetir consultas entre bloques */
     private static array $actividadesDe = [];
 

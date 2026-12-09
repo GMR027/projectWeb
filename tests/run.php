@@ -5,6 +5,10 @@ require __DIR__ . '/../includes/idioma.php';
 require __DIR__ . '/../includes/funciones.php';
 
 use Classes\SvgSeguro;
+use Classes\Vplan;
+use Classes\Color;
+use Classes\ColoresEstado;
+use Classes\EstadoActividad;
 use Classes\Exportadores\OdpExporter;
 use Model\Grafico;
 use Model\Cajetin;
@@ -24,6 +28,57 @@ $ok('rechaza lo que no es SVG', SvgSeguro::limpiar('<html></html>') === null);
 echo "Grafico::limpiarConfigFondo\n";
 $c = Grafico::limpiarConfigFondo(['modo' => 'x', 'repX' => 999, 'opacidad' => 1, 'color' => 'rojo', 'escala' => 50]);
 $ok('valores fuera de rango se corrigen', $c['modo'] === 'cubrir' && $c['repX'] === 60 && $c['opacidad'] === 5 && $c['color'] === '#ffffff' && $c['escala'] === 5.0);
+
+echo "Vplan::coloresDeSimbologia\n";
+$formasSim = [
+    ['id' => 'sd1', 'type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 1180, 'h' => 680, 'fill' => '#ffffff', 'fillAlpha' => 100],
+    ['id' => 'sd2', 'type' => 'text', 'x' => 30, 'y' => 40, 'text' => 'SYMBOLOGY FOR SCHEDULE', 'fontSize' => 72, 'fill' => '#000000'],
+    ['id' => 'sd3', 'type' => 'line', 'x' => 0, 'y' => 0, 'points' => [10, 150, 1190, 150], 'stroke' => '#000000'],
+    ['id' => 'sd4', 'type' => 'rect', 'x' => 40, 'y' => 180, 'w' => 150, 'h' => 95, 'fill' => '#2563eb', 'fillAlpha' => 100],
+    ['id' => 'sd5', 'type' => 'text', 'x' => 230, 'y' => 194.5, 'text' => 'COMPLETE', 'fontSize' => 66, 'fill' => '#000000'],
+    ['id' => 'sd6', 'type' => 'rect', 'x' => 40, 'y' => 305, 'w' => 150, 'h' => 95, 'fill' => '#7c3aed', 'fillAlpha' => 100],
+    ['id' => 'sd7', 'type' => 'text', 'x' => 230, 'y' => 319.5, 'text' => 'IN PROGRESS', 'fontSize' => 66, 'fill' => '#000000'],
+    ['id' => 'sd8', 'type' => 'rect', 'x' => 40, 'y' => 430, 'w' => 150, 'h' => 95, 'fill' => '#0891b2', 'fillAlpha' => 100],
+    ['id' => 'sd9', 'type' => 'text', 'x' => 230, 'y' => 444.5, 'text' => 'ON HOLD', 'fontSize' => 66, 'fill' => '#000000'],
+    ['id' => 'sd10', 'type' => 'diamond', 'x' => 67.5, 'y' => 555, 'w' => 95, 'h' => 95, 'fill' => '#f59e0b', 'fillAlpha' => 100],
+    ['id' => 'sd11', 'type' => 'text', 'x' => 230, 'y' => 569.5, 'text' => 'CONSTRAIN', 'fontSize' => 66, 'fill' => '#000000'],
+];
+$ok('lee los colores por los ids de la plantilla estándar', Vplan::coloresDeSimbologia($formasSim, 1200, 700) === ['completo' => '#2563eb', 'proceso' => '#7c3aed', 'espera' => '#0891b2', 'restriccion' => '#f59e0b']);
+$sinId = array_map(function ($s) { unset($s['id']); return $s; }, $formasSim);
+$ok('sin ids los lee por la etiqueta y el swatch de su fila', Vplan::coloresDeSimbologia($sinId, 1200, 700) === ['completo' => '#2563eb', 'proceso' => '#7c3aed', 'espera' => '#0891b2', 'restriccion' => '#f59e0b']);
+$sinConstrain = array_values(array_filter($sinId, fn($s) => !in_array($s['id'] ?? '', ['sd10', 'sd11'], true) && !in_array($s['text'] ?? '', ['CONSTRAIN'], true)));
+$ok('sin CONSTRAIN el rombo usa el color de ON HOLD', Vplan::coloresDeSimbologia($sinConstrain, 1200, 700)['restriccion'] === '#0891b2');
+$ok('ignora rellenos que no son un color válido', Vplan::coloresDeSimbologia([['id' => 'sd4', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'fill' => 'url(x)']]) === []);
+$ok('mezcla el relleno con el blanco según fillAlpha', Vplan::coloresDeSimbologia([['id' => 'sd4', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'fill' => '#000000', 'fillAlpha' => 50]]) === ['completo' => '#808080']);
+$ok('elige el texto de mejor contraste (WCAG)', Vplan::tintaSobre('#059669') === '#000000' && Vplan::tintaSobre('#dc2626') === '#ffffff' && Vplan::tintaSobre('#1e3a8a') === '#ffffff' && Vplan::tintaSobre('#facc15') === '#000000');
+$ok('oscurece el color del borde del rombo', Vplan::oscurecer('#dc2626') === '#9e1b1b');
+
+echo "Color\n";
+$ok('normaliza #rgb, #rrggbb y #rrggbbaa', Color::normalizar('#abc') === '#aabbcc' && Color::normalizar('#AABBCC') === '#aabbcc' && Color::normalizar('#aabbccdd') === '#aabbcc');
+$ok('rechaza colores inválidos', Color::normalizar('rojo') === null && Color::normalizar('#12') === null && Color::normalizar('') === null);
+$ok('elige la tinta de mejor contraste', Color::tinta('#059669') === '#000000' && Color::tinta('#dc2626') === '#ffffff' && Color::tinta('#1e3a8a') === '#ffffff' && Color::tinta('#facc15') === '#000000');
+$ok('oscurece y mezcla colores', Color::oscurecer('#dc2626') === '#9e1b1b' && Color::mezclar('#000000', '#ffffff', 0.5) === '#808080');
+$ok('calcula una tinta legible sobre la superficie', Color::ink('#ffffff', '#ffffff') !== '#ffffff' && Color::ink('#2563eb', '#ffffff') === '#2563eb');
+
+echo "ColoresEstado\n";
+$pCol = new \Model\Proyecto();
+$pCol->tema_estados_json = json_encode([
+    'avance' => ['completada' => '#abc', 'no_iniciada' => '', 'restriccion' => '#123456'],
+    'salud' => ['ok' => '#fff', 'critico' => 'no-es-color'],
+]);
+$ok('sanea la configuración guardada', ColoresEstado::datos($pCol) === ['avance' => ['completada' => '#aabbcc', 'restriccion' => '#123456'], 'salud' => ['ok' => '#ffffff']]);
+$ok('completa los colores que faltan con los defaults', ColoresEstado::avance($pCol)['en_proceso'] === '#d97706' && ColoresEstado::salud($pCol)['aviso'] === '#d97706');
+$ok('atrasada comparte el color de restricción', ColoresEstado::colorAvance('atrasada', $pCol) === '#123456');
+$ok('genera las variables CSS de avance y salud', str_contains(ColoresEstado::css($pCol), '--estado-completada:#aabbcc') && str_contains(ColoresEstado::css($pCol), '--estado-atrasada:#123456') && str_contains(ColoresEstado::css($pCol), '--salud-ok:#ffffff') && str_contains(ColoresEstado::css($pCol), '--estado-completada-ink') && str_contains(ColoresEstado::css($pCol), ':root[data-theme="dark"]'));
+$ok('sin configuración no emite CSS', ColoresEstado::css(null) === '' && ColoresEstado::configurado(null) === false);
+$pSalud = new \Model\Proyecto();
+$pSalud->tema_estados_json = '{"salud":{"ok":"#ffffff"}}';
+$ok('distingue una paleta solo de salud de una de avance', ColoresEstado::configurado($pSalud) && !ColoresEstado::configuradoAvance($pSalud));
+
+echo "EstadoActividad\n";
+$ok('mapea las claves de Vplan y el avance', EstadoActividad::canonica('completo') === 'completada' && EstadoActividad::canonica('', 40) === 'en_proceso' && EstadoActividad::canonica('', 0) === 'no_iniciada');
+$ok('lee status y progreso de una fila', EstadoActividad::de(['status' => 'en_proceso', 'progreso' => 50]) === 'en_proceso' && EstadoActividad::de(['estado' => 'espera', 'progreso' => 100]) === 'no_iniciada');
+$ok('clase conserva el nombre histórico', str_contains(EstadoActividad::clase('completada'), 'status-completada'));
 
 echo "Cajetin\n";
 $f = json_decode(Cajetin::filasDeTexto("Proyecto | {proyecto}\n\nRevisó |\n"), true);
@@ -226,6 +281,7 @@ $_COOKIE['idioma'] = 'en';
 $ok('traduce al inglés', t('Ajustes') === 'Settings');
 $ok('texto compuesto «Sección - Proyecto»', t('Editor - Torre') === 'Editor - Torre' && t('Evidencias - Torre') === 'Evidence - Torre');
 $ok('texto sin traducción queda igual', t('Algo inventado') === 'Algo inventado');
+$ok('el badge de estado conserva las clases históricas', str_contains(EstadoActividad::badge('completada'), 'badge-status'));
 
 echo "Entradas manipuladas (arreglos en la URL)\n";
 $ok('s() con arreglo devuelve vacío en vez de TypeError', s(['x']) === '');
