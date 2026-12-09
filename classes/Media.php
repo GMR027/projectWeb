@@ -163,6 +163,8 @@ class Media
     {
         http_response_code(404);
         header('Content-Type: text/plain; charset=utf-8');
+        header('Cache-Control: no-store, max-age=0');
+        header('Pragma: no-cache');
         exit('Archivo no encontrado');
     }
 
@@ -170,6 +172,9 @@ class Media
     {
         http_response_code(403);
         header('Content-Type: text/plain; charset=utf-8');
+        // Un 403 por sesión vencida no debe quedar cacheado: al volver a entrar la imagen debe cargar.
+        header('Cache-Control: no-store, max-age=0');
+        header('Pragma: no-cache');
         exit('No autorizado');
     }
 }
