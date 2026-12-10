@@ -393,7 +393,11 @@ class VplanDiseno
     public static function textosDeTareas(array $td): array
     {
         $out = [];
-        foreach ($td['grupos'] as $g) foreach ($g['tareas'] as $t) $out[] = $t['actividad']->nombre;
+        foreach ($td['grupos'] as $g) {
+            foreach ($g['tareas'] as $t) {
+                $out[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? '↳ ' : '') . $t['actividad']->nombre;
+            }
+        }
         return $out;
     }
 

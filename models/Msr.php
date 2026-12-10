@@ -2,6 +2,8 @@
 
 namespace Model;
 
+use Classes\HistorialCambios;
+
 /** Un MSR (reporte de status de materiales) de un proyecto; agrupa paquetes de submittals */
 class Msr extends ActiveRecord
 {

@@ -6,6 +6,7 @@ require __DIR__ . '/../includes/funciones.php';
 
 use Classes\SvgSeguro;
 use Classes\Vplan;
+use Classes\VplanDiseno;
 use Classes\Color;
 use Classes\ColoresEstado;
 use Classes\EstadoActividad;
@@ -52,6 +53,14 @@ $ok('ignora rellenos que no son un color válido', Vplan::coloresDeSimbologia([[
 $ok('mezcla el relleno con el blanco según fillAlpha', Vplan::coloresDeSimbologia([['id' => 'sd4', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'fill' => '#000000', 'fillAlpha' => 50]]) === ['completo' => '#808080']);
 $ok('elige el texto de mejor contraste (WCAG)', Vplan::tintaSobre('#059669') === '#000000' && Vplan::tintaSobre('#dc2626') === '#ffffff' && Vplan::tintaSobre('#1e3a8a') === '#ffffff' && Vplan::tintaSobre('#facc15') === '#000000');
 $ok('oscurece el color del borde del rombo', Vplan::oscurecer('#dc2626') === '#9e1b1b');
+
+echo "VplanDiseno · subactividades en tablas de tareas\n";
+$tdSub = ['grupos' => [['partida' => (object)['nombre' => 'Partida'], 'tareas' => [
+    ['actividad' => (object)['nombre' => 'Actividad'], 'tipo' => 'actividad'],
+    ['actividad' => (object)['nombre' => 'Subactividad'], 'tipo' => 'subactividad'],
+]]], 'subtitulos' => false];
+$ok('incluye las subactividades con sangría', VplanDiseno::textosDeTareas($tdSub) === ['Actividad', '↳ Subactividad']);
+$ok('el estimador cuenta las filas hijas', VplanDiseno::estimarTareas(VplanDiseno::textosDeTareas($tdSub), 0, 0, 20, 7.5, 2.2, ['tarea']) > VplanDiseno::estimarTareas(['Actividad'], 0, 0, 20, 7.5, 2.2, ['tarea']));
 
 echo "Color\n";
 $ok('normaliza #rgb, #rrggbb y #rrggbbaa', Color::normalizar('#abc') === '#aabbcc' && Color::normalizar('#AABBCC') === '#aabbcc' && Color::normalizar('#aabbccdd') === '#aabbcc');

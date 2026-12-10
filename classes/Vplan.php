@@ -5,6 +5,7 @@ namespace Classes;
 use Model\Partida;
 use Model\Proyecto;
 use Model\Restriccion;
+use Model\Subactividad;
 use Model\VplanBloque;
 use Model\VplanLamina;
 
@@ -149,6 +150,14 @@ class Vplan
         return self::$actividadesDe[(int)$p->id] ??= $p->getActividades();
     }
 
+    /** Cache por petición: proyecto => [actividad_id => [Subactividad, …]] */
+    private static array $subactividadesDe = [];
+
+    private static function subactividadesDeProyecto(int $proyectoId): array
+    {
+        return self::$subactividadesDe[$proyectoId] ??= Subactividad::deProyecto($proyectoId);
+    }
+
     /** Fuentes de un bloque de tareas equivalentes a la configuración antigua de la lámina (una partida + selección) */
     public static function fuentesAntiguas(VplanLamina $lamina): ?array
     {
@@ -158,8 +167,9 @@ class Vplan
     }
 
     /**
-     * Qué muestra un bloque de tareas: grupos por partida con sus actividades. Numeración (SEQ):
-     *  - 'continuo' (por defecto): 1..n en el bloque;
+     * Qué muestra un bloque de tareas: grupos por partida con sus actividades (y, si el bloque lo pide,
+     * sus subactividades debajo de cada una). Numeración (SEQ):
+     *  - 'continuo' (por defecto): 1..n en el bloque; las subactividades son 4.1, 4.2…
      *  - 'partida': la original de cada actividad dentro de su partida, con un renglón de subtítulo por partida.
      * @return array{grupos: array, subtitulos: bool, titulo: string, color: array, seq: string}
      */
@@ -167,6 +177,8 @@ class Vplan
     {
         $cfg = $b->config();
         $modo = ($cfg['seq'] ?? 'continuo') === 'partida' ? 'partida' : 'continuo';
+        $incluirSub = !empty($cfg['subactividades']);
+        $subs = $incluirSub ? self::subactividadesDeProyecto((int)$proyecto->id) : [];
         $grupos = [];
         $vistas = [];
         $n = 0;
@@ -179,15 +191,21 @@ class Vplan
             foreach ($todas as $i => $a) {
                 if (($sel && !isset($sel[(int)$a->id])) || isset($vistas[(int)$a->id])) continue;
                 $vistas[(int)$a->id] = true;
-                $tareas[] = ['actividad' => $a, 'seq_partida' => $i + 1];
+                $n++;
+                $seq = $modo === 'partida' ? $i + 1 : $n;
+                $tareas[] = [
+                    'actividad' => $a, 'tipo' => 'actividad', 'padre' => null,
+                    'con_sub' => !empty($subs[(int)$a->id]), 'seq' => $seq, 'estado' => self::estado($a),
+                ];
+                if (!$incluirSub) continue;
+                foreach ($subs[(int)$a->id] ?? [] as $j => $s) {
+                    $tareas[] = [
+                        'actividad' => $s, 'tipo' => 'subactividad', 'padre' => $a,
+                        'con_sub' => false, 'seq' => $seq . '.' . ($j + 1), 'estado' => self::estado($s),
+                    ];
+                }
             }
             if (!$tareas) continue;
-            foreach ($tareas as &$t) {
-                $n++;
-                $t['seq'] = $modo === 'partida' ? $t['seq_partida'] : $n;
-                $t['estado'] = self::estado($t['actividad']);
-            }
-            unset($t);
             $grupos[] = ['partida' => $partida, 'tareas' => $tareas];
         }
         $titulo = trim((string)($cfg['titulo'] ?? ''));
@@ -225,6 +243,54 @@ class Vplan
         return ['lista' => $lista, 'porAct' => $porAct];
     }
 
+    /**
+     * Restricciones activas de las actividades y subactividades de la lámina, numeradas 1..n en el
+     * orden en que se leen las filas. $nodos = ['a12', 's34', …] (a = actividad, s = subactividad).
+     * @return array{lista: array, porNodo: array<string,int[]>}
+     */
+    public static function restriccionesDeNodos(int $proyectoId, array $nodos): array
+    {
+        $idsAct = [];
+        $idsSub = [];
+        foreach ($nodos as $nodo) {
+            $nodo = (string)$nodo;
+            $id = (int)substr($nodo, 1);
+            if ($id <= 0) continue;
+            if ($nodo[0] === 's') $idsSub[$id] = true; else $idsAct[$id] = true;
+        }
+
+        $porAct = [];
+        if ($idsAct) {
+            foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.actividad_id IN (" . implode(',', array_keys($idsAct)) . ") AND r.estado = 'activa' ORDER BY r.id") as $r) {
+                $porAct[(int)$r->actividad_id][] = $r;
+            }
+        }
+        $porSub = [];
+        if ($idsSub) {
+            foreach (Restriccion::activasSubactividadesPorProyecto($proyectoId) as $sid => $lista) {
+                if (isset($idsSub[(int)$sid])) $porSub[(int)$sid] = $lista;
+            }
+        }
+
+        $lista = [];
+        $porNodo = [];
+        $vistos = [];
+        $n = 0;
+        foreach ($nodos as $nodo) {
+            $nodo = (string)$nodo;
+            if (isset($vistos[$nodo])) continue;   // la misma tarea puede salir en dos bloques
+            $vistos[$nodo] = true;
+            $id = (int)substr($nodo, 1);
+            $rest = $nodo[0] === 's' ? ($porSub[$id] ?? []) : ($porAct[$id] ?? []);
+            foreach ($rest as $r) {
+                $n++;
+                $porNodo[$nodo][] = $n;
+                $lista[] = ['n' => $n, 'descripcion' => trim((string)$r->descripcion) ?: (trim((string)$r->codigo) ?: 'Restricción')];
+            }
+        }
+        return ['lista' => $lista, 'porNodo' => $porNodo];
+    }
+
     /** Bloques de tareas ordenados como se leen en la hoja (arriba→abajo, izquierda→derecha) */
     private static function tareasEnOrden(array $bloques): array
     {
@@ -242,11 +308,13 @@ class Vplan
     {
         HistorialCambios::silenciar(function () use ($lamina, $proyecto) {
             if ((int)$lamina->restr_auto === 1 || !$lamina->id) return;
-            $ids = [];
+            $nodos = [];
             foreach (self::tareasEnOrden($lamina->bloques()) as $b) {
-                foreach (self::tareasDeBloque($b, $proyecto)['grupos'] as $g) foreach ($g['tareas'] as $t) $ids[] = (int)$t['actividad']->id;
+                foreach (self::tareasDeBloque($b, $proyecto)['grupos'] as $g) {
+                    foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
+                }
             }
-            if (!self::restriccionesDe($ids)['lista']) return;   // sin restricciones todavía: se vuelve a evaluar en la siguiente visita
+            if (!self::restriccionesDeNodos((int)$proyecto->id, $nodos)['lista']) return;   // sin restricciones todavía: se vuelve a evaluar en la siguiente visita
 
             // Si la lámina ya tiene una tabla de restricciones (p. ej. con renglones manuales), no se duplica;
             // si no, se crea una propia de la lámina para que los renglones manuales no se compartan con otras láminas.
@@ -326,12 +394,14 @@ class Vplan
         // Qué muestra cada bloque de tareas y, con todo junto, las restricciones numeradas de la lámina
         $bt = self::tareasEnOrden($bloques);
         $base = [];
-        $orden = [];
+        $nodos = [];
         foreach ($bt as $b) {
             $base[spl_object_id($b)] = self::tareasDeBloque($b, $proyecto);
-            foreach ($base[spl_object_id($b)]['grupos'] as $g) foreach ($g['tareas'] as $t) $orden[] = (int)$t['actividad']->id;
+            foreach ($base[spl_object_id($b)]['grupos'] as $g) {
+                foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
+            }
         }
-        ['lista' => $listaRestr, 'porAct' => $numPorAct] = self::restriccionesDe($orden);
+        ['lista' => $listaRestr, 'porNodo' => $numPorNodo] = self::restriccionesDeNodos((int)$proyecto->id, $nodos);
 
         $nRec = max(0, min(VplanLamina::MAX_RECOVERY, (int)$lamina->recovery_n));
         $hash = [];
@@ -342,16 +412,21 @@ class Vplan
             foreach ($td['grupos'] as &$g) {
                 foreach ($g['tareas'] as &$t) {
                     $a = $t['actividad'];
-                    $r = $rec[(int)$a->id] ?? [];
+                    $esSub = ($t['tipo'] ?? 'actividad') === 'subactividad';
+                    $nodo = ($esSub ? 's' : 'a') . (int)$a->id;
+                    $r = $esSub ? [] : ($rec[(int)$a->id] ?? []);
+                    // Las subactividades tienen su propio par de recuperación (rec_inicio/rec_fin) en el programa;
+                    // el recovery por lámina con varias columnas sigue siendo de la actividad.
+                    $recTarea = $esSub
+                        ? array_map(fn($n) => ['inicio' => $n === 1 ? ($a->rec_inicio ?? null) : null, 'fin' => $n === 1 ? ($a->rec_fin ?? null) : null], $nRec ? range(1, $nRec) : [])
+                        : array_map(fn($n) => ['inicio' => $r[$n]['inicio'] ?? null, 'fin' => $r[$n]['fin'] ?? null], $nRec ? range(1, $nRec) : []);
                     $t += [
-                        'rec' => array_map(fn($n) => ['inicio' => $r[$n]['inicio'] ?? null, 'fin' => $r[$n]['fin'] ?? null], $nRec ? range(1, $nRec) : []),
-                        'textos' => $textos[(int)$a->id] ?? [],
-                        'restricciones' => $numPorAct[(int)$a->id] ?? [],
+                        'rec' => $recTarea,
+                        'textos' => $esSub ? [] : ($textos[(int)$a->id] ?? []),
+                        'restricciones' => $numPorNodo[$nodo] ?? [],
                     ];
-                    if (!isset($tareas[(int)$a->id])) {
-                        $tareas[(int)$a->id] = $t;
-                        $hash[] = $a->id . ':' . $a->progreso . ':' . $a->status;
-                    }
+                    if (!$esSub && !isset($tareas[(int)$a->id])) $tareas[(int)$a->id] = $t;
+                    $hash[] = ($esSub ? 's' : 'a') . (int)$a->id . ':' . $a->progreso . ':' . $a->status;
                 }
                 unset($t);
             }

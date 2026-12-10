@@ -74,17 +74,31 @@ class ProgramaColumnas
     public static function contextoVplan(Proyecto $p): array
     {
         $pid = (int)$p->id;
+        // Nodos `a<id>` / `s<id>`: así predecesoras/sucesoras y los códigos funcionan también para subactividades.
+        $nodos = Dependencias::nodos($pid);
+        $codigos = [];
+        foreach ($nodos as $clave => $n) $codigos[$clave] = (string)($n['codigo'] ?? '');
+        $pred = [];
+        $suc = [];
+        foreach (Dependencias::relacionesNodos($pid) as $r) {
+            $pred[$r['suc']][] = $r['pred'];
+            $suc[$r['pred']][] = $r['suc'];
+        }
         return [
-            'titulos' => self::titulosVplan($p), 'vecinas' => self::vecinas($pid), 'indicador' => self::indicador($p),
-            'codigos' => array_map(fn($a) => $a['codigo'], Dependencias::actividades($pid)),
+            'titulos' => self::titulosVplan($p),
+            'vecinas' => ['pred' => $pred, 'suc' => $suc],
+            'indicador' => self::indicador($p),
+            'codigos' => $codigos,
         ];
     }
 
-    /** Valor de un campo del programa para una actividad: ['raw' => dato, 'texto' => para mostrar, 'color' => indicador o null] */
-    public static function valorVplan(string $k, \Model\Actividad $a, array $ctx): array
+    /** Valor de un campo del programa para una actividad o subactividad: ['raw' => dato, 'texto' => para mostrar, 'color' => indicador o null] */
+    public static function valorVplan(string $k, \Model\Actividad|\Model\Subactividad $a, array $ctx): array
     {
         $fecha = fn($f) => $f ? date('d/m/y', strtotime($f)) : '';
         $num = fn($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float)$v, 4, '.', ''), '0'), '.');
+        $esSub = $a instanceof \Model\Subactividad;
+        $nodo = ($esSub ? 's' : 'a') . (int)$a->id;
         switch ($k) {
             case 'responsable': case 'libre_texto':
                 return ['raw' => (string)($a->$k ?? ''), 'texto' => (string)($a->$k ?? ''), 'color' => null];
@@ -93,12 +107,13 @@ class ProgramaColumnas
             case 'libre_numero':
                 return ['raw' => $num($a->libre_numero), 'texto' => $num($a->libre_numero), 'color' => null];
             case 'predecesora': case 'sucesora':
-                $ids = $ctx['vecinas'][$k === 'predecesora' ? 'pred' : 'suc'][(int)$a->id] ?? [];
+                $ids = $ctx['vecinas'][$k === 'predecesora' ? 'pred' : 'suc'][$nodo] ?? [];
                 $t = implode(', ', array_filter(array_map(fn($i) => $ctx['codigos'][$i] ?? '', $ids)));
                 return ['raw' => $t, 'texto' => $t, 'color' => null];
             case 'indicador':
                 $campo = $ctx['indicador']['campo'];
-                $v = $campo === 'duracion' ? ($a->hito ? null : $a->duracion_dias) : ($campo === 'libre_numero' ? $a->libre_numero : $a->progreso);
+                $duracion = $esSub ? (int)round($a->duracion()) : (int)$a->duracion_dias;
+                $v = $campo === 'duracion' ? ($a->hito ? null : $duracion) : ($campo === 'libre_numero' ? $a->libre_numero : $a->progreso);
                 $c = self::colorIndicador($ctx['indicador']['reglas'], $v);
                 return ['raw' => $v, 'texto' => $c ? $num($v) : '', 'color' => $c];
         }
@@ -278,6 +293,19 @@ class ProgramaColumnas
     /** Guarda un campo nuevo de la actividad. Devuelve [ok, valor normalizado | mensaje de error] */
     public static function guardarCampo(int $actividadId, string $campo, string $valor): array
     {
+        return self::guardarCampoEn('actividades', $actividadId, $campo, $valor);
+    }
+
+    /** Guarda un campo nuevo de una subactividad (responsable, recuperación o libres) */
+    public static function guardarCampoSub(int $subactividadId, string $campo, string $valor): array
+    {
+        return self::guardarCampoEn('subactividades', $subactividadId, $campo, $valor);
+    }
+
+    /** Implementación común para actividades y subactividades */
+    private static function guardarCampoEn(string $tabla, int $id, string $campo, string $valor): array
+    {
+        if (!in_array($tabla, ['actividades', 'subactividades'], true) || $id <= 0) return [false, 'Registro no válido'];
         if (!isset(self::EDITABLES[$campo])) return [false, 'Campo no editable'];
         [$tipo, $max] = self::EDITABLES[$campo];
         $valor = trim($valor);
@@ -302,14 +330,14 @@ class ProgramaColumnas
         }
         if ($dato !== null && in_array($campo, ['rec_inicio', 'rec_fin'], true)) {
             $otro = $campo === 'rec_inicio' ? 'rec_fin' : 'rec_inicio';
-            $f = self::filas("SELECT $otro AS v FROM actividades WHERE id = $actividadId");
+            $f = self::filas("SELECT $otro AS v FROM $tabla WHERE id = $id");
             $ov = $f[0]['v'] ?? null;
             if ($ov && (($campo === 'rec_inicio' && $dato > $ov) || ($campo === 'rec_fin' && $dato < $ov))) return [false, 'La fecha final de recuperación no puede ser anterior a la inicial'];
         }
         try {
-            $ok = HistorialCambios::escribir('actividades', 'modificado', (int)$actividadId, function () use ($campo, $dato, $actividadId) {
-                $st = self::db()->prepare("UPDATE actividades SET $campo = ? WHERE id = ?");
-                $st->bind_param('si', $dato, $actividadId);
+            $ok = HistorialCambios::escribir($tabla, 'modificado', $id, function () use ($tabla, $campo, $dato, $id) {
+                $st = self::db()->prepare("UPDATE $tabla SET $campo = ? WHERE id = ?");
+                $st->bind_param('si', $dato, $id);
                 return $st->execute();
             });
             if (!$ok) return [false, 'No se pudo guardar'];

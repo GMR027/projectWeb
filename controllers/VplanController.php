@@ -671,11 +671,15 @@ class VplanController
     /** Partidas del proyecto con sus actividades (y su SEQ original), para elegir qué muestra un bloque de tareas */
     private static function partidasParaDiseno($proyecto): array
     {
+        $subs = \Model\Subactividad::deProyecto((int)$proyecto->id);
         $out = [];
         foreach ($proyecto->getPartidasConActividades() as $bloque) {
             $p = $bloque['partida'];
             $out[] = ['id' => (int)$p->id, 'codigo' => (string)$p->codigo, 'nombre' => (string)$p->nombre, 'color' => (string)$p->color_bg,
-                'actividades' => array_map(fn($a, $i) => ['id' => (int)$a->id, 'seq' => $i + 1, 'nombre' => (string)$a->nombre], $bloque['actividades'], array_keys($bloque['actividades']))];
+                'actividades' => array_map(fn($a, $i) => [
+                    'id' => (int)$a->id, 'seq' => $i + 1, 'nombre' => (string)$a->nombre,
+                    'subs' => count($subs[(int)$a->id] ?? []),
+                ], $bloque['actividades'], array_keys($bloque['actividades']))];
         }
         return $out;
     }
@@ -716,7 +720,7 @@ class VplanController
                     $sel = isset($f['actividades']) && is_array($f['actividades']) ? array_values(array_intersect(array_map('intval', $f['actividades']), $ids)) : null;
                     $fuentes[] = ['partida' => (int)$p->id, 'actividades' => $sel && count($sel) < count($ids) ? $sel : null];
                 }
-                $out = ['fuentes' => $fuentes, 'seq' => ($c['seq'] ?? '') === 'partida' ? 'partida' : 'continuo', 'titulo' => $texto('titulo', 200), 'color' => self::hex($c['color'] ?? '')];
+                $out = ['fuentes' => $fuentes, 'seq' => ($c['seq'] ?? '') === 'partida' ? 'partida' : 'continuo', 'subactividades' => !empty($c['subactividades']), 'titulo' => $texto('titulo', 200), 'color' => self::hex($c['color'] ?? '')];
                 $cols = \Classes\VplanDiseno::columnasTexto($c);
                 if ($cols) {   // columnas de texto propias y el orden horizontal de todas las columnas
                     $out['columnas'] = $cols;
@@ -770,7 +774,7 @@ class VplanController
         $actuales = [];
         foreach ($l->bloques() as $b) $actuales[(int)$b->id] = $b;
         $miembros = array_map(fn($t) => (int)$t->id, $l->tablas());
-        $antes = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? $b->config()['fuentes'] ?? [] : null, $l->bloques())));
+        $antes = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? [($b->config()['fuentes'] ?? []), !empty($b->config()['subactividades'])] : null, $l->bloques())));
 
         $conservados = [];
         $nuevos = [];
@@ -823,7 +827,7 @@ class VplanController
             $l->guias_json = $guias ? json_encode($guias, JSON_UNESCAPED_UNICODE) : null;
         }
         $l->olvidarBloques();
-        $despues = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? $b->config()['fuentes'] ?? [] : null, $l->bloques())));
+        $despues = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? [($b->config()['fuentes'] ?? []), !empty($b->config()['subactividades'])] : null, $l->bloques())));
         if ($antes !== $despues) $l->restr_auto = 0;   // otras actividades: se reevalúan las restricciones
         $l->guardar();
         Vplan::asegurarRestricciones($l, $proyecto);

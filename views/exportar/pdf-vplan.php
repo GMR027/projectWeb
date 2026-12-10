@@ -54,6 +54,8 @@ $conAnchos = function (string $tabla, array $pct): string {
        e ignora <colgroup>, así que repartía el ancho por igual y las tablas crecían fuera de su bloque. */
     .t { width: 100%; margin-bottom: 7pt; }
     .t th, .t td { border: 0.7pt solid #000; vertical-align: middle; overflow-wrap: anywhere; }
+    .t tr.sub td { background: #f5f5f5; }
+    .t td.nombre.sub { padding-left: 1.6em; }
     .t th { background: #5b82b4; color: #fff; text-align: center; font-weight: bold; }
     .c { text-align: center; }
     .tit { font-size: 1.25em; letter-spacing: 0.04em; }
@@ -202,12 +204,12 @@ foreach ($paginas as $pi => $d):
                     <?php if ($nRec): ?><tr><?php for ($r = 1; $r <= $nRec; $r++): ?><th>START</th><th>FINISH</th><?php endfor; ?></tr><?php endif; ?>
                     <?php foreach ($td['grupos'] as $g): ?>
                         <?php if ($td['subtitulos']): ?><tr class="subt"><td colspan="<?php echo $cols; ?>"><?php echo s(mb_strtoupper($g['partida']->nombre)); ?></td></tr><?php endif; ?>
-                        <?php foreach ($g['tareas'] as $t): $a = $t['actividad']; $pg = (int)$a->progreso; ?>
-                        <tr>
+                        <?php foreach ($g['tareas'] as $t): $a = $t['actividad']; $esSub = ($t['tipo'] ?? 'actividad') === 'subactividad'; $pg = (int)$a->progreso; ?>
+                        <tr class="<?php echo $esSub ? 'sub' : ''; ?>">
                             <?php foreach ($orden as $o):
                                 switch ($o):
-                                    case 'seq': ?><td class="c"><?php echo (int)$t['seq']; ?></td><?php break;
-                                    case 'tarea': ?><td><?php echo s($a->nombre); ?></td><?php break;
+                                    case 'seq': ?><td class="c"><?php echo s($t['seq']); ?></td><?php break;
+                                    case 'tarea': ?><td class="nombre<?php echo $esSub ? ' sub' : ''; ?>"><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($a->nombre); ?></td><?php break;
                                     case 'inicio': ?><td class="c"><?php echo s($fd($a->fecha_inicio)); ?></td><?php break;
                                     case 'fin': ?><td class="c"><?php echo s($fd($a->fecha_fin)); ?></td><?php break;
                                     case 'rec': foreach ($t['rec'] as $r => $rc): ?><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['inicio'])); ?></td><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['fin'])); ?></td><?php endforeach; break;

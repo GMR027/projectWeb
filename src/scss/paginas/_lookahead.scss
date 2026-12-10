@@ -345,6 +345,9 @@ $vp-rojo: var(--danger);
   td.c { text-align: center; }
   .vp-task { width: 30%; }
   &.vp-programa th { background: var(--vp-c, #5b82b4); color: var(--vp-t, #fff); }
+  // Subactividades: fila hija con sangría y un fondo suave para distinguirla de su actividad.
+  &.vp-programa tr.vp-fila-sub > td { background: #f1f5f9; }
+  &.vp-programa tr.vp-fila-sub [data-campo="tarea"] { padding-left: 1.6em; color: #475569; }
   .vp-rec { width: 100%; min-width: 0; border: 1px solid #bbb; background: #fff; color: #000; font: inherit; font-size: 1rem; padding: .15rem; }
 }
 .vp-adic-titulo { font-size: 1.4rem; letter-spacing: .04em; }

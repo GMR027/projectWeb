@@ -273,6 +273,16 @@ class ProgramaController
     /** Edición en línea de los campos nuevos (responsable, recuperación, libres) */
     public static function campoAjax()
     {
+        $subId = filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT);
+        if ($subId) {
+            $sub = Subactividad::find($subId);
+            $proyecto = $sub ? Proyecto::find($sub->proyectoId()) : null;
+            if (!$sub || !$proyecto || !puede_gestionar_proyecto($proyecto)) {
+                json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+            }
+            [$ok, $v] = ProgramaColumnas::guardarCampoSub((int)$sub->id, texto_param($_POST['campo'] ?? ''), texto_param($_POST['valor'] ?? ''));
+            json_respuesta($ok ? ['success' => true, 'valor' => $v] : ['success' => false, 'error' => $v], $ok ? 200 : 422);
+        }
         [$actividad, ] = self::actividadGestionable();
         [$ok, $v] = ProgramaColumnas::guardarCampo((int)$actividad->id, texto_param($_POST['campo'] ?? ''), texto_param($_POST['valor'] ?? ''));
         json_respuesta($ok ? ['success' => true, 'valor' => $v] : ['success' => false, 'error' => $v], $ok ? 200 : 422);

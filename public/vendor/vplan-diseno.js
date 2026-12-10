@@ -738,6 +738,7 @@
                 '<div class="campo"><label for="vp-c-color">Color de la tabla</label><input type="color" id="vp-c-color" value="' + esc(c.color || colorAutoTareas(c)) + '"> ' +
                 '<button type="button" class="btn btn-sm btn-ghost" id="vp-c-color-auto" title="Vuelve a usar el color que tiene la partida en el programa de obra"' + (c.color ? '' : ' disabled') + '><i class="fa-solid fa-link"></i> Reconectar con el programa</button>' +
                 '<small id="vp-c-color-estado" class="text-muted" style="display:block">' + estadoColorTareas(c) + '</small></div></div>';
+            h += '<div class="campo"><label class="text-sm"><input type="checkbox" id="vp-c-sub"' + (c.subactividades ? ' checked' : '') + '> Incluir subactividades</label><p class="text-sm text-muted">Agrega debajo de cada actividad sus subactividades, con su propio inicio, fin, avance y restricciones. Se ve al guardar el diseño.</p></div>';
             h += '<div class="campo"><label>Partidas y actividades</label><p class="text-sm text-muted">Marca las partidas completas o solo algunas actividades. Se ve al guardar el diseño.</p><div id="vp-fuentes" class="vp-fuentes"></div></div>';
             h += '<div class="campo"><label>Columnas</label><p class="text-sm text-muted">Mueve las columnas de izquierda a derecha o agrega columnas de texto propias (se capturan en la lámina). Se ve al guardar el diseño.</p><ul id="vp-cols" class="vp-capas-lista"></ul>' +
                 '<button type="button" class="btn btn-sm btn-primary" id="vp-col-mas"><i class="fa-solid fa-plus"></i> Agregar columna de texto</button> <select id="vp-col-prog" class="vp-sel-prog" aria-label="Agregar campo del programa"></select></div>';
@@ -810,6 +811,7 @@
         ligar('vp-c-eact', 'change', i => { c.actividad_id = +i.value || 0; cargarEstampa(b); });
         ligar('vp-c-titulo', 'input', i => c.titulo = i.value);
         ligar('vp-c-seq', 'change', i => c.seq = i.value);
+        ligar('vp-c-sub', 'change', i => c.subactividades = i.checked);
         ligar('vp-c-color', 'input', i => c.color = i.value);
         const auto = g('vp-c-color-auto');
         if (auto) auto.addEventListener('click', () => { c.color = ''; marcarSucio(); if (b.tipo === 'tareas') colorTareasUI(b); if (b.tipo !== 'tareas') { const t = elDe(b).querySelector('.vp-txt'); if (t) t.style.color = ''; } });
@@ -908,7 +910,7 @@
             const st = estado(p.id);
             const marcadas = st === 'todas' ? p.actividades.length : (st ? st.size : 0);
             return '<details class="vp-fuente" data-partida="' + p.id + '"' + (st ? ' open' : '') + '><summary><label><input type="checkbox" class="vp-fp" data-partida="' + p.id + '"' + (marcadas === p.actividades.length && marcadas ? ' checked' : '') + '> <b>' + esc(p.codigo) + '</b> ' + esc(p.nombre) + ' <small class="text-muted">(' + p.actividades.length + ')</small></label></summary>' +
-                p.actividades.map(a => '<label class="vp-acts-item"><input type="checkbox" class="vp-fa" data-partida="' + p.id + '" value="' + a.id + '"' + (st === 'todas' || (st && st.has(a.id)) ? ' checked' : '') + '> <b>' + a.seq + '.</b> ' + esc(a.nombre) + '</label>').join('') + '</details>';
+                p.actividades.map(a => '<label class="vp-acts-item"><input type="checkbox" class="vp-fa" data-partida="' + p.id + '" value="' + a.id + '"' + (st === 'todas' || (st && st.has(a.id)) ? ' checked' : '') + '> <b>' + a.seq + '.</b> ' + esc(a.nombre) + (a.subs ? ' <small class="text-muted">(+' + a.subs + ' subactividad' + (a.subs === 1 ? '' : 'es') + ')</small>' : '') + '</label>').join('') + '</details>';
         }).join('');
         caja.querySelectorAll('.vp-fp').forEach(i => { const marc = caja.querySelectorAll('.vp-fa[data-partida="' + i.dataset.partida + '"]:checked').length, tot = caja.querySelectorAll('.vp-fa[data-partida="' + i.dataset.partida + '"]').length; i.indeterminate = marc > 0 && marc < tot; });
         const leer = () => {

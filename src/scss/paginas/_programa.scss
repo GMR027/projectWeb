@@ -36,7 +36,22 @@
       min-width: 0;
     }
 
-    .prg-hero-id { flex: none; }
+    .prg-hero-id {
+      flex: none;
+
+      // El logo del proyecto se muestra siempre en el mismo cuadro que el monograma:
+      // una imagen grande ya no puede desbordar el hero (se ajusta sin deformarse).
+      .programa-logo {
+        display: block;
+        width: 6.4rem;
+        height: 6.4rem;
+        object-fit: contain;
+        padding: .35rem;
+        border: 1px solid var(--border);
+        border-radius: 1.2rem;
+        background: var(--bg-tertiary);
+      }
+    }
 
     .prg-monograma {
       display: grid;
@@ -1733,6 +1748,7 @@
     .programa-header.prg-hero { padding: 1.2rem 1.2rem 1.2rem 1.5rem; border-radius: 1.1rem; }
     .programa-header.prg-hero .prg-hero-main { gap: .9rem; }
     .programa-header.prg-hero .prg-monograma { width: 4.8rem; height: 4.8rem; font-size: 1.7rem; border-radius: .9rem; }
+    .programa-header.prg-hero .prg-hero-id .programa-logo { width: 4.8rem; height: 4.8rem; border-radius: .9rem; }
     .programa-header.prg-hero h2 { font-size: 2rem; }
     .programa-header.prg-hero .prg-chips { gap: .35rem; }
     .programa-header.prg-hero .prg-chip { font-size: 1rem; min-height: 2.1rem; padding: .1rem .55rem; }

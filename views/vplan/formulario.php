@@ -34,7 +34,7 @@
             </div>
             <div class="campo vp-acts-campo" id="vp-acts" hidden style="grid-column:1/-1">
                 <label><?php echo s(t('Actividades a mostrar en esta lámina')); ?></label>
-                <p class="text-sm text-muted">Marca solo las que quieras ver aquí; si marcas todas (o ninguna) se muestra la partida completa. Una actividad puede estar en varias láminas.</p>
+                <p class="text-sm text-muted">Marca solo las que quieras ver aquí; si marcas todas (o ninguna) se muestra la partida completa. Una actividad puede estar en varias láminas. Las subactividades se activan después en el bloque de tareas («Incluir subactividades», en Acomodar).</p>
                 <div class="vp-acts-atajos">
                     <button type="button" class="btn btn-sm btn-ghost" data-atajo="todas">Todas</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-atajo="ninguna">Ninguna</button>

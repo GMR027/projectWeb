@@ -334,11 +334,12 @@ document.addEventListener('DOMContentLoaded', function () {
         }));
     }
 
+    const idDeFila = tr => tr.dataset.subactividad ? 's' + tr.dataset.subactividad : tr.dataset.actividad;
     function tareas() {
         const vistos = new Set();
-        return [...sheet.querySelectorAll('tr[data-actividad]')].map(tr => ({
-            id: tr.dataset.actividad,
-            nombre: (tr.dataset.tarea || '').trim() || 'Tarea',
+        return [...sheet.querySelectorAll('tr[data-actividad], tr[data-subactividad]')].map(tr => ({
+            id: idDeFila(tr),
+            nombre: (tr.dataset.subactividad ? '↳ ' : '') + ((tr.dataset.tarea || '').trim() || 'Tarea'),
             campos: camposDeFila(tr),
             fila: tr,
         })).filter(t => {
@@ -349,38 +350,82 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     let listaTareas = [];
 
+    // El avance/fechas de una subactividad también mueve el envolvente y el promedio de su actividad.
+    function actualizarPadreSub(tr, d) {
+        const pid = tr.dataset.padre;
+        if (!pid) return;
+        const act = d.actividad || {};
+        sheet.querySelectorAll('tr[data-actividad="' + pid + '"]').forEach(p => {
+            if (act.fecha_inicio !== undefined) p.querySelectorAll('[data-tipo=inicio]').forEach(x => x.value = act.fecha_inicio);
+            if (act.fecha_fin !== undefined) p.querySelectorAll('[data-tipo=fin]').forEach(x => x.value = act.fecha_fin);
+            const prog = act.progreso !== undefined ? act.progreso : d.actividad_progreso;
+            if (prog !== undefined) {
+                const pi = p.querySelector('.vp-progreso-act');
+                if (pi) pi.value = prog;
+                const td = pi && pi.closest('td');
+                if (td) { td.classList.toggle('vp-verde', prog >= 100); td.classList.toggle('vp-amarillo', prog > 0 && prog < 100); }
+            }
+        });
+    }
+    function actualizarFilaSub(tr, d) {
+        if (!tr) return;
+        if (d.fecha_inicio !== undefined) tr.querySelectorAll('[data-tipo=inicio]').forEach(x => x.value = d.fecha_inicio);
+        if (d.fecha_fin !== undefined) tr.querySelectorAll('[data-tipo=fin]').forEach(x => x.value = d.fecha_fin);
+        if (d.progreso !== undefined) {
+            const pi = tr.querySelector('.vp-progreso-sub');
+            if (pi) pi.value = d.progreso;
+            const td = pi && pi.closest('td');
+            if (td) { td.classList.toggle('vp-verde', d.progreso >= 100); td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100); }
+        }
+        actualizarPadreSub(tr, d);
+    }
+
     async function guardar(campo, valor) {
         const inp = campo.inp;
         if (!inp || campo.soloLectura) return { success: true };
         try {
             let d;
-            if (inp.classList.contains('vp-fecha-act')) {
-                d = await post('/api/actividad/actualizar-fecha', { actividad_id: inp.dataset.actividad, tipo: inp.dataset.tipo, fecha: valor });
+            if (inp.classList.contains('vp-fecha-act') || inp.classList.contains('vp-fecha-sub')) {
+                const sub = inp.classList.contains('vp-fecha-sub');
+                d = await post(sub ? '/api/subactividad/actualizar-fecha' : '/api/actividad/actualizar-fecha',
+                    sub ? { subactividad_id: inp.dataset.subactividad, tipo: inp.dataset.tipo, fecha: valor }
+                        : { actividad_id: inp.dataset.actividad, tipo: inp.dataset.tipo, fecha: valor });
                 if (d.success) {
                     const tr = inp.closest('tr');
-                    const ini = tr.querySelector('[data-tipo=inicio]'), fin = tr.querySelector('[data-tipo=fin]');
-                    if (ini) ini.value = d.fecha_inicio;
-                    if (fin) fin.value = d.fecha_fin;
+                    if (sub) actualizarFilaSub(tr, d);
+                    else {
+                        const ini = tr.querySelector('[data-tipo=inicio]'), fin = tr.querySelector('[data-tipo=fin]');
+                        if (ini) ini.value = d.fecha_inicio;
+                        if (fin) fin.value = d.fecha_fin;
+                    }
                 }
-            } else if (inp.classList.contains('vp-progreso-act')) {
-                d = await post('/api/actividad/actualizar-progreso', { actividad_id: inp.dataset.actividad, progreso: valor });
+            } else if (inp.classList.contains('vp-progreso-act') || inp.classList.contains('vp-progreso-sub')) {
+                const sub = inp.classList.contains('vp-progreso-sub');
+                d = await post(sub ? '/api/subactividad/actualizar-progreso' : '/api/actividad/actualizar-progreso',
+                    sub ? { subactividad_id: inp.dataset.subactividad, progreso: valor }
+                        : { actividad_id: inp.dataset.actividad, progreso: valor });
                 if (d.success) {
-                    inp.value = d.progreso;
-                    const td = inp.closest('td');
-                    td.classList.toggle('vp-verde', d.progreso >= 100);
-                    td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100);
+                    if (sub) actualizarFilaSub(inp.closest('tr'), d);
+                    else {
+                        inp.value = d.progreso;
+                        const td = inp.closest('td');
+                        td.classList.toggle('vp-verde', d.progreso >= 100);
+                        td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100);
+                    }
                 }
             } else if (inp.classList.contains('vp-col-texto')) {
                 d = await post('/api/vplan/columna-texto', { lamina: laminaId, actividad: inp.dataset.actividad, col: inp.dataset.col, valor: valor });
             } else if (inp.classList.contains('vp-prg-campo')) {
-                d = await post('/api/programa/campo', { actividad_id: inp.dataset.actividad, campo: inp.dataset.campo, valor: valor });
+                d = await post('/api/programa/campo', inp.dataset.subactividad
+                    ? { subactividad_id: inp.dataset.subactividad, campo: inp.dataset.campo, valor: valor }
+                    : { actividad_id: inp.dataset.actividad, campo: inp.dataset.campo, valor: valor });
             } else if (inp.classList.contains('vp-rec') && inp.dataset.n) {
                 d = await post('/api/vplan/recovery', { lamina: laminaId, actividad: inp.dataset.actividad, n: inp.dataset.n, campo: inp.dataset.campo, valor: valor });
             } else {
                 d = { success: true };
             }
             if (d && d.success) {
-                if (!inp.classList.contains('vp-progreso-act')) inp.value = valor;
+                if (!inp.classList.contains('vp-progreso-act') && !inp.classList.contains('vp-progreso-sub') && !inp.classList.contains('vp-fecha-sub')) inp.value = valor;
                 inp.classList.remove('msr-error');
             } else if (inp) inp.classList.add('msr-error');
             return d || { success: false };
@@ -470,18 +515,18 @@ document.addEventListener('DOMContentLoaded', function () {
     // En táctil la tabla del lienzo no se edita dentro: se toca y se abre la ficha con campos de tamaño normal.
     if (tactil && editable) {
         sheet.addEventListener('pointerdown', e => {
-            const inp = e.target.closest('tr[data-actividad] input, tr[data-actividad] textarea');
+            const inp = e.target.closest('tr[data-actividad] input, tr[data-actividad] textarea, tr[data-subactividad] input, tr[data-subactividad] textarea');
             if (!inp) return;
             e.preventDefault(); e.stopPropagation();
-            abrir(inp.closest('tr[data-actividad]').dataset.actividad);
+            abrir(idDeFila(inp.closest('tr[data-actividad], tr[data-subactividad]')));
         }, true);
-        sheet.querySelectorAll('tr[data-actividad] input, tr[data-actividad] textarea').forEach(i => { i.readOnly = true; i.tabIndex = -1; });
+        sheet.querySelectorAll('tr[data-actividad] input, tr[data-actividad] textarea, tr[data-subactividad] input, tr[data-subactividad] textarea').forEach(i => { i.readOnly = true; i.tabIndex = -1; });
         sheet.classList.add('vp-tactil');
     }
     if (tactil) sheet.addEventListener('click', e => {
         if (e.target.closest('a, button, input, textarea')) return;
-        const tr = e.target.closest('tr[data-actividad]');
-        if (tr) { e.preventDefault(); abrir(tr.dataset.actividad); }
+        const tr = e.target.closest('tr[data-actividad], tr[data-subactividad]');
+        if (tr) { e.preventDefault(); abrir(idDeFila(tr)); }
     });
     if (lista) lista.addEventListener('click', e => { const b = e.target.closest('.vp-tarea-item'); if (b) abrir(b.dataset.id); });
 
@@ -521,6 +566,36 @@ document.addEventListener('DOMContentLoaded', function () {
     const lamina = <?php echo (int)$lamina->id; ?>;
     const post = (url, datos) => fetch(url, { method: 'POST', body: new URLSearchParams(datos) }).then(r => r.json());
 
+    // El avance/fechas de una subactividad también mueve el envolvente y el promedio de su actividad.
+    function actualizarPadreSub(tr, d) {
+        const pid = tr.dataset.padre;
+        if (!pid) return;
+        const act = d.actividad || {};
+        document.querySelectorAll('tr[data-actividad="' + pid + '"]').forEach(p => {
+            if (act.fecha_inicio !== undefined) p.querySelectorAll('[data-tipo=inicio]').forEach(x => x.value = act.fecha_inicio);
+            if (act.fecha_fin !== undefined) p.querySelectorAll('[data-tipo=fin]').forEach(x => x.value = act.fecha_fin);
+            const prog = act.progreso !== undefined ? act.progreso : d.actividad_progreso;
+            if (prog !== undefined) {
+                const pi = p.querySelector('.vp-progreso-act');
+                if (pi) pi.value = prog;
+                const td = pi && pi.closest('td');
+                if (td) { td.classList.toggle('vp-verde', prog >= 100); td.classList.toggle('vp-amarillo', prog > 0 && prog < 100); }
+            }
+        });
+    }
+    function actualizarFilaSub(tr, d) {
+        if (!tr) return;
+        if (d.fecha_inicio !== undefined) tr.querySelectorAll('[data-tipo=inicio]').forEach(x => x.value = d.fecha_inicio);
+        if (d.fecha_fin !== undefined) tr.querySelectorAll('[data-tipo=fin]').forEach(x => x.value = d.fecha_fin);
+        if (d.progreso !== undefined) {
+            const pi = tr.querySelector('.vp-progreso-sub');
+            if (pi) pi.value = d.progreso;
+            const td = pi && pi.closest('td');
+            if (td) { td.classList.toggle('vp-verde', d.progreso >= 100); td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100); }
+        }
+        actualizarPadreSub(tr, d);
+    }
+
     // Campos de las tablas de tareas (recovery, columnas de texto, campos del programa, fechas y avance).
     // Delegado en document: los campos siguen funcionando cuando la hoja se refresca sin recargar.
     document.addEventListener('change', async e => {
@@ -532,25 +607,39 @@ document.addEventListener('DOMContentLoaded', function () {
                 const d = await post('/api/vplan/columna-texto', { lamina, actividad: inp.dataset.actividad, col: inp.dataset.col, valor: inp.value });
                 if (!d.success) inp.classList.add('msr-error');
             } else if (inp.classList.contains('vp-prg-campo')) {
-                // Responsable, recuperación de la actividad, libres: se guardan en el programa de obra
-                const d = await post('/api/programa/campo', { actividad_id: inp.dataset.actividad, campo: inp.dataset.campo, valor: inp.value });
+                // Responsable, recuperación y libres: se guardan en el programa de obra (actividad o subactividad)
+                const d = await post('/api/programa/campo', inp.dataset.subactividad
+                    ? { subactividad_id: inp.dataset.subactividad, campo: inp.dataset.campo, valor: inp.value }
+                    : { actividad_id: inp.dataset.actividad, campo: inp.dataset.campo, valor: inp.value });
                 if (!d.success) { inp.classList.add('msr-error'); inp.title = d.error || ''; }
-            } else if (inp.classList.contains('vp-fecha-act')) {
+            } else if (inp.classList.contains('vp-fecha-act') || inp.classList.contains('vp-fecha-sub')) {
                 // Inicio y fin de la tarea: mismos datos del programa de obra
                 if (!inp.value) { inp.classList.add('msr-error'); return; }
-                const d = await post('/api/actividad/actualizar-fecha', { actividad_id: inp.dataset.actividad, tipo: inp.dataset.tipo, fecha: inp.value });
+                const sub = inp.classList.contains('vp-fecha-sub');
+                const d = await post(sub ? '/api/subactividad/actualizar-fecha' : '/api/actividad/actualizar-fecha',
+                    sub ? { subactividad_id: inp.dataset.subactividad, tipo: inp.dataset.tipo, fecha: inp.value }
+                        : { actividad_id: inp.dataset.actividad, tipo: inp.dataset.tipo, fecha: inp.value });
                 if (!d.success) { inp.classList.add('msr-error'); return; }
                 const fila = inp.closest('tr');
-                fila.querySelector('[data-tipo=inicio]').value = d.fecha_inicio;
-                fila.querySelector('[data-tipo=fin]').value = d.fecha_fin;
-            } else if (inp.classList.contains('vp-progreso-act')) {
+                if (sub) actualizarFilaSub(fila, d);
+                else {
+                    fila.querySelector('[data-tipo=inicio]').value = d.fecha_inicio;
+                    fila.querySelector('[data-tipo=fin]').value = d.fecha_fin;
+                }
+            } else if (inp.classList.contains('vp-progreso-act') || inp.classList.contains('vp-progreso-sub')) {
                 // % de avance de la tarea: mismo dato del programa de obra
-                const d = await post('/api/actividad/actualizar-progreso', { actividad_id: inp.dataset.actividad, progreso: inp.value });
+                const sub = inp.classList.contains('vp-progreso-sub');
+                const d = await post(sub ? '/api/subactividad/actualizar-progreso' : '/api/actividad/actualizar-progreso',
+                    sub ? { subactividad_id: inp.dataset.subactividad, progreso: inp.value }
+                        : { actividad_id: inp.dataset.actividad, progreso: inp.value });
                 if (!d.success) { inp.classList.add('msr-error'); return; }
-                inp.value = d.progreso;
-                const td = inp.closest('td');
-                td.classList.toggle('vp-verde', d.progreso >= 100);
-                td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100);
+                if (sub) actualizarFilaSub(inp.closest('tr'), d);
+                else {
+                    inp.value = d.progreso;
+                    const td = inp.closest('td');
+                    td.classList.toggle('vp-verde', d.progreso >= 100);
+                    td.classList.toggle('vp-amarillo', d.progreso > 0 && d.progreso < 100);
+                }
             } else {
                 // Recovery por lámina
                 const d = await post('/api/vplan/recovery', { lamina, actividad: inp.dataset.actividad, n: inp.dataset.n, campo: inp.dataset.campo, valor: inp.value });

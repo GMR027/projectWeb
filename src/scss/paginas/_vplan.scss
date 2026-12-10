@@ -391,6 +391,9 @@ body.vp-arrastrando { user-select: none; cursor: grabbing; }
     &:hover { background: var(--surface-hover); }
     &.peligro { color: var(--danger-ink); &:hover { background: rgba(220, 38, 38, .12); } } }
   form { display: contents; } }
+// El menú ⋮ es absoluto dentro de la tarjeta: con overflow:hidden el panel queda recortado y no se ve.
+// Se libera el recorte solo mientras el menú está abierto (la tarjeta conserva sus esquinas el resto del tiempo).
+.gr-gal-card:has(.gr-gal-menu[open]) { overflow: visible; position: relative; z-index: 5; }
 
 // ---------- «Lienzo en blanco»: arranque rápido del Editor de gráficos (_editor-lienzo.php) ----------
 #ve-hoja { position: relative; }
@@ -802,6 +805,14 @@ body.vp-paneando, body.vp-paneando * { cursor: grabbing !important; user-select:
     padding: 0;
     overflow: hidden;
     margin-bottom: 1rem;
+
+    // La lista de láminas lleva el menú ⋮ en la fila de acciones. Si la tarjeta recorta, el
+    // panel del menú no se ve; se libera el overflow solo mientras está abierto.
+    &:has(.gr-gal-menu[open]) {
+      overflow: visible;
+      position: relative;
+      z-index: 5;
+    }
   }
 
   .vp-grupo-cab {
