@@ -182,6 +182,9 @@ $enModal = $edicion && es_modal();   // abierto desde el propio editor, en un di
             </div>
         </div>
 
+        <?php if (!$edicion): ?></div><!-- /paso 3 --><?php endif; ?>
+
+        <?php // Las alertas y el pie del asistente van FUERA de los pasos: si se cerraran dentro del paso 3, «Siguiente» quedaría oculto y los errores no se verían. ?>
         <?php foreach (($alertas['error'] ?? []) as $e): ?><div class="alerta alerta-error"><?php echo s($e); ?></div><?php endforeach; ?>
         <p class="bj-error text-sm" id="gr-error-fondo" hidden></p>
         <?php if (!$edicion): ?>
@@ -191,7 +194,6 @@ $enModal = $edicion && es_modal();   // abierto desde el propio editor, en un di
             <button type="button" class="btn btn-primary" id="gr-paso-sig"><?php echo s(t('Siguiente')); ?> <i class="fa-solid fa-arrow-right"></i></button>
             <button type="submit" class="btn btn-primary" id="gr-paso-fin" hidden><i class="fa-solid fa-wand-magic-sparkles"></i> <?php echo s(t('Crear y abrir en el editor')); ?></button>
         </div>
-        </div><!-- /paso 3 -->
         <?php else: ?>
         <?php if ($enModal): ?>
         <div class="modal-acciones">

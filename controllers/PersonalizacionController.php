@@ -50,7 +50,18 @@ class PersonalizacionController
         $router->render('campos/index', [
             'titulo' => 'Campos personalizados - ' . $proyecto->nombre, 'proyecto' => $proyecto,
             'campos' => CamposPersonalizados::deProyecto($pid), 'error' => texto_param($_GET['error'] ?? ''), 'ok' => texto_param($_GET['ok'] ?? ''),
+            'sync' => max(0, (int)($_GET['sync'] ?? 0)),
         ]);
+    }
+
+    /** Agrega a los diseños guardados los campos que ya existen pero no estaban en la lista */
+    public static function sincronizarCampos()
+    {
+        $p = proyecto_de_peticion(true);
+        $n = CamposPersonalizados::sincronizarDisenos((int)$p->id);
+        $total = (int)$n['listas'] + (int)$n['programa'];
+        header('Location: /campos?proyecto=' . $p->id . '&sync=' . $total);
+        exit;
     }
 
     public static function guardarCampo()

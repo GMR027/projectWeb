@@ -75,6 +75,14 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         </div>
         <div class="campo"><label for="visitas">Visitas</label><input type="text" id="visitas" name="visitas" maxlength="500" value="<?php echo s($b['visitas']); ?>" placeholder="Cliente, supervisión externa, proveedores…"></div>
         <div class="campo"><label for="comentarios">Comentarios del día</label><textarea id="comentarios" name="comentarios" rows="4" placeholder="Qué se hizo, qué quedó pendiente, acuerdos…"><?php echo s($b['comentarios']); ?></textarea></div>
+        <?php if (!empty($vista['campos'])): ?>
+        <div class="campo campo-full">
+            <h4 style="margin:0 0 .8rem;color:var(--text-muted)"><i class="fa-solid fa-tags" aria-hidden="true"></i> <?php echo s(t('Datos adicionales')); ?></h4>
+            <div class="form-grid">
+                <?php $cpCampos = $vista['campos']; $cpValores = $vista['valores_campos']; $cpPrefijo = 'cp'; $cpModo = 'campo'; $cpClaseCampo = 'campo'; include __DIR__ . '/../templates/campos-form.php'; ?>
+            </div>
+        </div>
+        <?php endif; ?>
     </details>
 
     <!-- 2. Personal -->

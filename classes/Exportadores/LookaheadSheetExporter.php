@@ -152,7 +152,7 @@ class LookaheadSheetExporter extends BaseExporter
                 $act = $f['actividad'];
                 $esSub = ($f['tipo'] ?? '') === 'subactividad';
                 $hoja->setCellValueExplicit('A' . $r, (string)$act->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $hoja->setCellValue('B' . $r, ($esSub ? '↳ ' : '') . $act->nombre);
+                $hoja->setCellValue('B' . $r, ($esSub && $this->marcarSubactividades ? '↳ ' : '') . $act->nombre);
                 if ($esSub) $hoja->getStyle('A' . $r . ':B' . $r)->getFont()->getColor()->setRGB('475569');
                 if ($f['atrasada']) $hoja->getStyle('B' . $r)->getFont()->getColor()->setRGB($this->colorEstado('atrasada'));
 

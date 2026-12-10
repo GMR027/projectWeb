@@ -153,6 +153,8 @@ PHP 8 MVC project para gestión de programas de obra con Gantt, calendario opera
 
 18. **Móvil sin desbordes:** en la barra superior el selector de proyecto debe poder encogerse (`.appbar-izq` y `.appbar-proyecto-wrap` con `flex: 1 1 auto; min-width: 0`; `.appbar-proyecto` al 100 % con el nombre truncado). No devuelvas `flex: none` a `.appbar-izq`: a 320/360 px la barra mide 391 px y recorta `/reportes`, `/programa` y el resto de páginas con proyecto. Las tablas anchas van dentro de `.tabla-wrapper` (scroll interno intencional). Para auditar: `document.documentElement.scrollWidth === innerWidth` a 320, 360 y 390 px. Ver `docs/propuesta-navegacion.md` → «Móvil: sin desbordes horizontales».
 
+19. **Marcas de subactividad:** usa `marca_subactividad()` (`includes/funciones.php`), una flecha SVG incrustada. No uses el carácter `↳` en HTML/PDF: la fuente Inter servida no lo trae y Dompdf con Helvetica lo imprime como `?`. El Centro de Exportación envía `marcar_subactividades=0` para ocultar la marca en los archivos (en pantalla se sigue viendo); la opción está en `views/exportar/index.php` y se pasa con `BaseExporter::setMarcarSubactividades()`.
+
 ## 🔍 Need to Verify?
 
 - Login: `http://localhost:8000/login` con `admin@po.local / admin123`

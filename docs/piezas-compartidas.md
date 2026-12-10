@@ -7,6 +7,7 @@ Antes de agregar código nuevo, revisa si ya existe aquí. Cada pieza reemplazó
 | Pieza | Para qué | Reemplazó |
 |---|---|---|
 | `json_respuesta($datos, $codigo)` (`includes/funciones.php`) | Responde JSON y termina | 29 `json()` privados en controladores |
+| `marca_subactividad($visible = true)` (`includes/funciones.php`) | Marca de subactividad: flecha SVG incrustada que se ve igual en pantalla y en los PDF (Dompdf/Helvetica no tiene `↳`); con `false` no imprime nada | `↳` e iconos Font Awesome repetidos en Programa, Lookahead, Vplan, Calendario, Last Planner, Cambios, Líneas base e importación |
 | `proyecto_api('admin'\|'gestionar'\|'ver')` | Proyecto de una API o 403 en JSON | `proyectoApi()` de 10 controladores (ya no queda ninguno privado) |
 | `Classes\Pdf::generar/preparar/guardar` | Único lugar donde se arma Dompdf (fuente por defecto DejaVu Sans; el resto de opciones las pasa quien llama) | 18 `new Dompdf` |
 | `Classes\ShellTools` | `disponible()`, `ejecutar()` (con tiempo y tamaño máximos), `correr()`, `unirPdf()`, `libreOffice()`, `pdfATexto()` | 5 revisiones de «¿está instalado?» y 6 `proc_open` |

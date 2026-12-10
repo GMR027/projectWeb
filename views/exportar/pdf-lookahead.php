@@ -1,5 +1,6 @@
 <?php
 // Variables: $proyecto, $semanas, $tipos, $filas, $lunes, $logoBase64
+$marcarSub = $marcarSub ?? true;   // Centro de Exportación: ocultar la marca de subactividad
 $colorX = [
     'completada' => \Classes\ColoresEstado::colorAvance('completada', $proyecto),
     'en_proceso' => \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto),
@@ -36,6 +37,8 @@ $nDias = count($semanas) * 7;
     .nom { text-align: left; }
     .nom.sub { padding-left: 18px; color: #555; }
     tr.sub td { background: #fafafa; }
+    /* La fila hija no debe borrar el gris de sábado/domingo inhábiles */
+    tr.sub td.inh { background: #cfcfcf; }
     .x { font-weight: bold; font-size: 7pt; }
     .ok { color: #16a34a; font-weight: bold; }
     .no { color: #dc2626; font-weight: bold; }
@@ -101,7 +104,7 @@ if (!empty($fechaReferencia)) $optsEnc += ['corte' => $fechaReferencia, 'fecha' 
                 <?php $color = $colorXInk[$f['con_restriccion'] ? 'restriccion' : $act->status] ?? '#555'; $prog = (int)$act->progreso; ?>
                 <tr class="<?php echo $esSub ? 'sub' : ''; ?>">
                     <td class="id"><?php echo s($act->codigo); ?></td>
-                    <td class="nom <?php echo $f['atrasada'] ? 'atr' : ''; ?> <?php echo $esSub ? 'sub' : ''; ?>"><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($act->nombre); ?></td>
+                    <td class="nom <?php echo $f['atrasada'] ? 'atr' : ''; ?> <?php echo $esSub ? 'sub' : ''; ?>"><?php echo marca_subactividad($esSub && $marcarSub); ?><?php echo s($act->nombre); ?></td>
                     <?php foreach ($semanas as $i => $sem): ?>
                         <?php foreach ($sem['dias'] as $d): $on = $f['celdas'][$d['fecha']] ?? false; ?>
                             <td class="<?php echo !$d['habil'] ? 'inh' : ''; ?> <?php echo $on ? 'x' : ''; ?>" <?php echo $on ? 'style="color:' . $color . '"' : ''; ?>><?php echo $on ? 'X' : '&nbsp;'; ?></td>

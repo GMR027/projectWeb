@@ -57,6 +57,14 @@ $tiposLimite = [
                 <textarea id="descripcion" name="descripcion" rows="3" placeholder="<?php echo s(t('Alcance, especificaciones o tolerancias de la actividad.')); ?>"><?php echo s($actividad->descripcion); ?></textarea>
             </div>
         </div>
+        <?php if (!empty($camposCp)): ?>
+        <div class="act-subbloque">
+            <h3 class="act-subtitulo"><i class="fa-solid fa-tags" aria-hidden="true"></i> <?php echo s(t('Datos del proyecto')); ?></h3>
+            <div class="act-campos">
+                <?php $cpCampos = $camposCp; $cpValores = $valoresCp; $cpPrefijo = 'cp'; $cpModo = 'campo'; $cpClaseCampo = 'campo act-col-3'; include __DIR__ . '/../../templates/campos-form.php'; ?>
+            </div>
+        </div>
+        <?php endif; ?>
     </div>
 </section>
 

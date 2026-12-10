@@ -159,8 +159,7 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
                     <tr class="la-actividad<?php echo $esSub ? ' la-subactividad' : ''; ?>">
                         <?php if ($verId): ?><td class="la-id"><?php echo s($act->codigo); ?></td><?php endif; ?>
                         <td class="la-nombre <?php echo $fila['atrasada'] ? 'la-atrasada' : ''; ?>">
-                            <?php if ($esSub): ?><i class="fa-solid fa-turn-up fa-rotate-90 text-dim" aria-hidden="true"></i><?php endif; ?>
-                            <?php echo s($act->nombre); ?>
+                            <?php echo marca_subactividad($esSub); ?><?php echo s($act->nombre); ?>
                             <?php if ($fila['atrasada']): ?><span class="la-tag">Atrasada</span><?php endif; ?>
                             <?php if (!$esSub) echo \Classes\Salud::insignia(\Classes\Salud::riesgosActividades((int)$proyecto->id), (int)$act->id); ?>
                         </td>

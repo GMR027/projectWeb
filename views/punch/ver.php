@@ -36,6 +36,9 @@ $vencido = $x['fecha_limite'] && $x['fecha_limite'] < date('Y-m-d') && !in_array
         <label>Fecha límite <input type="date" name="fecha_limite" value="<?php echo s($x['fecha_limite']); ?>"></label>
         <label>Actividad <select name="actividad_id"><option value="0">(ninguna)</option><?php echo opciones_actividades($actividades, $x['actividad_id'], 45); ?></select></label>
         <label class="full">Descripción <textarea name="descripcion" rows="3" maxlength="3000"><?php echo s($x['descripcion']); ?></textarea></label>
+        <?php if (!empty($camposCp)): ?>
+            <?php $cpCampos = $camposCp; $cpValores = $valoresCp; $cpPrefijo = 'cp'; $cpModo = 'label'; include __DIR__ . '/../templates/campos-form.php'; ?>
+        <?php endif; ?>
         <label>Foto «antes» <input type="file" name="foto_antes" accept="image/*"></label><label>Foto «después» <input type="file" name="foto_despues" accept="image/*"></label>
         <button class="btn btn-primary" type="submit">Guardar</button></form>
     <div class="inc-botones" style="margin-top:1rem">
@@ -43,4 +46,8 @@ $vencido = $x['fecha_limite'] && $x['fecha_limite'] < date('Y-m-d') && !in_array
         <form class="inline" method="post" action="/punch/eliminar" data-confirmar="¿Eliminar este pendiente y sus fotos?"><input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo (int)$x['id']; ?>"><button class="btn btn-sm btn-ghost" type="submit"><i class="fa-solid fa-trash"></i> Eliminar</button></form></div>
     </div>
 </div>
-<?php else: ?><div class="suite-panel"><div class="suite-panel-cuerpo"><p><?php echo nl2br(s($x['descripcion'])); ?></p><p class="text-muted"><?php echo s($x['ubicacion']); ?> · <?php echo s($x['responsable'] ?: $x['contratista']); ?></p></div></div><?php endif; ?>
+<?php else: ?><div class="suite-panel"><div class="suite-panel-cuerpo"><p><?php echo nl2br(s($x['descripcion'])); ?></p><p class="text-muted"><?php echo s($x['ubicacion']); ?> · <?php echo s($x['responsable'] ?: $x['contratista']); ?></p>
+    <?php foreach (($camposCp ?? []) as $campoCp): $valorCp = (string)($valoresCp[$campoCp['id']] ?? ''); if ($valorCp === '') continue; ?>
+        <p class="text-muted"><?php echo s($campoCp['nombre']); ?>: <?php echo s(\Classes\CamposPersonalizados::texto($campoCp, $valorCp)); ?></p>
+    <?php endforeach; ?>
+</div></div><?php endif; ?>

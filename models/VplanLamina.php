@@ -68,7 +68,10 @@ class VplanLamina extends ActiveRecord
         $j = $i === false ? false : $i + ($dir < 0 ? -1 : 1);
         if ($i === false || $j < 0 || $j >= count($ids)) return;
         [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
-        foreach ($ids as $orden => $id) self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
+        foreach ($ids as $orden => $id) {
+            self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
+            if ($id === (int)$this->id) $this->orden = $orden + 1;   // el objeto también queda al día
+        }
     }
 
     /** La coloca en la posición $pos (0 = primera) del Vplan: la Galería del gestor la arrastra hasta ahí */
@@ -80,7 +83,20 @@ class VplanLamina extends ActiveRecord
         array_splice($ids, $i, 1);
         $pos = max(0, min(count($ids), $pos));
         array_splice($ids, $pos, 0, [(int)$this->id]);
-        foreach ($ids as $orden => $id) self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
+        foreach ($ids as $orden => $id) {
+            self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
+            if ($id === (int)$this->id) $this->orden = $orden + 1;   // el objeto también queda al día
+        }
+    }
+
+    /** Renumera las láminas de un Vplan 1..N respetando el orden actual (limpia huecos y duplicados) */
+    public static function normalizarOrden(int $paqueteId): int
+    {
+        $ids = array_map(fn($l) => (int)$l->id, self::consultarSQL(
+            "SELECT id FROM vplan_laminas WHERE paquete_id = $paqueteId ORDER BY orden, id"
+        ));
+        foreach ($ids as $i => $id) self::$db->query("UPDATE vplan_laminas SET orden = " . ($i + 1) . " WHERE id = $id");
+        return count($ids);
     }
 
     /**

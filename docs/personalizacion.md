@@ -12,7 +12,7 @@ Migraciones: `database/migracion_personalizacion.sql` (tablas) y `database/migra
 Controlador de 4.1 y 4.2: `controllers/PersonalizacionController.php`.
 
 ## 4.1 Diseño de listas
-- `ListaDiseno::HERRAMIENTAS` es el catálogo: `herramienta => [título, entidad de campos, ruta, ¿ordenable?, obligatorias, clave => [nombre, ¿se ve en móvil?]]`. Se guarda en `disenos_lista(proyecto_id, herramienta, columnas_json [{k,n}])`; sin fila = clásico + los campos personalizados de la herramienta (antes de «acciones»).
+- `ListaDiseno::HERRAMIENTAS` es el catálogo: `herramienta => [título, entidad de campos, ruta, ¿ordenable?, obligatorias, clave => [nombre, ¿se ve en móvil?]]`. Se guarda en `disenos_lista(proyecto_id, herramienta, columnas_json [{k,n}])`; sin fila = clásico + los campos personalizados de la herramienta (antes de «acciones»). Al crear o editar un campo, `CamposPersonalizados::guardar()` lo agrega al diseño guardado si faltaba; `sincronizarDisenos()` (botón «Aplicar a las listas» de `/campos` y `bin/reparar_campos.php`) repara los campos anteriores. Los campos personalizados se ven también en móvil.
 - Las vistas hacen `foreach ($diseno['cols'] as $c) switch ($c['k'])` y un `default:` que pinta el campo personalizado con `CamposPersonalizados::celda()`. **Para agregar una columna a una lista:** súmala al catálogo y a su `switch`.
 - Lookahead no es ordenable: su orden va ligado al encabezado de semanas; solo muestra/oculta/renombra ID, Actividad, % Comp, PTA y Limitaciones. Sus campos personalizados solo filtran. Punch pinta cada pendiente como tarjeta: el diseño elige y ordena los datos de la línea.
 - El programa conserva su propio diseño (`ProgramaColumnas`, `/programa/diseno`); admite claves `cp_<id>` además de las suyas.
@@ -22,6 +22,7 @@ Controlador de 4.1 y 4.2: `controllers/PersonalizacionController.php`.
 - En un diseño la columna es `cp_<id>`. Al borrar un campo se quita de todos los diseños (`ListaDiseno::quitarClave`).
 - Filtro por URL: `cp[<id>]=valor` (`__vacio` = sin valor); agrupar: `agrupar=<id>`. `CamposPersonalizados::aplicar()` devuelve los registros filtrados y ordenados por grupo; al agrupar se desactiva el paginador (`pag_attr`). El programa y el Lookahead solo filtran (`coincide()`).
 - Editar en la celda: `.cp-input` → POST `/api/campos/valor` (`proyecto_api('gestionar')`, comprueba que el registro sea del proyecto).
+- En las fichas: los formularios de actividad, punch (alta rápida y detalle), submittal, bitácora y parte diario pintan los campos con `CamposPersonalizados::controlForm()` (`views/templates/campos-form.php`) con `name="cp[<id>]"`. Se validan con `normalizarValor()`/`desdePost()` y se guardan con `escribirValores()` después de crear el registro. El parte diario además los muestra en el detalle y en su PDF.
 - `RespaldoProyecto` los respalda solos (llaves foráneas).
 
 ## 4.3 Plantillas de proyecto

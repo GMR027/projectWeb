@@ -1062,7 +1062,10 @@ class ProgramaController
             $actividad->calendario_id = self::calendarioValido($proyectoId, (int)($actividad->calendario_id ?? 0));
             $actividad->frente_id = self::frenteValido($proyectoId, (int)($actividad->frente_id ?? 0));
             $calendario = new Calendario($proyectoId, (int)($actividad->calendario_id ?? 0));
+            $camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyectoId, 'actividad');
+            $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
             $alertas = $actividad->validar();
+            if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
             // La partida elegida debe pertenecer a este proyecto
             $partidaElegida = Partida::find($actividad->partida_id);
             if (!$partidaElegida || (int)$partidaElegida->proyecto_id !== (int)$proyecto->id) {
@@ -1083,6 +1086,7 @@ class ProgramaController
                 if ($resultado['resultado']) {
                     // Icono subido en el formulario (opcional; el archivo queda en public/build/img/actividades-iconos/)
                     Actividad::subirIcono((int)$resultado['id'], null);
+                    \Classes\CamposPersonalizados::escribirValores((int)$proyectoId, 'actividad', (int)$resultado['id'], $cp['valores']);
                     // Recalcular fechas de partida
                     $partida = Partida::find($actividad->partida_id);
                     $partida->recalcularFechas();
@@ -1341,7 +1345,10 @@ class ProgramaController
             if (!$destino || (int)$destino->proyecto_id !== (int)$proyecto->id) {
                 $actividad->partida_id = $partida->id;
             }
+            $camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'actividad');
+            $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
             $alertas = $actividad->validar();
+            if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
 
             if (empty($alertas)) {
                 $duplicado = self::codigoActividadDuplicado($actividad, $proyecto);
@@ -1354,6 +1361,7 @@ class ProgramaController
                 $actividad->normalizarHito();
                 $actividad->sincronizarStatus();
                 if ($actividad->guardar()) {
+                    \Classes\CamposPersonalizados::escribirValores((int)$proyecto->id, 'actividad', (int)$id, $cp['valores']);
                     // Con hijas, las fechas de la actividad las manda el envolvente (no la duración del formulario).
                     if ($actividad->tieneSubactividades()) \Classes\Subactividades::recalcular($actividad);
                     $partida->recalcularFechas();

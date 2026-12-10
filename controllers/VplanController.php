@@ -131,8 +131,9 @@ class VplanController
         if (isset($_POST['visible'])) $l->visible = (int)(!empty($_POST['visible']));
         if (isset($_POST['grupo'])) $l->grupo = mb_substr(trim((string)$_POST['grupo']), 0, 100);
         if (isset($_POST['titulo']) && trim((string)$_POST['titulo']) !== '') $l->titulo = mb_substr(trim((string)$_POST['titulo']), 0, 200);
-        if (isset($_POST['orden']) && ($_POST['orden'] = filter_var($_POST['orden'], FILTER_VALIDATE_INT)) !== false) $l->ordenar(max(0, $_POST['orden']));   // galería del Vplan: arrastrar para reordenar
+        // Primero los campos propios; el orden va al final para que guardar() no escriba el orden viejo
         $l->guardar();
+        if (isset($_POST['orden']) && ($_POST['orden'] = filter_var($_POST['orden'], FILTER_VALIDATE_INT)) !== false) $l->ordenar(max(0, $_POST['orden']));   // galería del Vplan: arrastrar para reordenar
         echo json_encode(['success' => true, 'visible' => (int)$l->visible, 'grupo' => $l->grupo, 'titulo' => $l->titulo]);
         exit;
     }

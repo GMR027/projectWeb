@@ -70,6 +70,7 @@ class PdfExporter extends BaseExporter
         $vecinas = \Classes\ProgramaColumnas::vecinas((int)$proyecto->id);
         $valoresCp = \Classes\CamposPersonalizados::valores((int)$proyecto->id, 'actividad');
         $codigosAct = array_map(fn($a) => $a['codigo'], \Classes\Dependencias::actividades((int)$proyecto->id));
+        $marcarSub = $this->marcarSubactividades;
 
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-gantt.php';

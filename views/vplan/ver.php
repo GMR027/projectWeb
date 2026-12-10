@@ -23,7 +23,7 @@ $lzExtra = '<button type="button" class="lz-modo" id="vp-tareas-btn" aria-expand
 if (puede_descargar($proyecto)) {
     // Exportar sin salir de la lámina: el PDF de ESTA lámina en un clic (el Centro de Exportación sigue para todo lo demás)
     $lzExtra .= '<form method="POST" action="/exportar/generar" class="lz-form-inline">'
-        . '<input type="hidden" name="proyecto" value="' . (int)$proyecto->id . '"><input type="hidden" name="formato" value="vplan"><input type="hidden" name="lamina_id" value="' . (int)$lamina->id . '">'
+        . '<input type="hidden" name="proyecto_id" value="' . (int)$proyecto->id . '"><input type="hidden" name="formato" value="vplan"><input type="hidden" name="lamina_id" value="' . (int)$lamina->id . '"><input type="hidden" name="nombre_base" value="Vplan">'
         . '<button type="submit" class="lz-modo" title="' . s(t('Descargar el PDF de esta lámina (en el Centro de Exportación hay más opciones)')) . '"><i class="fa-solid fa-file-pdf"></i> PDF</button></form>';
 }
 if ($puedeEditar) {
@@ -311,6 +311,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const tactil = !!(window.GestosLienzo && GestosLienzo.esTactil());
     const post = (url, datos) => fetch(url, { method: 'POST', body: new URLSearchParams(datos) }).then(r => r.json());
     const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const marcaSub = <?php echo json_encode(marca_subactividad(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
     const etiqueta = c => {
         if (c === 'inicio') return 'Inicio';
@@ -339,7 +340,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const vistos = new Set();
         return [...sheet.querySelectorAll('tr[data-actividad], tr[data-subactividad]')].map(tr => ({
             id: idDeFila(tr),
-            nombre: (tr.dataset.subactividad ? '↳ ' : '') + ((tr.dataset.tarea || '').trim() || 'Tarea'),
+            sub: !!tr.dataset.subactividad,
+            nombre: (tr.dataset.tarea || '').trim() || 'Tarea',
             campos: camposDeFila(tr),
             fila: tr,
         })).filter(t => {
@@ -505,7 +507,7 @@ document.addEventListener('DOMContentLoaded', function () {
             t.campos.forEach(c => { d[c.etiqueta] = c.soloLectura ? c.valor : (c.inp ? c.inp.value : c.valor); });
             const pct = d['Avance (%)'] || d['Avance'] || '';
             return '<button type="button" class="vp-tarea-item" data-id="' + esc(t.id) + '">' +
-                '<span class="vp-tarea-item-nombre">' + esc(t.nombre) + '</span>' +
+                '<span class="vp-tarea-item-nombre">' + (t.sub ? marcaSub : '') + esc(t.nombre) + '</span>' +
                 '<span class="vp-tarea-item-meta">' + (d['Inicio'] ? esc(fecha(d['Inicio'])) + ' → ' + esc(fecha(d['Fin'] || '')) : '') + '</span>' +
                 '<span class="vp-tarea-item-pct">' + esc(String(pct).replace('%', '').trim() || '0') + '%</span>' +
                 '</button>';

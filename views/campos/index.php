@@ -1,19 +1,29 @@
 <?php
-/** Campos personalizados del proyecto. Variables: $proyecto, $campos [id => fila], $error, $ok */
+/** Campos personalizados del proyecto. Variables: $proyecto, $campos [id => fila], $error, $ok, $sync */
 use Classes\CamposPersonalizados as CP;
 use Classes\ListaDiseno;
 
 $pid = (int)$proyecto->id;
+$sync = (int)($sync ?? 0);
 $rutas = ['actividad' => '/programa', 'punch' => '/punch', 'submittal' => '/submittals', 'bitacora' => '/bitacora', 'reporte' => '/reportes'];
 $herr = ['actividad' => 'programa', 'punch' => 'punch', 'submittal' => 'submittals', 'bitacora' => 'bitacora', 'reporte' => 'reportes'];
 ?>
 <div class="page-header">
     <div>
         <h2><i class="fa-solid fa-tags"></i> <?php echo s(t('Campos personalizados')); ?></h2>
-        <p class="text-muted"><?php echo s($proyecto->nombre); ?> · agrega tus propios datos («Nivel», «Frente», «Torre»…) a las herramientas; salen como columnas, se editan en la lista y sirven para filtrar y agrupar</p>
+        <p class="text-muted"><?php echo s($proyecto->nombre); ?> · agrega tus propios datos («Nivel», «Frente», «Torre»…) a las herramientas; salen como columnas, se editan en la lista y en las fichas, y sirven para filtrar y agrupar</p>
     </div>
+    <?php if ($campos): ?>
+    <div class="la-controles">
+        <form method="POST" action="/campos/sincronizar" data-confirm="¿Aplicar a las listas?|Agrega a los diseños guardados los campos que ya existen y no se estaban mostrando. No cambia los valores capturados.|Aplicar">
+            <input type="hidden" name="proyecto" value="<?php echo $pid; ?>">
+            <button type="submit" class="btn btn-ghost"><i class="fa-solid fa-table-columns"></i> <?php echo s(t('Aplicar a las listas')); ?></button>
+        </form>
+    </div>
+    <?php endif; ?>
 </div>
 <?php if ($error !== ''): ?><div class="alerta alerta-error"><?php echo s($error); ?></div><?php elseif ($ok !== ''): ?><div class="alerta alerta-exito"><?php echo s(t('Listo.')); ?></div><?php endif; ?>
+<?php if ($sync > 0): ?><div class="alerta alerta-exito"><?php echo s(sprintf(t('Se agregaron %d campos a las listas.'), $sync)); ?></div><?php endif; ?>
 
 <?php foreach (CP::ENTIDADES as $ent => $etq): $lista = array_filter($campos, fn($c) => $c['entidad'] === $ent); ?>
 <section class="card cp-seccion">

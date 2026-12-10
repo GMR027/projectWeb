@@ -26,6 +26,9 @@
                 </select>
             </div>
             <div class="campo campo-full"><label for="descripcion">Descripción *</label><textarea id="descripcion" name="descripcion" rows="6" required><?php echo s($registro->descripcion); ?></textarea></div>
+            <?php if (!empty($camposCp)): ?>
+                <?php $cpCampos = $camposCp; $cpValores = $valoresCp; $cpPrefijo = 'cp'; $cpModo = 'campo'; $cpClaseCampo = 'campo'; include __DIR__ . '/../templates/campos-form.php'; ?>
+            <?php endif; ?>
         </div>
         <button type="submit" class="btn btn-primary">Guardar</button>
     </form>

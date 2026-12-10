@@ -11,6 +11,8 @@ abstract class BaseExporter
     protected string $carpetaSalida;
     /** Incluir subactividades como filas hijas (PDF del programa, XML/POD, etc.) */
     protected bool $incluirSubactividades = false;
+    /** Marcar las subactividades con la flecha en los archivos exportados (el Centro de Exportación lo puede apagar) */
+    protected bool $marcarSubactividades = true;
 
     public function __construct(Proyecto $proyecto)
     {
@@ -32,6 +34,12 @@ abstract class BaseExporter
     public function incluyeSubactividades(): bool
     {
         return $this->incluirSubactividades;
+    }
+
+    public function setMarcarSubactividades(bool $marcar): static
+    {
+        $this->marcarSubactividades = $marcar;
+        return $this;
     }
 
     protected function nombreFinal(string $nombreBase, string $extension): string

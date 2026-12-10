@@ -139,7 +139,7 @@ $nCompletadas = count(array_filter($actividades, fn($i) => $i['actividad']->stat
                                    class="dia-actividad status-<?php echo s($item['actividad']->status); ?><?php echo $esSub ? ' dia-actividad-sub' : ''; ?>"
                                    title="<?php echo s($item['actividad']->codigo . ': ' . $item['actividad']->nombre . ' (' . $item['actividad']->progreso . '%)'); ?>">
                                     <div class="dia-actividad-codigo"><?php echo s($item['actividad']->codigo); ?></div>
-                                    <div class="dia-actividad-nombre"><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($item['actividad']->nombre); ?></div>
+                                    <div class="dia-actividad-nombre"><?php echo marca_subactividad($esSub); ?><?php echo s($item['actividad']->nombre); ?></div>
                                     <div class="dia-actividad-progreso"><?php echo s($item['actividad']->progreso); ?>%</div>
                                 </a>
                             <?php endforeach; ?>
@@ -181,7 +181,7 @@ $nCompletadas = count(array_filter($actividades, fn($i) => $i['actividad']->stat
                     <?php foreach ($actividades as $item): $esSub = ($item['tipo'] ?? '') === 'subactividad'; ?>
                         <tr class="<?php echo $esSub ? 'cal-fila-sub' : ''; ?>">
                             <td class="mono"><?php echo s($item['actividad']->codigo); ?></td>
-                            <td><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($item['actividad']->nombre); ?></td>
+                            <td><?php echo marca_subactividad($esSub); ?><?php echo s($item['actividad']->nombre); ?></td>
                             <td class="text-sm text-muted hide-m"><?php echo s($item['partida']->nombre); ?></td>
                             <td class="mono hide-m"><?php echo s($item['actividad']->progreso); ?>%</td>
                             <td>

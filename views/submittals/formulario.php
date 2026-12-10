@@ -30,6 +30,9 @@
             <div class="campo"><label for="departamento">Departamento</label><input type="text" id="departamento" name="departamento" value="<?php echo s($submittal->departamento); ?>" list="lista-deptos" maxlength="100"><datalist id="lista-deptos"><?php foreach (\Classes\Catalogo::departamentos((int)$proyecto->id) as $d): ?><option value="<?php echo s($d); ?>"><?php endforeach; ?></datalist></div>
             <div class="campo"><label for="para">Para</label><input type="text" id="para" name="para" value="<?php echo s($submittal->para); ?>"></div>
             <div class="campo"><label for="especialidad">Especialidad</label><input type="text" id="especialidad" name="especialidad" value="<?php echo s($submittal->especialidad); ?>" list="lista-esp"><datalist id="lista-esp"><?php foreach (\Model\Especialidad::nombres((int)$proyecto->id) as $e): ?><option value="<?php echo s($e); ?>"><?php endforeach; ?></datalist></div>
+            <?php if (!empty($camposCp)): ?>
+                <?php $cpCampos = $camposCp; $cpValores = $valoresCp; $cpPrefijo = 'cp'; $cpModo = 'campo'; $cpClaseCampo = 'campo'; include __DIR__ . '/../templates/campos-form.php'; ?>
+            <?php endif; ?>
             <div class="campo campo-full">
                 <label>Materiales del paquete</label>
                 <small class="text-muted">Cada material marcado genera su renglón en el MSR. <a href="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>">Agregar material al catálogo</a></small>

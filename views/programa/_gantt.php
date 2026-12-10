@@ -84,7 +84,7 @@ $volverGantt = !empty($volverPrograma) ? '&volver=' . rawurlencode($volverProgra
             ?>
                 <div class="gantt-cell gantt-label <?php echo $claseLabel; ?> prg-gantt-label" style="<?php echo $styleLabel; ?>"<?php echo $focoNodo !== '' ? ' data-fila="' . $focoNodo . '"' : ''; ?>>
                     <span class="mono text-sm prg-gantt-codigo"><?php echo s($fila['codigo']); ?></span>
-                    <span class="gantt-label-nombre"><?php if ($esSub): ?><i class="fa-solid fa-turn-up fa-rotate-90 text-dim" aria-hidden="true"></i> <?php endif; ?><?php echo s($fila['nombre']); ?></span>
+                    <span class="gantt-label-nombre"><?php echo marca_subactividad($esSub); ?><?php echo s($fila['nombre']); ?></span>
                 </div>
 
                 <?php if ($colI > 1): ?>

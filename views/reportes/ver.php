@@ -45,6 +45,9 @@ $nomAct = function (int $idA) use ($parte): string {
                 <div><span>Supervisor</span><b><?php echo s($r->supervisor ?: '—'); ?></b></div>
                 <div><span>Clima</span><b><?php echo $r->clima_precip_mm !== null ? s($r->clima_precip_mm) . ' mm lluvia' : '—'; ?><?php echo $r->clima_tmax !== null ? ' · ' . s($r->clima_tmax) . '°/' . s($r->clima_tmin) . '°' : ''; ?></b></div>
                 <div><span>Visitas</span><b><?php echo s($r->visitas ?: '—'); ?></b></div>
+                <?php foreach (($parte['campos'] ?? []) as $campoCp): $valorCp = (string)($parte['valores_campos'][$campoCp['id']] ?? ''); ?>
+                    <div><span><?php echo s($campoCp['nombre']); ?></span><b><?php echo $valorCp === '' ? '—' : s(\Classes\CamposPersonalizados::texto($campoCp, $valorCp)); ?></b></div>
+                <?php endforeach; ?>
             </div>
         </div>
 

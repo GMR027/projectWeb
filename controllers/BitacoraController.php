@@ -47,6 +47,9 @@ class BitacoraController
     {
         $proyecto = proyecto_de_peticion(true);
         $alertas = [];
+        $camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'bitacora');
+        $valoresCp = $b->id ? \Classes\CamposPersonalizados::valoresDe((int)$proyecto->id, 'bitacora', (int)$b->id) : [];
+        $cp = ['valores' => [], 'leidos' => [], 'errores' => []];
         $departamentoAnterior = $b->departamento;
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $b->proyecto_id = $proyecto->id;
@@ -54,13 +57,18 @@ class BitacoraController
             $b->departamento = trim($_POST['departamento'] ?? '');
             $b->descripcion = trim($_POST['descripcion'] ?? '');
             $b->importancia = $_POST['importancia'] ?? '';
+            $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
+            $valoresCp = array_replace($valoresCp, $cp['leidos']);
             $alertas = $b->validar();
+            if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
             $catalogo = \Classes\Catalogo::departamentos((int)$proyecto->id);
             if ($b->departamento !== '' && !in_array($b->departamento, $catalogo, true) && $b->departamento !== $departamentoAnterior) {
                 $alertas['error'][] = 'Elige un departamento del catálogo';
             }
             if (!$alertas) {
-                $b->guardar();
+                $r = $b->guardar();
+                if (is_array($r)) $b->id = (int)($r['id'] ?? $b->id);
+                \Classes\CamposPersonalizados::escribirValores((int)$proyecto->id, 'bitacora', (int)$b->id, $cp['valores']);
                 header('Location: /bitacora?proyecto=' . $proyecto->id . '&ok=1');
                 exit;
             }
@@ -69,7 +77,7 @@ class BitacoraController
         $router->render('bitacora/formulario', [
             'titulo' => $b->id ? 'Editar registro de bitácora' : 'Nuevo registro de bitácora',
             'proyecto' => $proyecto, 'registro' => $b, 'alertas' => $alertas,
-            'departamentos' => $deptos,
+            'departamentos' => $deptos, 'camposCp' => $camposCp, 'valoresCp' => $valoresCp,
         ]);
     }
 

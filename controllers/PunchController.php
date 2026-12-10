@@ -89,7 +89,9 @@ class PunchController
         $proyecto = proyecto_de_peticion();
         $x = Punch::obtener((int)$proyecto->id, (int)($_GET['id'] ?? 0));
         if (!$x) { header('Location: /punch?proyecto=' . (int)$proyecto->id); exit; }
-        $router->render('punch/ver', ['titulo' => $x['titulo'] . ' - Punch list', 'proyecto' => $proyecto, 'x' => $x, 'actividades' => Dependencias::actividades((int)$proyecto->id), 'puede' => puede_gestionar_proyecto($proyecto), 'mensaje' => $_SESSION['punch_msg'] ?? null]);
+        $router->render('punch/ver', ['titulo' => $x['titulo'] . ' - Punch list', 'proyecto' => $proyecto, 'x' => $x, 'actividades' => Dependencias::actividades((int)$proyecto->id), 'puede' => puede_gestionar_proyecto($proyecto), 'mensaje' => $_SESSION['punch_msg'] ?? null,
+            'camposCp' => \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'punch'),
+            'valoresCp' => \Classes\CamposPersonalizados::valoresDe((int)$proyecto->id, 'punch', (int)$x['id'])]);
         unset($_SESSION['punch_msg']);
     }
 
@@ -99,7 +101,14 @@ class PunchController
         $pid = (int)$p->id;
         $ex = ($id = (int)($_POST['id'] ?? 0)) ? Punch::obtener($pid, $id) : null;
         [$ok, $msg, $nid] = Punch::guardar($pid, $_POST, $ex);
-        if ($ok) { $aviso = self::fotos($p, $nid); if ($aviso) $msg .= ' ' . $aviso; }
+        if ($ok) {
+            $aviso = self::fotos($p, $nid);
+            if ($aviso) $msg .= ' ' . $aviso;
+            $camposCp = \Classes\CamposPersonalizados::deProyecto($pid, 'punch');
+            $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
+            if ($cp['errores']) $msg .= ' ' . implode(' ', $cp['errores']);
+            foreach (\Classes\CamposPersonalizados::escribirValores($pid, 'punch', (int)$nid, $cp['valores']) as $avisoCp) $msg .= ' ' . $avisoCp;
+        }
         self::volver($p, $ok, $msg, $ok ? '/punch/ver?id=' . $nid : '/punch');
     }
 

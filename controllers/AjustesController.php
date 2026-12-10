@@ -597,6 +597,7 @@ class AjustesController
 
         $nombreBase = trim($_POST['nombre_base'] ?? '') ?: 'Exportacion';
         $incluirSub = !empty($_POST['subactividades']);
+        $marcarSub = texto_param($_POST['marcar_subactividades'] ?? '1') !== '0';
         $lunes = \Controllers\LookaheadController::lunesDe($fecha)->format('Y-m-d');
 
         $zipRuta = __DIR__ . '/../public/exportaciones/' . generar_nombre_archivo($nombreBase, 'zip', $proyecto);
@@ -619,7 +620,7 @@ class AjustesController
             }
         };
 
-        if ($quiere('prog_pdf')) $agregar('01_Programa', 'Programa PDF', fn() => (new \Classes\Exportadores\PdfExporter($proyecto))->setIncluirSubactividades($incluirSub)->generar("Programa"));
+        if ($quiere('prog_pdf')) $agregar('01_Programa', 'Programa PDF', fn() => (new \Classes\Exportadores\PdfExporter($proyecto))->setIncluirSubactividades($incluirSub)->setMarcarSubactividades($marcarSub)->generar("Programa"));
         if ($quiere('prog_xml')) $agregar('01_Programa', 'Programa XML (MS Project)', fn() => (new \Classes\Exportadores\MspdiXmlExporter($proyecto))->setIncluirSubactividades($incluirSub)->generar("Programa"));
         if ($quiere('prog_pod')) $agregar('01_Programa', 'Programa POD (ProjectLibre)', fn() => (new \Classes\Exportadores\PodExporter($proyecto))->setIncluirSubactividades($incluirSub)->generar("Programa"));
         if ($quiere('presupuesto') && \Classes\Conceptos::disponible()) {
@@ -630,8 +631,8 @@ class AjustesController
                 $omitidos[] = 'Presupuesto: el catálogo está vacío';
             }
         }
-        if ($quiere('la_pdf')) $agregar('02_4WLA', '4WLA PDF', fn() => (new \Classes\Exportadores\LookaheadPdfExporter($proyecto))->setIncluirSubactividades($incluirSub)->setFechaReferencia($fecha)->generar("4WLA"));
-        if ($quiere('la_xlsx')) $agregar('02_4WLA', '4WLA Excel', fn() => (new \Classes\Exportadores\LookaheadSheetExporter($proyecto))->setIncluirSubactividades($incluirSub)->setFormato('xlsx')->setFechaReferencia($fecha)->generar("4WLA"));
+        if ($quiere('la_pdf')) $agregar('02_4WLA', '4WLA PDF', fn() => (new \Classes\Exportadores\LookaheadPdfExporter($proyecto))->setIncluirSubactividades($incluirSub)->setMarcarSubactividades($marcarSub)->setFechaReferencia($fecha)->generar("4WLA"));
+        if ($quiere('la_xlsx')) $agregar('02_4WLA', '4WLA Excel', fn() => (new \Classes\Exportadores\LookaheadSheetExporter($proyecto))->setIncluirSubactividades($incluirSub)->setMarcarSubactividades($marcarSub)->setFormato('xlsx')->setFechaReferencia($fecha)->generar("4WLA"));
 
         if ($quiere('msr_pdf') || $quiere('msr_xlsx')) {
             $hayMsr = false;
@@ -662,7 +663,7 @@ class AjustesController
         if (!$quiere('vplan')) {
             // no se pidió
         } elseif (\Model\VplanLamina::visiblesDeProyecto((int)$proyecto->id)) {
-            $agregar('05_Vplan', 'Vplan PDF (todas las láminas)', fn() => (new \Classes\Exportadores\VplanPdfExporter($proyecto))->setLamina('todas')->setFechaReferencia($fecha)->generar("Vplan"));
+            $agregar('05_Vplan', 'Vplan PDF (todas las láminas)', fn() => (new \Classes\Exportadores\VplanPdfExporter($proyecto))->setLamina('todas')->setMarcarSubactividades($marcarSub)->setFechaReferencia($fecha)->generar("Vplan"));
         } else {
             $omitidos[] = 'Vplan: el proyecto no tiene láminas visibles';
         }
@@ -734,6 +735,7 @@ class AjustesController
         $proyectoId = filter_var($_POST['proyecto_id'] ?? null, FILTER_VALIDATE_INT);
         $formato = $_POST['formato'] ?? '';
         $incluirSub = !empty($_POST['subactividades']);
+        $marcarSub = texto_param($_POST['marcar_subactividades'] ?? '1') !== '0';
         $nombreBase = trim($_POST['nombre_base'] ?? 'Programa_Obra');
 
         $proyecto = Proyecto::find($proyectoId);
@@ -756,7 +758,7 @@ class AjustesController
         try {
             switch ($formato) {
                 case 'pdf':
-                    $exporter = (new \Classes\Exportadores\PdfExporter($proyecto))->setIncluirSubactividades($incluirSub);
+                    $exporter = (new \Classes\Exportadores\PdfExporter($proyecto))->setIncluirSubactividades($incluirSub)->setMarcarSubactividades($marcarSub);
                     break;
                 case 'lookahead':
                     $salida = $_POST['salida'] ?? 'pdf';
@@ -766,23 +768,25 @@ class AjustesController
                     if (in_array($salida, ['xlsx', 'ods'], true)) {
                         $exporter = (new \Classes\Exportadores\LookaheadSheetExporter($proyecto))
                             ->setIncluirSubactividades($incluirSubLt)
+                            ->setMarcarSubactividades($marcarSub)
                             ->setFormato($salida)
                             ->setFechaReferencia($fechaRef);
                     } else {
                         $exporter = (new \Classes\Exportadores\LookaheadPdfExporter($proyecto))
                             ->setIncluirSubactividades($incluirSubLt)
+                            ->setMarcarSubactividades($marcarSub)
                             ->setFechaReferencia($fechaRef);
                     }
                     break;
                 case 'vplan':
-                    $exporter = (new \Classes\Exportadores\VplanPdfExporter($proyecto))->setLamina($_POST['lamina_id'] ?? 'todas')->setPaquete((int)($_POST['paquete_id'] ?? 0))->setFechaReferencia($fecha);
+                    $exporter = (new \Classes\Exportadores\VplanPdfExporter($proyecto))->setLamina($_POST['lamina_id'] ?? 'todas')->setPaquete((int)($_POST['paquete_id'] ?? 0))->setMarcarSubactividades($marcarSub)->setFechaReferencia($fecha);
                     if (!empty($_POST['lamina_ids'])) {
                         $propias = array_map(fn($l) => (int)$l->id, \Model\VplanLamina::deProyecto((int)$proyecto->id));
                         $exporter->setLaminas(array_intersect(array_map('intval', (array)$_POST['lamina_ids']), $propias));
                     }
                     break;
                 case 'lastplanner':
-                    $exporter = (new \Classes\Exportadores\LastPlannerPdfExporter($proyecto))->setIncluirSubactividades(!empty($_POST['subactividades']))->setOpciones(
+                    $exporter = (new \Classes\Exportadores\LastPlannerPdfExporter($proyecto))->setIncluirSubactividades(!empty($_POST['subactividades']))->setMarcarSubactividades($marcarSub)->setOpciones(
                         $_POST['partida_id'] ?? 'todas', (int)($_POST['columnas'] ?? 2)
                     )->setFiltros(
                         texto_param($_POST['periodo'] ?? ''), texto_param($_POST['desde'] ?? ''), texto_param($_POST['hasta'] ?? ''),
@@ -833,11 +837,11 @@ class AjustesController
                         'sub' => !empty($_POST['subactividades']) ? '1' : '0',
                         'fecha' => $fecha,
                     ];
-                    $nuevoExportador = function (array $d) use ($proyecto, $salida) {
+                    $nuevoExportador = function (array $d) use ($proyecto, $salida, $marcarSub) {
                         $e = in_array($salida, ['ods', 'xlsx'], true)
                             ? (new \Classes\Exportadores\LineatiempoSheetExporter($proyecto))->setFormato($salida)
                             : new \Classes\Exportadores\LineatiempoPdfExporter($proyecto);
-                        return $e->setDatos($d['lt'], $d['filtros'], $d['partidasSel']);
+                        return $e->setMarcarSubactividades($marcarSub)->setDatos($d['lt'], $d['filtros'], $d['partidasSel']);
                     };
                     // Meses marcados: un archivo por mes (con varios, en un ZIP); sin marcar ninguno,
                     // el rango completo del proyecto con los filtros elegidos

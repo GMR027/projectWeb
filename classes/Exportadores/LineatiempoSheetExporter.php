@@ -144,7 +144,7 @@ class LineatiempoSheetExporter extends BaseExporter
 
             foreach ($filasLT as [$a, $esSub]) {
                 $hoja->setCellValueExplicit('A' . $r, (string)$a['codigo'], DataType::TYPE_STRING);
-                $hoja->setCellValue('B' . $r, ($esSub ? '↳ ' : '') . $a['nombre']);
+                $hoja->setCellValue('B' . $r, ($esSub && $this->marcarSubactividades ? '↳ ' : '') . $a['nombre']);
                 if ($esSub) $hoja->getStyle('A' . $r . ':B' . $r)->getFont()->getColor()->setRGB('475569');
                 [$estTxt, $estColor] = $estados[$a['status']] ?? $estados['no_iniciada'];
                 $hoja->setCellValue('C' . $r, $estTxt);

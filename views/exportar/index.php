@@ -53,8 +53,10 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
         <div class="exp-fecha-emision">
             <label for="exp-fecha">Fecha de emisión <input type="date" id="exp-fecha" value="<?php echo s($fechaExportacion); ?>"></label>
             <label class="text-sm"><input type="checkbox" id="exp-corte"<?php echo $corteVisible ? ' checked' : ''; ?>> Mostrar «Corte» en el documento</label>
+            <label class="text-sm" title="Pone una flecha delante del nombre de cada subactividad en Programa, Lookahead, Vplan, Last Planner y Línea de tiempo"><input type="checkbox" id="exp-marcas" checked> Marcar subactividades <?php echo marca_subactividad(); ?> en los archivos</label>
         </div>
         <p class="text-sm text-muted exp-fecha-nota">Se usa para el nombre del archivo, Lookahead, Vplan, Línea de tiempo, curvas, MSR y presupuesto. No modifica las fechas ni el avance del proyecto.</p>
+        <p class="text-sm text-muted exp-fecha-nota">La marca distingue una subactividad de su actividad en Programa, Lookahead, Vplan, Last Planner y Línea de tiempo. En pantalla siempre se ve; esta opción solo afecta a los archivos que exportas.</p>
         <p class="exp-nomen-vista text-sm">Así quedará: <strong class="mono" id="exp-nomen-ejemplo"></strong></p>
     </section>
 
@@ -441,6 +443,7 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
     const cod = document.getElementById('nom-cod');
     const fechaInput = document.getElementById('exp-fecha');
     const corteCheck = document.getElementById('exp-corte');
+    const marcasCheck = document.getElementById('exp-marcas');
     const hoyISO = () => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
     const fechaRef = () => /^\d{4}-\d{2}-\d{2}$/.test(fechaInput?.value || '') ? fechaInput.value : hoyISO();
     const lunesISO = (f) => { const d = new Date(f + 'T12:00:00'), dia = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dia); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
@@ -450,11 +453,13 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
         pre: { tipo: piezas.pre.tipo.value, texto: piezas.pre.texto.value, num: piezas.pre.num.value },
         suf: { tipo: piezas.suf.tipo.value, texto: piezas.suf.texto.value, num: piezas.suf.num.value },
         cod: cod.checked,
+        marcas: marcasCheck ? marcasCheck.checked : true,
     });
     const aplicar = (c) => {
         if (!c) return;
         ['pre', 'suf'].forEach((k) => { if (!c[k]) return; piezas[k].tipo.value = c[k].tipo || 'ninguno'; piezas[k].texto.value = c[k].texto || ''; piezas[k].num.value = c[k].num || 1; });
         cod.checked = c.cod !== false;
+        if (marcasCheck) marcasCheck.checked = c.marcas !== false;
     };
     const pad = (n) => String(Math.max(1, parseInt(n, 10) || 1)).padStart(3, '0');
     const fecha = (dmy) => { const d = new Date(fechaRef() + 'T12:00:00'), p = (n) => String(n).padStart(2, '0'); return dmy ? p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear() : d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
@@ -480,6 +485,16 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
     };
 
     const formularios = [...document.querySelectorAll('form[action="/exportar/generar"], form[action="/exportar/todo"]')];
+
+    // La marca de subactividad viaja con todos los formularios; se recuerda por proyecto.
+    const sincronizarMarcas = () => {
+        const valor = marcasCheck && marcasCheck.checked === false ? '0' : '1';
+        formularios.forEach((form) => {
+            let i = form.querySelector('input[type=hidden][name="marcar_subactividades"][data-exp-marcas]');
+            if (!i) { i = document.createElement('input'); i.type = 'hidden'; i.name = 'marcar_subactividades'; i.dataset.expMarcas = '1'; form.appendChild(i); }
+            i.value = valor;
+        });
+    };
     const vistas = formularios.map((f) => {
         const campo = f.querySelector('input[name=nombre_base]');
         const v = document.createElement('small'); v.className = 'exp-vista text-muted mono';
@@ -519,6 +534,7 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
     };
     fechaInput?.addEventListener('change', sincronizarFecha);
     corteCheck?.addEventListener('change', sincronizarFecha);
+    marcasCheck?.addEventListener('change', sincronizarMarcas);
 
     // casillas «Todos»
     document.querySelectorAll('[data-exp-checks]').forEach((g) => {
@@ -542,6 +558,9 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
             if (!corteOculto) { corteOculto = document.createElement('input'); corteOculto.type = 'hidden'; corteOculto.name = 'mostrar_corte'; f.appendChild(corteOculto); }
             corteOculto.value = '1';
         } else if (corteOculto) corteOculto.remove();
+        let marcasOcultas = f.querySelector('input[type=hidden][name="marcar_subactividades"]');
+        if (!marcasOcultas) { marcasOcultas = document.createElement('input'); marcasOcultas.type = 'hidden'; marcasOcultas.name = 'marcar_subactividades'; f.appendChild(marcasOcultas); }
+        marcasOcultas.value = marcasCheck && marcasCheck.checked === false ? '0' : '1';
         f.querySelectorAll('.nom-hid').forEach((x) => x.remove());
         const c = leer();
         const pone = (n, v) => { const i = document.createElement('input'); i.type = 'hidden'; i.className = 'nom-hid'; i.name = n; i.value = v; f.appendChild(i); };
@@ -554,5 +573,6 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
         }, 600);
     }));
     sincronizarFecha();
+    sincronizarMarcas();
 })();
 </script>

@@ -57,7 +57,7 @@
                     <tr><td class="mono"><?php echo s($a['codigo']); ?></td><td><?php echo $a['hito'] ? '◆ ' : ''; ?><?php echo s($a['nombre']); ?></td>
                         <td class="mono"><?php echo formatear_fecha($a['inicio']); ?></td><td class="mono"><?php echo formatear_fecha($a['hito'] ? $a['inicio'] : $a['fin']); ?></td><td class="mono"><?php echo (int)$a['avance']; ?>%</td></tr>
                     <?php foreach (($a['subactividades'] ?? []) as $s): ?>
-                        <tr class="fila-subactividad"><td class="mono indent-sub"><?php echo s($s['codigo']); ?></td><td class="indent-sub">↳ <?php echo s($s['nombre']); ?></td>
+                        <tr class="fila-subactividad"><td class="mono indent-sub"><?php echo s($s['codigo']); ?></td><td class="indent-sub"><?php echo marca_subactividad(); ?><?php echo s($s['nombre']); ?></td>
                             <td class="mono"><?php echo formatear_fecha($s['inicio']); ?></td><td class="mono"><?php echo formatear_fecha($s['hito'] ? $s['inicio'] : $s['fin']); ?></td><td class="mono"><?php echo (int)$s['avance']; ?>%</td></tr>
                     <?php endforeach; ?>
                 <?php endforeach; ?>

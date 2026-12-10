@@ -199,7 +199,8 @@ class VplanPdfExporter extends BaseExporter
 
         $logoC = MsrPdfExporter::imagenBase64($proyecto->contratista_logo, 'build/img/logos');
         $logoE = MsrPdfExporter::imagenBase64($proyecto->logoEmpresa(), 'build/img/logos');
-        $htmlDe = function (array $paginas) use ($proyecto, $logoC, $logoE): string {
+        $marcarSub = $this->marcarSubactividades;
+        $htmlDe = function (array $paginas) use ($proyecto, $logoC, $logoE, $marcarSub): string {
             $fechaReferencia = $this->fechaReferencia;
             ob_start();
             include __DIR__ . '/../../views/exportar/pdf-vplan.php';

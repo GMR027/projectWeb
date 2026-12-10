@@ -348,7 +348,7 @@ $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverProgra
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
                             <td class="mono indent-sub hide-m"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': ?>
-                            <td class="indent-sub prg-nombre-sub"><span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span><i class="fa-solid fa-turn-up fa-rotate-90 text-dim sub-marca" aria-hidden="true"></i> <?php echo s($fila['nombre']); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
+                            <td class="indent-sub prg-nombre-sub"><span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span><?php echo marca_subactividad(); ?><?php echo s($fila['nombre']); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
                             <?php break; case 'fecha_inicio': ?>
                             <td class="fecha-editable">
                                 <?php if ($puedeGestionar): ?>

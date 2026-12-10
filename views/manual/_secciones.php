@@ -479,7 +479,7 @@ HTML],
 <p>Genera los <strong>post-its de planeación</strong> a partir del programa de obra: una tarjeta por actividad y día.</p>
 <ul>
 <li>Elige la <strong>partida</strong> (o <em>Mostrar todas</em>).</li>
-<li>Con el check <strong>«Mostrar subactividades»</strong> cada subactividad entra como un ítem más del día, marcada con ↳ y con su propio avance y restricción.</li>
+<li>Con el check <strong>«Mostrar subactividades»</strong> cada subactividad entra como un ítem más del día, marcada con la flecha de subactividad y con su propio avance y restricción.</li>
 <li>El rombo de cada tarjeta indica el estado: <strong>verde</strong> actividad finalizada, <strong>amarillo</strong> en proceso, <strong>rojo</strong> con restricción activa.</li>
 <li>El triángulo <strong>naranja</strong> ▲ marca una actividad <em>en riesgo</em> (ver «Actividades en riesgo» en Programa de obra); pasa el cursor para ver el motivo. Solo se muestra en pantalla, no en el PDF.</li>
 <li>Los post-its se calculan solos: si cambian las fechas del programa, se ajustan.</li>
@@ -504,6 +504,7 @@ HTML],
 <li>En <strong>Fotos</strong> agrega las imágenes con su leyenda y actividad; en <strong>Firma</strong> firma con el dedo o el ratón.</li>
 <li>Pulsa <strong>Guardar borrador</strong> o <strong>Guardar y cerrar</strong>.</li>
 </ol>
+<p>Si el proyecto tiene <a href="#personalizacion">campos personalizados</a> de Reporte diario, aparecen en <strong>Resumen</strong> como «Datos adicionales»; lo capturado se ve en el detalle y se imprime en el PDF del parte.</p>
 <h4>Qué pasa al cerrar</h4>
 <ul>
 <li>Se actualiza el avance de las actividades <strong>con la fecha del parte</strong> (Curva S real).</li>
@@ -1295,7 +1296,8 @@ HTML],
 <h4>Diseñar las listas (columnas, nombres y orden)</h4>
 <p>En <strong>Submittals</strong>, <strong>Bitácora</strong>, <strong>Reporte diario</strong>, <strong>Punch list</strong> y <strong>Lookahead</strong> el botón <strong>Diseñar</strong> abre la lista de columnas: marca las que quieres ver, ponles el nombre que prefieras y, donde se puede, ordénalas con ☰ o las flechas. <em>Restablecer</em> devuelve el diseño de siempre. En el Punch cada pendiente es una tarjeta, así que el diseño elige qué datos lleva; en el Lookahead solo se muestran, ocultan y renombran las columnas fijas (el orden va ligado a las semanas).</p>
 <h4>Campos personalizados</h4>
-<p>En <strong>Campos personalizados</strong> (menú Proyecto) creas tus propios datos —«Nivel», «Frente», «Torre»— para actividades, punch, submittals, bitácora o reportes. Pueden ser texto, número, fecha o una lista de opciones. Salen como una columna más (se editan ahí mismo), se pueden <strong>filtrar</strong> y, en las listas, <strong>agrupar</strong>. En el programa y en el Lookahead filtran; la agrupación del programa ya son las partidas. También salen en el PDF del programa si su columna está en el diseño.</p>
+<p>En <strong>Campos personalizados</strong> (menú Proyecto) creas tus propios datos —«Nivel», «Frente», «Torre»— para actividades, punch, submittals, bitácora o reportes. Pueden ser texto, número, fecha o una lista de opciones. Salen como una columna más (se editan ahí mismo) y también en las fichas: actividad, punch (alta rápida y detalle), submittal, bitácora y parte diario. Se pueden <strong>filtrar</strong> y, en las listas, <strong>agrupar</strong>. En el programa y en el Lookahead filtran; la agrupación del programa ya son las partidas. También salen en el PDF del programa y en el del parte diario si tienen valor.</p>
+<p>Los campos nuevos se agregan solos a los diseños de columnas ya guardados. Si tienes campos creados antes y no los ves en una lista, pulsa <strong>Aplicar a las listas</strong> en la pantalla de Campos personalizados (o pide que se ejecute <code>php bin/reparar_campos.php</code>).</p>
 <h4>Plantillas de proyecto</h4>
 <p>Desde <strong>Plantillas de proyecto</strong> guardas la estructura de un proyecto terminado: partidas, actividades, dependencias, jornada, diseños, campos, catálogos y materiales (sin avance, reportes, fotos ni costos). Al crear un proyecto nuevo eliges la plantilla y las fechas se cuentan desde su inicio. Una plantilla también se puede aplicar a un proyecto vacío. El administrador puede compartirlas con todos.</p>
 <p>También puedes crear una plantilla sin abrir un proyecto: en <strong>Empezar desde un tipo de obra</strong> eliges un proceso (videovigilancia, control de acceso, cableado, edificación, vivienda, nave industrial, remodelación o urbanización) y ajustas nombres y duraciones antes de guardarla. En <strong>Leer un proceso constructivo</strong> subes el pliego, la memoria o el procedimiento en PDF, Word, PowerPoint, OpenDocument o texto: el sistema detecta el tipo de obra y propone la plantilla. Esa lectura es local, sin IA ni internet; un PDF escaneado sin texto no se puede leer. Para procesos que no están en el catálogo, el administrador puede usar la app de escritorio: en el <strong>Ensamblador</strong> elige <em>Plantilla de proyecto</em>, revisa y aplica la propuesta y pulsa <em>Guardar como plantilla</em>.</p>

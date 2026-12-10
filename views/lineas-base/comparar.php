@@ -93,7 +93,7 @@ $causas = ['oc' => 'Orden de cambio', 'material' => 'Material en riesgo', 'sin_j
         <?php foreach ($filas as $f): ?>
         <div class="cb-gantt-fila cb-e-<?php echo s($f['estado']); ?><?php echo ($f['tipo'] ?? '') === 'subactividad' ? ' cb-sub' : ''; ?>">
             <div class="cb-gantt-etq" title="<?php echo s($f['partida']); ?>">
-                <?php if (($f['tipo'] ?? '') === 'subactividad'): ?><span class="text-dim">↳</span> <?php endif; ?><span class="mono"><?php echo s($f['codigo']); ?></span> <?php echo s($f['nombre']); ?>
+                <?php echo marca_subactividad(($f['tipo'] ?? '') === 'subactividad'); ?><span class="mono"><?php echo s($f['codigo']); ?></span> <?php echo s($f['nombre']); ?>
                 <small>
                     <?php if ($f['estado'] === 'movida'): ?>
                         inicio <?php echo $signo($f['d_inicio']); ?> d · fin <?php echo $signo($f['d_fin']); ?> d<?php echo $f['d_dur'] ? ' · duración ' . $signo($f['d_dur']) . ' d' : ''; ?>

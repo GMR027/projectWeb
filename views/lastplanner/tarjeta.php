@@ -19,7 +19,7 @@ $ts = strtotime($t['fecha']);
                     <?php if ($it['restriccion']): ?><i class="lp-rombo lp-rojo" title="Con restricción">◆</i><?php endif; ?>
                     <?php if (!empty($it['riesgo'])): ?><i class="lp-rombo lp-naranja" title="En riesgo: <?php echo s($it['riesgo']); ?>">▲</i><?php endif; ?>
                     <?php if (!empty($it['partida'])): ?><span class="lp-cod" title="<?php echo s($it['partida']->nombre); ?>"><?php echo s($it['partida']->codigo); ?></span><?php endif; ?>
-                    <?php if (!empty($it['subactividad'])): ?><span title="Subactividad">↳</span><?php endif; ?>
+                    <?php if (!empty($it['subactividad'])): ?><span title="Subactividad"><?php echo marca_subactividad(); ?></span><?php endif; ?>
                     <?php echo s($it['actividad']->nombre); ?>
                 </span>
                 <span class="lp-dias"><?php echo (int)$it['dias']; ?></span>

@@ -47,7 +47,7 @@ class ListaDiseno
     {
         $v = self::HERRAMIENTAS[$herramienta][5];
         if (self::HERRAMIENTAS[$herramienta][3]) {   // sin orden propio (Lookahead) no hay dónde poner columnas nuevas: ahí los campos solo filtran
-            foreach (CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)) as $c) $v['cp_' . $c['id']] = [$c['nombre'], false];
+            foreach (CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)) as $c) $v['cp_' . $c['id']] = [$c['nombre'], true];
         }
         return $v;
     }
@@ -144,6 +144,59 @@ class ListaDiseno
     public static function restablecer(int $pid, string $herramienta): void
     {
         self::db()->query("DELETE FROM disenos_lista WHERE proyecto_id = $pid AND herramienta = '" . self::esc($herramienta) . "'");
+    }
+
+    /**
+     * Agrega una clave al diseño guardado de una herramienta, antes de «acciones».
+     * Sin diseño guardado no hace nada: las columnas nuevas ya salen solas.
+     */
+    public static function agregarClave(int $pid, string $herramienta, string $clave): bool
+    {
+        if (!self::existe($herramienta) || !str_starts_with($clave, 'cp_')) return false;
+        $lista = self::guardado($pid, $herramienta);
+        if (!$lista) return false;
+        foreach ($lista as $c) if (($c['k'] ?? '') === $clave) return true;
+        $pos = count($lista);
+        foreach ($lista as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        array_splice($lista, $pos, 0, [['k' => $clave, 'n' => '']]);
+        return self::guardar($pid, $herramienta, $lista);
+    }
+
+    /**
+     * Repara un diseño guardado: agrega los campos personalizados que falten y quita los de campos borrados.
+     * Devuelve cuántos campos agregó.
+     */
+    public static function sincronizarCampos(int $pid, string $herramienta): int
+    {
+        if (!self::existe($herramienta)) return 0;
+        $lista = self::guardado($pid, $herramienta);
+        if (!$lista) return 0;
+        $campos = CamposPersonalizados::deProyecto($pid, self::entidad($herramienta));
+        $validas = [];
+        foreach ($campos as $c) $validas['cp_' . $c['id']] = true;
+        $nuevo = [];
+        $vistas = [];
+        foreach ($lista as $c) {
+            $k = (string)($c['k'] ?? '');
+            if ($k === '') continue;
+            if (str_starts_with($k, 'cp_')) {
+                if (!isset($validas[$k]) || isset($vistas[$k])) continue;
+                $vistas[$k] = true;
+            }
+            $nuevo[] = $c;
+        }
+        $pos = count($nuevo);
+        foreach ($nuevo as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        $faltan = [];
+        foreach ($campos as $id => $c) {
+            $k = 'cp_' . $id;
+            if (isset($vistas[$k])) continue;
+            $faltan[] = ['k' => $k, 'n' => ''];
+        }
+        if (!$faltan && count($nuevo) === count($lista)) return 0;
+        array_splice($nuevo, $pos, 0, $faltan);
+        self::guardar($pid, $herramienta, $nuevo);
+        return count($faltan);
     }
 
     /** Quita una clave (p. ej. un campo personalizado borrado) de todos los diseños del proyecto */

@@ -1,6 +1,7 @@
 <?php
 // Variables: $paginas, $proyecto, $logoC, $logoE (cada página trae su lámina, sus bloques y su tamaño de hoja)
 use Model\VplanTabla;
+$marcarSub = $marcarSub ?? true;   // Centro de Exportación: ocultar la marca de subactividad
 $fd = fn($f) => $f ? date('d/m/Y', strtotime($f)) : '';
 $meses = ['', 'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'];
 $fechaReferencia = $fechaReferencia ?? null;
@@ -209,7 +210,7 @@ foreach ($paginas as $pi => $d):
                             <?php foreach ($orden as $o):
                                 switch ($o):
                                     case 'seq': ?><td class="c"><?php echo s($t['seq']); ?></td><?php break;
-                                    case 'tarea': ?><td class="nombre<?php echo $esSub ? ' sub' : ''; ?>"><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($a->nombre); ?></td><?php break;
+                                    case 'tarea': ?><td class="nombre<?php echo $esSub ? ' sub' : ''; ?>"><?php echo marca_subactividad($esSub && $marcarSub); ?><?php echo s($a->nombre); ?></td><?php break;
                                     case 'inicio': ?><td class="c"><?php echo s($fd($a->fecha_inicio)); ?></td><?php break;
                                     case 'fin': ?><td class="c"><?php echo s($fd($a->fecha_fin)); ?></td><?php break;
                                     case 'rec': foreach ($t['rec'] as $r => $rc): ?><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['inicio'])); ?></td><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['fin'])); ?></td><?php endforeach; break;

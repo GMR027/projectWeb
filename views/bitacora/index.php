@@ -100,7 +100,7 @@ $nDeptos = count(array_unique(array_filter(array_map(fn($r) => trim((string)$r->
                             <button type="submit" class="btn btn-sm btn-danger"><?php echo s(t('Eliminar')); ?></button>
                         </form>
                     </td>
-                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$b->id, $cp['valores'][(int)$b->id][$c['campo']['id']] ?? '', $puede); endswitch; endforeach; ?>
+                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$b->id, $cp['valores'][(int)$b->id][$c['campo']['id']] ?? '', $puede, $c['movil'] ? '' : 'hide-m'); endswitch; endforeach; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>

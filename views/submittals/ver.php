@@ -61,6 +61,9 @@
         <div><dt>Departamento</dt><dd><?php echo s($submittal->departamento); ?></dd></div>
         <div><dt>Para</dt><dd><?php echo s($submittal->para); ?></dd></div>
         <div><dt>Especialidad</dt><dd><?php echo s($submittal->especialidad); ?></dd></div>
+        <?php foreach (($camposCp ?? []) as $campoCp): $valorCp = (string)($valoresCp[$campoCp['id']] ?? ''); ?>
+            <div><dt><?php echo s($campoCp['nombre']); ?></dt><dd><?php echo $valorCp === '' ? '—' : s(\Classes\CamposPersonalizados::texto($campoCp, $valorCp)); ?></dd></div>
+        <?php endforeach; ?>
     </dl>
     </div>
 </div>

@@ -76,7 +76,7 @@ $nConActs = count(array_filter($filas, fn($f) => !empty($f['actividades'])));
                     <td class="acciones">
                         <a href="/reportes/ver?proyecto=<?php echo $id; ?>&id=<?php echo s($r->id); ?>" class="btn btn-sm btn-primary"><?php echo s(t('Ver')); ?></a>
                         <?php if ($puede): ?>
-                            <a href="/reportes/editar?proyecto=<?php echo $id; ?>&id=<?php echo s($r->id); ?>" class="btn btn-sm btn-ghost"><?php echo s(t('Editar')); ?></a>
+                            <?php if (!$r->estaCerrado()): ?><a href="/reportes/editar?proyecto=<?php echo $id; ?>&id=<?php echo s($r->id); ?>" class="btn btn-sm btn-ghost"><?php echo s(t('Editar')); ?></a><?php endif; ?>
                             <form method="POST" action="/reportes/eliminar" style="display:inline" data-confirm="¿Eliminar reporte?|Se borrará el reporte del <?php echo s(fecha_corta_es($r->fecha)); ?> junto con sus fotos. Esta acción no se puede deshacer.|Eliminar">
                                 <input type="hidden" name="proyecto" value="<?php echo $id; ?>">
                                 <input type="hidden" name="id" value="<?php echo s($r->id); ?>">
@@ -84,7 +84,7 @@ $nConActs = count(array_filter($filas, fn($f) => !empty($f['actividades'])));
                             </form>
                         <?php endif; ?>
                     </td>
-                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$r->id, $cp['valores'][(int)$r->id][$c['campo']['id']] ?? '', $puede); endswitch; endforeach; ?>
+                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$r->id, $cp['valores'][(int)$r->id][$c['campo']['id']] ?? '', $puede && !$r->estaCerrado(), $c['movil'] ? '' : 'hide-m'); endswitch; endforeach; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>

@@ -34,6 +34,13 @@ $fmt = fn($f) => $f ? fecha_corta_es($f) : '—';
     <tr><td class="k">Fecha</td><td><?php echo s(fecha_larga_es($r->fecha)); ?></td><td class="k">Turno</td><td><?php echo s(\Model\ReporteDiario::TURNOS[$r->turno] ?? $r->turno); ?></td></tr>
     <tr><td class="k">Área / frente</td><td><?php echo s($r->area ?: '—'); ?></td><td class="k">Supervisor</td><td><?php echo s($r->supervisor ?: '—'); ?></td></tr>
     <tr><td class="k">Clima</td><td><?php echo $r->clima_precip_mm !== null ? s($r->clima_precip_mm) . ' mm lluvia' : '—'; ?><?php echo $r->clima_tmax !== null ? ' · ' . s($r->clima_tmax) . '°/' . s($r->clima_tmin) . '°' : ''; ?></td><td class="k">Visitas</td><td><?php echo s($r->visitas ?: '—'); ?></td></tr>
+    <?php $cpFilas = []; foreach (($parte['campos'] ?? []) as $campoCp) { $valorCp = (string)($parte['valores_campos'][$campoCp['id']] ?? ''); if ($valorCp !== '') $cpFilas[] = [$campoCp['nombre'], \Classes\CamposPersonalizados::texto($campoCp, $valorCp)]; } ?>
+    <?php foreach (array_chunk($cpFilas, 2) as $filaCp): ?>
+    <tr>
+        <?php foreach ($filaCp as [$nombreCp, $valorCp]): ?><td class="k"><?php echo s($nombreCp); ?></td><td><?php echo s($valorCp); ?></td><?php endforeach; ?>
+        <?php if (count($filaCp) === 1): ?><td class="k"></td><td></td><?php endif; ?>
+    </tr>
+    <?php endforeach; ?>
 </table>
 
 <h3>Actividades y avance (<?php echo count($parte['actividades']); ?>)</h3>

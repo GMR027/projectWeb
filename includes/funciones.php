@@ -714,6 +714,22 @@ function archivo_icono_html(string $ext, string $titulo = ''): string
     return '<i class="fa-solid ' . archivo_icono($ext) . ' ico-archivo ' . archivo_icono_clase($ext) . '"' . ($titulo !== '' ? ' title="' . htmlspecialchars($titulo, ENT_QUOTES) . '"' : '') . ' aria-hidden="true"></i>';
 }
 
+/**
+ * Marca de subactividad: flecha acodada como SVG incrustado.
+ * No depende de la fuente (Dompdf/Helvetica no tiene «↳») y se ve igual en pantalla y en los PDF.
+ * Con $visible = false no imprime nada, para la opción «Mostrar marcas» del Centro de Exportación.
+ */
+function marca_subactividad(bool $visible = true): string
+{
+    if (!$visible) return '';
+    static $html = null;
+    if ($html === null) {
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path d="M3 1v6.5A2.5 2.5 0 0 0 5.5 10H11" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 7 12 10l-3.5 3" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        $html = '<img src="data:image/svg+xml;base64,' . base64_encode($svg) . '" class="marca-sub" alt="" aria-hidden="true" style="width:1.05em;height:1.05em;vertical-align:-0.15em;margin-right:0.22em">';
+    }
+    return $html;
+}
+
 /** Clave para agrupar revisiones del mismo documento (sin «Rev. A», «R2» ni sufijos de versión) */
 function archivo_clave_documento(string $nombre): string
 {

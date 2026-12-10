@@ -18,6 +18,11 @@ $roles = $roles ?? [];
 $gestionarMateriales = $gestionarMateriales ?? false;
 
 $esEdicion = !empty($actividad->id);
+$camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'actividad');
+$valoresCp = $esEdicion ? \Classes\CamposPersonalizados::valoresDe((int)$proyecto->id, 'actividad', (int)$actividad->id) : [];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cp']) && is_array($_POST['cp'])) {
+    foreach ($_POST['cp'] as $__idCp => $__valorCp) if (is_string($__valorCp)) $valoresCp[(int)$__idCp] = $__valorCp;
+}
 $modo = $esEdicion ? 'editar' : 'crear';
 $esModal = es_modal();
 $esAdmin = is_admin();

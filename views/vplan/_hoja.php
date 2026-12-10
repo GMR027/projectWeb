@@ -149,7 +149,7 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
                         <?php foreach ($orden as $o):
                             switch ($o):
                                 case 'seq': ?><td class="c"><?php echo s($t['seq']); ?></td><?php break;
-                                case 'tarea': ?><td data-campo="tarea"<?php echo $esSub ? ' class="vp-subtarea"' : ''; ?>><?php echo $esSub ? '↳ ' : ''; ?><?php echo s($a->nombre); ?></td><?php break;
+                                case 'tarea': ?><td data-campo="tarea"<?php echo $esSub ? ' class="vp-subtarea"' : ''; ?>><?php echo marca_subactividad($esSub); ?><?php echo s($a->nombre); ?></td><?php break;
                                 case 'inicio': ?><td class="c" data-campo="inicio"><?php
                                     if ($esSub) {
                                         echo $puedeEditar

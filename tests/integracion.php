@@ -145,6 +145,41 @@ $ok('un festivo se salta', (function () use ($proy) {
 echo "Comparador de documentos\n";
 $ok('la tabla comparador_guardados existe', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE 'comparador_guardados'")->fetch_row());
 $_SESSION['id'] = (int)$u->id; $_SESSION['rol'] = 'admin'; $_SESSION['nombre'] = 'Admin CI';
+
+// ---------- Campos personalizados: diseños guardados, reparación y valores ----------
+echo "Campos personalizados: diseños y valores\n";
+$pidCp = (int)$proy->id;
+// Un diseño explícito (con nombre propio) para que no se trate como el clásico.
+\Classes\ListaDiseno::guardar($pidCp, 'reportes', [
+    ['k' => 'fecha', 'n' => 'Día'], ['k' => 'actividades', 'n' => ''], ['k' => 'acciones', 'n' => ''],
+]);
+[$okCp, $msgCp] = \Classes\CamposPersonalizados::guardar($pidCp, 0, 'reporte', 'Cuadrilla', 'texto', '');
+$camposReporte = \Classes\CamposPersonalizados::deProyecto($pidCp, 'reporte', true);
+$idCampoReporte = (int)array_key_first($camposReporte);
+$colsReporte = array_column(\Classes\ListaDiseno::columnas($pidCp, 'reportes'), 'k');
+$ok('el campo nuevo entra al diseño guardado de Reporte diario', $okCp && $idCampoReporte > 0 && in_array('cp_' . $idCampoReporte, $colsReporte, true));
+
+$GLOBALS['db']->query("UPDATE proyectos SET programa_columnas_json = '[{\"k\":\"nombre\",\"n\":\"Tarea\"},{\"k\":\"acciones\",\"n\":\"\"}]' WHERE id = $pidCp");
+\Classes\CamposPersonalizados::guardar($pidCp, 0, 'actividad', 'Zona', 'texto', '');
+$camposActividad = \Classes\CamposPersonalizados::deProyecto($pidCp, 'actividad', true);
+$idCampoActividad = (int)array_key_first($camposActividad);
+$proyCp = Model\Proyecto::find($pidCp);
+$colsPrograma = array_column(\Classes\ProgramaColumnas::columnas($proyCp), 'k');
+$ok('el campo nuevo entra al diseño guardado del Programa', $idCampoActividad > 0 && in_array('cp_' . $idCampoActividad, $colsPrograma, true));
+
+\Classes\ListaDiseno::guardar($pidCp, 'reportes', [
+    ['k' => 'fecha', 'n' => 'Día'], ['k' => 'actividades', 'n' => ''], ['k' => 'acciones', 'n' => ''],
+]);
+$reparado = \Classes\CamposPersonalizados::sincronizarDisenos($pidCp);
+$colsReparadas = array_column(\Classes\ListaDiseno::columnas($pidCp, 'reportes'), 'k');
+$ok('el reparador vuelve a poner el campo en el diseño', $reparado['listas'] >= 1 && in_array('cp_' . $idCampoReporte, $colsReparadas, true));
+
+$GLOBALS['db']->query("INSERT INTO reportes_diarios (proyecto_id, fecha, area) VALUES ($pidCp, '2026-11-02', 'Prueba de campos')");
+$reporteCp = (int)$GLOBALS['db']->insert_id;
+[$okValor] = \Classes\CamposPersonalizados::guardarValor($pidCp, $idCampoReporte, $reporteCp, 'Estructura');
+$valoresReporte = \Classes\CamposPersonalizados::valoresDe($pidCp, 'reporte', $reporteCp);
+$ok('el valor del campo se guarda y se lee en el parte', $okValor && ($valoresReporte[$idCampoReporte] ?? null) === 'Estructura');
+
 $dirArch = Model\Archivo::carpetaCreada((int)$proy->id);
 $img = imagecreatetruecolor(20, 20); imagepng($img, $dirArch . '/cmp-ci.png'); imagedestroy($img);
 $arch = new Model\Archivo(['proyecto_id' => (int)$proy->id, 'fecha' => '2026-11-02', 'nombre' => 'Plano CI', 'archivo_original' => 'cmp-ci.png', 'archivo_guardado' => 'cmp-ci.png', 'tamano' => (int)filesize($dirArch . '/cmp-ci.png')]);

@@ -26,7 +26,7 @@ $matNombres = array_column(array_map(fn($m) => ['id' => $m->id, 'n' => $m->nombr
     <?php if (trim((string)$orden->descripcion) !== ''): ?><p class="cb-desc"><?php echo nl2br(s($orden->descripcion)); ?></p><?php endif; ?>
     <?php if ($orden->actividad_id): ?><p class="text-muted"><i class="fa-solid fa-link"></i> Actividad: <?php echo s($etqAct($orden->actividad_id)); ?></p><?php endif; ?>
     <?php if ($orden->subactividad_id): $sOrden = null; foreach (($subactividades ?? []) as $s) if ((int)$s['id'] === (int)$orden->subactividad_id) $sOrden = $s; ?>
-        <p class="text-muted"><i class="fa-solid fa-turn-up fa-rotate-90"></i> Subactividad: <?php echo s($sOrden ? $sOrden['codigo'] . ' · ' . $sOrden['nombre'] : '#' . $orden->subactividad_id); ?></p>
+        <p class="text-muted"><?php echo marca_subactividad(); ?> Subactividad: <?php echo s($sOrden ? $sOrden['codigo'] . ' · ' . $sOrden['nombre'] : '#' . $orden->subactividad_id); ?></p>
     <?php endif; ?>
 </div>
 
@@ -50,7 +50,7 @@ $matNombres = array_column(array_map(fn($m) => ['id' => $m->id, 'n' => $m->nombr
                     <?php if ($c->fecha_ejecucion): ?>Ejecutado <?php echo formatear_fecha($c->fecha_ejecucion); ?> · <?php endif; ?>
                     <?php if ($c->requiere_retiro): ?>Retiro <?php echo $c->fecha_retiro_real ? 'realizado ' . formatear_fecha($c->fecha_retiro_real) : ($c->fecha_retiro_prevista ? 'previsto ' . formatear_fecha($c->fecha_retiro_prevista) : 'sin programar'); ?> · <?php endif; ?>
                     <?php if ($c->actividad_id): ?><i class="fa-solid fa-link"></i> <?php echo s($etqAct($c->actividad_id)); ?><?php endif; ?>
-                    <?php if ($c->subactividad_id): $sLinea = null; foreach (($subactividades ?? []) as $s) if ((int)$s['id'] === (int)$c->subactividad_id) $sLinea = $s; ?><?php if ($c->actividad_id): ?> · <?php endif; ?><i class="fa-solid fa-turn-up fa-rotate-90"></i> <?php echo s($sLinea ? $sLinea['codigo'] . ' · ' . $sLinea['nombre'] : '#' . $c->subactividad_id); ?><?php endif; ?>
+                    <?php if ($c->subactividad_id): $sLinea = null; foreach (($subactividades ?? []) as $s) if ((int)$s['id'] === (int)$c->subactividad_id) $sLinea = $s; ?><?php if ($c->actividad_id): ?> · <?php endif; ?><?php echo marca_subactividad(); ?> <?php echo s($sLinea ? $sLinea['codigo'] . ' · ' . $sLinea['nombre'] : '#' . $c->subactividad_id); ?><?php endif; ?>
                     <?php if ($c->material_id): ?> · <i class="fa-solid fa-cube"></i> <?php echo s($matNombres[$c->material_id] ?? ''); ?><?php endif; ?>
                 </p>
                 <?php if ($c->notas): ?><p class="text-muted"><?php echo s($c->notas); ?></p><?php endif; ?>

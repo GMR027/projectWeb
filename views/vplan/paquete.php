@@ -4,7 +4,11 @@ $tab = 'laminas';
 $q = 'proyecto=' . (int)$proyecto->id;
 // Láminas agrupadas por su grupo (disciplina, nivel…), conservando el orden; las sin grupo van primero
 $porGrupo = [];
-foreach ($laminas as $l) $porGrupo[trim((string)$l->grupo)][] = $l;
+$ordenGlobal = [];
+foreach ($laminas as $i => $l) {
+    $porGrupo[trim((string)$l->grupo)][] = $l;
+    $ordenGlobal[(int)$l->id] = $i + 1;   // orden real de la Galería y del PDF
+}
 uksort($porGrupo, fn($a, $b) => ($a === '' ? -1 : ($b === '' ? 1 : 0)));
 $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
 ?>
@@ -35,7 +39,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
 <?php if (!$laminas): ?>
     <div class="card"><?php echo estado_vacio('fa-layer-group', 'Este Vplan aún no tiene láminas', 'Cada lámina lleva su plano, sus tablas, su título y su simbología: una por área es lo normal.', $puedeEditar ? ['texto' => '+ Nueva lámina', 'url' => '/vplan/crear?' . $q . '&paquete=' . s($paquete->id), 'icono' => 'fa-plus'] : null, $puedeEditar ? ['texto' => 'Guía de 1 minuto', 'url' => '/manual?proyecto=' . (int)$proyecto->id . '#vplan', 'icono' => 'fa-circle-play'] : null); ?></div>
 <?php else: ?>
-<?php if ($puedeEditar): ?><p class="text-sm text-muted vp-ayuda vp-ayuda-lista">Usa el ojo para mostrar u ocultar una lámina (lo oculto no se ve ni se exporta, pero se conserva). «Grupo» las reúne por disciplina, nivel o lo que prefieras.</p><?php endif; ?>
+<?php if ($puedeEditar): ?><p class="text-sm text-muted vp-ayuda vp-ayuda-lista">Usa el ojo para mostrar u ocultar una lámina (lo oculto no se ve ni se exporta, pero se conserva). «Grupo» las reúne por disciplina, nivel o lo que prefieras. El <strong>#</strong> es el orden de la Galería, que también sigue el PDF (las ocultas no se exportan): la Lista se agrupa por grupo, pero la exportación sigue ese número.</p><?php endif; ?>
 <datalist id="vp-grupos"><?php foreach ($grupos as $g): ?><option value="<?php echo s($g); ?>"><?php endforeach; ?></datalist>
 <div id="vp-lista">
 <?php foreach ($porGrupo as $g => $lista): ?>
@@ -61,7 +65,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
                 <?php endif; ?>
                 <td class="vp-mini-celda"><?php if ($img): ?><img class="vp-mini" src="/uploads/vplan/<?php echo s($img); ?>" alt=""><?php endif; ?></td>
                 <td>
-                    <a class="nombre-archivo" href="/vplan/ver?<?php echo $q; ?>&id=<?php echo s($l->id); ?>"><?php echo archivo_icono_html('png', 'Lámina del Vplan'); ?> <?php echo s($l->titulo); ?></a>
+                    <a class="nombre-archivo" href="/vplan/ver?<?php echo $q; ?>&id=<?php echo s($l->id); ?>"><span class="mono text-muted" title="Orden de la Galería y de la exportación">#<?php echo (int)$ordenGlobal[(int)$l->id]; ?></span> <?php echo archivo_icono_html('png', 'Lámina del Vplan'); ?> <?php echo s($l->titulo); ?></a>
                     <div class="text-sm text-muted"><?php echo (int)$l->ancho_mm; ?> × <?php echo (int)$l->alto_mm; ?> mm<?php echo $l->supervisor ? ' · ' . s($l->supervisor) : ''; ?><?php echo $oculta ? ' · <strong>oculta</strong>' : ''; ?></div>
                 </td>
                 <?php if ($puedeEditar): ?>

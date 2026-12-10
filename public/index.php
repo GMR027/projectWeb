@@ -579,6 +579,7 @@ $router->post('/integraciones/resumen', [Controllers\IntegracionesController::cl
 $router->get('/campos', [PersonalizacionController::class, 'campos']);
 $router->post('/campos/guardar', [PersonalizacionController::class, 'guardarCampo']);
 $router->post('/campos/eliminar', [PersonalizacionController::class, 'eliminarCampo']);
+$router->post('/campos/sincronizar', [PersonalizacionController::class, 'sincronizarCampos']);
 $router->post('/api/campos/valor', [PersonalizacionController::class, 'guardarValor']);
 $router->get('/cliente', [EnlaceClienteController::class, 'ver']);
 $router->get('/calendario/ics', [EnlaceClienteController::class, 'ics']);

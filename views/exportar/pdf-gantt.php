@@ -1,4 +1,5 @@
 <?php
+$marcarSub = $marcarSub ?? true;   // Centro de Exportación: ocultar la marca de subactividad
 $ceComp = \Classes\ColoresEstado::colorAvance('completada', $proyecto);
 $ceProc = \Classes\ColoresEstado::colorAvance('en_proceso', $proyecto);
 $ceNo = \Classes\ColoresEstado::colorAvance('no_iniciada', $proyecto);
@@ -129,7 +130,7 @@ $ceBadgeInk = fn(string $c): string => \Classes\Color::ink($c, '#ffffff');
                     <tr class="<?php echo $esPartida ? 'partida' : ($esSub ? 'subactividad' : 'actividad'); ?>">
                         <?php foreach ($columnasTabla as $c): $k = $c['k']; ?>
                             <?php if ($k === 'codigo'): ?><td class="mono"><?php echo htmlspecialchars($fila['codigo']); ?></td>
-                            <?php elseif ($k === 'nombre'): ?><td><?php echo htmlspecialchars($fila['nombre']); ?></td>
+                            <?php elseif ($k === 'nombre'): ?><td><?php echo marca_subactividad($esSub && $marcarSub); ?><?php echo htmlspecialchars($fila['nombre']); ?></td>
                             <?php elseif ($k === 'fecha_inicio'): ?><td class="mono"><?php echo $fmtF($fila['fecha_inicio']); ?></td>
                             <?php elseif ($k === 'fecha_fin'): ?><td class="mono"><?php echo $fmtF($fila['fecha_fin']); ?></td>
                             <?php elseif ($k === 'duracion'): ?><td class="mono"><?php echo $dur; ?></td>
@@ -217,7 +218,7 @@ $ceBadgeInk = fn(string $c): string => \Classes\Color::ink($c, '#ffffff');
                         ?>
                             <tr class="<?php echo $esPartida ? 'fila-partida-gantt' : ($esSub ? 'fila-subactividad-gantt' : ''); ?>">
                                 <td>
-                                    <?php if ($esSub): ?><span style="padding-left:16px"></span><?php endif; ?><span class="mono"><?php echo htmlspecialchars($fila['codigo']); ?></span>
+                                    <?php if ($esSub): ?><span style="padding-left:16px"></span><?php endif; ?><?php echo marca_subactividad($esSub && $marcarSub); ?><span class="mono"><?php echo htmlspecialchars($fila['codigo']); ?></span>
                                     <?php echo htmlspecialchars(mb_substr($fila['nombre'], 0, $modoCompacto ? 35 : 45)); ?>
                                 </td>
                                 <?php if (!$visible): ?>

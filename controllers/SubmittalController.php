@@ -160,6 +160,8 @@ class SubmittalController
             'titulo' => 'Submittal ' . $submittal->numero_submittal, 'proyecto' => $proyecto,
             'submittal' => $submittal, 'materiales' => $submittal->materiales(), 'laminas' => $submittal->laminas(),
             'verif' => is_admin() ? \Classes\MaterialesInteligentes::deProyecto((int)$proyecto->id) : [],
+            'camposCp' => \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'submittal'),
+            'valoresCp' => \Classes\CamposPersonalizados::valoresDe((int)$proyecto->id, 'submittal', (int)$submittal->id),
         ]);
     }
 
@@ -185,7 +187,12 @@ class SubmittalController
     private static function formulario(Router $router, $proyecto, Submittal $submittal, array $marcados, array $laminasMarcadas = [])
     {
         $alertas = [];
+        $camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'submittal');
+        $valoresCp = $submittal->id ? \Classes\CamposPersonalizados::valoresDe((int)$proyecto->id, 'submittal', (int)$submittal->id) : [];
+        $cp = ['valores' => [], 'leidos' => [], 'errores' => []];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
+            $valoresCp = array_replace($valoresCp, $cp['leidos']);
             foreach (['fecha', 'numero_trabajo', 'departamento', 'para', 'numero_submittal', 'especialidad'] as $c) {
                 $submittal->$c = trim($_POST[$c] ?? '');
             }
@@ -195,6 +202,7 @@ class SubmittalController
             $marcados = array_map('intval', $_POST['materiales'] ?? []);
             $laminasMarcadas = array_map('intval', $_POST['laminas'] ?? []);
             $alertas = $submittal->validar();
+            if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
             // Materiales inteligentes: un material no aprobado por la normativa solo se envía si se confirma expresamente
             $malos = ($alertas || !is_admin()) ? [] : \Classes\MaterialesInteligentes::noAprobados((int)$proyecto->id, $marcados);
             $nuevosMalos = array_diff_key($malos, array_flip(array_map('intval', $submittal->id ? $submittal->idsMateriales() : [])));
@@ -207,6 +215,7 @@ class SubmittalController
                 if (is_array($r)) $submittal->id = $r['id'];
                 $submittal->sincronizarMateriales($marcados);
                 $submittal->sincronizarLaminas($laminasMarcadas);
+                \Classes\CamposPersonalizados::escribirValores((int)$proyecto->id, 'submittal', (int)$submittal->id, $cp['valores']);
                 header('Location: /submittals/ver?proyecto=' . $proyecto->id . '&id=' . $submittal->id);
                 exit;
             }
@@ -215,6 +224,7 @@ class SubmittalController
             'titulo' => $submittal->id ? 'Editar submittal' : 'Nuevo submittal', 'proyecto' => $proyecto,
             'submittal' => $submittal, 'marcados' => $marcados, 'alertas' => $alertas,
             'laminasMarcadas' => $laminasMarcadas,
+            'camposCp' => $camposCp, 'valoresCp' => $valoresCp,
             'laminasDisponibles' => Grafico::laminasParaSeleccion((int)$proyecto->id),
             'categoriasLamina' => GraficoCategoria::deProyecto((int)$proyecto->id),
             'materiales' => Material::deProyecto((int)$proyecto->id), 'msrs' => Msr::deProyecto((int)$proyecto->id),

@@ -1,5 +1,6 @@
 <?php
 // Variables: $paginas (arrays de tarjetas), $cols (2|3), $logo (data URI), $proyecto
+$marcarSub = $marcarSub ?? true;   // Centro de Exportación: ocultar la marca de subactividad
 $dias = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 $meses = ['', 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 $wcm = $wcm ?? 7.0; $hcm = $hcm ?? 7.0; $filas = $filas ?? 3; $plantilla = $plantilla ?? null;
@@ -63,7 +64,7 @@ $ceRestr = \Classes\ColoresEstado::colorAvance('restriccion', $proyecto);
                                 <?php foreach ($t['items'] as $it): ?>
                                     <tr>
                                         <td class="nom">
-                                            <?php if ($it['completada']): ?><span class="verde rb">◆</span> <?php endif; ?><?php if ($it['proceso']): ?><span class="amarillo rb">◆</span> <?php endif; ?><?php if ($it['restriccion']): ?><span class="rojo rb">◆</span> <?php endif; ?><?php if (!empty($it['partida'])): ?><span style="font-family:DejaVu Sans Mono,monospace;font-size:5pt;font-weight:bold;background:#e5e7eb">&nbsp;<?php echo s($it['partida']->codigo); ?>&nbsp;</span> <?php endif; ?><?php if (!empty($it['subactividad'])): ?>↳ <?php endif; ?><?php echo s(mb_strimwidth($it['actividad']->nombre, 0, 78, '…')); ?>
+                                            <?php if ($it['completada']): ?><span class="verde rb">◆</span> <?php endif; ?><?php if ($it['proceso']): ?><span class="amarillo rb">◆</span> <?php endif; ?><?php if ($it['restriccion']): ?><span class="rojo rb">◆</span> <?php endif; ?><?php if (!empty($it['partida'])): ?><span style="font-family:DejaVu Sans Mono,monospace;font-size:5pt;font-weight:bold;background:#e5e7eb">&nbsp;<?php echo s($it['partida']->codigo); ?>&nbsp;</span> <?php endif; ?><?php echo marca_subactividad(!empty($it['subactividad']) && $marcarSub); ?><?php echo s(mb_strimwidth($it['actividad']->nombre, 0, 78, '…')); ?>
                                         </td>
                                         <td class="dias"><?php echo (int)$it['dias']; ?></td>
                                     </tr>

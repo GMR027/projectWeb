@@ -93,6 +93,9 @@ $desdeComparador = ($_GET['desde'] ?? '') === 'comparador';
         <label>Fecha límite <input type="date" name="fecha_limite"></label>
         <label>Actividad <select name="actividad_id"><option value="0">(ninguna)</option><?php echo opciones_actividades($actividades, null, 45); ?></select></label>
         <label class="full">Descripción <textarea name="descripcion" rows="2" maxlength="3000"><?php echo s($pre['descripcion']); ?></textarea></label>
+        <?php if (!empty($cp['campos'])): ?>
+            <?php $cpCampos = $cp['campos']; $cpValores = []; $cpPrefijo = 'cp'; $cpModo = 'label'; include __DIR__ . '/../templates/campos-form.php'; ?>
+        <?php endif; ?>
         <label>Foto «antes» <input type="file" name="foto_antes" accept="image/*"></label>
         <button class="btn btn-primary" type="submit">Registrar</button></form></details>
 <?php endif; ?>

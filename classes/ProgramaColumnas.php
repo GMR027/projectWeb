@@ -250,6 +250,77 @@ class ProgramaColumnas
         }
     }
 
+    /**
+     * Agrega una clave al diseño explícito del programa, antes de «acciones».
+     * Si el programa usa el diseño clásico (sin JSON) no hace nada: el campo ya saldrá solo.
+     */
+    public static function agregarClave(int $pid, string $clave): bool
+    {
+        if (!self::esCp($clave)) return false;
+        $lista = self::disenoCrudo($pid);
+        if ($lista === null) return false;
+        foreach ($lista as $c) if (($c['k'] ?? '') === $clave) return true;
+        $pos = count($lista);
+        foreach ($lista as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        array_splice($lista, $pos, 0, [['k' => $clave, 'n' => '']]);
+        return self::guardarColumnas($pid, $lista);
+    }
+
+    /** Quita una clave del diseño explícito del programa (el diseño clásico no se toca) */
+    public static function quitarClave(int $pid, string $clave): bool
+    {
+        $lista = self::disenoCrudo($pid);
+        if ($lista === null) return false;
+        $nuevo = array_values(array_filter($lista, fn($c) => ($c['k'] ?? '') !== $clave));
+        if (count($nuevo) === count($lista)) return true;
+        return self::guardarColumnas($pid, $nuevo);
+    }
+
+    /**
+     * Repara el diseño explícito del programa: agrega los campos personalizados que falten y quita los borrados.
+     * Devuelve cuántos campos agregó.
+     */
+    public static function sincronizarCampos(int $pid): int
+    {
+        $lista = self::disenoCrudo($pid);
+        if ($lista === null) return 0;
+        $campos = CamposPersonalizados::deProyecto($pid, 'actividad');
+        $validas = [];
+        foreach ($campos as $c) $validas['cp_' . $c['id']] = true;
+        $nuevo = [];
+        $vistas = [];
+        foreach ($lista as $c) {
+            $k = (string)($c['k'] ?? '');
+            if ($k === '') continue;
+            if (str_starts_with($k, 'cp_')) {
+                if (!isset($validas[$k]) || isset($vistas[$k])) continue;
+                $vistas[$k] = true;
+            }
+            $nuevo[] = $c;
+        }
+        $pos = count($nuevo);
+        foreach ($nuevo as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        $faltan = [];
+        foreach ($campos as $id => $c) {
+            $k = 'cp_' . $id;
+            if (isset($vistas[$k])) continue;
+            $faltan[] = ['k' => $k, 'n' => ''];
+        }
+        if (!$faltan && count($nuevo) === count($lista)) return 0;
+        array_splice($nuevo, $pos, 0, $faltan);
+        self::guardarColumnas($pid, $nuevo);
+        return count($faltan);
+    }
+
+    /** Columnas crudas del diseño explícito (null si el proyecto usa el clásico o el JSON no es válido) */
+    private static function disenoCrudo(int $pid): ?array
+    {
+        $f = self::filas("SELECT programa_columnas_json FROM proyectos WHERE id = $pid")[0] ?? null;
+        if (!$f || $f['programa_columnas_json'] === null || $f['programa_columnas_json'] === '') return null;
+        $j = json_decode((string)$f['programa_columnas_json'], true);
+        return is_array($j) && $j ? $j : null;
+    }
+
     /** Diseño explícito [{k,n}] del proyecto (el clásico se vuelve explícito al renombrar o reordenar) */
     private static function explicito(Proyecto $p): array
     {

@@ -35,6 +35,7 @@ class LookaheadPdfExporter extends BaseExporter
         foreach ($tipos as $t) {
             $tiposImg[$t->id] = $this->textoVertical($t->nombre);
         }
+        $marcarSub = $this->marcarSubactividades;
 
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-lookahead.php';

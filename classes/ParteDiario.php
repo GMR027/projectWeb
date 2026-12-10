@@ -145,6 +145,8 @@ class ParteDiario
             'seguridad' => ReporteSeguridad::deReporte($id),
             'fotos' => $fotos,
             'costos' => self::costos($id),
+            'campos' => \Classes\CamposPersonalizados::deProyecto($pid, 'reporte'),
+            'valores_campos' => \Classes\CamposPersonalizados::valoresDe($pid, 'reporte', $id),
         ];
     }
 
@@ -172,6 +174,8 @@ class ParteDiario
     public static function vista(Proyecto $proyecto, int $id = 0, ?array $post = null): array
     {
         $cat = self::catalogos($proyecto);
+        $camposCp = \Classes\CamposPersonalizados::deProyecto((int)$proyecto->id, 'reporte');
+        $valoresCp = [];
         $actsSel = [];
         $base = [
             'id' => $id, 'fecha' => date('Y-m-d'), 'area' => '', 'turno' => 'dia', 'supervisor' => '',
@@ -185,6 +189,7 @@ class ParteDiario
 
         if ($post !== null) {
             foreach ($base as $k => $v) if (array_key_exists($k, $post)) $base[$k] = $post[$k];
+            $valoresCp = \Classes\CamposPersonalizados::desdePost($camposCp, $post['cp'] ?? [])['leidos'];
             $actsSel = array_map('intval', (array)($post['actividades'] ?? []));
             foreach ((array)($post['personal_id'] ?? []) as $i => $pidP) {
                 if (!(int)$pidP) continue;
@@ -217,6 +222,7 @@ class ParteDiario
         } elseif ($id) {
             $d = self::detalle($proyecto, $id);
             if (!$d) return [];
+            $valoresCp = $d['valores_campos'] ?? [];
             $r = $d['reporte'];
             $base = [
                 'id' => (int)$r->id, 'fecha' => $r->fecha, 'area' => $r->area, 'turno' => $r->turno, 'supervisor' => $r->supervisor,
@@ -262,6 +268,7 @@ class ParteDiario
             'base' => $base, 'actividades' => $acts, 'personal' => $personal, 'equipo' => $equipo,
             'materiales' => $materiales, 'tiempos' => $tiempos, 'seguridad' => $seguridad,
             'fotos' => $fotos, 'costos' => $costo, 'catalogos' => $cat,
+            'campos' => $camposCp, 'valores_campos' => $valoresCp,
         ];
     }
 
@@ -315,7 +322,10 @@ class ParteDiario
             $r->setPersonal(array_values(array_unique(array_filter(array_map(fn($f) => (int)$f['personal_id'], $personalFilas)))));
         }
 
+        $camposCp = \Classes\CamposPersonalizados::deProyecto($pid, 'reporte');
+        $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $post['cp'] ?? []);
         $errores = $r->validar();
+        if ($cp['errores']) $errores['error'] = array_merge($errores['error'] ?? [], $cp['errores']);
         if ($errores) return ['ok' => false, 'id' => $id, 'errores' => array_values(array_unique($errores['error'] ?? []))];
         if (empty($acts)) return ['ok' => false, 'id' => $id, 'errores' => ['Selecciona al menos una actividad del programa']];
 
@@ -327,6 +337,7 @@ class ParteDiario
 
         if ((int)$r->id !== $rid) $r->id = $rid;
         self::guardarHijos($proyecto, $rid, $r, $post, $files, $catalogo);
+        foreach (\Classes\CamposPersonalizados::escribirValores($pid, 'reporte', $rid, $cp['valores']) as $avisoCp) self::$avisos[] = $avisoCp;
         return ['ok' => true, 'id' => $rid, 'errores' => [], 'avisos' => self::$avisos];
     }
 

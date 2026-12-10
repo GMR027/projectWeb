@@ -30,6 +30,14 @@ echo "Grafico::limpiarConfigFondo\n";
 $c = Grafico::limpiarConfigFondo(['modo' => 'x', 'repX' => 999, 'opacidad' => 1, 'color' => 'rojo', 'escala' => 50]);
 $ok('valores fuera de rango se corrigen', $c['modo'] === 'cubrir' && $c['repX'] === 60 && $c['opacidad'] === 5 && $c['color'] === '#ffffff' && $c['escala'] === 5.0);
 
+echo "Asistente del Editor (tamaño y fondo)\n";
+$crearGrafico = $asset('views/graficos/crear.php');
+$cierrePaso3 = strpos($crearGrafico, '<!-- /paso 3 -->');
+$pieAsistente = strpos($crearGrafico, 'class="paso-nav"');
+$errorFondo = strpos($crearGrafico, 'id="gr-error-fondo"');
+$ok('el pie del asistente queda fuera del paso 3 (si no, «Siguiente» no se ve)', $cierrePaso3 !== false && $pieAsistente !== false && $cierrePaso3 < $pieAsistente);
+$ok('las alertas del servidor quedan fuera del paso oculto', $errorFondo !== false && $cierrePaso3 !== false && $errorFondo > $cierrePaso3);
+
 echo "Vplan::coloresDeSimbologia\n";
 $formasSim = [
     ['id' => 'sd1', 'type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 1180, 'h' => 680, 'fill' => '#ffffff', 'fillAlpha' => 100],
@@ -61,6 +69,14 @@ $tdSub = ['grupos' => [['partida' => (object)['nombre' => 'Partida'], 'tareas' =
 ]]], 'subtitulos' => false];
 $ok('incluye las subactividades con sangría', VplanDiseno::textosDeTareas($tdSub) === ['Actividad', '↳ Subactividad']);
 $ok('el estimador cuenta las filas hijas', VplanDiseno::estimarTareas(VplanDiseno::textosDeTareas($tdSub), 0, 0, 20, 7.5, 2.2, ['tarea']) > VplanDiseno::estimarTareas(['Actividad'], 0, 0, 20, 7.5, 2.2, ['tarea']));
+
+echo "Marca de subactividad\n";
+$ok('es una imagen SVG incrustada (no depende de la fuente)', str_contains(marca_subactividad(), '<img') && str_contains(marca_subactividad(), 'data:image/svg+xml;base64,') && str_contains(marca_subactividad(), 'class="marca-sub"'));
+$ok('se puede ocultar en los exports', marca_subactividad(false) === '');
+$ok('Programa, Lookahead y Vplan usan la misma marca', str_contains($asset('views/programa/_tabla.php'), 'marca_subactividad') && str_contains($asset('views/lookahead/index.php'), 'marca_subactividad') && str_contains($asset('views/vplan/_hoja.php'), 'marca_subactividad') && str_contains($asset('views/exportar/pdf-vplan.php'), 'marca_subactividad'));
+$ok('el Centro de Exportación permite ocultar las marcas', str_contains($asset('views/exportar/index.php'), 'id="exp-marcas"') && str_contains($asset('controllers/AjustesController.php'), 'marcar_subactividades'));
+$ok('el 4WLA PDF mantiene grises las celdas inhábiles de las subactividades', str_contains($asset('views/exportar/pdf-lookahead.php'), 'tr.sub td.inh'));
+$ok('Vplan actualiza el orden del objeto al reordenar', str_contains($asset('models/VplanLamina.php'), '$this->orden = $orden + 1'));
 
 echo "Color\n";
 $ok('normaliza #rgb, #rrggbb y #rrggbbaa', Color::normalizar('#abc') === '#aabbcc' && Color::normalizar('#AABBCC') === '#aabbcc' && Color::normalizar('#aabbccdd') === '#aabbcc');
@@ -630,6 +646,14 @@ $ok('el color del material sale de la primera línea o forma que lo usa', $color
 echo "Personalización (Fase 4)\n";
 use Classes\CamposPersonalizados as CPz;
 $ok('opciones de lista: una por línea, sin vacías ni repetidas', CPz::listaOpciones("N1\n\n N2 \nN1\n<b>N3</b>") === ['N1', 'N2', 'N3']);
+$ok('campo texto: quita etiquetas y recorta a 500', CPz::normalizarValor(['tipo' => 'texto'], ' <b>Torre Norte</b> ') === [true, 'Torre Norte'] && strlen(CPz::normalizarValor(['tipo' => 'texto'], str_repeat('x', 600))[1]) === 500);
+$ok('campo número: acepta coma decimal y normaliza', CPz::normalizarValor(['tipo' => 'numero'], '1,2500') === [true, '1.25'] && CPz::normalizarValor(['tipo' => 'numero'], 'abc')[0] === false);
+$ok('campo fecha: solo Y-m-d válida', CPz::normalizarValor(['tipo' => 'fecha'], '2026-12-10') === [true, '2026-12-10'] && CPz::normalizarValor(['tipo' => 'fecha'], '10/12/2026')[0] === false);
+$ok('campo lista: solo una de sus opciones', CPz::normalizarValor(['tipo' => 'lista', 'opciones' => ['N1', 'N2']], 'N2') === [true, 'N2'] && CPz::normalizarValor(['tipo' => 'lista', 'opciones' => ['N1']], 'N3')[0] === false);
+$cpPost = CPz::desdePost([7 => ['nombre' => 'Nivel', 'tipo' => 'texto'], 8 => ['nombre' => 'Frente', 'tipo' => 'numero']], ['cp' => [7 => 'N3', 8 => 'x']]);
+$ok('desdePost conserva lo capturado y reporta el error del número', $cpPost['valores'][7] === 'N3' && $cpPost['leidos'][8] === 'x' && count($cpPost['errores']) === 1);
+$htmlCp = CPz::controlForm(['id' => 8, 'nombre' => 'Frente', 'tipo' => 'lista', 'opciones' => ['Norte', 'Sur']], 'Sur', 'cp[8]', 'cp-8');
+$ok('controlForm arma el name del POST, el id y la opción elegida', str_contains($htmlCp, 'name="cp[8]"') && str_contains($htmlCp, 'id="cp-8"') && str_contains($htmlCp, 'selected>Sur'));
 $campos = [7 => ['tipo' => 'texto'], 8 => ['tipo' => 'lista']];
 $ok('filtro de texto busca por fragmento sin importar mayúsculas', CPz::coincide([7 => 'Torre Norte'], [7 => 'norte'], $campos) && !CPz::coincide([7 => 'Torre Sur'], [7 => 'norte'], $campos));
 $ok('filtro de lista es exacto y «(vacío)» busca los que no tienen valor', CPz::coincide([8 => 'N1'], [8 => 'N1'], $campos) && !CPz::coincide([8 => 'N10'], [8 => 'N1'], $campos) && CPz::coincide([], [8 => '__vacio'], $campos));

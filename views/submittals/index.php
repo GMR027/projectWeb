@@ -92,7 +92,7 @@ $nRechazados = count(array_filter($paquetes, fn($p) => $p->estatus === 'rechazad
                             <button type="submit" class="btn btn-sm btn-danger" title="Quitar" aria-label="Quitar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                         </form>
                     </td>
-                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$p->id, $cp['valores'][(int)$p->id][$c['campo']['id']] ?? '', $puede); endswitch; endforeach; ?>
+                    <?php break; default: if ($c['campo']) echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$p->id, $cp['valores'][(int)$p->id][$c['campo']['id']] ?? '', $puede, $c['movil'] ? '' : 'hide-m'); endswitch; endforeach; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>
