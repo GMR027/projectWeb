@@ -72,8 +72,9 @@ class MsrController
             $enc = (int)($_POST['encabezado_id'] ?? 0);
             $msr->encabezado_id = $enc > 0 && ($e = \Model\Estampa::find($enc)) && (int)$e->proyecto_id === (int)$proyecto->id ? $enc : null;
             $msr->proyecto_id = $proyecto->id;
-            $partidasPost = array_values(array_filter($_POST['partidas'] ?? [], 'is_array'));
-            $msr->columnas_json = Msr::normalizarColumnas(texto_param($_POST['modo'] ?? ''), array_values(array_filter($_POST['columnas'] ?? [], 'is_array')));
+            $partidasPost = is_array($_POST['partidas'] ?? null) ? array_values(array_filter($_POST['partidas'], 'is_array')) : [];
+            $columnasPost = is_array($_POST['columnas'] ?? null) ? array_values(array_filter($_POST['columnas'], 'is_array')) : [];
+            $msr->columnas_json = Msr::normalizarColumnas(texto_param($_POST['modo'] ?? ''), $columnasPost);
             $alertas = $msr->validar();
             foreach (Msr::validarPartidas($partidasPost) as $e) $alertas['error'][] = $e;
             if (!$alertas) {
@@ -84,15 +85,77 @@ class MsrController
                 exit;
             }
         }
+        $partidasForm = [];
+        if (isset($partidasPost)) {
+            foreach ($partidasPost as $i => $p) {
+                $materiales = is_array($p['materiales'] ?? null) ? $p['materiales'] : [];
+                $partidasForm[] = ['id' => (int)($p['id'] ?? 0), 'titulo' => trim((string)($p['titulo'] ?? '')),
+                    'color' => (string)($p['color'] ?? ''), 'materiales' => array_map('intval', $materiales),
+                    'orden' => (int)($p['orden'] ?? $i)];
+            }
+            usort($partidasForm, fn($a, $b) => $a['orden'] <=> $b['orden']);
+        } elseif ($msr->id) {
+            $partidasForm = $msr->partidas();
+        }
+
+        $catalogo = array_map(fn($x) => ['id' => (int)$x->id, 'nombre' => $x->nombre, 'ref' => $x->referencia,
+            'esp' => $x->especialidad, 'img' => $x->imagen], \Model\Material::deProyecto((int)$proyecto->id));
+        $catalogoPorId = [];
+        foreach ($catalogo as $c) $catalogoPorId[$c['id']] = $c;
+        foreach ($partidasForm as &$p) {
+            $p['materiales'] = array_values(array_filter(array_map('intval', $p['materiales'] ?? []), fn($id) => isset($catalogoPorId[$id])));
+        }
+        unset($p);
+        // Materiales que ya vienen de un submittal: se marcan en el editor para que se agrupen sin duplicar
+        if ($msr->id) {
+            $db = MsrItem::getDB();
+            $res = $db->query("SELECT i.material_id, GROUP_CONCAT(DISTINCT s.numero_submittal ORDER BY s.numero_submittal SEPARATOR ', ') AS nums
+                FROM msr_items i JOIN submittals s ON s.id = i.submittal_id
+                WHERE i.msr_id = " . (int)$msr->id . " GROUP BY i.material_id");
+            $subs = [];
+            while ($r = $res->fetch_assoc()) $subs[(int)$r['material_id']] = (string)$r['nums'];
+            foreach ($catalogo as &$c) $c['sub'] = $subs[$c['id']] ?? '';
+            unset($c);
+            foreach ($catalogoPorId as $id => &$c) $c['sub'] = $subs[$id] ?? '';
+            unset($c);
+        }
+
+        $columnasForm = self::columnasParaFormulario($msr, $proyecto);
         $router->render('msr/formulario', [
             'titulo' => $msr->id ? 'Editar MSR' : 'Nuevo MSR', 'proyecto' => $proyecto, 'msr' => $msr, 'alertas' => $alertas,
-            'partidas' => isset($partidasPost)
-                ? array_map(fn($p) => ['id' => (int)($p['id'] ?? 0), 'titulo' => trim($p['titulo'] ?? ''), 'color' => (string)($p['color'] ?? ''), 'materiales' => array_map('intval', $p['materiales'] ?? [])], $partidasPost)
-                : ($msr->id ? $msr->partidas() : []),
-            'columnasForm' => self::columnasParaFormulario($msr, $proyecto),
+            'partidas' => $partidasForm,
+            'columnasForm' => $columnasForm,
+            'vistaPrevia' => self::vistaPrevia($columnasForm, $partidasForm, $catalogoPorId),
             'encabezados' => Msr::tieneEncabezado() ? \Model\Estampa::deProyecto((int)$proyecto->id) : [],
-            'catalogo' => array_map(fn($x) => ['id' => (int)$x->id, 'nombre' => $x->nombre, 'ref' => $x->referencia, 'esp' => $x->especialidad, 'img' => $x->imagen], \Model\Material::deProyecto((int)$proyecto->id)),
+            'catalogo' => $catalogo,
         ]);
+    }
+
+    /** Datos ligeros para la vista previa del reporte en Ajustes del MSR */
+    private static function vistaPrevia(array $columnasForm, array $partidas, array $catalogoPorId): array
+    {
+        $activas = array_values(array_filter($columnasForm, fn($c) => !empty($c['activa'])));
+        $cols = array_map(fn($c) => [
+            'k' => $c['k'], 'n' => ($c['n'] !== '' ? $c['n'] : $c['generico']),
+            'c' => ($c['c'] !== '' ? $c['c'] : $c['color']), 'g' => $c['g'],
+        ], $activas);
+        $porPartida = [];
+        $total = 0;
+        foreach ($partidas as $p) {
+            $ids = array_values(array_unique(array_map('intval', $p['materiales'] ?? [])));
+            $porPartida[] = ['titulo' => ($p['titulo'] ?? '') !== '' ? $p['titulo'] : 'Partida sin título',
+                'color' => (string)($p['color'] ?? ''), 'materiales' => count($ids)];
+            $total += count($ids);
+        }
+        $muestra = [];
+        foreach ($partidas as $p) {
+            foreach (array_unique(array_map('intval', $p['materiales'] ?? [])) as $id) {
+                if (isset($catalogoPorId[$id])) $muestra[] = $catalogoPorId[$id];
+                if (count($muestra) >= 4) break 2;
+            }
+        }
+        return ['columnas' => $cols, 'grupos' => Msr::grupos(array_map(fn($c) => $c + ['grupo' => 'sub', 'hide' => false, 'texto' => false], $cols)),
+            'partidas' => $porPartida, 'totalMateriales' => $total, 'muestra' => $muestra];
     }
 
     /** Todas las columnas disponibles para el editor: las del MSR primero (en su orden) y el resto sin marcar */
@@ -107,12 +170,12 @@ class MsrController
         foreach ($propias as $i => $c) {
             $r = $activas[$i] ?? null;
             if (!$r) continue;
-            $out[] = ['k' => $c['k'], 'n' => $c['n'], 'c' => $c['c'] ?? '', 'g' => $r['g'], 'generico' => Msr::COLUMNAS[$c['k']][0] ?? 'Texto', 'color' => $r['c'], 'activa' => true, 'texto' => str_starts_with($c['k'], 'txt_'), 'origen' => Msr::ORIGEN[$c['k']] ?? ['texto', 'Texto']];
+            $out[] = ['k' => $c['k'], 'n' => $c['n'], 'c' => $c['c'] ?? '', 'g' => $r['g'], 'generico' => Msr::COLUMNAS[$c['k']][0] ?? 'Texto', 'color' => $r['c'], 'activa' => true, 'texto' => str_starts_with($c['k'], 'txt_'), 'origen' => Msr::ORIGEN[$c['k']] ?? ['texto', 'Texto'], 'ayuda' => Msr::AYUDAS[$c['k']] ?? 'Texto libre que escribes en cada renglón.'];
             $usadas[$c['k']] = true;
         }
         foreach (Msr::COLUMNAS as $k => $d) {
             if (isset($usadas[$k])) continue;
-            $out[] = ['k' => $k, 'n' => '', 'c' => '', 'g' => Msr::GRUPOS[$d[3]], 'generico' => $d[0], 'color' => $d[2], 'activa' => false, 'texto' => false, 'origen' => Msr::ORIGEN[$k] ?? ['texto', 'Texto']];
+            $out[] = ['k' => $k, 'n' => '', 'c' => '', 'g' => Msr::GRUPOS[$d[3]], 'generico' => $d[0], 'color' => $d[2], 'activa' => false, 'texto' => false, 'origen' => Msr::ORIGEN[$k] ?? ['texto', 'Texto'], 'ayuda' => Msr::AYUDAS[$k] ?? 'Texto libre que escribes en cada renglón.'];
         }
         return $out;
     }
@@ -134,11 +197,18 @@ class MsrController
         foreach ($items as $it) {
             $secciones[$it->seccion][] = $it;
         }
-        // Partidas propias aún vacías también se muestran
+        // El orden del reporte es el de las partidas de Ajustes; las secciones sueltas van al final
         $coloresSec = [];
-        if ($msr) foreach ($msr->partidas() as $p) {
-            if (!isset($secciones[$p['titulo']])) $secciones[$p['titulo']] = [];
-            if ($p['color'] !== '') $coloresSec[$p['titulo']] = $p['color'];
+        if ($msr) {
+            $ordenadas = [];
+            foreach ($msr->partidas() as $p) {
+                $t = $p['titulo'];
+                if (!array_key_exists($t, $ordenadas)) $ordenadas[$t] = $secciones[$t] ?? [];
+                unset($secciones[$t]);
+                if ($p['color'] !== '') $coloresSec[$t] = $p['color'];
+            }
+            foreach ($secciones as $t => $lista) $ordenadas[$t] = $lista;
+            $secciones = $ordenadas;
         }
         $dueno = Usuario::find($proyecto->usuario_id);
         return [

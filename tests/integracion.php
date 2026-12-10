@@ -705,6 +705,43 @@ $msrId = (int)$db->insert_id;
 \Model\ActividadMaterial::sincronizarInstalacion($pidH);
 $fechaMsr = $db->query("SELECT fecha_instalacion_prog FROM msr_items WHERE id = $msrId")->fetch_row()[0] ?? null;
 $ok('el MSR toma la fecha de la subactividad', $fechaMsr === $s0a->fecha_inicio);
+
+// MSR: partidas que agrupan materiales de submittals sin duplicar renglones
+$msrCi = new Model\Msr(['proyecto_id' => (int)$proy->id, 'nombre' => 'MSR CI']);
+$msrCi->id = (int)$msrCi->guardar()['id'];
+$matCi = new Model\Material(['proyecto_id' => (int)$proy->id, 'nombre' => 'Material MSR CI', 'referencia' => 'MSR-CI']);
+$matCi->id = (int)$matCi->guardar()['id'];
+$subCi = new Model\Submittal(['proyecto_id' => (int)$proy->id, 'msr_id' => $msrCi->id, 'fecha' => '2026-11-10', 'numero_submittal' => 'SUB-CI-1']);
+$subCi->id = (int)$subCi->guardar()['id'];
+$subCi->sincronizarMateriales([(int)$matCi->id]);
+$ok('el submittal crea su renglón en el MSR', count(Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id)) === 1);
+$db->query("INSERT INTO msr_items (proyecto_id, msr_id, material_id, seccion, orden) VALUES ({$proy->id}, {$msrCi->id}, {$matCi->id}, 'Partida CI', 99)");
+$msrCi->sincronizarPartidas([['id' => 0, 'titulo' => 'Partida CI', 'color' => '#123456', 'materiales' => [(int)$matCi->id], 'orden' => 0]]);
+$itemsCi = Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id);
+$ok('la partida reutiliza el renglón del submittal y no lo duplica', count($itemsCi) === 1
+    && (int)$itemsCi[0]->submittal_id === (int)$subCi->id && $itemsCi[0]->seccion === 'Partida CI');
+$ok('la validación rechaza el mismo material en dos partidas', count(Model\Msr::validarPartidas([
+    ['titulo' => 'A', 'materiales' => [(int)$matCi->id]],
+    ['titulo' => 'B', 'materiales' => [(int)$matCi->id]],
+])) > 0);
+$msrCi->sincronizarPartidas([]);
+$itemsCi = Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id);
+$ok('quitar la partida no borra el renglón del submittal', count($itemsCi) === 1 && $itemsCi[0]->seccion === '');
+$msrCi->sincronizarPartidas([
+    ['id' => 0, 'titulo' => 'A', 'materiales' => [], 'orden' => 1],
+    ['id' => 0, 'titulo' => 'B', 'materiales' => [], 'orden' => 0],
+]);
+$ok('las partidas se guardan en el orden del formulario', array_column($msrCi->partidas(), 'titulo') === ['B', 'A']);
+$msrCi->sincronizarPartidas([['id' => 0, 'titulo' => 'C', 'materiales' => [(int)$matCi->id], 'orden' => 0]]);
+$subCi->sincronizarMateriales([]);
+$itemsCi = Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id);
+$ok('quitar el material del submittal conserva su partida', count($itemsCi) === 1
+    && $itemsCi[0]->submittal_id === null && $itemsCi[0]->seccion === 'C');
+$subCi->sincronizarMateriales([(int)$matCi->id]);
+$itemsCi = Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id);
+$ok('volver a agregarlo al submittal reutiliza el renglón de la partida', count($itemsCi) === 1
+    && (int)$itemsCi[0]->submittal_id === (int)$subCi->id && $itemsCi[0]->seccion === 'C');
+
 $porMat = \Classes\DependenciasMateriales::actividadesPorMaterial($pidH);
 $ok('las dependencias de materiales ven la subactividad', count(array_filter($porMat[$matSub] ?? [], fn($x) => (int)($x['subactividad_id'] ?? 0) === (int)$s0a->id)) === 1);
 $cruceSub = \Classes\CruceMateriales::cruzar($proy);

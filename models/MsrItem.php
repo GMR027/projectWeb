@@ -16,6 +16,9 @@ class MsrItem extends ActiveRecord
     ];
     /** Ciclo del toggle de status */
     public const STATUS_CICLO = ['P' => 'A', 'A' => 'AN', 'AN' => 'RA', 'RA' => 'P'];
+    /** Campos que se copian al fusionar una copia en otra (si el destino los tiene vacíos) */
+    private const FUSION_CAMPOS = ['seccion', 'no_submittal_contratista', 'fecha_envio_requerida', 'fecha_instalacion_prog',
+        'fecha_compra_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real', 'proveedor', 'observaciones'];
 
     public $id, $proyecto_id, $msr_id, $submittal_id, $material_id, $seccion, $fecha_envio_requerida, $no_submittal_contratista,
         $fecha_envio_real, $fecha_respuesta, $status, $fecha_compra_prog, $fecha_instalacion_prog, $fecha_compra_real,
@@ -111,5 +114,92 @@ class MsrItem extends ActiveRecord
             $sets[] = "$c = " . ($o[$c] === null || $o[$c] === '' ? ($c === 'status' ? "'P'" : (in_array($c, ['proveedor', 'observaciones', 'no_submittal_contratista'], true) ? "''" : 'NULL')) : "'" . $db->escape_string($o[$c]) . "'");
         }
         $db->query("UPDATE msr_items SET " . implode(', ', $sets) . " WHERE id = $itemId");
+    }
+
+    /** ¿El valor está vacío? (null o cadena vacía) */
+    private static function vacio($v): bool
+    {
+        return $v === null || $v === '';
+    }
+
+    /**
+     * Pasa los datos de $origen a $destino y elimina $origen. Solo fusiona renglones del mismo
+     * MSR y material. Conserva los datos ya capturados en el destino; si el destino tiene
+     * submittal, el status y las fechas del submittal no se pisan con los de una copia manual.
+     */
+    public static function fusionar(int $destinoId, int $origenId): void
+    {
+        if ($destinoId === $origenId) return;
+        $destino = self::find($destinoId);
+        $origen = self::find($origenId);
+        if (!$destino || !$origen) return;
+        if ((int)$destino->msr_id !== (int)$origen->msr_id || (int)$destino->material_id !== (int)$origen->material_id) return;
+
+        $db = self::$db;
+        $sets = [];
+        foreach (self::FUSION_CAMPOS as $c) {
+            if (self::vacio($destino->$c) && !self::vacio($origen->$c)) {
+                $sets[] = "$c = '" . $db->escape_string((string)$origen->$c) . "'";
+            }
+        }
+        // Columnas de texto libre: se conservan las del destino y se agregan las que falten
+        $extrasDestino = json_decode((string)$destino->extras_json, true);
+        $extrasOrigen = json_decode((string)$origen->extras_json, true);
+        $extrasDestino = is_array($extrasDestino) ? $extrasDestino : [];
+        $extrasOrigen = is_array($extrasOrigen) ? $extrasOrigen : [];
+        if ($extrasOrigen && array_diff_key($extrasOrigen, $extrasDestino)) {
+            $extras = $extrasDestino + $extrasOrigen;
+            $sets[] = "extras_json = '" . $db->escape_string(json_encode($extras, JSON_UNESCAPED_UNICODE)) . "'";
+        }
+        // Un renglón manual puede heredar status y fechas de respuesta de otra copia; el de submittal manda
+        if (!$destino->submittal_id) {
+            if ($destino->status === 'P' && in_array($origen->status, ['A', 'AN', 'RA'], true)) {
+                $sets[] = "status = '" . $db->escape_string($origen->status) . "'";
+            }
+            foreach (['fecha_envio_real', 'fecha_respuesta'] as $c) {
+                if (self::vacio($destino->$c) && !self::vacio($origen->$c)) {
+                    $sets[] = "$c = '" . $db->escape_string((string)$origen->$c) . "'";
+                }
+            }
+        }
+        if ($sets) $db->query("UPDATE msr_items SET " . implode(', ', $sets) . " WHERE id = $destinoId");
+        $db->query("DELETE FROM msr_items WHERE id = $origenId");
+    }
+
+    /**
+     * Deja un solo renglón manual por material en el MSR (sin tocar los renglones de submittal).
+     * Prefiere el que ya tiene partida. Devuelve el id que queda o null si no hay manuales.
+     */
+    public static function consolidarManual(int $msrId, int $materialId): ?int
+    {
+        $db = self::$db;
+        $res = $db->query("SELECT id FROM msr_items WHERE msr_id = $msrId AND material_id = $materialId
+            AND submittal_id IS NULL ORDER BY (seccion <> '') DESC, orden ASC, id ASC");
+        $ids = [];
+        while ($r = $res->fetch_row()) $ids[] = (int)$r[0];
+        if (!$ids) return null;
+        $canonico = $ids[0];
+        foreach (array_slice($ids, 1) as $id) self::fusionar($canonico, $id);
+        return $canonico;
+    }
+
+    /**
+     * Consolida las copias de un material en un MSR. Si hay renglones de submittal, uno de ellos
+     * es el que queda y absorbe a los manuales; si solo hay manuales, queda uno. Devuelve el id.
+     */
+    public static function consolidar(int $msrId, int $materialId): ?int
+    {
+        $db = self::$db;
+        $res = $db->query("SELECT id, submittal_id FROM msr_items WHERE msr_id = $msrId AND material_id = $materialId
+            ORDER BY (submittal_id IS NOT NULL) DESC, (seccion <> '') DESC, orden ASC, id ASC");
+        $filas = [];
+        while ($r = $res->fetch_assoc()) $filas[] = $r;
+        if (!$filas) return null;
+        $canonico = (int)$filas[0]['id'];
+        if ($filas[0]['submittal_id'] === null) return self::consolidarManual($msrId, $materialId);
+        foreach (array_slice($filas, 1) as $f) {
+            if ($f['submittal_id'] === null) self::fusionar($canonico, (int)$f['id']);
+        }
+        return $canonico;
     }
 }

@@ -140,6 +140,7 @@ class MsrImportador
         $d = self::cargar($token, (int)$proyecto->id);
         if (!$d) throw new \Exception('La importación expiró o no es válida. Sube el archivo de nuevo.');
         $pid = (int)$proyecto->id;
+        $db = MsrItem::getDB();
         $dir = self::BASE . "/$token";
         $cont = ['materiales' => 0, 'submittals' => 0, 'renglones' => 0, 'omitidos' => 0];
         $paquetes = [];
@@ -190,22 +191,64 @@ class MsrImportador
                 $paquetes[$f['submittal']] = $sub;
             }
             $sub = $paquetes[$f['submittal']];
+            $msrDestino = $sub->msr_id ? (int)$sub->msr_id : $msrId;
 
             $existente = MsrItem::consultarSQL("SELECT * FROM msr_items WHERE submittal_id = " . (int)$sub->id . " AND material_id = " . (int)$material->id . " LIMIT 1")[0] ?? null;
-            if ($existente) { $cont['omitidos']++; continue; }
+            if ($existente) {
+                // Si el renglón ya existe pero no tenía partida, la importación la completa
+                if ($f['seccion'] !== '' && (string)$existente->seccion === '') {
+                    $s = $db->escape_string($f['seccion']);
+                    $db->query("UPDATE msr_items SET seccion = '$s' WHERE id = " . (int)$existente->id);
+                    self::asegurarPartida((int)($existente->msr_id ?: $msrDestino), $f['seccion']);
+                }
+                $cont['omitidos']++;
+                continue;
+            }
 
-            $item = new MsrItem(['proyecto_id' => $pid, 'msr_id' => $sub->msr_id ?: $msrId, 'submittal_id' => $sub->id, 'material_id' => $material->id, 'orden' => ++$orden + 100000]);
+            // Si el material ya estaba en una partida como renglón manual, se convierte en el renglón del submittal
+            $manualId = MsrItem::consolidarManual($msrDestino, (int)$material->id);
+            if ($manualId) {
+                $item = MsrItem::find($manualId);
+                $item->submittal_id = $sub->id;
+                $item->msr_id = $msrDestino;
+                foreach (['seccion', 'fecha_envio_requerida', 'no_submittal_contratista', 'fecha_envio_real', 'fecha_respuesta', 'status',
+                          'fecha_compra_prog', 'fecha_instalacion_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real',
+                          'proveedor', 'observaciones'] as $c) {
+                    if ($f[$c] !== '') $item->$c = $f[$c];
+                }
+                $item->guardar();
+                self::asegurarPartida($msrDestino, (string)$item->seccion);
+                \Model\Submittal::vincular((int)$sub->id, (int)$material->id);
+                $cont['renglones']++;
+                continue;
+            }
+
+            $item = new MsrItem(['proyecto_id' => $pid, 'msr_id' => $msrDestino, 'submittal_id' => $sub->id, 'material_id' => $material->id, 'orden' => ++$orden + 100000]);
             foreach (['seccion', 'fecha_envio_requerida', 'no_submittal_contratista', 'fecha_envio_real', 'fecha_respuesta', 'status',
                       'fecha_compra_prog', 'fecha_instalacion_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real',
                       'proveedor', 'observaciones'] as $c) {
                 $item->$c = $f[$c] === '' ? ($c === 'seccion' || $c === 'proveedor' || $c === 'observaciones' || $c === 'no_submittal_contratista' ? '' : null) : $f[$c];
             }
             $item->guardar();
+            self::asegurarPartida($msrDestino, (string)$item->seccion);
             \Model\Submittal::vincular((int)$sub->id, (int)$material->id);
             $cont['renglones']++;
         }
         self::limpiar($token);
         return $cont;
+    }
+
+    /** Registra la partida de una sección importada para que el editor del MSR la muestre y pueda reordenarse */
+    private static function asegurarPartida(int $msrId, string $titulo): void
+    {
+        $titulo = trim($titulo);
+        if ($msrId <= 0 || $titulo === '') return;
+        $db = MsrItem::getDB();
+        $t = $db->escape_string($titulo);
+        $ya = $db->query("SELECT id FROM msr_partidas WHERE msr_id = $msrId AND titulo = '$t' LIMIT 1");
+        if ($ya && $ya->num_rows) return;
+        $orden = (int)$db->query("SELECT COALESCE(MAX(orden),-1)+1 FROM msr_partidas WHERE msr_id = $msrId")->fetch_row()[0];
+        $db->query("INSERT INTO msr_partidas (msr_id, titulo, color, orden) VALUES ($msrId, '$t', '', $orden)");
     }
 
     /** Llena (solo vacíos) las fechas de compra y entrega del material con las del renglón; true si cambió algo */

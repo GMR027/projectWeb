@@ -84,6 +84,25 @@ class Msr extends ActiveRecord
         'no_submittal_contratista' => ['texto', 'Texto'], 'proveedor' => ['texto', 'Texto'], 'observaciones' => ['texto', 'Texto'],
     ];
     public const GRUPOS = ['sub' => 'STATUS DEL SUBMITTAL', 'ent' => 'STATUS DE ENTREGA DEL MATERIAL O EQUIPO'];
+    /** Texto de apoyo de cada columna en el editor de Ajustes del MSR */
+    public const AYUDAS = [
+        'imagen' => 'Miniatura o código visual del material.',
+        'sub_numero' => 'Número del paquete de submittal.',
+        'referencia' => 'Spec Number o referencia del catálogo de materiales.',
+        'descripcion' => 'Nombre completo del material o equipo.',
+        'fecha_envio_requerida' => 'Fecha límite programada para enviar el submittal.',
+        'fecha_envio_real' => 'Fecha en que se envió el submittal.',
+        'fecha_respuesta' => 'Fecha de respuesta del submittal.',
+        'status' => 'Estado del submittal: A, AN, P o RA.',
+        'dias' => 'Días entre la compra y la entrega programadas.',
+        'fecha_compra_prog' => 'Fecha programada de compra.',
+        'fecha_instalacion_prog' => 'Fecha programada de instalación en obra.',
+        'fecha_compra_real' => 'Fecha real de compra.',
+        'fecha_entrega_prog' => 'Fecha programada de entrega.',
+        'fecha_entrega_real' => 'Fecha real de entrega.',
+        'proveedor' => 'Proveedor del material o equipo.',
+        'observaciones' => 'Notas del renglón.',
+    ];
     public const CLASICO = ['imagen', 'sub_numero', 'referencia', 'descripcion', 'fecha_envio_requerida', 'no_submittal_contratista', 'fecha_envio_real', 'fecha_respuesta', 'status', 'dias', 'fecha_compra_prog', 'fecha_instalacion_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real', 'proveedor', 'observaciones'];
 
     public function esClasico(): bool
@@ -195,19 +214,37 @@ class Msr extends ActiveRecord
         return $m && (int)$m->proyecto_id === $proyectoId ? $m : null;
     }
 
-    /** Partidas propias: [['id','titulo','materiales'=>[ids]]] (materiales sin submittal en esa sección) */
+    /**
+     * Partidas del MSR en su orden: [['id','titulo','color','materiales'=>[ids],'orden']].
+     * Incluye los materiales que vienen de submittals y las secciones que solo existen en
+     * los renglones (por ejemplo, una importación anterior a que se registraran las partidas).
+     */
     public function partidas(): array
     {
         $db = self::$db;
         $mid = (int)$this->id;
-        $out = [];
-        $res = $db->query("SELECT id, titulo, color FROM msr_partidas WHERE msr_id = $mid ORDER BY orden ASC, id ASC");
+        $porSeccion = [];
+        $res = $db->query("SELECT material_id, seccion FROM msr_items WHERE msr_id = $mid ORDER BY orden ASC, id ASC");
         while ($r = $res->fetch_assoc()) {
-            $t = $db->escape_string($r['titulo']);
-            $ids = [];
-            $q = $db->query("SELECT material_id FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND seccion = '$t' ORDER BY orden ASC");
-            while ($m = $q->fetch_row()) $ids[] = (int)$m[0];
-            $out[] = ['id' => (int)$r['id'], 'titulo' => $r['titulo'], 'color' => $r['color'], 'materiales' => $ids];
+            $s = (string)$r['seccion'];
+            if ($s === '') continue;
+            $porSeccion[$s][] = (int)$r['material_id'];
+        }
+        $out = [];
+        $vistos = [];
+        $res = $db->query("SELECT id, titulo, color, orden FROM msr_partidas WHERE msr_id = $mid ORDER BY orden ASC, id ASC");
+        while ($r = $res->fetch_assoc()) {
+            $t = (string)$r['titulo'];
+            if (isset($vistos[$t])) continue;   // datos viejos con títulos repetidos
+            $vistos[$t] = true;
+            $out[] = ['id' => (int)$r['id'], 'titulo' => $t, 'color' => (string)$r['color'],
+                'materiales' => $porSeccion[$t] ?? [], 'orden' => (int)$r['orden']];
+            unset($porSeccion[$t]);
+        }
+        // Secciones usadas en renglones que todavía no tienen registro en msr_partidas
+        foreach ($porSeccion as $t => $ids) {
+            if ($t === '' || isset($vistos[$t])) continue;
+            $out[] = ['id' => 0, 'titulo' => $t, 'color' => '', 'materiales' => $ids, 'orden' => count($out)];
         }
         return $out;
     }
@@ -217,8 +254,11 @@ class Msr extends ActiveRecord
     {
         $errores = [];
         $vistos = [];
+        $materiales = [];
+        $avisados = [];
         foreach ($partidas as $p) {
-            $t = trim($p['titulo'] ?? '');
+            if (!is_array($p)) continue;
+            $t = trim((string)($p['titulo'] ?? ''));
             if ($t === '') {
                 if (!empty($p['materiales'])) $errores[] = 'Hay una partida con materiales pero sin título';
                 continue;
@@ -226,13 +266,26 @@ class Msr extends ActiveRecord
             if (mb_strlen($t) > 150) $errores[] = "El título «" . mb_substr($t, 0, 30) . "…» es demasiado largo (máx. 150)";
             if (isset($vistos[mb_strtolower($t)])) $errores[] = "La partida «$t» está repetida";
             $vistos[mb_strtolower($t)] = true;
+            foreach ((array)($p['materiales'] ?? []) as $id) {
+                $id = (int)$id;
+                if ($id <= 0) continue;
+                if (isset($materiales[$id])) {
+                    if (!isset($avisados[$id])) {
+                        $errores[] = "El mismo material no puede estar en «{$materiales[$id]}» y «$t»; cada material va en una sola partida.";
+                        $avisados[$id] = true;
+                    }
+                    continue;
+                }
+                $materiales[$id] = $t;
+            }
         }
         return $errores;
     }
 
     /**
-     * Aplica las partidas del formulario: crea/renombra/elimina partidas y sincroniza sus materiales
-     * (renglones sin submittal). No toca los renglones que vienen de paquetes de submittal.
+     * Aplica las partidas del formulario. Un material que ya existe en el MSR (aunque venga de un
+     * submittal) se mueve a la partida en lugar de crear una copia; los renglones de submittal
+     * nunca se borran, solo se desagrupan. El orden de las partidas es el que manda el formulario.
      */
     public function sincronizarPartidas(array $partidas): void
     {
@@ -240,25 +293,41 @@ class Msr extends ActiveRecord
         $mid = (int)$this->id;
         $pid = (int)$this->proyecto_id;
         $esc = fn($v) => $db->escape_string($v);
+
+        // El formulario manda un orden explícito (oculto) para no depender del orden del POST
+        $conOrden = false;
+        foreach ($partidas as $p) if (is_array($p) && isset($p['orden'])) { $conOrden = true; break; }
+        if ($conOrden) usort($partidas, fn($a, $b) => ((int)($a['orden'] ?? 0)) <=> ((int)($b['orden'] ?? 0)));
+
         $existentes = [];
-        $res = $db->query("SELECT id, titulo FROM msr_partidas WHERE msr_id = $mid");
+        $res = $db->query("SELECT id, titulo FROM msr_partidas WHERE msr_id = $mid ORDER BY orden ASC, id ASC");
         while ($r = $res->fetch_assoc()) $existentes[(int)$r['id']] = $r['titulo'];
 
         $conservar = [];
-        $orden = (int)$db->query("SELECT COALESCE(MAX(orden),0) FROM msr_items WHERE proyecto_id = $pid")->fetch_row()[0];
+        $titulosVistos = [];
+        $asignados = [];   // material_id => partida (un material no se repite)
+        $destino = [];     // partidas ya registradas, con sus materiales válidos
         $nPart = 0;
         $nRenglones0 = (int)$db->query("SELECT COUNT(*) FROM msr_items WHERE msr_id = $mid")->fetch_row()[0];
         $renombrados = 0;
+
+        // 1) Crear/renombrar partidas y validar los materiales contra el catálogo del proyecto
         foreach ($partidas as $p) {
-            $titulo = trim($p['titulo'] ?? '');
+            if (!is_array($p)) continue;
+            $titulo = trim((string)($p['titulo'] ?? ''));
             if ($titulo === '') continue;
+            $claveTitulo = mb_strtolower($titulo);
+            if (isset($titulosVistos[$claveTitulo])) continue;
+            $titulosVistos[$claveTitulo] = true;
             $t = $esc($titulo);
-            $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($p['color'] ?? '')) ? $p['color'] : '';
+            $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($p['color'] ?? '')) ? (string)$p['color'] : '';
             $id = (int)($p['id'] ?? 0);
+            $viejo = '';
             if ($id && isset($existentes[$id])) {
-                if ($existentes[$id] !== $titulo) {
-                    $viejo = $esc($existentes[$id]);
-                    $db->query("UPDATE msr_items SET seccion = '$t' WHERE msr_id = $mid AND seccion = '$viejo'");
+                $viejo = $existentes[$id];
+                if ($viejo !== $titulo) {
+                    $v = $esc($viejo);
+                    $db->query("UPDATE msr_items SET seccion = '$t' WHERE msr_id = $mid AND seccion = '$v'");
                     $renombrados++;
                 }
                 HistorialCambios::escribir('msr_partidas', 'modificado', $id,
@@ -271,28 +340,56 @@ class Msr extends ActiveRecord
             $conservar[] = $id;
             $nPart++;
 
-            // Materiales del catálogo (solo de este proyecto)
-            $ids = array_values(array_unique(array_filter(array_map('intval', $p['materiales'] ?? []))));
+            $materiales = is_array($p['materiales'] ?? null) ? $p['materiales'] : [];
+            $ids = array_values(array_unique(array_filter(array_map('intval', $materiales))));
             if ($ids) {
                 $r2 = $db->query("SELECT id FROM materiales WHERE proyecto_id = $pid AND id IN (" . implode(',', $ids) . ")");
                 $ids = [];
                 while ($m = $r2->fetch_row()) $ids[] = (int)$m[0];
             }
-            $db->query("DELETE FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND seccion = '$t'" . ($ids ? ' AND material_id NOT IN (' . implode(',', $ids) . ')' : ''));
-            foreach ($ids as $matId) {
-                $ya = $db->query("SELECT 1 FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND material_id = $matId AND seccion = '$t' LIMIT 1");
-                if ($ya && $ya->num_rows) continue;
+            // Si por datos viejos el mismo material venía en dos partidas, se queda en la primera
+            $ids = array_values(array_filter($ids, function ($matId) use (&$asignados, $titulo) {
+                if (isset($asignados[$matId])) return false;
+                $asignados[$matId] = $titulo;
+                return true;
+            }));
+            $destino[] = ['id' => $id, 'titulo' => $titulo, 'viejo' => $viejo, 'materiales' => $ids];
+        }
+
+        // 2) Asignar cada material a su partida reutilizando el renglón que ya existe
+        foreach ($destino as $p) {
+            $t = $esc($p['titulo']);
+            foreach ($p['materiales'] as $matId) {
+                // Prefiere el renglón del submittal y fusiona las copias manuales del mismo material
+                $canonico = MsrItem::consolidar($mid, $matId);
+                if ($canonico) {
+                    $db->query("UPDATE msr_items SET seccion = '$t' WHERE id = $canonico");
+                    continue;
+                }
+                $orden = (int)$db->query("SELECT COALESCE(MAX(orden),0) FROM msr_items WHERE proyecto_id = $pid")->fetch_row()[0];
                 $db->query("INSERT INTO msr_items (proyecto_id, msr_id, submittal_id, material_id, seccion, orden) VALUES ($pid, $mid, NULL, $matId, '$t', " . (++$orden) . ")");
                 MsrItem::heredarDeOtroMsr((int)$db->insert_id);
             }
         }
-        // Partidas quitadas del formulario: se van con sus materiales sin submittal
+
+        // 3) Quitar de cada partida lo que ya no está marcado: manuales se borran, submittals se desagrupan
+        foreach ($destino as $p) {
+            $t = $esc($p['titulo']);
+            $filtro = $p['materiales'] ? ' AND material_id NOT IN (' . implode(',', $p['materiales']) . ')' : '';
+            $db->query("DELETE FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND seccion = '$t'$filtro");
+            $db->query("UPDATE msr_items SET seccion = '' WHERE msr_id = $mid AND submittal_id IS NOT NULL AND seccion = '$t'$filtro");
+        }
+
+        // 4) Partidas quitadas: sus materiales manuales se van; los de submittal quedan sin sección
         foreach ($existentes as $id => $titulo) {
             if (in_array($id, $conservar, true)) continue;
-            $db->query("DELETE FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND seccion = '" . $esc($titulo) . "'");
+            $t = $esc($titulo);
+            $db->query("DELETE FROM msr_items WHERE msr_id = $mid AND submittal_id IS NULL AND seccion = '$t'");
+            $db->query("UPDATE msr_items SET seccion = '' WHERE msr_id = $mid AND submittal_id IS NOT NULL AND seccion = '$t'");
             HistorialCambios::escribir('msr_partidas', 'eliminado', $id,
                 fn() => $db->query("DELETE FROM msr_partidas WHERE id = $id"));
         }
+
         // Fechas de compra/entrega compartidas con el catálogo
         $db->query("UPDATE msr_items i JOIN materiales m ON m.id = i.material_id
             SET i.fecha_compra_prog = m.fecha_compra_prog, i.fecha_compra_real = m.fecha_compra_real,

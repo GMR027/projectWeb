@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>MSR · Ajustes del reporte — Project Web</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-dim": "#0d1322",
+            "on-secondary-container": "#00374d",
+            "tertiary-container": "#00b07a",
+            "surface-container": "#191f2f",
+            "on-surface-variant": "#e0c0b1",
+            "surface-variant": "#2f3445",
+            "surface-tint": "#ffb690",
+            "surface-container-highest": "#2f3445",
+            "background": "#0d1322",
+            "surface-container-high": "#242a3a",
+            "inverse-on-surface": "#2a3040",
+            "inverse-primary": "#9d4300",
+            "on-primary-container": "#582200",
+            "on-primary": "#552100",
+            "on-error": "#690005",
+            "secondary": "#7bd0ff",
+            "on-tertiary-container": "#003b26",
+            "on-secondary": "#00354a",
+            "on-surface": "#dde2f8",
+            "on-background": "#dde2f8",
+            "on-tertiary-fixed-variant": "#005236",
+            "primary": "#ffb690",
+            "on-error-container": "#ffdad6",
+            "error": "#ffb4ab",
+            "inverse-surface": "#dde2f8",
+            "on-secondary-fixed-variant": "#004c69",
+            "tertiary": "#4edea3",
+            "surface": "#0d1322",
+            "tertiary-fixed": "#6ffbbe",
+            "secondary-fixed-dim": "#7bd0ff",
+            "secondary-fixed": "#c4e7ff",
+            "surface-container-lowest": "#080e1d",
+            "primary-container": "#f97316",
+            "on-tertiary-fixed": "#002113",
+            "on-primary-fixed": "#341100",
+            "on-tertiary": "#003824",
+            "primary-fixed": "#ffdbca",
+            "error-container": "#93000a",
+            "outline": "#a78b7d",
+            "surface-bright": "#33394a",
+            "on-primary-fixed-variant": "#783200",
+            "secondary-container": "#00a6e0",
+            "outline-variant": "#584237",
+            "surface-container-low": "#151b2b",
+            "tertiary-fixed-dim": "#4edea3",
+            "on-secondary-fixed": "#001e2c",
+            "primary-fixed-dim": "#ffb690"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.25rem",
+            "space-md": "1rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "body-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "title-lg": ["Inter"],
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "mono-sm": ["Fira Code"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .glass-card {
+      background-color: rgba(25, 31, 47, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="bg-surface-container dark:bg-surface-container flex justify-between items-center w-full px-6 h-16 sticky top-0 z-50 backdrop-blur-md shadow-sm">
+<div class="flex items-center gap-8">
+<!-- Brand Logo + Helmet Icon -->
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary-fixed shadow-sm">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+</div>
+<span class="text-title-lg font-title-lg font-bold text-on-surface dark:text-on-surface tracking-tight">Project Web</span>
+</div>
+<!-- Navigation Links (Desktop) -->
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-primary dark:text-primary font-semibold border-b-2 border-primary dark:border-primary pb-1 text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Obras</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Licitaciones</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Proveedores</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Documentos</a>
+</nav>
+</div>
+<!-- Right Cluster: Project Selector, Search, Icons, Avatar -->
+<div class="flex items-center gap-3">
+<!-- Project Selector -->
+<button class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface hover:border-secondary transition-colors duration-150" type="button">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span class="font-label-md text-label-md">PAINT SHOP</span>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant">expand_more</span>
+</button>
+<!-- Search Bar -->
+<div class="hidden lg:flex items-center relative">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3">search</span>
+<input class="pl-9 pr-3 py-1.5 w-52 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface placeholder-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-all" placeholder="Buscar en Project Web..." type="text"/>
+</div>
+<!-- Trailing Icon Actions -->
+<button aria-label="Notificaciones" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors duration-150 relative" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="w-2 h-2 rounded-full bg-primary-container absolute top-1.5 right-1.5"></span>
+</button>
+<button aria-label="Ayuda" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">help</span>
+</button>
+<!-- User Avatar -->
+<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/50 flex items-center justify-center text-label-md font-label-md text-secondary cursor-pointer" title="Avatar de usuario">
+        JM
+      </div>
+</div>
+</header>
+<!-- Main Workspace -->
+<div class="flex flex-1 min-h-0">
+<!-- SideNavBar -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant/40 dark:border-outline-variant/40 hidden xl:flex flex-col w-60 shrink-0 py-4 px-3 gap-2">
+<div class="px-3 py-2 mb-2">
+<div class="text-title-md font-title-md font-bold text-on-surface dark:text-on-surface">Project Web</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant">Gestión de Obra</div>
+</div>
+<nav class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span class="font-label-md text-label-md">Resumen</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-primary dark:text-primary font-semibold border-l-2 border-primary dark:border-primary pl-3 bg-surface-container-high/50 hover:bg-surface-container-high dark:hover:bg-surface-container-high transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+<span class="font-label-md text-label-md">Especificaciones</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">request_quote</span>
+<span class="font-label-md text-label-md">Presupuesto</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">folder_open</span>
+<span class="font-label-md text-label-md">Documentos</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+<span class="font-label-md text-label-md">Checklist</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 min-w-0 pb-24">
+<!-- Context Bar Breadcrumb -->
+<div class="px-6 py-2.5 bg-surface-container-lowest/60 border-b border-outline-variant/30 flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
+<a class="hover:text-secondary transition-colors" href="#">Materiales y compras</a>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<a class="hover:text-secondary transition-colors" href="#">MSR</a>
+<span class="material-symbols-outlined text-[14px]">chevron_right</span>
+<span class="text-on-surface font-medium">Ajustes del reporte</span>
+</div>
+<!-- Page Header -->
+<div class="px-6 pt-5 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div>
+<div class="font-label-sm text-label-sm text-secondary tracking-wider uppercase mb-1">MSR · MATERIAL STATUS REPORT</div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Ajustes del reporte</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">PAINT SHOP · Configura cómo se ve y se agrupa tu reporte de materiales.</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<button class="px-4 py-2 rounded-lg bg-surface-container-high/60 border border-outline-variant/50 text-on-surface font-label-md text-label-md hover:bg-surface-container-highest transition-colors" type="button">
+            Cancelar
+          </button>
+<button class="px-4 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-label-md text-label-md font-bold hover:opacity-90 transition-opacity flex items-center gap-2 shadow-sm" onclick="saveChanges()" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+            Guardar cambios
+          </button>
+</div>
+</div>
+<!-- Two-Column Layout: Left 70%, Right 30% Sticky -->
+<div class="px-6 flex flex-col lg:flex-row gap-6 items-start">
+<!-- LEFT COLUMN (70%) -->
+<div class="w-full lg:w-[70%] flex flex-col gap-5">
+<!-- Card 1: Datos del reporte -->
+<section class="glass-card rounded-xl border border-outline-variant/30 p-5">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-secondary">description</span>
+                Datos del reporte
+              </h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">ID: MSR-PS-01</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5">Nombre</label>
+<input class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-body-md font-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" type="text" value="MSR · PAINT SHOP — Materiales Críticos"/>
+</div>
+<div>
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5">Encabezado del reporte</label>
+<select class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-body-md font-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary">
+<option selected="">Compacto · Logo + Código de Obra</option>
+<option>Estándar · Membrete completo + Fecha de corte</option>
+<option>Minimal · Solo título y paginación</option>
+</select>
+</div>
+<div class="md:col-span-2">
+<label class="block font-label-md text-label-md text-on-surface-variant mb-1.5">Descripción</label>
+<input class="w-full px-3 py-2 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-body-md font-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" type="text" value="Seguimiento de submittals, fabricación y entrega en sitio para obra Paint Shop."/>
+<p class="mt-1.5 font-body-sm text-body-sm text-on-surface-variant/80 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">info</span>
+                  Este título y encabezado aparecerán en la portada y en cada página exportada a PDF/Excel.
+                </p>
+</div>
+</div>
+</section>
+<!-- Card 2: Columnas del reporte -->
+<section class="glass-card rounded-xl border border-outline-variant/30 p-5">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-secondary">view_column</span>
+                  Columnas del reporte
+                </h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Define el orden, etiquetas personalizadas y agrupación de columnas.</p>
+</div>
+<span class="font-mono-sm text-mono-sm px-2.5 py-1 rounded-full bg-surface-container-high text-secondary border border-secondary/30">8 visibles · 12 totales</span>
+</div>
+<!-- Group-bar preview strip -->
+<div class="mb-4 rounded-lg overflow-hidden border border-outline-variant/40 bg-surface-container-lowest p-1.5">
+<div class="grid grid-cols-11 gap-1.5 text-center">
+<div class="col-span-6 bg-secondary/15 border border-secondary/40 rounded py-1.5 px-2">
+<span class="font-label-sm text-label-sm text-secondary tracking-wider">STATUS DEL SUBMITTAL (6 columnas)</span>
+</div>
+<div class="col-span-5 bg-primary-container/20 border border-primary-container/50 rounded py-1.5 px-2">
+<span class="font-label-sm text-label-sm text-primary tracking-wider">STATUS DE ENTREGA DEL MATERIAL O EQUIPO (5 columnas)</span>
+</div>
+</div>
+</div>
+<!-- Dense Editable Rows -->
+<div class="flex flex-col gap-1.5" id="columns-list">
+<!-- Row 1: Imagen -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Imagen</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Foto / Ref."/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary/10 text-secondary border border-secondary/30 shrink-0">Submittal</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Materiales</span>
+<span class="w-4 h-4 rounded-full bg-secondary shrink-0 border border-on-surface/20" title="Color de columna"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 2: Número de paquete -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Número de paquete</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="No. Paquete"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary/10 text-secondary border border-secondary/30 shrink-0">Submittal</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Submittals</span>
+<span class="w-4 h-4 rounded-full bg-secondary shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 3: Referencia -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Referencia</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Código / Tag"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary/10 text-secondary border border-secondary/30 shrink-0">Submittal</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Materiales</span>
+<span class="w-4 h-4 rounded-full bg-secondary shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 4: Descripción -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Descripción</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Descripción del material"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-secondary/10 text-secondary border border-secondary/30 shrink-0">Submittal</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Materiales</span>
+<span class="w-4 h-4 rounded-full bg-secondary shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 5: Fecha requerida de envío -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Fecha requerida de envío</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Req. Envío"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-container/15 text-primary border border-primary-container/40 shrink-0">Entrega</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Submittals</span>
+<span class="w-4 h-4 rounded-full bg-primary-container shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 6: Fecha real de envío -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Fecha real de envío</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Real Envío"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-container/15 text-primary border border-primary-container/40 shrink-0">Entrega</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">🔗 Materiales</span>
+<span class="w-4 h-4 rounded-full bg-primary-container shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 7: Status -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Status</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Estatus"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-container/15 text-primary border border-primary-container/40 shrink-0">Entrega</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-tertiary shrink-0">ƒ Cálculo</span>
+<span class="w-4 h-4 rounded-full bg-tertiary shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+<!-- Row 8: Días de entrega -->
+<div class="col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 hover:border-outline-variant/60 transition-colors">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Días de entrega</div>
+<input class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none" type="text" value="Días"/>
+<span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-container/15 text-primary border border-primary-container/40 shrink-0">Entrega</span>
+<span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">✎ Texto</span>
+<span class="w-4 h-4 rounded-full bg-error shrink-0 border border-on-surface/20"></span>
+<div class="flex items-center gap-1 shrink-0">
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, -1)" title="Subir" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="moveRow(this, 1)" title="Bajar" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+</div>
+</div>
+</div>
+<button class="mt-3 w-full py-2 rounded-lg border border-dashed border-outline-variant/60 text-secondary font-label-md text-label-md hover:bg-secondary/10 hover:border-secondary transition-colors flex items-center justify-center gap-1.5" onclick="addTextColumn()" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+              + Agregar columna de texto
+            </button>
+</section>
+<!-- Card 3: Partidas -->
+<section class="glass-card rounded-xl border border-outline-variant/30 p-5">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-secondary">category</span>
+                  Partidas
+                </h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Reordena las partidas y selecciona los materiales incluidos en el reporte.</p>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">4 partidas · 38 materiales</span>
+</div>
+<div class="flex flex-col gap-3" id="partidas-list">
+<!-- Partida 01 (Expanded) -->
+<div class="partida-card rounded-xl bg-surface-container-low/90 border border-outline-variant/40 border-l-4 border-l-secondary overflow-hidden">
+<div class="flex items-center justify-between px-4 py-3 cursor-pointer" onclick="togglePartida(this)">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab" onclick="event.stopPropagation()">drag_indicator</span>
+<span class="font-mono-md text-mono-md text-secondary font-semibold">01</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Control de Acceso</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">10 materiales</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, -1)" title="Subir partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, 1)" title="Bajar partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant hover:text-on-surface" onclick="togglePartida(this.closest('.partida-card').firstElementChild)" type="button">
+<span class="material-symbols-outlined text-[18px] chevron-icon">expand_less</span>
+</button>
+</div>
+</div>
+<!-- Expanded Content -->
+<div class="partida-body px-4 pb-4 pt-2 border-t border-outline-variant/20">
+<div class="relative mb-3">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-3 top-2.5">search</span>
+<input class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface placeholder-on-surface-variant/60 focus:outline-none focus:border-secondary" oninput="filterMaterials(this)" placeholder="Filtrar materiales en Control de Acceso..." type="text"/>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+<label class="material-item flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-lowest/80 border border-outline-variant/30 cursor-pointer hover:border-secondary/50">
+<div class="flex items-center gap-2.5 min-w-0">
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Lectora biométrica HID iCLASS SE</span>
+</div>
+<span class="px-1.5 py-0.5 rounded text-label-sm font-label-sm bg-secondary/15 text-secondary border border-secondary/30 shrink-0">submittal</span>
+</label>
+<label class="material-item flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-lowest/80 border border-outline-variant/30 cursor-pointer hover:border-secondary/50">
+<div class="flex items-center gap-2.5 min-w-0">
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Controlador de 4 puertas Mercury</span>
+</div>
+<span class="px-1.5 py-0.5 rounded text-label-sm font-label-sm bg-secondary/15 text-secondary border border-secondary/30 shrink-0">submittal</span>
+</label>
+<label class="material-item flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-lowest/80 border border-outline-variant/30 cursor-pointer hover:border-secondary/50">
+<div class="flex items-center gap-2.5 min-w-0">
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Chapa magnética 1200 lbs</span>
+</div>
+<span class="px-1.5 py-0.5 rounded text-label-sm font-label-sm bg-secondary/15 text-secondary border border-secondary/30 shrink-0">submittal</span>
+</label>
+<label class="material-item flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-lowest/80 border border-outline-variant/30 cursor-pointer hover:border-secondary/50">
+<div class="flex items-center gap-2.5 min-w-0">
+<input checked="" class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface truncate">Botón de salida sin contacto IR</span>
+</div>
+</label>
+</div>
+</div>
+</div>
+<!-- Partida 02 -->
+<div class="partida-card rounded-xl bg-surface-container-low/90 border border-outline-variant/40 border-l-4 border-l-primary-container overflow-hidden">
+<div class="flex items-center justify-between px-4 py-3 cursor-pointer" onclick="togglePartida(this)">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab" onclick="event.stopPropagation()">drag_indicator</span>
+<span class="font-mono-md text-mono-md text-primary font-semibold">02</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Video Vigilancia</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">6 materiales</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, -1)" title="Subir partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, 1)" title="Bajar partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant hover:text-on-surface" onclick="togglePartida(this.closest('.partida-card').firstElementChild)" type="button">
+<span class="material-symbols-outlined text-[18px] chevron-icon">expand_more</span>
+</button>
+</div>
+</div>
+<div class="partida-body hidden px-4 pb-3 pt-2 border-t border-outline-variant/20 text-body-sm text-on-surface-variant">
+                  6 materiales seleccionados (Cámaras IP domo, NVR 64 canales, Switches PoE+).
+                </div>
+</div>
+<!-- Partida 03 -->
+<div class="partida-card rounded-xl bg-surface-container-low/90 border border-outline-variant/40 border-l-4 border-l-tertiary overflow-hidden">
+<div class="flex items-center justify-between px-4 py-3 cursor-pointer" onclick="togglePartida(this)">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab" onclick="event.stopPropagation()">drag_indicator</span>
+<span class="font-mono-md text-mono-md text-tertiary font-semibold">03</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Soportería y tubería</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">17 materiales</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, -1)" title="Subir partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, 1)" title="Bajar partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant hover:text-on-surface" onclick="togglePartida(this.closest('.partida-card').firstElementChild)" type="button">
+<span class="material-symbols-outlined text-[18px] chevron-icon">expand_more</span>
+</button>
+</div>
+</div>
+<div class="partida-body hidden px-4 pb-3 pt-2 border-t border-outline-variant/20 text-body-sm text-on-surface-variant">
+                  17 materiales seleccionados (Conduit pared gruesa, charola tipo malla, unicanal).
+                </div>
+</div>
+<!-- Partida 04 -->
+<div class="partida-card rounded-xl bg-surface-container-low/90 border border-outline-variant/40 border-l-4 border-l-error overflow-hidden">
+<div class="flex items-center justify-between px-4 py-3 cursor-pointer" onclick="togglePartida(this)">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab" onclick="event.stopPropagation()">drag_indicator</span>
+<span class="font-mono-md text-mono-md text-error font-semibold">04</span>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Accesorios Anti explosión</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">5 materiales</div>
+</div>
+</div>
+<div class="flex items-center gap-1.5" onclick="event.stopPropagation()">
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, -1)" title="Subir partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_upward</span>
+</button>
+<button class="p-1.5 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors" onclick="movePartida(this, 1)" title="Bajar partida" type="button">
+<span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+</button>
+<button class="p-1.5 rounded text-on-surface-variant hover:text-on-surface" onclick="togglePartida(this.closest('.partida-card').firstElementChild)" type="button">
+<span class="material-symbols-outlined text-[18px] chevron-icon">expand_more</span>
+</button>
+</div>
+</div>
+<div class="partida-body hidden px-4 pb-3 pt-2 border-t border-outline-variant/20 text-body-sm text-on-surface-variant">
+                  5 materiales seleccionados (Sellos cortafuego EYS, cajas NEMA 7, coples flexibles).
+                </div>
+</div>
+</div>
+<button class="mt-3 w-full py-2.5 rounded-xl border border-dashed border-outline-variant/60 text-secondary font-label-md text-label-md hover:bg-secondary/10 hover:border-secondary transition-colors flex items-center justify-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+              + Agregar partida
+            </button>
+</section>
+</div>
+<!-- RIGHT COLUMN (30% STICKY) -->
+<aside class="w-full lg:w-[30%] lg:sticky lg:top-20 flex flex-col gap-4">
+<div class="glass-card rounded-xl border border-outline-variant/30 p-4">
+<div class="flex items-center justify-between mb-3">
+<h2 class="font-title-md text-title-md text-on-surface flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">preview</span>
+                Así se verá el reporte
+              </h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high text-label-sm font-label-sm text-on-surface-variant">Vista previa</span>
+</div>
+<!-- Mini MSR Table -->
+<div class="rounded-lg border border-outline-variant/40 bg-surface-container-lowest overflow-hidden">
+<!-- Group Bar -->
+<div class="grid grid-cols-11 text-[9px] font-label-sm text-center">
+<div class="col-span-6 bg-secondary/20 text-secondary py-1 border-r border-outline-variant/40 truncate px-1">STATUS DEL SUBMITTAL</div>
+<div class="col-span-5 bg-primary-container/25 text-primary py-1 truncate px-1">STATUS DE ENTREGA</div>
+</div>
+<!-- Dark Headers -->
+<div class="grid grid-cols-11 bg-surface-container-high text-[9px] font-label-sm text-on-surface-variant py-1.5 px-2 border-y border-outline-variant/40">
+<div class="col-span-2">Paq.</div>
+<div class="col-span-4">Material</div>
+<div class="col-span-2 text-center">Sub.</div>
+<div class="col-span-3 text-right">Entrega</div>
+</div>
+<!-- Partida 01 Section Bar -->
+<div class="bg-secondary/15 border-l-2 border-secondary px-2 py-1 text-[10px] font-label-sm text-secondary">
+                01 · Control de Acceso
+              </div>
+<!-- Row 1 -->
+<div class="grid grid-cols-11 items-center px-2 py-1.5 border-b border-outline-variant/20 text-[10px]">
+<div class="col-span-2 font-mono-sm text-on-surface-variant">SUB-01</div>
+<div class="col-span-4 text-on-surface truncate pr-1">Lectora HID</div>
+<div class="col-span-2 text-center">
+<span class="px-1.5 py-0.5 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/40 font-mono-sm text-[9px]">A</span>
+</div>
+<div class="col-span-3 text-right font-mono-sm text-tertiary">En sitio</div>
+</div>
+<!-- Row 2 -->
+<div class="grid grid-cols-11 items-center px-2 py-1.5 border-b border-outline-variant/20 text-[10px]">
+<div class="col-span-2 font-mono-sm text-on-surface-variant">SUB-02</div>
+<div class="col-span-4 text-on-surface truncate pr-1">Controlador 4P</div>
+<div class="col-span-2 text-center">
+<span class="px-1.5 py-0.5 rounded-full bg-primary-container/20 text-primary border border-primary-container/40 font-mono-sm text-[9px]">P</span>
+</div>
+<div class="col-span-3 text-right font-mono-sm text-on-surface-variant">12 días</div>
+</div>
+<!-- Partida 02 Section Bar -->
+<div class="bg-primary-container/15 border-l-2 border-primary-container px-2 py-1 text-[10px] font-label-sm text-primary">
+                02 · Video Vigilancia
+              </div>
+<!-- Row 3 (Critical Delivery Highlight) -->
+<div class="grid grid-cols-11 items-center px-2 py-1.5 border-b border-outline-variant/20 text-[10px] bg-error-container/20">
+<div class="col-span-2 font-mono-sm text-on-surface-variant">SUB-04</div>
+<div class="col-span-4 text-on-surface truncate pr-1">Cámara IP Domo</div>
+<div class="col-span-2 text-center">
+<span class="px-1.5 py-0.5 rounded-full bg-error/15 text-error border border-error/40 font-mono-sm text-[9px]">RA</span>
+</div>
+<div class="col-span-3 text-right font-mono-sm text-error font-semibold">-5d Crít.</div>
+</div>
+<!-- Partida 03 Section Bar -->
+<div class="bg-tertiary/15 border-l-2 border-tertiary px-2 py-1 text-[10px] font-label-sm text-tertiary">
+                03 · Soportería y tubería
+              </div>
+<!-- Row 4 -->
+<div class="grid grid-cols-11 items-center px-2 py-1.5 text-[10px]">
+<div class="col-span-2 font-mono-sm text-on-surface-variant">SUB-09</div>
+<div class="col-span-4 text-on-surface truncate pr-1">Charola malla</div>
+<div class="col-span-2 text-center">
+<span class="px-1.5 py-0.5 rounded-full bg-secondary/15 text-secondary border border-secondary/40 font-mono-sm text-[9px]">AN</span>
+</div>
+<div class="col-span-3 text-right font-mono-sm text-on-surface-variant">3 días</div>
+</div>
+</div>
+<!-- Legend -->
+<div class="mt-3 flex flex-wrap items-center gap-2 text-[10px] text-on-surface-variant">
+<span><strong class="text-tertiary">A</strong> Aprobado</span>
+<span>·</span>
+<span><strong class="text-primary">P</strong> Pendiente</span>
+<span>·</span>
+<span><strong class="text-secondary">AN</strong> Aprob. c/Notas</span>
+<span>·</span>
+<span><strong class="text-error">RA</strong> Rechazado</span>
+</div>
+</div>
+<!-- KPI Tiles -->
+<div class="grid grid-cols-3 gap-2.5">
+<div class="glass-card rounded-xl border border-outline-variant/30 p-3 text-center">
+<div class="font-mono-md text-mono-md text-secondary font-semibold">12</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">columnas</div>
+</div>
+<div class="glass-card rounded-xl border border-outline-variant/30 p-3 text-center">
+<div class="font-mono-md text-mono-md text-primary font-semibold">4</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">partidas</div>
+</div>
+<div class="glass-card rounded-xl border border-outline-variant/30 p-3 text-center">
+<div class="font-mono-md text-mono-md text-tertiary font-semibold">38</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">materiales</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+<!-- Bottom Sticky Save Bar -->
+<div class="fixed bottom-0 left-0 right-0 z-40 bg-surface-container/95 backdrop-blur-md border-t border-outline-variant/40 px-6 py-3 flex items-center justify-between shadow-lg">
+<div class="flex items-center gap-2 text-body-sm font-body-sm text-primary">
+<span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+<span id="unsaved-label">Cambios sin guardar</span>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-1.5 rounded-lg bg-surface-container-high/60 border border-outline-variant/50 text-on-surface font-label-md text-label-md hover:bg-surface-container-highest transition-colors" type="button">
+        Cancelar
+      </button>
+<button class="px-4 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-label-md text-label-md font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5" onclick="saveChanges()" type="button">
+<span class="material-symbols-outlined text-[16px]">save</span>
+        Guardar cambios
+      </button>
+</div>
+</div>
+<script>
+    function moveRow(btn, dir) {
+      const row = btn.closest('.col-row');
+      const parent = row.parentElement;
+      if (dir === -1 && row.previousElementSibling) {
+        parent.insertBefore(row, row.previousElementSibling);
+      } else if (dir === 1 && row.nextElementSibling) {
+        parent.insertBefore(row.nextElementSibling, row);
+      }
+    }
+
+    function movePartida(btn, dir) {
+      const card = btn.closest('.partida-card');
+      const parent = card.parentElement;
+      if (dir === -1 && card.previousElementSibling) {
+        parent.insertBefore(card, card.previousElementSibling);
+      } else if (dir === 1 && card.nextElementSibling) {
+        parent.insertBefore(card.nextElementSibling, card);
+      }
+    }
+
+    function togglePartida(header) {
+      const card = header.closest('.partida-card');
+      const body = card.querySelector('.partida-body');
+      const icon = card.querySelector('.chevron-icon');
+      body.classList.toggle('hidden');
+      icon.textContent = body.classList.contains('hidden') ? 'expand_more' : 'expand_less';
+    }
+
+    function filterMaterials(input) {
+      const query = input.value.toLowerCase();
+      const items = input.closest('.partida-body').querySelectorAll('.material-item');
+      items.forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.style.display = text.includes(query) ? 'flex' : 'none';
+      });
+    }
+
+    function addTextColumn() {
+      const list = document.getElementById('columns-list');
+      const div = document.createElement('div');
+      div.className = 'col-row flex flex-wrap md:flex-nowrap items-center gap-2.5 px-3 py-2 rounded-lg bg-surface-container-low/80 border border-secondary/40 transition-colors';
+      div.innerHTML = `
+        <span class="material-symbols-outlined text-[18px] text-on-surface-variant/60 cursor-grab">drag_indicator</span>
+        <input type="checkbox" checked class="w-4 h-4 rounded bg-surface-container-lowest border-outline-variant text-primary-container focus:ring-0">
+        <div class="w-36 shrink-0 font-body-sm text-body-sm text-on-surface-variant truncate">Columna personalizada</div>
+        <input type="text" value="Notas de obra" class="flex-1 min-w-[120px] px-2.5 py-1 rounded bg-surface-container-lowest border border-outline-variant/40 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:outline-none">
+        <span class="px-2 py-0.5 rounded-full text-label-sm font-label-sm bg-primary-container/15 text-primary border border-primary-container/40 shrink-0">Entrega</span>
+        <span class="px-2 py-0.5 rounded text-mono-sm font-mono-sm bg-surface-container-high text-on-surface-variant shrink-0">✎ Texto</span>
+        <span class="w-4 h-4 rounded-full bg-secondary shrink-0 border border-on-surface/20"></span>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="moveRow(this, -1)" class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors"><span class="material-symbols-outlined text-[16px]">arrow_upward</span></button>
+          <button type="button" onclick="moveRow(this, 1)" class="p-1 rounded bg-surface-container-high hover:bg-surface-bright text-on-surface transition-colors"><span class="material-symbols-outlined text-[16px]">arrow_downward</span></button>
+        </div>
+      `;
+      list.appendChild(div);
+    }
+
+    function saveChanges() {
+      const label = document.getElementById('unsaved-label');
+      label.textContent = 'Cambios guardados correctamente';
+      label.parentElement.classList.remove('text-primary');
+      label.parentElement.classList.add('text-tertiary');
+    }
+  </script>
+</body></html>

@@ -1224,7 +1224,7 @@ function css_paginas_de_vista(?string $vista): ?array
         'dashboard' => ['dashboard', 'personalizacion', 'inicio'],
         'proyectos' => ['dashboard'],
         'portafolio' => [],
-        'msr' => ['personalizacion', 'reportes', 'documentos'],
+        'msr' => ['personalizacion', 'reportes', 'documentos', 'msr'],
 
         // Vistas que se apoyan en los estilos compartidos de app-base.css
         'lookahead' => [],

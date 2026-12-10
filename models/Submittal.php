@@ -225,20 +225,38 @@ class Submittal extends ActiveRecord
         } else {
             $db->query("DELETE FROM msr_items WHERE submittal_id = $sid");
         }
-        $db->query("DELETE FROM submittal_materiales WHERE submittal_id = $sid" . ($ids ? ' AND material_id NOT IN (' . implode(',', $ids) . ')' : ''));
-        $db->query("DELETE FROM msr_items WHERE submittal_id = $sid" . ($ids ? ' AND material_id NOT IN (' . implode(',', $ids) . ')' : ''));
+        // Al quitar un material del paquete, si estaba en una partida se conserva como renglón manual
+        $filtro = $ids ? ' AND material_id NOT IN (' . implode(',', $ids) . ')' : '';
+        if ($msr) {
+            $db->query("UPDATE msr_items SET submittal_id = NULL WHERE submittal_id = $sid$filtro AND seccion <> ''");
+        }
+        $db->query("DELETE FROM submittal_materiales WHERE submittal_id = $sid$filtro");
+        $db->query("DELETE FROM msr_items WHERE submittal_id = $sid$filtro");
         $orden = (int)($db->query("SELECT COALESCE(MAX(orden),0) FROM msr_items WHERE proyecto_id = $pid")->fetch_row()[0]);
+        $st = self::STATUS_MSR[$this->estatus] ?? 'P';
+        $resp = $this->fecha_respuesta ? "'" . $db->escape_string($this->fecha_respuesta) . "'" : 'NULL';
         foreach ($ids as $mid) {
             $db->query("INSERT IGNORE INTO submittal_materiales (submittal_id, material_id) VALUES ($sid, $mid)");
-            if ($msr) {
-                $db->query("INSERT IGNORE INTO msr_items (proyecto_id, msr_id, submittal_id, material_id, orden) VALUES ($pid, $msr, $sid, $mid, " . (++$orden) . ")");
-                if ($db->affected_rows > 0) {
-                    $nuevo = (int)$db->insert_id;
-                    MsrItem::heredarDeOtroMsr($nuevo);
-                    // El status y la respuesta son del submittal
-                    $db->query("UPDATE msr_items SET status = '" . (self::STATUS_MSR[$this->estatus] ?? 'P') . "', fecha_respuesta = "
-                        . ($this->fecha_respuesta ? "'" . $db->escape_string($this->fecha_respuesta) . "'" : 'NULL') . " WHERE id = $nuevo");
-                }
+            if (!$msr) continue;
+            $ya = $db->query("SELECT id FROM msr_items WHERE submittal_id = $sid AND material_id = $mid LIMIT 1");
+            if ($ya && ($fila = $ya->fetch_row())) {
+                // Ya existe el renglón del submittal (por ejemplo, se movió de MSR): se fusiona cualquier copia manual
+                $db->query("UPDATE msr_items SET msr_id = $msr WHERE id = " . (int)$fila[0]);
+                MsrItem::consolidar($msr, $mid);
+                continue;
+            }
+            // Si el material ya estaba en una partida como renglón manual, se convierte en el renglón del submittal
+            $manual = MsrItem::consolidarManual($msr, $mid);
+            if ($manual) {
+                $db->query("UPDATE msr_items SET submittal_id = $sid, msr_id = $msr, status = '$st', fecha_respuesta = $resp WHERE id = $manual");
+                continue;
+            }
+            $db->query("INSERT IGNORE INTO msr_items (proyecto_id, msr_id, submittal_id, material_id, orden) VALUES ($pid, $msr, $sid, $mid, " . (++$orden) . ")");
+            if ($db->affected_rows > 0) {
+                $nuevo = (int)$db->insert_id;
+                MsrItem::heredarDeOtroMsr($nuevo);
+                // El status y la respuesta son del submittal
+                $db->query("UPDATE msr_items SET status = '$st', fecha_respuesta = $resp WHERE id = $nuevo");
             }
         }
         self::$db->query("UPDATE msr_items i JOIN materiales m ON m.id = i.material_id SET i.fecha_compra_prog = m.fecha_compra_prog, i.fecha_compra_real = m.fecha_compra_real, i.fecha_entrega_prog = m.fecha_entrega_prog, i.fecha_entrega_real = m.fecha_entrega_real WHERE i.submittal_id = $sid");

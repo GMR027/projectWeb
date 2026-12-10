@@ -644,6 +644,9 @@ HTML],
 <li>Revisa la <em>vista previa</em> (sección, submittal, spec, descripción, compra, entrega, proveedor y foto) y los avisos.</li>
 <li><strong>Confirmar importación</strong>.</li>
 </ol>
+<h4>Partidas y grupos</h4>
+<p>En <strong>Ajustes del MSR</strong> puedes agrupar los materiales en <strong>partidas</strong> y cambiar su orden con las flechas ↑/↓ o arrastrando la tarjeta. El orden se respeta en la tabla, el PDF y el Excel. Los <strong>grupos de columnas</strong> (por ejemplo, «STATUS DEL SUBMITTAL» y «STATUS DE ENTREGA DEL MATERIAL O EQUIPO») también se mueven con ↑/↓: se desplaza el bloque completo de columnas de ese grupo.</p>
+<p>Un material que ya viene de un submittal se <strong>mueve a la partida sin crear otro renglón</strong>: conserva su número de submittal, status y fechas. Un material solo puede estar en una partida; si lo marcas en otra, el sistema lo mueve y te avisa.</p>
 <h4>Columnas a tu medida</h4>
 <p>Al crear o editar un MSR eliges <strong>qué columnas</strong> lleva, su <strong>nombre</strong> y su <strong>orden</strong>, y puedes agregar columnas de texto propias. En la tabla arrastra un encabezado para moverlo; con doble clic cambias su título, color y grupo. Cada partida del MSR puede tener su propio color de título.</p>
 <p class="manual-nota">Para imprimirlo usa <em>Exportar → MSR</em>: PDF en A4 horizontal con fotos, o .xlsx / .ods editables.</p>
