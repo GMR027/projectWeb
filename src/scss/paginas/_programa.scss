@@ -919,6 +919,24 @@
   .prg-nombre-actividad { font-weight: 500; }
   .prg-nombre-sub { color: var(--text-muted); font-size: .95em; }
 
+  // Jerarquía al mostrar subactividades: la actividad que las contiene lleva una
+  // banda suave y las hijas quedan limpias, con su sangría y guía punteada. Con
+  // :has(+ …) no se sombrean las actividades sin subactividades visibles.
+  .tabla-programa {
+    tbody tr { --prg-fila-fondo: transparent; }
+
+    .prg-actividad:has(+ .prg-subactividad) {
+      --prg-fila-fondo: color-mix(in srgb, var(--bg-tertiary) 60%, var(--surface));
+
+      > td { background-color: var(--prg-fila-fondo); }
+      .prg-nombre-actividad { font-weight: 600; }
+    }
+
+    // componentes/_tablas.scss tiñe las subactividades; en Programa la banda va
+    // en la actividad, así que la hija vuelve al fondo de la tabla.
+    .prg-subactividad { background-color: transparent; }
+  }
+
   .prg-actividad[data-estado="completada"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 88%, var(--estado-completada, var(--success))); }
   .prg-actividad[data-estado="en_proceso"] .prg-nombre-actividad { color: color-mix(in srgb, var(--text) 90%, var(--estado-en-proceso, var(--warning))); }
 
@@ -1643,7 +1661,7 @@
   // AJUSTES FINOS
   // ============================================================
   .fila-foco td { animation: prg-fila-foco 2.4s ease-out; }
-  @keyframes prg-fila-foco { 0%, 60% { background-color: var(--primary-soft); } 100% { background-color: transparent; } }
+  @keyframes prg-fila-foco { 0%, 60% { background-color: var(--primary-soft); } 100% { background-color: var(--prg-fila-fondo, transparent); } }
 
   .prg-gantt-barra.prg-gantt-foco,
   .prg-gantt-label.prg-gantt-foco {

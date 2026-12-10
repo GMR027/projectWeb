@@ -68,13 +68,17 @@ class ProyectoController
             }
             $proyecto->organizacion_id = $orgId ?: null;
 
-            $proyecto->contratista_logo = guardar_imagen_subida('contratista_logo', 'logos');
+            $errContratista = $errLogo = $errCaratula = null;
+            $proyecto->contratista_logo = guardar_imagen_subida('contratista_logo', 'logos', $errContratista);
 
             // Logo y carátula: solo imágenes reales (tipo MIME comprobado, nombre y extensión decididos por el servidor)
-            $proyecto->logo = guardar_imagen_subida('logo', 'logos');
-            $proyecto->caratula = guardar_imagen_subida('caratula', 'caratulas');
+            $proyecto->logo = guardar_imagen_subida('logo', 'logos', $errLogo);
+            $proyecto->caratula = guardar_imagen_subida('caratula', 'caratulas', $errCaratula);
 
             $alertas = $proyecto->validar();
+            foreach ([$errContratista, $errLogo, $errCaratula] as $errImagen) {
+                if ($errImagen) $alertas['error'][] = $errImagen;
+            }
             if (empty($alertas)) {
                 $resultado = $proyecto->guardar();
                 if ($resultado['resultado']) {
@@ -140,12 +144,16 @@ class ProyectoController
                 ? ((int)$_POST['organizacion_id'] ?: $orgActual)
                 : $orgActual;
 
-            $proyecto->contratista_logo = guardar_imagen_subida('contratista_logo', 'logos') ?? $contratistaLogoActual;
+            $errContratista = $errLogo = $errCaratula = null;
+            $proyecto->contratista_logo = guardar_imagen_subida('contratista_logo', 'logos', $errContratista) ?? $contratistaLogoActual;
 
-            $proyecto->logo = guardar_imagen_subida('logo', 'logos') ?? $logoActual;
-            $proyecto->caratula = guardar_imagen_subida('caratula', 'caratulas') ?? $caratulaActual;
+            $proyecto->logo = guardar_imagen_subida('logo', 'logos', $errLogo) ?? $logoActual;
+            $proyecto->caratula = guardar_imagen_subida('caratula', 'caratulas', $errCaratula) ?? $caratulaActual;
 
             $alertas = $proyecto->validar();
+            foreach ([$errContratista, $errLogo, $errCaratula] as $errImagen) {
+                if ($errImagen) $alertas['error'][] = $errImagen;
+            }
             if (empty($alertas)) {
                 if ($proyecto->guardar()) {
                     if (is_admin()) {

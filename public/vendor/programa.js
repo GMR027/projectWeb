@@ -258,7 +258,8 @@
             const out = [];
             let n = tr.nextElementSibling;
             while (n && !n.classList.contains('prg-partida')) {
-                if (n.classList.contains('prg-actividad') || n.classList.contains('fila-rapida')) out.push(n);
+                // También las subactividades (clase propia) para que se oculten con su partida.
+                if (n.matches('.prg-actividad, .prg-subactividad, .fila-rapida')) out.push(n);
                 n = n.nextElementSibling;
             }
             return out;

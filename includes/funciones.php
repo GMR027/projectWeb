@@ -587,30 +587,73 @@ function nomenclatura_pieza(array $pz): string
 /**
  * Guarda una imagen subida (jpg/png/webp/gif) en public/build/img/{carpeta}.
  * Se vuelve a codificar con GD (quita EXIF, scripts incrustados y payloads), se limita el tamaño y se
- * decide el nombre y la extensión en el servidor. Devuelve el nombre o null si la imagen no es válida.
+ * decide el nombre y la extensión en el servidor. Devuelve el nombre o null; si hay un intento de
+ * subida que falla, $error recibe el motivo para mostrarlo al usuario (null = no se envió archivo).
  */
-function guardar_imagen_subida(string $campo, string $carpeta): ?string
+function guardar_imagen_subida(string $campo, string $carpeta, ?string &$error = null): ?string
 {
+    $error = null;
     $f = $_FILES[$campo] ?? null;
-    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) {
+    if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return null;   // no se envió archivo: no es un error
+    }
+
+    $codigo = (int)($f['error'] ?? UPLOAD_ERR_NO_FILE);
+    if ($codigo !== UPLOAD_ERR_OK) {
+        $error = match ($codigo) {
+            UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE => 'La imagen supera el límite del servidor (' . ini_get('upload_max_filesize') . ').',
+            UPLOAD_ERR_PARTIAL => 'La imagen se subió incompleta. Inténtalo de nuevo.',
+            UPLOAD_ERR_NO_TMP_DIR, UPLOAD_ERR_CANT_WRITE => 'El servidor no pudo guardar la imagen temporalmente.',
+            UPLOAD_ERR_EXTENSION => 'Una extensión del servidor detuvo la subida.',
+            default => 'No se pudo subir la imagen (código ' . $codigo . ').',
+        };
+        error_log('Imagen subida (' . $campo . '): ' . $error);
         return null;
     }
-    if ((int)($f['size'] ?? 0) > 10 * 1024 * 1024) return null;   // 10 MB
-    $permitidos = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
-    $mime = mime_content_type($f['tmp_name']);
-    if (!isset($permitidos[$mime])) return null;
-    $ext = $permitidos[$mime];
+    if (empty($f['tmp_name']) || !is_uploaded_file($f['tmp_name'])) {
+        $error = 'La imagen no llegó al servidor. Inténtalo de nuevo.';
+        error_log('Imagen subida (' . $campo . '): archivo temporal ausente');
+        return null;
+    }
+    if ((int)($f['size'] ?? 0) > 20 * 1024 * 1024) {   // 20 MB
+        $error = 'La imagen pesa más de 20 MB. Redúcela e inténtalo de nuevo.';
+        return null;
+    }
+    $permitidos = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    $mime = \Classes\Imagenes::tipoImagen($f['tmp_name']);
+    if (!$mime || !in_array($mime, $permitidos, true)) {
+        $error = 'Formato no compatible. Usa JPG, PNG, WebP o GIF.';
+        return null;
+    }
+
+    $destino = __DIR__ . '/../public/build/img/' . preg_replace('/[^a-z0-9_-]/', '', $carpeta);
+    if (!is_dir($destino) && !@mkdir($destino, 0775, true) && !is_dir($destino)) {
+        $error = 'No se pudo crear la carpeta de imágenes en el servidor.';
+        error_log('Imagen subida (' . $campo . '): no se pudo crear ' . $destino);
+        return null;
+    }
+    if (!is_writable($destino)) {
+        $error = 'La carpeta de imágenes no tiene permisos de escritura en el servidor.';
+        error_log('Imagen subida (' . $campo . '): carpeta no escribible ' . $destino);
+        return null;
+    }
+
     try {
-        $img = (new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver()))->read($f['tmp_name']);
-        if ($img->width() > 2000 || $img->height() > 2000) $img->scaleDown(width: 2000, height: 2000);
-        $destino = __DIR__ . '/../public/build/img/' . preg_replace('/[^a-z0-9_-]/', '', $carpeta);
-        if (!is_dir($destino)) mkdir($destino, 0775, true);
-        $nombre = bin2hex(random_bytes(16)) . '.' . $ext;
-        $salida = in_array($ext, ['png', 'gif'], true) ? $img->toPng() : ($ext === 'webp' ? $img->toWebp(88) : $img->toJpeg(88));
-        $salida->save($destino . '/' . $nombre);
-        return is_file($destino . '/' . $nombre) ? $nombre : null;
+        // Intervention primero y GD como respaldo, igual que en Imagenes::codificar().
+        $r = \Classes\Imagenes::codificar($f['tmp_name'], 2000, 88);
+        if (!$r) {
+            $error = 'No se pudo procesar la imagen. Usa otra foto (JPG, PNG, WebP o GIF).';
+            return null;
+        }
+        $nombre = \Classes\Imagenes::guardarBinario($destino, $r['bin'], $r['ext']);
+        if (!$nombre) {
+            $error = 'El servidor no pudo guardar la imagen. Revisa los permisos de la carpeta de imágenes.';
+            return null;
+        }
+        return $nombre;
     } catch (\Throwable $e) {
         error_log('Imagen subida: ' . $e->getMessage());
+        $error = 'No se pudo guardar la imagen. Inténtalo de nuevo.';
         return null;
     }
 }

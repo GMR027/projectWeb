@@ -63,8 +63,8 @@ fi
 if [ $SYNC_FILES -eq 1 ]; then
   echo ">> Copiando archivos"
   kubectl -n $NS rollout status deploy/projectweb --timeout=5m
-  tar -c public/uploads public/exportaciones storage/archivos storage/fichas storage/import 2>/dev/null \
-    | kubectl -n $NS exec -i deploy/projectweb -c app -- sh -c 'tar -x -C /var/www/html && chown -R www-data:www-data /var/www/html/public/uploads /var/www/html/public/exportaciones /var/www/html/storage'
+  tar -c public/uploads public/exportaciones public/build/img/logos public/build/img/caratulas public/build/img/estampas public/build/img/actividades-iconos storage/archivos storage/fichas storage/import 2>/dev/null \
+    | kubectl -n $NS exec -i deploy/projectweb -c app -- sh -c 'tar -x -C /var/www/html && chown -R www-data:www-data /var/www/html/public/uploads /var/www/html/public/exportaciones /var/www/html/public/build/img/logos /var/www/html/public/build/img/caratulas /var/www/html/public/build/img/estampas /var/www/html/public/build/img/actividades-iconos /var/www/html/storage'
 fi
 
 echo ">> Listo: https://projectweb.iguzman.com.mx  (imagen $IMAGE:$TAG)"

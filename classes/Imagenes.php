@@ -42,7 +42,7 @@ class Imagenes
      * Reescala y re-codifica una imagen (jpg o png). Devuelve ['bin' => datos, 'ext' => 'jpg'|'png'] o null.
      * Intervention primero; si no está disponible o falla, GD. Los errores quedan en el log.
      */
-    private static function codificar(string $origen, ?int $maxLado = null, int $calidad = 85): ?array
+    public static function codificar(string $origen, ?int $maxLado = null, int $calidad = 85): ?array
     {
         $mime = self::tipoImagen($origen);
         if (!$mime) {
@@ -100,7 +100,7 @@ class Imagenes
     }
 
     /** Escribe el binario con un nombre nuevo; deja el error en el log si no puede. */
-    private static function guardarBinario(string $dir, string $bin, string $ext): ?string
+    public static function guardarBinario(string $dir, string $bin, string $ext): ?string
     {
         if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
             error_log('Imagenes · no se pudo crear la carpeta ' . $dir);

@@ -33,13 +33,23 @@ spec:
             - -c
             - |
               until nc -z mysql 3306; do echo "esperando mysql"; sleep 2; done
-              mkdir -p /files/uploads /files/exportaciones /files/archivos /files/fichas /files/import /files/respaldos /files/instaladores /files/sesiones-app /files/normativa /files/grabaciones /files/android
+              mkdir -p /files/uploads /files/exportaciones /files/archivos /files/fichas /files/import /files/respaldos /files/instaladores /files/sesiones-app /files/normativa /files/grabaciones /files/android /files/logos /files/caratulas /files/estampas /files/actividades-iconos
               chown -R 33:33 /files
           volumeMounts:
             - { name: files, mountPath: /files }
         - name: preparar-android
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
-          command: ["sh", "-c", "mkdir -p /files/android && chown -R www-data:www-data /files/android"]
+          command:
+            - sh
+            - -c
+            - |
+              mkdir -p /files/android /files/logos /files/caratulas /files/estampas /files/actividades-iconos
+              for d in logos caratulas estampas actividades-iconos; do
+                if [ -d "/var/www/html/public/build/img/$d" ]; then
+                  cp -n "/var/www/html/public/build/img/$d"/* "/files/$d"/ 2>/dev/null || true
+                fi
+              done
+              chown -R www-data:www-data /files/android /files/logos /files/caratulas /files/estampas /files/actividades-iconos
           volumeMounts:
             - { name: files, mountPath: /files }
       containers:
@@ -79,6 +89,10 @@ spec:
           volumeMounts:
             - { name: files, mountPath: /var/www/html/public/uploads, subPath: uploads }
             - { name: files, mountPath: /var/www/html/public/exportaciones, subPath: exportaciones }
+            - { name: files, mountPath: /var/www/html/public/build/img/logos, subPath: logos }
+            - { name: files, mountPath: /var/www/html/public/build/img/caratulas, subPath: caratulas }
+            - { name: files, mountPath: /var/www/html/public/build/img/estampas, subPath: estampas }
+            - { name: files, mountPath: /var/www/html/public/build/img/actividades-iconos, subPath: actividades-iconos }
             - { name: files, mountPath: /var/www/html/storage/archivos, subPath: archivos }
             - { name: files, mountPath: /var/www/html/storage/fichas, subPath: fichas }
             - { name: files, mountPath: /var/www/html/storage/import, subPath: import }
