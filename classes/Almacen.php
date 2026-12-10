@@ -44,7 +44,7 @@ class Almacen
     public static function stock(int $pid, int $almacenId = 0): array
     {
         $w = $almacenId ? " AND am.almacen_id = " . (int)$almacenId : '';
-        $filas = self::filas("SELECT m.id, m.nombre, m.unidad, m.stock_minimo, m.costo_unitario,
+        $filas = self::filas("SELECT m.id, m.nombre, m.referencia, m.imagen, m.unidad, m.stock_minimo, m.costo_unitario,
                 COALESCE(SUM(CASE WHEN am.tipo IN ('entrada','ajuste_entrada') THEN am.cantidad
                                   WHEN am.tipo IN ('salida','ajuste_salida') THEN -am.cantidad ELSE 0 END), 0) existencia,
                 (SELECT COALESCE(SUM(x.cantidad * x.costo_unitario) / NULLIF(SUM(x.cantidad), 0), 0)
@@ -52,7 +52,7 @@ class Almacen
             FROM materiales m
             LEFT JOIN almacen_movimientos am ON am.material_id = m.id AND am.proyecto_id = $pid$w
             WHERE m.proyecto_id = $pid
-            GROUP BY m.id, m.nombre, m.unidad, m.stock_minimo, m.costo_unitario
+            GROUP BY m.id, m.nombre, m.referencia, m.imagen, m.unidad, m.stock_minimo, m.costo_unitario
             ORDER BY m.nombre");
         foreach ($filas as &$f) {
             $f['existencia'] = round((float)$f['existencia'], 3);

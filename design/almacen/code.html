@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Almacén · ProjectWeb</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#783200",
+            "on-error": "#690005",
+            "on-primary-fixed": "#341100",
+            "on-tertiary-fixed": "#002113",
+            "primary-container": "#f97316",
+            "secondary-fixed": "#c4e7ff",
+            "surface-container-highest": "#2f3445",
+            "surface-container-low": "#151b2b",
+            "inverse-on-surface": "#2a3040",
+            "on-tertiary-container": "#003b26",
+            "error": "#ffb4ab",
+            "on-secondary": "#00354a",
+            "primary": "#ffb690",
+            "secondary-fixed-dim": "#7bd0ff",
+            "surface-bright": "#33394a",
+            "surface-dim": "#0d1322",
+            "inverse-primary": "#9d4300",
+            "tertiary-container": "#00b07a",
+            "on-surface-variant": "#e0c0b1",
+            "surface-container-lowest": "#080e1d",
+            "on-secondary-container": "#00374d",
+            "on-surface": "#dde2f8",
+            "on-tertiary-fixed-variant": "#005236",
+            "on-background": "#dde2f8",
+            "secondary-container": "#00a6e0",
+            "error-container": "#93000a",
+            "tertiary-fixed": "#6ffbbe",
+            "on-secondary-fixed": "#001e2c",
+            "surface-container": "#191f2f",
+            "outline": "#a78b7d",
+            "inverse-surface": "#dde2f8",
+            "surface-variant": "#2f3445",
+            "primary-fixed": "#ffdbca",
+            "on-tertiary": "#003824",
+            "on-error-container": "#ffdad6",
+            "on-primary-container": "#582200",
+            "background": "#0d1322",
+            "surface-container-high": "#242a3a",
+            "on-secondary-fixed-variant": "#004c69",
+            "tertiary-fixed-dim": "#4edea3",
+            "surface-tint": "#ffb690",
+            "tertiary": "#4edea3",
+            "secondary": "#7bd0ff",
+            "primary-fixed-dim": "#ffb690",
+            "on-primary": "#552100",
+            "outline-variant": "#584237",
+            "surface": "#0d1322"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "gutter": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.25rem",
+            "space-xs": "0.25rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "label-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "title-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "title-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased min-h-screen">
+<main class="max-w-[1600px] mx-auto px-margin py-space-xl space-y-space-lg">
+<!-- 1. Page Header -->
+<header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+<div class="space-y-1">
+<p class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">MATERIALES Y COMPRAS</p>
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Almacén</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">
+          PAINT SHOP · existencias, órdenes de compra, recepciones y salidas a actividad.
+        </p>
+</div>
+<div class="flex flex-wrap items-center gap-space-sm">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-high/80 backdrop-blur-md border border-outline-variant/50 text-on-surface hover:bg-surface-bright hover:border-secondary/50 transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-secondary">tune</span>
+<span>Ajuste</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-high/80 backdrop-blur-md border border-outline-variant/50 text-on-surface hover:bg-surface-bright hover:border-secondary/50 transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined text-secondary">trolley</span>
+<span>Salida</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary hover:text-on-primary shadow-sm transition-all font-label-md text-label-md font-semibold" type="button">
+<span class="material-symbols-outlined">add</span>
+<span>Orden de compra</span>
+</button>
+</div>
+</header>
+<!-- 2. Four KPI Cards -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+<!-- Card 1 -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-outline-variant/40 p-space-md flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Materiales</span>
+<span class="material-symbols-outlined text-on-surface-variant">inventory_2</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-md text-headline-md text-on-surface">38</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">en el catálogo</span>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-primary/40 p-space-md flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-primary">Bajo mínimo</span>
+<span class="material-symbols-outlined text-primary">warning</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-md text-headline-md text-primary">3</span>
+<span class="font-body-sm text-body-sm text-primary/80">requieren reposición</span>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-secondary/30 p-space-md flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-secondary">Órdenes abiertas</span>
+<span class="material-symbols-outlined text-secondary">receipt_long</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-headline-md text-headline-md text-secondary">2</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">por recibir o parciales</span>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-outline-variant/40 p-space-md flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Valor del inventario</span>
+<span class="material-symbols-outlined text-tertiary">payments</span>
+</div>
+<div class="flex items-baseline justify-between gap-2">
+<span class="font-mono-md text-mono-md text-on-surface font-semibold text-lg">$1,284,500</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">12 movimientos</span>
+</div>
+</div>
+</section>
+<!-- 3. Alert Banner -->
+<div class="rounded-lg bg-primary-container/10 border border-primary/30 px-space-md py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary">notification_important</span>
+<p class="font-body-md text-body-md text-on-surface">
+<span class="font-semibold text-primary">3 materiales</span> están por debajo del mínimo. Revisa la reposición sugerida.
+        </p>
+</div>
+<a class="font-label-md text-label-md text-primary hover:underline inline-flex items-center gap-1 shrink-0" href="#reposicion-sugerida">
+<span>Ver reposición</span>
+<span class="material-symbols-outlined">arrow_forward</span>
+</a>
+</div>
+<!-- 4. Tab Bar -->
+<div class="flex items-center gap-2 border-b border-outline-variant/30 pb-3 overflow-x-auto">
+<button class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-container/20 border border-primary/50 text-primary font-label-md text-label-md transition-all" data-tab="existencias" type="button">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>Existencias</span>
+</button>
+<button class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low/60 border border-outline-variant/30 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all font-label-md text-label-md" data-tab="ordenes" type="button">
+<span class="material-symbols-outlined">receipt_long</span>
+<span>Órdenes de compra</span>
+</button>
+<button class="tab-btn inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface-container-low/60 border border-outline-variant/30 text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-all font-label-md text-label-md" data-tab="movimientos" type="button">
+<span class="material-symbols-outlined">swap_horiz</span>
+<span>Movimientos</span>
+</button>
+</div>
+<!-- 5. Two-Column Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column (70% -> 8 cols) -->
+<section class="lg:col-span-8 rounded-xl bg-surface-container/70 backdrop-blur-md border border-outline-variant/40 overflow-hidden">
+<!-- Panel Header & Filter Row -->
+<div class="p-space-md border-b border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-center gap-2">
+<h2 class="font-title-md text-title-md text-on-surface">Existencias · Almacén principal</h2>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high font-mono-sm text-mono-sm text-on-surface-variant">7 mostrados</span>
+</div>
+<div class="flex flex-wrap items-center gap-2">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+<input class="pl-9 pr-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-on-surface placeholder:text-on-surface-variant/60 font-body-sm text-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary w-48 sm:w-56" id="material-search" placeholder="Buscar material..." type="text"/>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface-variant hover:text-on-surface hover:border-primary/50 transition-all font-label-md text-label-md" id="filter-low-stock" type="button">
+<span class="material-symbols-outlined">filter_list</span>
+<span>Solo bajo mínimo</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant/40 text-on-surface-variant hover:text-on-surface hover:border-secondary/50 transition-all font-label-md text-label-md" type="button">
+<span class="material-symbols-outlined">download</span>
+<span>Exportar</span>
+</button>
+</div>
+</div>
+<!-- High-Density Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low/80 border-b border-outline-variant/30 text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-2.5 px-4">Material</th>
+<th class="py-2.5 px-3">Unidad</th>
+<th class="py-2.5 px-3 text-right">Existencia</th>
+<th class="py-2.5 px-3 text-right">Mínimo</th>
+<th class="py-2.5 px-3">Estado</th>
+<th class="py-2.5 px-3 text-right">Costo prom.</th>
+<th class="py-2.5 px-4 text-right">Valor</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/20 font-body-sm text-body-sm" id="inventory-tbody">
+<!-- Row 1: Low stock -->
+<tr class="bg-primary-container/5 hover:bg-surface-container-high/60 transition-colors" data-low-stock="true">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A close-up product photograph of a coiled blue Cat 6A UTP ethernet network cable spool on a dark industrial workbench. The lighting is cool, technical, and high-contrast with subtle cyan reflections, matching a modern dark-mode civil engineering procurement interface." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAlEjZns6S8_xZc1hLxIgMte_0hn9Tzlq39iAoN9fIxFSVEccpzOiv2Dc_173LqYahHmOuiRc-Wtw1lmX1LpX8kohgKV5EK6rFm7E5fD8C4rApFxraKyUfo3TSzoUI4oCgTrO_nPnjYqSXJHk8iJuP5SqdEtJtq9phPw-D5SMgiIU5S0mqiCUYga-PCX1FtQCLTcTIr7BrCWxfz8M4lAUQBraz5pdhKD0SuY6ROhUNIlu106iqWm32g-JhcMRroHuA"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Cable UTP Cat 6A</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-014</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">m</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-primary">180</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">300</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container/15 border border-primary/40 text-primary font-label-sm text-label-sm">
+                    Bajo mínimo
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$24.50</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$4,410.00</td>
+</tr>
+<!-- Row 2: Low stock -->
+<tr class="bg-primary-container/5 hover:bg-surface-container-high/60 transition-colors" data-low-stock="true">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A detailed industrial photograph of a Siemens 3RT2026 electrical contactor relay mounted on a dark slate DIN rail. Crisp studio lighting highlights the metallic terminals and dark grey housing, styled for a high-density dark-mode engineering SaaS." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBDSl2VbnWmkgxU2Yd6XPBZi0YUQ0eEwakek83indENi2UtrobuWrrehHtXdB9NNN_RfneYNruz5RK2Qun12EOFLHZhypatZtZkUNurudx3W_IlBIzDqd5jOo98bbKEF-ztu_3RXQrhsy1xGDncD5pqwqYuiKOuSaFwuW8UEapjghKwzdGTRpvh6up27-JZqFkgpAnSGl-XNxhZ_5XfyRxMn240NBP1KhW3GzHiBfs7JACDgCUNRT7yOTqHlBXxP-0"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Contactor Siemens 3RT2026</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-089</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">pza</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-primary">4</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">8</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container/15 border border-primary/40 text-primary font-label-sm text-label-sm">
+                    Bajo mínimo
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$1,450.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$5,800.00</td>
+</tr>
+<!-- Row 3: Sufficient -->
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-low-stock="false">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A clean technical photograph of a grey steel NEMA 1 electrical distribution panelboard enclosure in a modern industrial workshop. Deep navy shadows and subtle orange accent reflections create a cohesive dark-mode construction technology aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDcfDzVX-3LIxGLYP2VSqipyUSwB_37x8cKM4Krtb9WtVjUYlqYtwJWnjyjrtomD9zyXjM7BrKZpuTzzNCsv-b4qX2CjSt0v3qR50GSfuy8RnvDcRRGSzgM3Oz29K_4iEDgnlZEombAVQSTbvauA_6XN7LzOBfY4rm1hb1e451pVQ4ExIaYFiZQKgWfE45sqQ9NfjST8q-bSiXrfMrx9WmMEE4sd0dA_pK9lQtcYCoVCIoJXIjfpalnPQwLcK2uF5A"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Tablero eléctrico NEMA 1 24 cir.</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-102</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">pza</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-on-surface">6</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">4</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container/15 border border-tertiary/40 text-tertiary font-label-sm text-label-sm">
+                    Suficiente
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$8,200.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$49,200.00</td>
+</tr>
+<!-- Row 4: Sufficient -->
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-low-stock="false">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A sharp industrial photograph of stacked galvanized 3/4 inch IMC steel electrical conduit pipes in a dimly lit warehouse rack. Cool metallic highlights and deep slate background tones match a precision civil engineering UI." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA7zVJM0OlC5cMHt2vMJCDbqq-QjY1iOyjgIvK7qnGTb2zIO6KlOpgwVDit6c1ooJ9aisoe6xDWOmiS4gdF9MNxayqyHdLhI5ABSnOecnMvM6pVonln7ydgZxLFdWvMOm-ig3vFpMciIzKiOntYp2qLDi3dn5eBKZCNUrV8qUgxAGVh56Qxbfhpn5kXsN3CXnB7DYCWxoqt_Z_eS0_A82XwKeiRchb8w-efUvT25w6ALqajplnbEoUV28iwXZ9pf-s"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Tubería IMC 3/4" galv.</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-TU-033</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">tramo</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-on-surface">42</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">25</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container/15 border border-tertiary/40 text-tertiary font-label-sm text-label-sm">
+                    Suficiente
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$310.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$13,020.00</td>
+</tr>
+<!-- Row 5: Low stock -->
+<tr class="bg-primary-container/5 hover:bg-surface-container-high/60 transition-colors" data-low-stock="true">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A macro industrial photograph of a cast-iron Eaton FS 3/4 inch condulet electrical junction box on a dark slate surface. High-contrast studio lighting emphasizes the threaded hubs and rugged industrial texture." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC4Y70miOfetVPcywUWx1MKKbSom5f7S3Z3IPOrZLOZ4Qyw2ZXbU-_7_bD0mot6shrk9Xt9q-m2UoJoHcFzaZnXn16PhJUrb4FIKrBSL9xauVskGKGgt_5Uo7bZGgHWETHyPx4Tbe3m18XwbeM64sIYS3K88BHoZ6CDJKi1G3CB6DcwPOZj7iByQOT9fiqAb8_Yz7y7kceJDHygbxGgKpq57S0yMTLqxbcvlx46BM9I7PEW75yOY1K7cwRQ2n5jkno"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Condulet FS Eaton 3/4"</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-AC-051</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">pza</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-primary">12</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">20</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-container/15 border border-primary/40 text-primary font-label-sm text-label-sm">
+                    Bajo mínimo
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$185.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$2,220.00</td>
+</tr>
+<!-- Row 6: Sufficient -->
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-low-stock="false">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A modern product photograph of a white ceiling-mounted PIR motion occupancy sensor against a dark navy technical backdrop. Subtle cyan rim lighting gives it a sleek, high-tech building automation look." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAnW-5RTgRdONcbmEBnchr9NjWE3sorJXMgwunjvnpuA4BtrZabbTixrjAMfwru8R2amGBAmUMNmqJTDlzw6lbZjwUVz6M0457tX_8sRa7nOymuET_TNfsqIg5yqMykZpbo7RsxE0RTSEjD6e2PN8BCFqFoGIvqvBFlamPJLi76bYGMvNqUytmeO7zwGliPiGkxbSk_uxyucAJHV6uGTBbE2Jo1NteWL_sKeN-US7QcojuVl-_ZEVDbwFZ_fh6QIJQ"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Sensor de movimiento PIR techo</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-IL-019</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">pza</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-on-surface">18</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">10</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-container/15 border border-tertiary/40 text-tertiary font-label-sm text-label-sm">
+                    Suficiente
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$640.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$11,520.00</td>
+</tr>
+<!-- Row 7: No minimum -->
+<tr class="hover:bg-surface-container-high/60 transition-colors" data-low-stock="false">
+<td class="py-2.5 px-4">
+<div class="flex items-center gap-3">
+<img class="w-9 h-9 rounded-lg object-cover border border-outline-variant/40 shrink-0" data-alt="A close-up photograph of a roll of black 3M Super 33+ vinyl electrical insulating tape resting on a dark slate engineering desk. Crisp directional lighting highlights the matte texture and clean edges." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC4tlR8e7Io4so48kNdaaEB1Q4uRkgEnpmGtpbthf6VU5J-yFnpmxbI_cXq7kiCrNykNqmskMxoQ5WEVB0pS4_A3NO8p_W81yBsyUA4nS4HsJdy3oGBFzFWfc4d5d-_DozkzE7fIZFjEFxt9nd3z2ZsxbKWwolhKsZp05863otJPCl3_kQQtd3qOaSdhIwEEv31lx1qEOikIJpYF5a6xqlBnl-ZK5vQPvHlvNMBKsYbBUg7EZget1oz_vsLe799ico"/>
+<div>
+<div class="font-title-md text-title-md text-on-surface">Cinta aislante 3M Super 33+</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-CO-007</div>
+</div>
+</div>
+</td>
+<td class="py-2.5 px-3 text-on-surface-variant">rollo</td>
+<td class="py-2.5 px-3 text-right font-mono-md text-mono-md font-semibold text-on-surface">65</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">—</td>
+<td class="py-2.5 px-3">
+<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline-variant/50 text-on-surface-variant font-label-sm text-label-sm">
+                    Sin mínimo
+                  </span>
+</td>
+<td class="py-2.5 px-3 text-right font-mono-sm text-mono-sm text-on-surface-variant">$95.00</td>
+<td class="py-2.5 px-4 text-right font-mono-md text-mono-md text-on-surface">$6,175.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Footer Note -->
+<div class="px-space-md py-3 bg-surface-container-low/60 border-t border-outline-variant/30 flex items-center gap-2 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-secondary">info</span>
+<span>La existencia sale de entradas, salidas y ajustes. El mínimo se configura en el catálogo de materiales.</span>
+</div>
+</section>
+<!-- Right Column (30% -> 4 cols) -->
+<aside class="lg:col-span-4 space-y-space-md lg:sticky lg:top-6">
+<!-- Sticky Panel: Reposición sugerida -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-outline-variant/40 p-space-md space-y-space-md" id="reposicion-sugerida">
+<div class="flex items-center justify-between border-b border-outline-variant/30 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary">shopping_cart_checkout</span>
+<h2 class="font-title-md text-title-md text-on-surface">Reposición sugerida</h2>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/15 border border-primary/40 text-primary font-mono-sm text-mono-sm">3 ítems</span>
+</div>
+<div class="space-y-3">
+<!-- Item 1 -->
+<div class="p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 space-y-2">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="font-title-md text-title-md text-on-surface">Cable UTP Cat 6A</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">180 / 300 m · <span class="text-primary">Faltan 120 m</span></div>
+</div>
+<button class="px-2.5 py-1 rounded-lg bg-primary-container/20 border border-primary/40 text-primary hover:bg-primary-container hover:text-on-primary-container transition-all font-label-sm text-label-sm shrink-0" type="button">
+                  Crear orden
+                </button>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 60%;"></div>
+</div>
+</div>
+<!-- Item 2 -->
+<div class="p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 space-y-2">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="font-title-md text-title-md text-on-surface">Contactor Siemens 3RT2026</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">4 / 8 pza · <span class="text-primary">Faltan 4 pza</span></div>
+</div>
+<button class="px-2.5 py-1 rounded-lg bg-primary-container/20 border border-primary/40 text-primary hover:bg-primary-container hover:text-on-primary-container transition-all font-label-sm text-label-sm shrink-0" type="button">
+                  Crear orden
+                </button>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<!-- Item 3 -->
+<div class="p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/30 space-y-2">
+<div class="flex items-start justify-between gap-2">
+<div>
+<div class="font-title-md text-title-md text-on-surface">Condulet FS Eaton 3/4"</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">12 / 20 pza · <span class="text-primary">Faltan 8 pza</span></div>
+</div>
+<button class="px-2.5 py-1 rounded-lg bg-primary-container/20 border border-primary/40 text-primary hover:bg-primary-container hover:text-on-primary-container transition-all font-label-sm text-label-sm shrink-0" type="button">
+                  Crear orden
+                </button>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden">
+<div class="h-full bg-primary-container rounded-full" style="width: 60%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card: Resumen del almacén -->
+<div class="rounded-xl bg-surface-container/70 backdrop-blur-md border border-outline-variant/40 p-space-md space-y-3">
+<h3 class="font-title-md text-title-md text-on-surface">Resumen del almacén</h3>
+<div class="grid grid-cols-2 gap-2 font-body-sm text-body-sm">
+<div class="p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/20">
+<div class="font-mono-md text-mono-md text-on-surface font-semibold">38 materiales</div>
+<div class="text-on-surface-variant">en catálogo</div>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/20">
+<div class="font-mono-md text-mono-md text-primary font-semibold">3 bajo mínimo</div>
+<div class="text-on-surface-variant">alerta activa</div>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/20">
+<div class="font-mono-md text-mono-md text-secondary font-semibold">2 órdenes abiertas</div>
+<div class="text-on-surface-variant">en tránsito</div>
+</div>
+<div class="p-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/20">
+<div class="font-mono-md text-mono-md text-on-surface font-semibold">12 movimientos</div>
+<div class="text-on-surface-variant">este mes</div>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+            Las existencias se calculan automáticamente sumando recepciones de órdenes de compra, menos salidas a actividad y ajustes manuales auditados.
+          </p>
+</div>
+</aside>
+</div>
+</main>
+<script>
+    // Simple interactive filtering for the table
+    const searchInput = document.getElementById('material-search');
+    const filterBtn = document.getElementById('filter-low-stock');
+    const rows = document.querySelectorAll('#inventory-tbody tr');
+    let onlyLowStock = false;
+
+    function applyFilters() {
+      const query = searchInput.value.toLowerCase().trim();
+      rows.forEach(row => {
+        const text = row.innerText.toLowerCase();
+        const isLow = row.getAttribute('data-low-stock') === 'true';
+        const matchesSearch = text.includes(query);
+        const matchesLow = !onlyLowStock || isLow;
+        row.style.display = (matchesSearch && matchesLow) ? '' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', applyFilters);
+
+    filterBtn.addEventListener('click', () => {
+      onlyLowStock = !onlyLowStock;
+      filterBtn.classList.toggle('bg-primary-container/20', onlyLowStock);
+      filterBtn.classList.toggle('border-primary/50', onlyLowStock);
+      filterBtn.classList.toggle('text-primary', onlyLowStock);
+      applyFilters();
+    });
+  </script>
+</body></html>
