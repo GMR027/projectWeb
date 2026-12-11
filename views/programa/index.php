@@ -10,13 +10,6 @@ $texto = $texto ?? '';
 $vista = $vista ?? 'ambos';
 $resumen = $resumen ?? [];
 $mostrarSub = !empty($mostrarSub);
-$pg = $propuestasGuardadas ?? [];
-$alertasObra = [];
-try {
-    $alertasObra = array_slice(\Classes\DatosObra::alertas((int)$proyecto->id), 0, 3);
-} catch (\Throwable $e) {
-    $alertasObra = [];
-}
 ?>
 <div class="prg">
     <?php include __DIR__ . '/_hero.php'; ?>

@@ -47,6 +47,7 @@ $moneda = fn($n) => '$' . number_format((float)$n, 2);
                                     <form method="POST" action="/conceptos/asignar" class="inline" style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
                                         <input type="hidden" name="proyecto" value="<?php echo (int)$proyecto->id; ?>">
                                         <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
+                                        <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                                         <input type="hidden" name="concepto_id" value="<?php echo (int)$a['concepto_id']; ?>">
                                         <input type="number" name="cantidad" min="0" step="0.001" value="<?php echo s((string)$a['cantidad']); ?>" class="co-in" aria-label="<?php echo s(t('Cantidad de')); ?> <?php echo s($a['descripcion']); ?>" required>
                                         <input type="text" name="motivo" maxlength="500" placeholder="<?php echo s(t('Motivo si excede')); ?>" aria-label="<?php echo s(t('Motivo del excedido')); ?>" style="max-width:16rem">
@@ -64,6 +65,7 @@ $moneda = fn($n) => '$' . number_format((float)$n, 2);
                                     <form class="inline" method="POST" action="/conceptos/desasignar" data-confirm="<?php echo s(t('Quitar concepto|Se quitará este concepto de la actividad; su cantidad vuelve a quedar pendiente en el catálogo.|Quitar')); ?>">
                                         <input type="hidden" name="proyecto" value="<?php echo (int)$proyecto->id; ?>">
                                         <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
+                                        <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                                         <input type="hidden" name="concepto_id" value="<?php echo (int)$a['concepto_id']; ?>">
                                         <button class="btn btn-xs btn-ghost text-danger" type="submit" title="<?php echo s(t('Quitar de la actividad')); ?>" aria-label="<?php echo s(t('Quitar de la actividad')); ?>"><i class="fa-solid fa-xmark"></i></button>
                                     </form>
@@ -82,6 +84,7 @@ $moneda = fn($n) => '$' . number_format((float)$n, 2);
                 <form method="POST" action="/conceptos/asignar" class="act-campos act-concepto-alta" id="form-concepto">
                     <input type="hidden" name="proyecto" value="<?php echo (int)$proyecto->id; ?>">
                     <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
+                    <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                     <div class="campo act-col-12">
                         <label for="concepto_id"><?php echo s(t('Agregar concepto')); ?></label>
                         <select id="concepto_id" name="concepto_id" required>
@@ -109,7 +112,11 @@ $moneda = fn($n) => '$' . number_format((float)$n, 2);
                     </div>
                     <div class="campo act-col-12 act-acciones-linea">
                         <button type="submit" class="btn btn-secondary"><i class="fa-solid fa-plus" aria-hidden="true"></i> <?php echo s(t('Ligar concepto')); ?></button>
-                        <a class="btn btn-ghost" href="/conceptos?proyecto=<?php echo (int)$proyecto->id; ?>&partida=<?php echo (int)$partida->id; ?>&nuevo=1" target="_top"><i class="fa-solid fa-list-check" aria-hidden="true"></i> <?php echo s(t('Crear un concepto nuevo')); ?></a>
+                        <?php if ($esModal): ?>
+                            <a class="btn btn-ghost" href="#nuevo-concepto"><i class="fa-solid fa-plus" aria-hidden="true"></i> <?php echo s(t('Crear un concepto nuevo')); ?></a>
+                        <?php else: ?>
+                            <a class="btn btn-ghost" href="/conceptos?proyecto=<?php echo (int)$proyecto->id; ?>&partida=<?php echo (int)$partida->id; ?>&nuevo=1" target="_top"><i class="fa-solid fa-list-check" aria-hidden="true"></i> <?php echo s(t('Crear un concepto nuevo')); ?></a>
+                        <?php endif; ?>
                     </div>
                 </form>
                 <script>
@@ -134,7 +141,80 @@ $moneda = fn($n) => '$' . number_format((float)$n, 2);
             <?php elseif (!\Classes\Conceptos::disponible()): ?>
                 <p class="text-sm text-muted" style="margin-top:1rem"><?php echo s(t('Completa la migración del catálogo para poder ligar conceptos a la actividad.')); ?></p>
             <?php else: ?>
-                <p class="text-sm text-muted" style="margin-top:1rem"><?php echo s(t('La partida aún no tiene conceptos.')); ?> <a href="/conceptos?proyecto=<?php echo (int)$proyecto->id; ?>&partida=<?php echo (int)$partida->id; ?>&nuevo=1" target="_top"><?php echo s(t('Crea el primero en el catálogo')); ?></a>.</p>
+                <p class="text-sm text-muted" style="margin-top:1rem"><?php echo s(t('La partida aún no tiene conceptos.')); ?> <?php if ($esModal): ?><a href="#nuevo-concepto"><?php echo s(t('Crea el primero aquí abajo')); ?></a>.<?php else: ?><a href="/conceptos?proyecto=<?php echo (int)$proyecto->id; ?>&partida=<?php echo (int)$partida->id; ?>&nuevo=1" target="_top"><?php echo s(t('Crea el primero en el catálogo')); ?></a>.<?php endif; ?></p>
+            <?php endif; ?>
+
+            <?php if ($esModal && $puedeConceptos): ?>
+                <details class="act-nuevo-concepto" id="nuevo-concepto">
+                    <summary><i class="fa-solid fa-plus" aria-hidden="true"></i> <?php echo s(t('¿No está en el catálogo? Crear concepto')); ?></summary>
+                    <form method="POST" action="/conceptos/crear-rapido" class="act-campos" id="form-concepto-rapido">
+                        <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
+                        <input type="hidden" name="volver_modal" value="1">
+                        <div class="campo act-col-3">
+                            <label for="nc-clave"><?php echo s(t('Clave')); ?></label>
+                            <input type="text" id="nc-clave" name="clave" maxlength="60">
+                        </div>
+                        <div class="campo act-col-9">
+                            <label for="nc-descripcion"><?php echo s(t('Descripción')); ?> *</label>
+                            <input type="text" id="nc-descripcion" name="descripcion" maxlength="255" required>
+                        </div>
+                        <div class="campo act-col-3">
+                            <label for="nc-unidad"><?php echo s(t('Unidad')); ?></label>
+                            <input type="text" id="nc-unidad" name="unidad" maxlength="30" placeholder="<?php echo s(t('m2, ml, pza…')); ?>">
+                        </div>
+                        <div class="campo act-col-3">
+                            <label for="nc-cantidad"><?php echo s(t('Cantidad contractual')); ?> *</label>
+                            <input type="number" id="nc-cantidad" name="cantidad" min="0" step="0.001" required>
+                        </div>
+                        <div class="campo act-col-3">
+                            <label for="nc-precio"><?php echo s(t('Precio unitario')); ?> *</label>
+                            <input type="number" id="nc-precio" name="precio_unitario" min="0" step="0.01" required>
+                        </div>
+                        <div class="campo act-col-3">
+                            <label for="nc-partida"><?php echo s(t('Partida')); ?></label>
+                            <select id="nc-partida" name="partida_id">
+                                <?php if ($partida): ?><option value="<?php echo (int)$partida->id; ?>"><?php echo s($partida->codigo . ' · ' . $partida->nombre); ?></option><?php endif; ?>
+                                <option value="0"><?php echo s(t('General del proyecto')); ?></option>
+                            </select>
+                        </div>
+                        <div class="campo act-col-3">
+                            <label for="nc-cantidad-actividad"><?php echo s(t('Cantidad que ejecuta')); ?> *</label>
+                            <input type="number" id="nc-cantidad-actividad" name="cantidad_actividad" min="0.001" step="0.001" required>
+                        </div>
+                        <div class="campo act-col-9">
+                            <label for="nc-motivo"><?php echo s(t('Motivo (solo si excede)')); ?></label>
+                            <input type="text" id="nc-motivo" name="motivo" maxlength="500">
+                            <small><?php echo s(t('Si la cantidad que ejecuta supera la contractual, escribe el motivo.')); ?></small>
+                        </div>
+                        <div class="campo act-col-12 act-acciones-linea">
+                            <button type="submit" class="btn btn-secondary"><i class="fa-solid fa-plus" aria-hidden="true"></i> <?php echo s(t('Crear y ligar')); ?></button>
+                            <span class="text-muted text-sm"><?php echo s(t('Se crea en el catálogo y se liga a esta actividad con la cantidad indicada.')); ?></span>
+                        </div>
+                    </form>
+                    <script>
+                    (function () {
+                        const cant = document.getElementById('nc-cantidad');
+                        const ejecuta = document.getElementById('nc-cantidad-actividad');
+                        if (!cant || !ejecuta) return;
+                        let tocado = false;
+                        ejecuta.addEventListener('input', () => { tocado = true; });
+                        cant.addEventListener('input', () => { if (!tocado) ejecuta.value = cant.value; });
+                    })();
+                    </script>
+                </details>
+            <?php endif; ?>
+
+            <?php if ($esModal): ?>
+                <script>
+                (function () {
+                    const abrir = () => {
+                        const d = document.getElementById('nuevo-concepto');
+                        if (d) d.open = true;
+                    };
+                    document.querySelectorAll('a[href="#nuevo-concepto"]').forEach((a) => a.addEventListener('click', abrir));
+                    if (location.hash === '#nuevo-concepto') abrir();
+                })();
+                </script>
             <?php endif; ?>
         </div>
     </div>

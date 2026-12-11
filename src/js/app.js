@@ -380,34 +380,32 @@ document.addEventListener('DOMContentLoaded', () => {
   modalAceptar?.addEventListener('click', () => cerrarModal(true));
   modalExtra?.addEventListener('click', () => cerrarModal('extra'));
 
-  document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const enviador = e.submitter;
-      const partes = (form.dataset.confirm || '').split('|');
-      window.confirmarModal({ titulo: partes[0]?.trim(), mensaje: partes[1]?.trim(), aceptar: partes[2]?.trim() }).then((ok) => {
-        if (!ok) return;
-        bloquearEnvio(form, enviador || form.querySelector('button[type=submit], input[type=submit]'));
-        form.submit();
-      });
-    });
-  });
-
-  // Formularios con data-confirmar="mensaje": confirmación con el modal y título genérico.
-  document.querySelectorAll('form[data-confirmar]').forEach((form) => {
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const enviador = e.submitter;
-      window.confirmarModal({ titulo: '¿Continuar?', mensaje: form.dataset.confirmar }).then((ok) => {
-        if (!ok) return;
-        if (enviador && enviador.name) {
-          const h = document.createElement('input');
-          h.type = 'hidden'; h.name = enviador.name; h.value = enviador.value;
-          form.appendChild(h);
-        }
-        bloquearEnvio(form, enviador || form.querySelector('button[type=submit], input[type=submit]'));
-        form.submit();
-      });
+  // Confirmaciones (data-confirm / data-confirmar): delegadas para que también
+  // funcionen en las filas nuevas que crea el refresco sin recargar del Programa.
+  document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    const conTitulo = form.hasAttribute('data-confirm');
+    const simple = form.hasAttribute('data-confirmar');
+    if (!conTitulo && !simple) return;
+    e.preventDefault();
+    const enviador = e.submitter;
+    let opciones;
+    if (conTitulo) {
+      const partes = String(form.dataset.confirm || '').split('|');
+      opciones = { titulo: (partes[0] || '').trim(), mensaje: (partes[1] || '').trim(), aceptar: (partes[2] || '').trim() };
+    } else {
+      opciones = { titulo: '¿Continuar?', mensaje: form.dataset.confirmar || '' };
+    }
+    window.confirmarModal(opciones).then((ok) => {
+      if (!ok) return;
+      if (!conTitulo && enviador && enviador.name) {
+        const h = document.createElement('input');
+        h.type = 'hidden'; h.name = enviador.name; h.value = enviador.value;
+        form.appendChild(h);
+      }
+      bloquearEnvio(form, enviador || form.querySelector('button[type=submit], input[type=submit]'));
+      form.submit();
     });
   });
 
@@ -518,187 +516,31 @@ document.addEventListener('DOMContentLoaded', () => {
     window.location.reload();
   };
 
-  // ============ EDICIÓN INLINE DE FECHAS EN TABLA DE PROGRAMA ============
-  const inputsFecha = document.querySelectorAll('.input-fecha');
-  inputsFecha.forEach(input => {
-    const valorOriginal = input.value;
+  // ============ EDICIÓN EN LÍNEA DE LA TABLA DEL PROGRAMA ============
+  // Delegada en documento: al refrescar sin recargar, las filas se reemplazan y los
+  // inputs nuevos deben seguir funcionando. Tras guardar se pide el refresco de
+  // fragmentos (window.prgRefrescar); si no existe, se recarga con memoria de fila.
+  const prgActualizarVista = (datos) => {
+    if (typeof window.prgRefrescar === 'function') {
+      window.prgRefrescar(datos);
+      return;
+    }
+    prgRecargar(datos);
+  };
+  const prgValorPrevio = (input) => input.dataset.previo !== undefined ? input.dataset.previo : (input.defaultValue || '');
+  const prgRecordarValor = (input) => { input.dataset.previo = input.value; };
 
-    input.addEventListener('change', async (e) => {
-      if (e.target.dataset.subactividadId) return; // lo maneja el bloque de subactividades
-      const actividadId = e.target.dataset.actividadId;
-      const tipo = e.target.dataset.tipo; // 'inicio' o 'fin'
-      const nuevaFecha = e.target.value;
+  document.addEventListener('change', async (e) => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || !input.closest('#prg-tabla')) return;
 
-      if (tipo !== 'inicio' && tipo !== 'fin') return; // campos personalizados: los maneja programa.js
-      if (!nuevaFecha || nuevaFecha === valorOriginal) return;
-
-      // Validar que fecha fin no sea menor a inicio
-      const fila = e.target.closest('tr');
-      const inputInicio = fila.querySelector('.fecha-inicio-input');
-      const inputFin = fila.querySelector('.fecha-fin-input');
-
-      if (inputInicio && inputFin && tipo === 'fin' && inputFin.value < inputInicio.value) {
-          window.avisoModal('Fechas no válidas', 'La fecha de fin no puede ser anterior a la fecha de inicio.');
-          e.target.value = valorOriginal;
-          return;
-      }
-
-      // Mostrar indicador de guardando
-      e.target.style.opacity = '0.5';
-      e.target.disabled = true;
-
-      try {
-        const formData = new FormData();
-        formData.append('actividad_id', actividadId);
-        formData.append('tipo', tipo);
-        formData.append('fecha', nuevaFecha);
-
-        const response = await fetch('/api/actividad/actualizar-fecha', {
-          method: 'POST',
-          body: formData
-        });
-
-        const data = await response.json();
-
-        if (data.success) {
-          // Actualizar valores en la fila
-          if (inputInicio) inputInicio.value = data.fecha_inicio;
-          if (inputFin) inputFin.value = data.fecha_fin;
-
-          // Actualizar duración (input en línea o texto de solo lectura)
-          const duracionInput = fila.querySelector('.input-duracion');
-          if (duracionInput) {
-            duracionInput.value = data.duracion_dias;
-          } else {
-            const duracionValor = fila.querySelector('.duracion-valor');
-            const duracionCell = fila.querySelector('.duracion-cell');
-            if (duracionValor && (!duracionCell || duracionCell.dataset.hito !== '1')) {
-              duracionValor.textContent = parseFloat(data.duracion_dias).toFixed(1) + ' d';
-            }
-          }
-
-          // Efecto visual de éxito
-          e.target.style.borderColor = '#10b981';
-          setTimeout(() => {
-            e.target.style.borderColor = '';
-          }, 2000);
-
-          // Recargar conservando la fila, el campo y el scroll para actualizar el Gantt
-          setTimeout(() => {
-            prgRecargar({
-              foco: 'a' + actividadId,
-              cambio: 'fechas',
-              campo: { tipo: tipo, id: Number(actividadId), sub: false },
-              flash: 'Fechas actualizadas'
-            });
-          }, 450);
-        } else {
-          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la actividad.');
-          e.target.value = valorOriginal;
-        }
-      } catch (error) {
-        console.error('Error:', error);
-        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
-        e.target.value = valorOriginal;
-      } finally {
-        e.target.style.opacity = '1';
-        e.target.disabled = false;
-      }
-    });
-  });
-
-  // ============ EDICIÓN INLINE DE LA DURACIÓN ============
-  document.querySelectorAll('.input-duracion').forEach(input => {
-    const original = input.value;
-    input.addEventListener('change', async () => {
-      const actividadId = input.dataset.actividadId;
-      const nueva = Number(input.value);
-      if (!actividadId || !Number.isInteger(nueva) || nueva < 1 || nueva > 3650) {
-        window.avisoModal('Duración no válida', 'Escribe un número entero de días hábiles entre 1 y 3650.');
-        input.value = original;
-        return;
-      }
-      if (String(nueva) === String(original)) return;
-
-      input.disabled = true;
-      try {
-        const fd = new FormData();
-        fd.append('actividad_id', actividadId);
-        fd.append('duracion_dias', String(nueva));
-        const resp = await fetch('/api/actividad/actualizar-duracion', { method: 'POST', body: fd });
-        const data = await resp.json();
-        if (!data.success) {
-          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la duración.');
-          input.value = original;
-          return;
-        }
-
-        const fila = input.closest('tr');
-        const inputFin = fila ? fila.querySelector('.fecha-fin-input') : null;
-        if (inputFin) inputFin.value = data.fecha_fin;
-        input.value = data.duracion_dias;
-
-        input.style.borderColor = '#10b981';
-        setTimeout(() => { input.style.borderColor = ''; }, 2000);
-        setTimeout(() => {
-          prgRecargar({
-            foco: 'a' + actividadId,
-            cambio: 'duracion',
-            campo: { tipo: 'duracion', id: Number(actividadId), sub: false },
-            flash: 'Duración actualizada'
-          });
-        }, 450);
-      } catch (error) {
-        console.error('Error:', error);
-        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
-        input.value = original;
-      } finally {
-        input.disabled = false;
-      }
-    });
-  });
-
-  // ============ EDICIÓN INLINE DEL AVANCE (%) ============
-  document.querySelectorAll('.input-progreso').forEach(input => {
-    if (input.dataset.subactividadId) return; // lo maneja el bloque de subactividades
-    const original = input.value;
-    input.addEventListener('change', async () => {
-      if (input.value === '' || input.value === original) { input.value = original; return; }
-      input.disabled = true;
-      try {
-        const fd = new FormData();
-        fd.append('actividad_id', input.dataset.actividadId);
-        fd.append('progreso', input.value);
-        const resp = await fetch('/api/actividad/actualizar-progreso', { method: 'POST', body: fd });
-        const data = await resp.json();
-        if (data.success) {
-          prgRecargar({
-            foco: 'a' + input.dataset.actividadId,
-            cambio: 'avance',
-            campo: { tipo: 'progreso', id: Number(input.dataset.actividadId), sub: false },
-            flash: 'Avance actualizado'
-          });
-        } else {
-          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar el avance.');
-          input.value = original;
-        }
-      } catch (error) {
-        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
-        input.value = original;
-      } finally {
-        input.disabled = false;
-      }
-    });
-  });
-
-  // ============ EDICIÓN INLINE DE SUBACTIVIDADES ============
-  document.querySelectorAll('.input-fecha-sub').forEach(input => {
-    const original = input.value;
-    input.addEventListener('change', async () => {
+    // --- Fechas y avance de subactividades ---
+    if (input.classList.contains('input-fecha-sub')) {
       const id = input.dataset.subactividadId;
       const tipo = input.dataset.tipo; // 'inicio' o 'fin'
+      const original = prgValorPrevio(input);
       const nueva = input.value;
-      if (!id || !nueva || nueva === original) return;
+      if (!id || !nueva || nueva === original) { input.value = original; return; }
       const fila = input.closest('tr');
       const ini = fila && fila.querySelector('.input-fecha-sub[data-tipo="inicio"]');
       const fin = fila && fila.querySelector('.input-fecha-sub[data-tipo="fin"]');
@@ -720,7 +562,8 @@ document.addEventListener('DOMContentLoaded', () => {
           input.value = original;
           return;
         }
-        prgRecargar({
+        prgRecordarValor(input);
+        prgActualizarVista({
           foco: 's' + id,
           cambio: 'subactividad',
           campo: { tipo: tipo, id: Number(id), sub: true },
@@ -732,17 +575,17 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         input.disabled = false;
       }
-    });
-  });
+      return;
+    }
 
-  document.querySelectorAll('.input-progreso-sub').forEach(input => {
-    const original = input.value;
-    input.addEventListener('change', async () => {
+    if (input.classList.contains('input-progreso-sub')) {
+      const id = input.dataset.subactividadId;
+      const original = prgValorPrevio(input);
       if (input.value === '' || input.value === original) { input.value = original; return; }
       input.disabled = true;
       try {
         const fd = new FormData();
-        fd.append('subactividad_id', input.dataset.subactividadId);
+        fd.append('subactividad_id', id);
         fd.append('progreso', input.value);
         const resp = await fetch('/api/subactividad/actualizar-progreso', { method: 'POST', body: fd });
         const data = await resp.json();
@@ -751,10 +594,11 @@ document.addEventListener('DOMContentLoaded', () => {
           input.value = original;
           return;
         }
-        prgRecargar({
-          foco: 's' + input.dataset.subactividadId,
+        prgRecordarValor(input);
+        prgActualizarVista({
+          foco: 's' + id,
           cambio: 'subactividad',
-          campo: { tipo: 'progreso', id: Number(input.dataset.subactividadId), sub: true },
+          campo: { tipo: 'progreso', id: Number(id), sub: true },
           flash: 'Subactividad actualizada'
         });
       } catch (error) {
@@ -763,7 +607,133 @@ document.addEventListener('DOMContentLoaded', () => {
       } finally {
         input.disabled = false;
       }
-    });
+      return;
+    }
+
+    // --- Fechas de actividad (los campos personalizados de fecha los maneja programa.js) ---
+    if (input.classList.contains('input-fecha') && input.dataset.tipo) {
+      const actividadId = input.dataset.actividadId;
+      const tipo = input.dataset.tipo; // 'inicio' o 'fin'
+      const nuevaFecha = input.value;
+      const valorOriginal = prgValorPrevio(input);
+      if (tipo !== 'inicio' && tipo !== 'fin') return;
+      if (!nuevaFecha || nuevaFecha === valorOriginal) return;
+
+      const fila = input.closest('tr');
+      const inputInicio = fila && fila.querySelector('.fecha-inicio-input');
+      const inputFin = fila && fila.querySelector('.fecha-fin-input');
+      if (inputInicio && inputFin && tipo === 'fin' && inputFin.value < inputInicio.value) {
+        window.avisoModal('Fechas no válidas', 'La fecha de fin no puede ser anterior a la fecha de inicio.');
+        input.value = valorOriginal;
+        return;
+      }
+
+      input.style.opacity = '0.5';
+      input.disabled = true;
+      try {
+        const formData = new FormData();
+        formData.append('actividad_id', actividadId);
+        formData.append('tipo', tipo);
+        formData.append('fecha', nuevaFecha);
+        const response = await fetch('/api/actividad/actualizar-fecha', { method: 'POST', body: formData });
+        const data = await response.json();
+        if (!data.success) {
+          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la actividad.');
+          input.value = valorOriginal;
+          return;
+        }
+        input.value = tipo === 'inicio' ? (data.fecha_inicio || nuevaFecha) : (data.fecha_fin || nuevaFecha);
+        prgRecordarValor(input);
+        prgActualizarVista({
+          foco: 'a' + actividadId,
+          cambio: 'fechas',
+          campo: { tipo: tipo, id: Number(actividadId), sub: false },
+          flash: 'Fechas actualizadas'
+        });
+      } catch (error) {
+        console.error('Error:', error);
+        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
+        input.value = valorOriginal;
+      } finally {
+        input.style.opacity = '1';
+        input.disabled = false;
+      }
+      return;
+    }
+
+    // --- Duración ---
+    if (input.classList.contains('input-duracion')) {
+      const actividadId = input.dataset.actividadId;
+      const valorOriginal = prgValorPrevio(input);
+      const nueva = Number(input.value);
+      if (!actividadId || !Number.isInteger(nueva) || nueva < 1 || nueva > 3650) {
+        window.avisoModal('Duración no válida', 'Escribe un número entero de días hábiles entre 1 y 3650.');
+        input.value = valorOriginal;
+        return;
+      }
+      if (String(nueva) === String(valorOriginal)) return;
+
+      input.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('actividad_id', actividadId);
+        fd.append('duracion_dias', String(nueva));
+        const resp = await fetch('/api/actividad/actualizar-duracion', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (!data.success) {
+          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar la duración.');
+          input.value = valorOriginal;
+          return;
+        }
+        input.value = data.duracion_dias;
+        prgRecordarValor(input);
+        prgActualizarVista({
+          foco: 'a' + actividadId,
+          cambio: 'duracion',
+          campo: { tipo: 'duracion', id: Number(actividadId), sub: false },
+          flash: 'Duración actualizada'
+        });
+      } catch (error) {
+        console.error('Error:', error);
+        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
+        input.value = valorOriginal;
+      } finally {
+        input.disabled = false;
+      }
+      return;
+    }
+
+    // --- Avance de la actividad ---
+    if (input.classList.contains('input-progreso') && !input.dataset.subactividadId) {
+      const actividadId = input.dataset.actividadId;
+      const valorOriginal = prgValorPrevio(input);
+      if (input.value === '' || input.value === valorOriginal) { input.value = valorOriginal; return; }
+      input.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append('actividad_id', actividadId);
+        fd.append('progreso', input.value);
+        const resp = await fetch('/api/actividad/actualizar-progreso', { method: 'POST', body: fd });
+        const data = await resp.json();
+        if (data.success) {
+          prgRecordarValor(input);
+          prgActualizarVista({
+            foco: 'a' + actividadId,
+            cambio: 'avance',
+            campo: { tipo: 'progreso', id: Number(actividadId), sub: false },
+            flash: 'Avance actualizado'
+          });
+        } else {
+          window.avisoModal('No se pudo actualizar', data.error || 'No se pudo actualizar el avance.');
+          input.value = valorOriginal;
+        }
+      } catch (error) {
+        window.avisoModal('Error de conexión', 'Intenta de nuevo en unos segundos.');
+        input.value = valorOriginal;
+      } finally {
+        input.disabled = false;
+      }
+    }
   });
 
   // Preview de logo al seleccionar archivo

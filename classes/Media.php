@@ -87,7 +87,8 @@ class Media
             return $id ?: null;
         }
         // Vplan/Editor: primero las columnas exactas (rápido). El LIKE sobre el JSON
-        // queda como último recurso, solo para imágenes insertadas dentro de una lámina.
+        // queda como último recurso, para imágenes insertadas dentro de una lámina (marcas)
+        // o colocadas como bloque de imagen en el diseño libre del Vplan.
         if ($carpeta === 'vplan') {
             // Imagen recién subida por este usuario: el autoguardado aún no la incluye en el JSON.
             if (!empty($_SESSION['vplan_uploads'][$archivo])) return (int)$_SESSION['vplan_uploads'][$archivo];
@@ -100,6 +101,7 @@ class Media
                 if ($id) return $id;
             }
             foreach ([
+                "SELECT l.proyecto_id FROM vplan_bloques b JOIN vplan_laminas l ON l.id = b.lamina_id WHERE b.tipo = 'imagen' AND b.config_json LIKE '%\"archivo\":\"$a\"%' LIMIT 1",
                 "SELECT proyecto_id FROM vplan_laminas WHERE marcas_json LIKE '%$a%' LIMIT 1",
                 "SELECT g.proyecto_id FROM editor_laminas l JOIN editor_graficos g ON g.id = l.grafico_id WHERE l.marcas_json LIKE '%$a%' LIMIT 1",
             ] as $sql) {

@@ -878,6 +878,44 @@ function programa_url_con_foco(string $url, string $foco, array $extra = []): st
     return '/programa?' . http_build_query($q);
 }
 
+/**
+ * URL de /programa conservando los parámetros actuales (filtros, vista, búsqueda)
+ * y cambiando o quitando solo los indicados. La usan la barra, la tabla y el
+ * refresco por fragmentos para que todos enlacen igual.
+ */
+function programa_url_con(array $cambios = [], array $quitar = []): string
+{
+    $q = $_GET;
+    // foco/cambio son de un solo uso (aviso y fila resaltada), nunca de un enlace.
+    foreach (['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'] as $k) unset($q[$k]);
+    foreach ($quitar as $k) unset($q[$k]);
+    foreach ($cambios as $k => $v) {
+        if ($v === '' || $v === null) unset($q[$k]); else $q[$k] = $v;
+    }
+    return '/programa?' . http_build_query($q);
+}
+
+/**
+ * URL del modal de actividad para volver desde una acción de una sección
+ * (conceptos, restricciones o subactividades) sin abrir otra página.
+ */
+function programa_actividad_modal_url(int $actividadId, string $tab = 'general', array $params = []): string
+{
+    $q = ['id' => $actividadId, 'modal' => 1];
+    if ($tab !== '') $q['tab'] = $tab;
+    foreach ($params as $k => $v) {
+        if ($v === null || $v === '') unset($q[$k]);
+        else $q[$k] = $v;
+    }
+    return '/programa/actividades/editar?' . http_build_query($q);
+}
+
+/** ¿La acción se pidió desde el modal de actividad? */
+function desde_modal_actividad(): bool
+{
+    return (($_POST['volver_modal'] ?? '') === '1') || (($_GET['volver_modal'] ?? '') === '1');
+}
+
 
 // ========== HERRAMIENTAS VISIBLES PARA EL VISITANTE ==========
 

@@ -8,6 +8,9 @@ use Classes\CargosProyecto;
 use Classes\ImportadorConceptos;
 use Classes\Exportadores\PresupuestoPdfExporter;
 use Classes\Exportadores\PresupuestoSheetExporter;
+use Model\Actividad;
+use Model\Partida;
+use Model\Proyecto;
 
 /** Catálogo de conceptos del presupuesto: conceptos, ligas con actividades, importación y exportación */
 class ConceptosController
@@ -69,7 +72,10 @@ class ConceptosController
         $cantidad = str_replace([',', ' '], ['', ''], (string)($_POST['cantidad'] ?? '0'));
         [$ok, $msg] = Conceptos::asignar((int)$proyecto->id, $aid, (int)($_POST['concepto_id'] ?? 0),
             is_numeric($cantidad) ? (float)$cantidad : 0, texto_param($_POST['motivo'] ?? ''));
-        header('Location: /programa/actividades/editar?id=' . $aid . ($ok ? '&concepto_ok=1' : '&concepto_error=' . urlencode($msg)));
+        $destino = desde_modal_actividad()
+            ? programa_actividad_modal_url($aid, 'conceptos')
+            : '/programa/actividades/editar?id=' . $aid;
+        header('Location: ' . $destino . ($ok ? '&concepto_ok=1' : '&concepto_error=' . urlencode($msg)));
         exit;
     }
 
@@ -78,7 +84,65 @@ class ConceptosController
         $proyecto = proyecto_de_peticion(true);
         $aid = (int)($_POST['actividad_id'] ?? 0);
         [$ok, $msg] = Conceptos::desasignar((int)$proyecto->id, $aid, (int)($_POST['concepto_id'] ?? 0));
-        header('Location: /programa/actividades/editar?id=' . $aid . ($ok ? '&concepto_ok=1' : '&concepto_error=' . urlencode($msg)));
+        $destino = desde_modal_actividad()
+            ? programa_actividad_modal_url($aid, 'conceptos')
+            : '/programa/actividades/editar?id=' . $aid;
+        header('Location: ' . $destino . ($ok ? '&concepto_ok=1' : '&concepto_error=' . urlencode($msg)));
+        exit;
+    }
+
+    /**
+     * Alta rápida desde el modal de actividad: crea el concepto en el catálogo
+     * y lo liga a la actividad en un solo paso.
+     */
+    public static function crearRapido()
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            header('Location: /proyectos');
+            exit;
+        }
+        $aid = (int)($_POST['actividad_id'] ?? 0);
+        $actividad = Actividad::find($aid);
+        $partida = $actividad ? Partida::find($actividad->partida_id) : null;
+        $proyecto = $partida ? Proyecto::find($partida->proyecto_id) : null;
+        if (!$proyecto) {
+            header('Location: /proyectos');
+            exit;
+        }
+        exigir_gestionar_proyecto($proyecto);
+        if (!puede_gestionar_conceptos($proyecto)) {
+            header('Location: ' . programa_actividad_modal_url($aid, 'conceptos', ['concepto_error' => 'No tienes permiso para editar el catálogo de conceptos']));
+            exit;
+        }
+        $ejecuta = (float)($_POST['cantidad_actividad'] ?? 0);
+        if ($ejecuta <= 0) {
+            header('Location: ' . programa_actividad_modal_url($aid, 'conceptos', ['concepto_error' => 'Indica una cantidad mayor que cero para ligar el concepto a la actividad.']));
+            exit;
+        }
+
+        [$ok, $msg, $id] = Conceptos::guardar((int)$proyecto->id, [
+            'clave' => texto_param($_POST['clave'] ?? ''),
+            'descripcion' => texto_param($_POST['descripcion'] ?? ''),
+            'unidad' => texto_param($_POST['unidad'] ?? ''),
+            'cantidad' => $_POST['cantidad'] ?? 0,
+            'precio_unitario' => $_POST['precio_unitario'] ?? 0,
+            'partida_id' => $_POST['partida_id'] ?? 0,
+        ]);
+        if (!$ok) {
+            header('Location: ' . programa_actividad_modal_url($aid, 'conceptos', ['concepto_error' => $msg]));
+            exit;
+        }
+
+        [$okLiga, $msgLiga] = Conceptos::asignar((int)$proyecto->id, $aid, (int)$id,
+            $ejecuta, texto_param($_POST['motivo'] ?? ''));
+        if (!$okLiga) {
+            header('Location: ' . programa_actividad_modal_url($aid, 'conceptos', [
+                'concepto_error' => 'Concepto creado, pero no se pudo ligar: ' . $msgLiga,
+            ]));
+            exit;
+        }
+
+        header('Location: ' . programa_actividad_modal_url($aid, 'conceptos', ['concepto_ok' => 1]));
         exit;
     }
 

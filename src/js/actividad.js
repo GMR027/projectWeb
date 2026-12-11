@@ -34,6 +34,8 @@
         if (activo) p.removeAttribute('hidden');
         else p.setAttribute('hidden', '');
       });
+      const scroll = document.querySelector('.act-modal-scroll');
+      if (scroll) scroll.scrollTop = 0;
       if (datos.esModal && window.history && history.replaceState) {
         try { history.replaceState(null, '', '#' + nombre); } catch (e) { /* sin historial */ }
       }
@@ -57,6 +59,16 @@
           activarTab(tabs[destino].dataset.actTab, true);
         });
       }
+
+      // Enlaces del encabezado («3 conceptos», «1 restricción»…) que cambian de pestaña.
+      document.querySelectorAll('[data-act-tab-ir]').forEach((enlace) => {
+        enlace.addEventListener('click', (e) => {
+          const nombre = enlace.dataset.actTabIr;
+          if (!nombre) return;
+          e.preventDefault();
+          activarTab(nombre, true);
+        });
+      });
     }
 
     // ---------------------------------------------------------
@@ -259,6 +271,8 @@
     const abrirSeccion = (id, desplazar) => {
       const destino = seccionDe(id);
       if (!destino) return;
+      const panel = destino.closest('[data-act-panel]');
+      if (panel && tabs.length) activarTab(panel.dataset.actPanel, false);
       if (destino.tagName === 'DETAILS' && !destino.open) destino.open = true;
       marcarNav(destino.dataset.actSeccion || destino.id);
       if (desplazar !== false) {
@@ -334,7 +348,7 @@
       let inicial = datos.tabInicial || 'general';
       const claveHash = window.location.hash.replace('#', '');
       if (!errores.length && claveHash) {
-        const mapaTab = { general: 'general', identificacion: 'general', programacion: 'general', materiales: 'materiales', 'seccion-materiales': 'materiales', normativa: 'normativa', 'normativa-seccion': 'normativa' };
+        const mapaTab = { general: 'general', identificacion: 'general', programacion: 'general', materiales: 'materiales', 'seccion-materiales': 'materiales', conceptos: 'conceptos', restricciones: 'restricciones', subactividades: 'subactividades', normativa: 'normativa', 'normativa-seccion': 'normativa' };
         if (mapaTab[claveHash]) inicial = mapaTab[claveHash];
       }
       if (errores.length) inicial = 'general';
@@ -363,6 +377,50 @@
       if (t.form === form || t.getAttribute('form') === form.id) marcarSucio();
     }, true);
     form.addEventListener('submit', () => { enviado = true; });
+
+    // ---------------------------------------------------------
+    // Aviso antes de salir a una sección que recarga el modal
+    // ---------------------------------------------------------
+    const panelesSeccion = ['conceptos', 'restricciones', 'subactividades'];
+    const confirmarSalida = (continuar) => {
+      if (!sucio) { continuar(); return; }
+      if (!window.confirmarModal) {
+        if (window.confirm('Hay cambios sin guardar en General o Materiales. ¿Descartarlos y continuar?')) continuar();
+        return;
+      }
+      window.confirmarModal({
+        titulo: 'Cambios sin guardar',
+        mensaje: 'Hay cambios sin guardar en General o Materiales. Si continúas, se perderán. Guarda la actividad primero si quieres conservarlos.',
+        aceptar: 'Descartar y continuar',
+        tono: 'aviso'
+      }).then((ok) => { if (ok) continuar(); });
+    };
+
+    document.addEventListener('submit', (e) => {
+      const f = e.target;
+      if (!f || f === form) return;
+      const panel = f.closest('[data-act-panel]');
+      if (!panel || panelesSeccion.indexOf(panel.dataset.actPanel) < 0) return;
+      if (!sucio || f.dataset.avisoOk === '1') return;
+      e.preventDefault();
+      confirmarSalida(() => {
+        f.dataset.avisoOk = '1';
+        f.requestSubmit();
+        window.setTimeout(() => { delete f.dataset.avisoOk; }, 0);
+      });
+    }, true);
+
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-act-panel] a[href]');
+      if (!a) return;
+      const href = a.getAttribute('href') || '';
+      if (href === '' || href.charAt(0) === '#' || a.target === '_blank') return;
+      const panel = a.closest('[data-act-panel]');
+      if (!panel || panelesSeccion.indexOf(panel.dataset.actPanel) < 0) return;
+      if (!sucio) return;
+      e.preventDefault();
+      confirmarSalida(() => { window.location.href = a.href; });
+    }, true);
 
     if (!datos.esModal) {
       window.addEventListener('beforeunload', (e) => {

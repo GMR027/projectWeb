@@ -101,10 +101,15 @@ $abrirSubactividades = $tieneSubactividades || $subEstado !== '' || $subError !=
 
 $foco = '';
 if ($abrirConceptos) $foco = 'conceptos';
+elseif ($abrirRestricciones) $foco = 'restricciones';
 elseif ($subEstado !== '' || $subError !== '') $foco = 'subactividades';
 
 $tabParam = is_string($_GET['tab'] ?? null) ? (string)$_GET['tab'] : '';
-$tabInicial = in_array($tabParam, ['general', 'materiales', 'normativa'], true) ? $tabParam : 'general';
+$tabsValidas = ['general', 'materiales', 'conceptos', 'restricciones', 'subactividades', 'normativa'];
+$tabInicial = in_array($tabParam, $tabsValidas, true) ? $tabParam : 'general';
+// Las secciones de recursos y control solo existen cuando la actividad ya se guardó.
+if (!$esEdicion && in_array($tabInicial, ['conceptos', 'restricciones', 'subactividades'], true)) $tabInicial = 'general';
+if ($tabParam === '' && in_array($foco, ['conceptos', 'restricciones', 'subactividades'], true)) $tabInicial = $foco;
 if (!$esAdmin && $tabInicial === 'normativa') $tabInicial = 'general';
 if (!empty($alertas['error_campo'])) $tabInicial = 'general';
 

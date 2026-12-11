@@ -25,7 +25,10 @@ muchas actividades y que el Gantt y los formularios no obliguen a salir de la p�
 - **Móvil**: hero y KPIs en dos columnas, tabla compacta tipo tarjeta, acciones táctiles y
   modales de fechas en hoja inferior.
 - **Modales**: alta/edición de actividad, partida y subactividad dentro de `/programa` con
-  iframe y cierre por `postMessage`; modal de fechas con duración en días hábiles y atajos;
+  iframe y cierre por `postMessage`. El modal de actividad reúne las seis pestañas de la ficha
+  completa (General, Materiales, Conceptos, Restricciones, Subactividades y Normativa), con las
+  acciones de cada sección dentro del mismo iframe y un botón **Ventana completa** que maximiza
+  el diálogo sin abrir otra pestaña; modal de fechas con duración en días hábiles y atajos;
   renombrar columna y confirmaciones con el lenguaje visual del resto de la app.
 - **Accesibilidad**: foco visible, `aria-label` en acciones de icono, `prefers-reduced-motion`,
   contraste con las variables del tema y cierre con `Escape`.
@@ -234,9 +237,13 @@ Abrir una actividad desde el Programa y desde el Calendario; probar la modal, la
 
 ## Contexto: no perder la fila ni la posición
 
-Las actualizaciones en línea del Programa (fechas, duración, avance, subactividades, dependencias y campos) recargan la vista para refrescar el Gantt. Para que el usuario no pierda su ubicación:
+Las actualizaciones del Programa (fechas, duración, avance, subactividades, dependencias, campos, alta rápida y modal de actividad/partida/subactividad) **ya no recargan la página**: guardan por AJAX y piden los fragmentos nuevos a `GET /api/programa/estado`, que reutiliza los mismos parciales y cálculos que la vista completa (hero, barra, tabla y Gantt). El JS reemplaza solo esas piezas, conserva el scroll de la página/tabla/Gantt y vuelve a aplicar el foco y el estado de partidas colapsadas. Si el refresco falla, cae al comportamiento anterior con recarga y memoria de posición.
 
-- `public/vendor/programa.js` guarda en `sessionStorage` la fila (`aID`/`sID`), el campo activo y el scroll de la página, de la tabla y del Gantt; después de la recarga restaura todo, expande la partida si estaba colapsada y resalta la fila y su barra del Gantt. La memoria caduca a los 10 minutos.
+- `public/vendor/programa.js` expone `window.prgRefrescar({foco, cambio, campo, flash})`; guarda el scroll, sustituye `#prg-hero`, `#prg-barra`, el `<tbody>` de `#prg-tabla` y la rejilla `#prg-gantt-grid`, actualiza `PRG.depFlechas`/`PRG.hoyCol`, redibuja dependencias y línea de «Hoy» y limpia `foco`/`cambio` de la URL con `history.replaceState`.
+- El alta rápida (`/programa/actividades/rapida`) conserva el POST normal para quien no tiene JS y añade `POST /api/programa/actividad/rapida` con la misma validación (`guardarActividadRapida()`); después del alta se refrescan las filas sin navegar.
+- La modal ya avisaba al padre con `postMessage` y un `destino` con `foco`; ahora el padre llama a `prgRefrescar()` en vez de navegar. La tabla y los formularios siguen funcionando sin JavaScript.
+- La edición en línea de `src/js/app.js` usa delegación de eventos (`change` en `document`) para que las filas nuevas sigan editables, y la selección múltiple, el colapso de partidas, los botones de fechas y la barra **Estás en** también se delegan.
+- Como respaldo, `public/vendor/programa.js` mantiene la memoria en `sessionStorage` de la fila (`aID`/`sID`), el campo activo y el scroll; se usa solo si hay que recargar. La memoria caduca a los 10 minutos.
 - `views/programa/_contexto.php` pinta la barra **Estás en** debajo de los filtros con la partida, la actividad, el cambio realizado y las acciones **Ver fila**, **Abrir** y **Cerrar**. Si los filtros actuales ocultan la fila, avisa y ofrece **Mostrar**, que limpia búsqueda/filtros, activa la tabla y amplía el tramo si hace falta.
 - Los formularios de actividad conservan un `volver` validado (`volver_programa_valido()`) con la URL filtrada de origen. Al guardar desde la ficha completa se regresa a esa URL con `foco` y `editado` (`programa_url_con_foco()`); la modal fusiona su destino con la URL actual para no perder `q`, `vista`, `sub`, filtros ni campos personalizados.
 - Los enlaces de edición de la tabla y del Gantt llevan el `volver` actual; los de la ficha usan el mismo parámetro para Volver, Cancelar y Ver en Gantt.

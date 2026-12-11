@@ -13,6 +13,7 @@ foreach (preg_split('/\s+/', trim((string)$proyecto->nombre)) as $palabra) {
 $totalFilasActividad = (int)$resumen['actividades'] + (int)$resumen['subactividades'];
 $completadas = (int)$resumen['completadas'];
 ?>
+<div id="prg-hero">
 <div class="programa-header prg-hero">
     <div class="prg-hero-main">
         <div class="prg-hero-id">
@@ -156,3 +157,4 @@ $completadas = (int)$resumen['completadas'];
         </div>
     </details>
 <?php endif; ?>
+</div>

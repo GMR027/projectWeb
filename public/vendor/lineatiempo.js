@@ -473,13 +473,17 @@
 
   // ---------- inicio ----------
   pintar();
-  let iInicial = 0;
+  let iInicial = 0, anclado = false;
   if (LT.mesAncla) {
     const i = LT.dias.findIndex(d => d.fecha >= LT.mesAncla + '-01');
-    if (i >= 0) iInicial = i;
-  } else {
-    const h = idxDe(LT.hoy);
-    if (h >= 0 && h < len) iInicial = Math.max(0, h - 3);
+    if (i >= 0) { iInicial = i; anclado = true; }
+  }
+  if (!anclado) {
+    // Ancla del servidor: hoy si está dentro del proyecto, o el borde del proyecto más
+    // cercano. Si no llega (caché de una versión anterior), se usa hoy como antes.
+    const ref = idxDe(LT.ancla || LT.hoy);
+    if (ref >= len) iInicial = Math.max(0, len - 1 - 3);
+    else if (ref >= 0) iInicial = Math.max(0, ref - 3);
   }
   $('lt-scroll').scrollLeft = iInicial * ppd;
   actualizarNav();

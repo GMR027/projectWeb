@@ -2,6 +2,7 @@
 /** @var \Model\Proyecto $proyecto @var \Model\Actividad $actividad @var \Model\Subactividad $subactividad @var array $alertas */
 $partida = \Model\Partida::find((int)$actividad->partida_id);
 $volver = ($volver ?? 'programa') === 'actividad' ? 'actividad' : 'programa';
+$volverModal = !empty($volverModal);
 $cal = new \Classes\Calendario((int)$proyecto->id, (int)($subactividad->calendario_id ?? 0));
 $duracion = $subactividad->duracion($cal);
 ?>
@@ -25,6 +26,7 @@ $duracion = $subactividad->duracion($cal);
         <input type="hidden" name="id" value="<?php echo (int)($subactividad->id ?? 0); ?>">
         <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
         <input type="hidden" name="volver" value="<?php echo s($volver); ?>">
+        <?php if ($volverModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
         <div class="prg-form-sec-titulo campo-full"><i class="fa-solid fa-list-tree" aria-hidden="true"></i> <?php echo s(t('Datos y programación')); ?></div>
         <div class="form-grid">
             <div class="campo campo-full">
@@ -157,7 +159,9 @@ $duracion = $subactividad->duracion($cal);
         </div>
         <div class="prg-form-pie">
             <button type="submit" class="btn btn-primary"><i class="fa-solid fa-save" aria-hidden="true"></i> <?php echo s(t('Guardar subactividad')); ?></button>
-            <?php if (es_modal()): ?>
+            <?php if ($volverModal): ?>
+                <a class="btn btn-ghost" href="<?php echo s(programa_actividad_modal_url((int)$actividad->id, 'subactividades')); ?>"><?php echo s(t('Volver a la actividad')); ?></a>
+            <?php elseif (es_modal()): ?>
                 <button type="button" class="btn btn-ghost" data-cerrar-modal><?php echo s(t('Cancelar')); ?></button>
             <?php else: ?>
                 <a href="<?php echo $volver === 'actividad' ? '/programa/actividades/editar?id=' . (int)$actividad->id . '#subactividades' : '/programa?proyecto=' . (int)$proyecto->id . '&sub=1'; ?>" class="btn btn-ghost"><?php echo s(t('Cancelar')); ?></a>

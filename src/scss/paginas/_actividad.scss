@@ -1073,6 +1073,35 @@ body[data-vista="programa-editar-actividad"] {
 
 .act-modal .act-seccion-cuerpo { padding: 1.1rem 1.2rem 1.3rem; }
 
+// El formulario principal envuelve solo General y Materiales. «display: contents»
+// deja sus secciones como hijas del scroll, sin romper la separación entre paneles.
+.act-modal-main { display: contents; }
+
+// Dentro de una pestaña la sección ya tiene nombre: no hace falta repetir la cabecera plegable.
+.act-modal .act-tab-panel > .act-seccion.act-plegable > summary { display: none; }
+
+.act-nuevo-concepto {
+  margin-top: 1.2rem;
+  border: 1px dashed var(--act-linea, var(--border));
+  border-radius: .8rem;
+  padding: .85rem 1rem;
+  background: color-mix(in srgb, var(--surface-raised) 30%, transparent);
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--primary-ink);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+
+    &::-webkit-details-marker { display: none; }
+  }
+
+  &[open] summary { margin-bottom: .8rem; }
+}
+
 .act-modal .act-pie {
   position: static;
   bottom: auto;

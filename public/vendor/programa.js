@@ -82,7 +82,13 @@
         const recargar = (datos = {}) => {
             const d = guardar(datos);
             if (d.flash) guardarFlash(d.flash);
-            const destino = urlCon(d.foco, datos.cambio || '');
+            let destino = urlCon(d.foco, datos.cambio || '');
+            // El respaldo también aplica el cambio de vista que pedía el destino (sub=1…).
+            if (datos.params) {
+                const u = new URL(destino, location.origin);
+                Object.entries(datos.params).forEach(([k, v]) => { if (v === null || v === '') u.searchParams.delete(k); else u.searchParams.set(k, v); });
+                destino = u.pathname + u.search + u.hash;
+            }
             if (destino === urlActual()) location.reload();
             else location.href = destino;
         };
@@ -220,26 +226,141 @@
                 history.replaceState(null, '', u);
             }
         };
-        return { guardar, recargar, fusionar, restaurar, irAFila, marcar };
+        return { guardar, recargar, fusionar, restaurar, irAFila, marcar, enfocar };
     })();
     window.prgContexto = contexto;
 
-    // Acciones de la barra «Estás en…»
-    (function () {
-        const barra = document.getElementById('prg-contexto');
-        if (!barra) return;
-        const foco = barra.dataset.foco || '';
-        barra.querySelector('[data-prg-contexto-ir]')?.addEventListener('click', () => {
+    // Acciones de la barra «Estás en…». Delegadas: la barra se reemplaza al refrescar.
+    document.addEventListener('click', (e) => {
+        const ir = e.target.closest('[data-prg-contexto-ir]');
+        if (ir) {
+            const barra = ir.closest('#prg-contexto');
+            const foco = barra ? barra.dataset.foco : '';
             if (foco) contexto.irAFila(foco, true);
-        });
-        barra.querySelector('[data-prg-contexto-cerrar]')?.addEventListener('click', () => {
-            barra.remove();
-            $$('.fila-foco').forEach((el) => el.classList.remove('fila-foco'));
-            $$('.prg-gantt-foco').forEach((el) => el.classList.remove('prg-gantt-foco'));
-        });
-    })();
+            return;
+        }
+        const cerrar = e.target.closest('[data-prg-contexto-cerrar]');
+        if (!cerrar) return;
+        const barra = cerrar.closest('#prg-contexto');
+        if (barra) barra.remove();
+        $$('.fila-foco').forEach((el) => el.classList.remove('fila-foco'));
+        $$('.prg-gantt-foco').forEach((el) => el.classList.remove('prg-gantt-foco'));
+    });
 
     contexto.restaurar();
+
+    // ============ REFRESCO SIN RECARGAR (FRAGMENTOS DEL SERVIDOR) ============
+    // Sustituye hero, barra, filas de la tabla y rejilla del Gantt con el HTML que
+    // devuelve /api/programa/estado, conservando scroll, foco y filtros. Si algo
+    // falla, cae al comportamiento anterior (recarga con memoria de posición).
+    let refrescoSeq = 0;
+    const prgRefrescar = (opts = {}) => {
+        const seq = ++refrescoSeq;
+        // Se mide al momento de sustituir el DOM, no al lanzar la petición: si el
+        // usuario se desplaza mientras llega la respuesta, no se le devuelve atrás.
+        const capturarScroll = () => {
+            const d = { y: window.scrollY || window.pageYOffset || 0, tabla: null, gantt: null };
+            const tabla = document.querySelector('.prg-tabla-scroll');
+            if (tabla) d.tabla = { top: tabla.scrollTop, left: tabla.scrollLeft };
+            const gantt = document.getElementById('prg-gantt-scroll');
+            if (gantt) d.gantt = { top: gantt.scrollTop, left: gantt.scrollLeft };
+            return d;
+        };
+
+        const q = new URLSearchParams(location.search);
+        ['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'].forEach((k) => q.delete(k));
+        if (PRG.proyecto) q.set('proyecto', PRG.proyecto);
+        // Parámetros de visualización que traía el destino del modal (p. ej. sub=1).
+        if (opts.params) Object.entries(opts.params).forEach(([k, v]) => { if (v === null || v === '') q.delete(k); else q.set(k, v); });
+        if (opts.foco) q.set('foco', opts.foco);
+        if (opts.cambio) q.set('cambio', opts.cambio);
+        const url = '/api/programa/estado' + (q.toString() ? '?' + q.toString() : '');
+
+        return fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+            .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+            .then(({ ok, j }) => {
+                if (seq !== refrescoSeq) return;
+                if (!ok || !j || !j.success) throw new Error((j && j.error) || 'No se pudo actualizar la vista');
+                const doc = new DOMParser().parseFromString(
+                    (j.html.hero || '') + (j.html.barra || '') + (j.html.tabla || '') + (j.html.gantt || ''),
+                    'text/html'
+                );
+                const scroll = capturarScroll();
+                // Estado de la barra que el usuario pudo dejar a medias (búsqueda escrita
+                // sin aplicar y panel de filtros abierto): se conserva al reemplazarla.
+                const filtrosViejos = document.querySelector('.prg-filtros-detalles');
+                const filtrosAbiertos = !!(filtrosViejos && filtrosViejos.open);
+                const buscaVieja = document.getElementById('prg-q');
+                const buscaValor = buscaVieja ? buscaVieja.value : null;
+
+                // Hero y barra (incluye «Estás en…»)
+                const heroNuevo = doc.querySelector('#prg-hero');
+                const hero = document.getElementById('prg-hero');
+                if (hero && heroNuevo) hero.innerHTML = heroNuevo.innerHTML;
+                const barraNueva = doc.querySelector('#prg-barra');
+                const barra = document.getElementById('prg-barra');
+                if (barra && barraNueva) barra.innerHTML = barraNueva.innerHTML;
+                const filtrosNuevos = document.querySelector('.prg-filtros-detalles');
+                if (filtrosNuevos && filtrosAbiertos) filtrosNuevos.open = true;
+                const buscaNueva = document.getElementById('prg-q');
+                if (buscaNueva && buscaValor !== null && buscaNueva.value !== buscaValor) buscaNueva.value = buscaValor;
+
+                // Tabla: se conserva <table> (y sus listeners) y se cambian sus filas
+                const tbodyNuevo = doc.querySelector('#prg-tabla tbody');
+                const tbody = document.querySelector('#prg-tabla tbody');
+                if (tbody && tbodyNuevo) tbody.innerHTML = tbodyNuevo.innerHTML;
+                const resumenNuevo = doc.querySelector('#prg-tabla-resumen');
+                const resumen = document.getElementById('prg-tabla-resumen');
+                if (resumen && resumenNuevo) resumen.innerHTML = resumenNuevo.innerHTML;
+                const masNuevo = doc.querySelector('#prg-mas');
+                const mas = document.getElementById('prg-mas');
+                if (masNuevo && mas) mas.replaceWith(masNuevo);
+                else if (masNuevo && !mas) {
+                    const card = document.querySelector('.prg-tabla-card');
+                    if (card) card.insertAdjacentElement('afterend', masNuevo);
+                } else if (!masNuevo && mas) mas.remove();
+
+                // Gantt: rejilla nueva sobre el mismo elemento (conserva sus listeners)
+                const gridNuevo = doc.querySelector('#prg-gantt-grid');
+                const grid = document.getElementById('prg-gantt-grid');
+                if (grid && gridNuevo) {
+                    grid.innerHTML = gridNuevo.innerHTML;
+                    grid.setAttribute('style', gridNuevo.getAttribute('style') || '');
+                    grid.dataset.hoy = gridNuevo.dataset.hoy || '';
+                }
+
+                if (window.PRG) {
+                    window.PRG.depFlechas = j.depFlechas || [];
+                    window.PRG.hoyCol = j.hoyCol || 0;
+                }
+                if (typeof window.prgAplicarColapso === 'function') window.prgAplicarColapso();
+                if (typeof window.prgSeleccionRefrescar === 'function') window.prgSeleccionRefrescar();
+                if (typeof window.prgGanttRefrescar === 'function') window.prgGanttRefrescar();
+
+                // Scroll y foco
+                window.scrollTo(0, scroll.y);
+                const tablaAhora = document.querySelector('.prg-tabla-scroll');
+                if (tablaAhora && scroll.tabla) { tablaAhora.scrollTop = scroll.tabla.top; tablaAhora.scrollLeft = scroll.tabla.left; }
+                const ganttAhora = document.getElementById('prg-gantt-scroll');
+                if (ganttAhora && scroll.gantt) { ganttAhora.scrollTop = scroll.gantt.top; ganttAhora.scrollLeft = scroll.gantt.left; }
+                if (opts.foco) contexto.irAFila(opts.foco, false);
+                if (opts.campo) contexto.enfocar(opts.campo);
+
+                // La URL vuelve a quedar limpia (sin foco/cambio de la petición)
+                const u = new URL(location.href);
+                ['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'].forEach((k) => u.searchParams.delete(k));
+                if (opts.params) Object.entries(opts.params).forEach(([k, v]) => { if (v === null || v === '') u.searchParams.delete(k); else u.searchParams.set(k, v); });
+                history.replaceState(null, '', u);
+
+                if (opts.flash) toast(opts.flash);
+            })
+            .catch((err) => {
+                if (seq !== refrescoSeq) return;
+                // Respaldo: recarga normal con memoria de fila y scroll.
+                contexto.recargar(opts);
+            });
+    };
+    window.prgRefrescar = prgRefrescar;
 
     // ============ COLAPSAR PARTIDAS ============
     (function () {
@@ -285,6 +406,8 @@
                 btnTodo.setAttribute('aria-pressed', todas ? 'true' : 'false');
             }
         };
+        // El refresco por fragmentos vuelve a aplicar el estado guardado.
+        window.prgAplicarColapso = aplicar;
         // El contexto puede necesitar mostrar una fila dentro de una partida colapsada.
         window.prgExpandirPartida = (id) => {
             const key = String(id || '');
@@ -323,34 +446,42 @@
         const titulo = document.getElementById('prg-modal-titulo');
         const cargando = document.getElementById('prg-modal-cargando');
         const completo = document.getElementById('prg-modal-completo');
+        const card = modal.querySelector('.prg-modal-card');
         let focoPrevio = null;
-        let ultimoUrl = '';
 
-        const urlCompleta = (url) => {
-            try {
-                const u = new URL(url, location.origin);
-                u.searchParams.delete('modal');
-                if (!u.searchParams.get('volver')) u.searchParams.set('volver', location.pathname + location.search);
-                return u.pathname + (u.search || '') + (u.hash || '');
-            } catch (e) {
-                return String(url || '').replace(/([?&])modal=1&?/, '$1').replace(/[?&]$/, '');
-            }
+        // «Ventana completa» maximiza el modal; ya no abre otra pestaña del navegador.
+        const pintarCompleto = (activo) => {
+            if (!completo) return;
+            const etiqueta = activo
+                ? (completo.dataset.normal || 'Tamaño normal')
+                : (completo.dataset.completa || 'Ventana completa');
+            completo.setAttribute('aria-pressed', activo ? 'true' : 'false');
+            completo.title = etiqueta;
+            completo.innerHTML = '<i class="fa-solid ' + (activo ? 'fa-compress' : 'fa-expand') + '" aria-hidden="true"></i> <span class="hide-m"></span>';
+            const texto = completo.querySelector('.hide-m');
+            if (texto) texto.textContent = etiqueta;
         };
+        if (completo) completo.addEventListener('click', () => {
+            if (!card) return;
+            const activo = card.classList.toggle('prg-modal-card--max');
+            modal.classList.toggle('prg-modal-actividad--max', activo);
+            pintarCompleto(activo);
+        });
 
         const cerrar = () => {
             modal.classList.remove('abierto');
             modal.setAttribute('aria-hidden', 'true');
             document.body.classList.remove('prg-modal-abierto');
+            if (card) card.classList.remove('prg-modal-card--max');
+            modal.classList.remove('prg-modal-actividad--max');
+            pintarCompleto(false);
             frame.src = 'about:blank';
-            ultimoUrl = '';
             if (focoPrevio && document.contains(focoPrevio)) focoPrevio.focus();
             focoPrevio = null;
         };
         const abrir = (url, texto) => {
             if (!url) return;
-            ultimoUrl = url;
             if (titulo) titulo.textContent = texto || 'Actividad';
-            if (completo) completo.href = urlCompleta(url);
             if (cargando) cargando.hidden = false;
             frame.hidden = true;
             frame.src = url;
@@ -414,20 +545,30 @@
         window.addEventListener('message', (e) => {
             if (e.origin !== location.origin || e.source !== frame.contentWindow || !e.data) return;
             if (e.data.tipo === 'cerrar-modal') { cerrar(); return; }
+            if (e.data.tipo === 'seccion-guardada') {
+                // Conceptos, restricciones o subactividades cambiaron: refresca la tabla
+                // y el Gantt detrás del modal sin cerrarlo.
+                prgRefrescar({ flash: 'Guardado' });
+                return;
+            }
             if (!String(e.data.tipo || '').endsWith('guardada')) return;
             let destino = typeof e.data.destino === 'string' ? e.data.destino : '';
+            cerrar();
             if (!destino) { contexto.recargar({}); return; }
             let foco = '';
+            let cambio = 'guardada';
+            let params = null;
             try {
                 const u = new URL(destino, location.origin);
                 foco = u.searchParams.get('foco') || '';
-                if (e.data.tipo === 'subactividad-guardada') u.searchParams.set('cambio', 'subactividad');
-                if (e.data.tipo === 'partida-guardada') u.searchParams.set('cambio', 'partida');
-                destino = u.pathname + u.search + u.hash;
+                if (e.data.tipo === 'subactividad-guardada') cambio = 'subactividad';
+                else if (e.data.tipo === 'partida-guardada') cambio = 'partida';
+                else if (u.searchParams.get('creado') === 'actividad') cambio = 'creada';
+                // Una subactividad nueva pide sub=1 para que se vea al refrescar.
+                if (u.searchParams.has('sub')) params = { sub: u.searchParams.get('sub') };
             } catch (err) {}
-            // Guarda el scroll del Programa y conserva la búsqueda, filtros y vista actuales.
-            contexto.guardar({ foco });
-            location.href = contexto.fusionar(destino);
+            // Refresca tabla y Gantt sin recargar; si falla, prgRefrescar recarga con memoria.
+            prgRefrescar({ foco, cambio, params, flash: 'Guardado' });
         });
     })();
 
@@ -492,7 +633,11 @@
                 .catch(() => {});
         };
 
-        $$('.btn-fechas').forEach((b) => b.addEventListener('click', () => abrir(b)));
+        // Delegado: las filas nuevas del refresco también traen sus botones de fechas.
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('.btn-fechas');
+            if (b) abrir(b);
+        });
         document.getElementById('mf-cancelar')?.addEventListener('click', cerrar);
         document.getElementById('mf-cerrar')?.addEventListener('click', cerrar);
         modal.addEventListener('click', (e) => { if (e.target === modal) cerrar(); });
@@ -549,7 +694,8 @@
                     const d2 = await enviar('fin', fin.value);
                     if (!d2.success) throw new Error(d2.error || 'No se pudo guardar');
                 }
-                contexto.recargar({
+                cerrar();
+                prgRefrescar({
                     foco: 'a' + actual.id,
                     cambio: 'fechas',
                     campo: { tipo: 'inicio', id: Number(actual.id), sub: false },
@@ -565,27 +711,39 @@
     })();
 
     // ============ SELECCIÓN MÚLTIPLE ============
+    // Delegada y con consulta viva: las filas se reemplazan al refrescar sin recargar.
     (function () {
         const form = document.getElementById('form-seleccion');
         if (!form) return;
-        const filas = $$('.sel-fila');
+        const filas = () => $$('#prg-tabla .sel-fila');
         const todo = document.getElementById('sel-todo');
         const cuenta = document.getElementById('sel-n');
         const campos = document.getElementById('sel-campos');
-        const marcadas = () => filas.filter((c) => c.checked);
+        const marcadas = () => filas().filter((c) => c.checked);
         const refrescar = () => {
+            const todas = filas();
             const m = marcadas();
             if (cuenta) cuenta.textContent = m.length;
             form.hidden = m.length === 0;
             if (todo) {
-                todo.checked = m.length > 0 && m.length === filas.length;
-                todo.indeterminate = m.length > 0 && m.length < filas.length;
+                todo.checked = m.length > 0 && m.length === todas.length;
+                todo.indeterminate = m.length > 0 && m.length < todas.length;
             }
-            filas.forEach((c) => { const tr = c.closest('tr'); if (tr) tr.classList.toggle('fila-seleccionada', c.checked); });
+            todas.forEach((c) => { const tr = c.closest('tr'); if (tr) tr.classList.toggle('fila-seleccionada', c.checked); });
         };
-        filas.forEach((c) => c.addEventListener('change', refrescar));
-        todo?.addEventListener('change', () => { filas.forEach((c) => { c.checked = todo.checked; }); refrescar(); });
-        document.getElementById('sel-limpiar')?.addEventListener('click', () => { filas.forEach((c) => { c.checked = false; }); refrescar(); });
+        document.addEventListener('change', (e) => {
+            if (e.target.matches('#prg-tabla .sel-fila')) { refrescar(); return; }
+            if (e.target.id === 'sel-todo') {
+                filas().forEach((c) => { c.checked = e.target.checked; });
+                refrescar();
+            }
+        });
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('#sel-limpiar')) return;
+            filas().forEach((c) => { c.checked = false; });
+            refrescar();
+        });
+        window.prgSeleccionRefrescar = refrescar;
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
             const m = marcadas();
@@ -604,6 +762,41 @@
         });
         refrescar();
     })();
+
+    // ============ ALTA RÁPIDA SIN RECARGAR ============
+    // El formulario sigue siendo un POST normal (sin JS); aquí se intercepta para
+    // crear la actividad por AJAX y refrescar solo las filas y el Gantt.
+    document.addEventListener('submit', (e) => {
+        const form = e.target.closest('.prg-rapida-form');
+        if (!form) return;
+        e.preventDefault();
+        if (form.dataset.guardando === '1') return;
+        const btn = form.querySelector('button[type="submit"]');
+        form.dataset.guardando = '1';
+        if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+        fetch('/api/programa/actividad/rapida', {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json' }
+        })
+            .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+            .then(({ ok, j }) => {
+                if (!ok || !j || !j.success) throw new Error((j && j.error) || 'No se pudo crear la actividad');
+                form.reset();
+                const details = form.closest('details');
+                if (details) details.open = false;
+                prgRefrescar({ foco: 'a' + j.id, cambio: 'creada', flash: 'Actividad creada' })
+                    .finally(() => { if (window.PWProgreso) window.PWProgreso.terminar(); });
+            })
+            .catch((err) => toast(err.message || 'No se pudo crear la actividad', 'error'))
+            .finally(() => {
+                // submit también dispara la barra global de progreso: se cierra aquí.
+                if (window.PWProgreso) window.PWProgreso.terminar();
+                form.dataset.guardando = '0';
+                if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+            });
+    });
 
     // ============ RENOMBRAR Y REORDENAR COLUMNAS ============
     (function () {
@@ -674,7 +867,7 @@
                     inp.disabled = false;
                     marcar(inp, ok && d.success, d.error);
                     if (ok && d.success) {
-                        contexto.recargar({
+                        prgRefrescar({
                             foco: (subId ? 's' : 'a') + id,
                             cambio: 'prioridad',
                             campo: { tipo: 'prioridad', id, sub: !!subId },
@@ -690,7 +883,7 @@
                 marcar(inp, ok && d.success, d.error);
                 if (ok && d.success) {
                     if (inp.dataset.campo === 'libre_numero') {
-                        contexto.recargar({
+                        prgRefrescar({
                             foco: 'a' + inp.dataset.actividadId,
                             cambio: 'campo',
                             campo: { tipo: 'campo', id: Number(inp.dataset.actividadId), k: inp.dataset.campo },
@@ -710,8 +903,8 @@
                     campo: { tipo: 'dep', id: Number(sel.dataset.actividadId), lado: sel.dataset.lado },
                     flash: 'Dependencia guardada'
                 };
-                if (ok && d.success) contexto.recargar(ctxDep);
-                else { if (d.error) await window.avisoModal('No se pudo guardar la dependencia', d.error); contexto.recargar(ctxDep); }
+                if (ok && d.success) prgRefrescar(ctxDep);
+                else { if (d.error) await window.avisoModal('No se pudo guardar la dependencia', d.error); prgRefrescar(ctxDep); }
             }
         });
     })();
@@ -722,7 +915,7 @@
         if (!grid) return;
         const scroll = document.getElementById('prg-gantt-scroll');
         const chk = document.getElementById('gantt-dep-toggle');
-        const rels = Array.isArray(PRG.depFlechas) ? PRG.depFlechas : [];
+        const relaciones = () => (window.PRG && Array.isArray(window.PRG.depFlechas)) ? window.PRG.depFlechas : [];
         const NS = 'http://www.w3.org/2000/svg';
         let svg = null;
 
@@ -734,7 +927,13 @@
             return { l: r.left - g.left, r: r.right - g.left, y: r.top - g.top + r.height / 2 };
         };
         const dibujar = () => {
-            if (!rels.length) return;
+            const rels = relaciones();
+            if (!rels.length) {
+                if (svg && svg.isConnected) svg.innerHTML = '';
+                return;
+            }
+            // El refresco reemplaza las celdas: el SVG anterior queda desconectado.
+            if (svg && !svg.isConnected) svg = null;
             if (!svg) { svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'gantt-deps prg-gantt-deps'); grid.appendChild(svg); }
             svg.innerHTML = '';
             if (chk && !chk.checked) return;
@@ -759,7 +958,7 @@
         };
 
         const dibujarHoy = () => {
-            const col = Number(PRG.hoyCol || 0);
+            const col = Number((window.PRG && window.PRG.hoyCol) || 0);
             if (!col) return;
             const celda = grid.querySelector('.prg-semana-cab.semana-hoy');
             if (!celda) return;
@@ -770,6 +969,7 @@
         };
 
         const refrescar = () => { dibujar(); dibujarHoy(); };
+        window.prgGanttRefrescar = refrescar;
         if (chk) chk.addEventListener('change', dibujar);
         window.addEventListener('resize', refrescar);
         if (window.ResizeObserver) new ResizeObserver(refrescar).observe(grid);

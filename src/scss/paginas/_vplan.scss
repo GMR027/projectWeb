@@ -75,13 +75,15 @@ body[data-vista='vplan-ver'][data-modo-lienzo='dibujar'] #vp-shell { display: no
 
 // ---------- Navegador de láminas (como la lista de documentos del Redactor) ----------
 // Queda fijo debajo de la barra de aplicación (sticky) y la lista de miniaturas scrollea sola.
-.vp-nav { position: sticky; top: calc(var(--pw-appbar-h) + 2rem); max-height: calc(100vh - var(--pw-appbar-h) - 3rem); max-height: calc(100dvh - var(--pw-appbar-h) - 3rem); display: flex; flex-direction: column; gap: .8rem; padding: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: .8rem; }
-.vp-nav-cab { display: flex; align-items: center; justify-content: space-between; gap: .6rem; strong { font-size: 1.3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
-.vp-nav-buscar { width: 100%; height: 3.2rem; }
+// El alto se limita para que no se coma toda la pantalla: con muchas láminas scrollea dentro.
+.vp-nav { position: sticky; top: calc(var(--pw-appbar-h) + 1.6rem); max-height: min(60rem, calc(100vh - var(--pw-appbar-h) - 8rem)); max-height: min(60rem, calc(100dvh - var(--pw-appbar-h) - 8rem)); display: flex; flex-direction: column; gap: .6rem; padding: .8rem; background: var(--surface); border: 1px solid var(--border); border-radius: .8rem; }
+.vp-nav-cab { display: flex; align-items: center; justify-content: space-between; gap: .4rem; strong { font-size: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.vp-nav-acc { display: inline-flex; align-items: center; gap: .25rem; flex: none; }
+.vp-nav-buscar { width: 100%; height: 3rem; }
 // Lista de miniaturas: con muchas láminas tiene su propio deslizador vertical,
 // así la columna no crece ni empuja la hoja hacia abajo.
 .vp-nav-lista {
-  display: grid; gap: .6rem; flex: 1 1 auto; min-height: 0; padding-right: .45rem;
+  display: grid; gap: .5rem; flex: 1 1 auto; min-height: 0; padding-right: .45rem;
   overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
   scrollbar-width: thin; scrollbar-color: var(--primary-line) transparent;
   &::-webkit-scrollbar { width: .9rem; }
@@ -93,16 +95,33 @@ body[data-vista='vplan-ver'][data-modo-lienzo='dibujar'] #vp-shell { display: no
   &::-webkit-scrollbar-thumb:hover { background: var(--primary); background-clip: padding-box; }
   @media (prefers-reduced-motion: no-preference) { scroll-behavior: smooth; }
 }
-.vp-nav-grupo { margin: .8rem 0 .2rem; font-size: 1.1rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
-.vp-nav-item { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: .9rem; align-items: center; padding: .6rem; border: 1px solid transparent; border-radius: .6rem; color: var(--text); text-decoration: none;
+.vp-nav-grupo { margin: .5rem 0 .1rem; font-size: 1rem; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.vp-nav-item { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .7rem; align-items: center; padding: .45rem; border: 1px solid transparent; border-radius: .6rem; color: var(--text); text-decoration: none;
   &[hidden] { display: none; }
   &:hover { background: var(--surface-hover); }
   &.activa { background: var(--vplan-acento-suave); border-color: var(--vplan-acento-borde); }
   &.oculta { opacity: .55; }
-  .vp-nav-txt { display: grid; gap: .2rem; min-width: 0; b { font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; } small { color: var(--text-muted); font-size: 1.1rem; } } }
+  .vp-nav-txt { display: grid; gap: .1rem; min-width: 0;
+    b { display: -webkit-box; font-size: 1.15rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    small { color: var(--text-muted); font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } } }
+.vp-nav-mini { position: relative; display: block; width: 100%; min-width: 0; }
+.vp-nav-oculta { position: absolute; top: .35rem; right: .35rem; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 99rem; background: rgba(190, 18, 60, .92); color: #fff; font-size: .95rem; box-shadow: 0 2px 8px rgba(2, 6, 23, .28); }
 .vp-nav-nueva { width: 100%; }
-.vp-nav-abrir { width: 3.8rem; height: 3.8rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); color: var(--text); cursor: pointer; position: sticky; top: calc(var(--pw-appbar-h) + 2rem);
+.vp-nav-abrir { width: 3.8rem; height: 3.8rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); color: var(--text); cursor: pointer; position: sticky; top: calc(var(--pw-appbar-h) + 1.6rem);
   &:hover { background: var(--surface-hover); } &[hidden] { display: none; } }
+// Vista de miniaturas (por defecto): dos columnas y el título debajo, para que la miniatura sea la protagonista.
+.vp-nav.vp-nav-grid .vp-nav-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.vp-nav.vp-nav-grid .vp-nav-grupo { grid-column: 1 / -1; margin: .6rem 0 .1rem; }
+.vp-nav.vp-nav-grid .vp-nav-item { grid-template-columns: minmax(0, 1fr); align-items: start; gap: .35rem; padding: .35rem; }
+.vp-nav.vp-nav-grid .vp-nav-item .vp-nav-txt b { font-size: 1.05rem; line-height: 1.22; }
+.vp-nav.vp-nav-grid .vp-nav-item .vp-nav-txt small { display: none; }
+// Vista previa ampliada al pasar el cursor o enfocar (solo ratón/lápiz; la maneja vplan-nav.js).
+.vp-nav-prev { position: fixed; z-index: 950; width: min(34rem, calc(100vw - 4rem)); padding: .8rem; border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); box-shadow: var(--shadow-lg); pointer-events: none;
+  &[hidden] { display: none; }
+  .vp-nav-prev-mini { position: relative; display: block; width: 100%; }
+  .vp-nav-prev-txt { display: grid; gap: .15rem; margin-top: .6rem;
+    b { font-size: 1.2rem; line-height: 1.25; overflow-wrap: anywhere; }
+    small { color: var(--text-muted); font-family: $font-mono; font-size: 1.05rem; } } }
 // Miniatura: la hoja a escala con sus bloques
 .vp-mh { position: relative; display: block; width: 100%; background: #fff; border: 1px solid #94a3b8; border-radius: .2rem; overflow: hidden; }
 .vp-mh-b { position: absolute; display: block; background: #cbd5e1; border-radius: .1rem; overflow: hidden; img { width: 100%; height: 100%; object-fit: contain; display: block; background: #fff; } }
@@ -244,8 +263,10 @@ body.vp-arrastrando { user-select: none; cursor: grabbing; }
 }
 @media (max-width: 900px) {
   .vp-shell.vp-con-nav, .vp-shell.vp-con-nav.vp-nav-oculta { grid-template-columns: minmax(0, 1fr); }
-  .vp-nav { position: static; max-height: 30rem; }
-  .vp-nav-lista { grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); }
+  .vp-nav { position: static; max-height: 34rem; }
+  .vp-nav-lista { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+  // La cuadrícula manual de 2 columnas dejaría tarjetas enormes al ocupar el panel todo el ancho.
+  .vp-nav.vp-nav-grid .vp-nav-lista { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
   .vp-nav-abrir { position: static; }
 }
 
@@ -610,7 +631,7 @@ tr.vp-fila-sel { outline: 2px solid var(--vplan-acento); outline-offset: -2px; }
   .vp-nav { position: sticky; top: var(--pw-appbar-h); z-index: 20; display: block; max-height: none; padding: .6rem; overflow: hidden; }
   .vp-nav-cab, .vp-nav-nueva, .vp-nav-grupo { display: none; }
   .vp-nav-lista { display: flex; gap: .5rem; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; padding-bottom: .2rem; -webkit-overflow-scrolling: touch; }
-  .vp-nav-item { flex: 0 0 auto; grid-template-columns: 7rem; gap: 0; padding: .3rem; border-radius: .6rem; scroll-snap-align: start; }
+  .vp-nav-item { flex: 0 0 auto; width: 7rem; grid-template-columns: 7rem; gap: 0; padding: .3rem; border-radius: .6rem; scroll-snap-align: start; }
   .vp-nav-item .vp-nav-txt { display: none; }
   .vp-nav-abrir { display: none; }
 }
@@ -987,10 +1008,10 @@ body[data-vista^="vplan"] {
 
     .vp-nav-cab strong { font-size: 1.2rem; }
     .vp-nav-buscar { min-height: 3rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); color: var(--text); padding: .25rem .5rem; }
-    .vp-nav-item { border-radius: .65rem; padding: .5rem; grid-template-columns: 7.8rem minmax(0, 1fr); gap: .65rem; }
+    .vp-nav-item { border-radius: .65rem; padding: .45rem; grid-template-columns: 10rem minmax(0, 1fr); gap: .7rem; }
     .vp-nav-item.activa { background: var(--primary-soft); border-color: var(--primary-line); }
-    .vp-nav-item .vp-nav-txt b { font-size: 1.12rem; }
-    .vp-nav-item .vp-nav-txt small { font-size: 1rem; }
+    .vp-nav-item .vp-nav-txt b { font-size: 1.15rem; }
+    .vp-nav-item .vp-nav-txt small { font-size: 1.05rem; }
     .vp-mh { border-radius: .25rem; border-color: var(--border-accent); }
   }
 

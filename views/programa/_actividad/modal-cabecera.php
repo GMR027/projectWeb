@@ -1,6 +1,4 @@
-<?php
-$urlFicha = $esEdicion ? '/programa/actividades/editar?id=' . (int)$actividad->id : '';
-?>
+<?php /* Los contadores del encabezado cambian de pestaña dentro del mismo modal. */ ?>
 <div class="act-modal-cab">
     <div class="act-modal-contexto">
         <?php if ($esEdicion): ?>
@@ -25,7 +23,7 @@ $urlFicha = $esEdicion ? '/programa/actividades/editar?id=' . (int)$actividad->i
             <span class="mono"><?php echo s(formatear_fecha($actividad->fecha_inicio)); ?> → <?php echo s(formatear_fecha($actividad->fecha_fin)); ?></span>
             <span><?php echo $actividad->esHito() ? s(t('Hito')) : ((int)$actividad->duracion_dias . ' ' . s(t('días hábiles'))); ?></span>
             <?php if ($restriccionesActivas > 0): ?>
-                <a href="<?php echo s($urlFicha); ?>#restricciones" target="_blank" rel="noopener" class="act-modal-alerta">
+                <a href="#restricciones" data-act-tab-ir="restricciones" class="act-modal-alerta">
                     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
                     <?php echo (int)$restriccionesActivas; ?> <?php echo s($restriccionesActivas === 1 ? t('restricción activa') : t('restricciones activas')); ?>
                 </a>
@@ -36,13 +34,13 @@ $urlFicha = $esEdicion ? '/programa/actividades/editar?id=' . (int)$actividad->i
             <div class="act-modal-relacionado">
                 <span><?php echo s(t('Relacionado')); ?>:</span>
                 <?php if ($conceptosCount): ?>
-                    <a href="<?php echo s($urlFicha); ?>#conceptos" target="_blank" rel="noopener"><?php echo (int)$conceptosCount; ?> <?php echo s($conceptosCount === 1 ? t('concepto') : t('conceptos')); ?></a>
+                    <a href="#conceptos" data-act-tab-ir="conceptos"><?php echo (int)$conceptosCount; ?> <?php echo s($conceptosCount === 1 ? t('concepto') : t('conceptos')); ?></a>
                 <?php endif; ?>
                 <?php if ($restriccionesTotal): ?>
-                    <a href="<?php echo s($urlFicha); ?>#restricciones" target="_blank" rel="noopener"><?php echo (int)$restriccionesTotal; ?> <?php echo s($restriccionesTotal === 1 ? t('restricción') : t('restricciones')); ?></a>
+                    <a href="#restricciones" data-act-tab-ir="restricciones"><?php echo (int)$restriccionesTotal; ?> <?php echo s($restriccionesTotal === 1 ? t('restricción') : t('restricciones')); ?></a>
                 <?php endif; ?>
                 <?php if ($subCount): ?>
-                    <a href="<?php echo s($urlFicha); ?>#subactividades" target="_blank" rel="noopener"><?php echo (int)$subCount; ?> <?php echo s($subCount === 1 ? t('subactividad') : t('subactividades')); ?></a>
+                    <a href="#subactividades" data-act-tab-ir="subactividades"><?php echo (int)$subCount; ?> <?php echo s($subCount === 1 ? t('subactividad') : t('subactividades')); ?></a>
                 <?php endif; ?>
             </div>
         <?php endif; ?>

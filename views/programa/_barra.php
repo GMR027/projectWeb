@@ -1,13 +1,6 @@
 <?php
 // Enlaces que conservan los filtros actuales y cambian solo lo indicado.
-$prgUrlCon = function (array $cambios = [], array $quitar = []) {
-    $q = $_GET;
-    foreach ($quitar as $k) unset($q[$k]);
-    foreach ($cambios as $k => $v) {
-        if ($v === '' || $v === null) unset($q[$k]); else $q[$k] = $v;
-    }
-    return '/programa?' . http_build_query($q);
-};
+$prgUrlCon = 'programa_url_con';
 
 $chipsFiltro = [];
 if ($texto !== '') $chipsFiltro[] = ['etq' => t('Buscar') . ': ' . $texto, 'url' => $prgUrlCon([], ['q'])];
@@ -33,7 +26,7 @@ $nFiltros = count($chipsFiltro);
 $mostrando = count($filas);
 $total = (int)($totalFilas ?? $mostrando);
 ?>
-<div class="prg-cmd-wrap">
+<div class="prg-cmd-wrap" id="prg-barra">
     <form method="GET" action="/programa" class="prg-cmd" id="prg-cmd">
         <input type="hidden" name="proyecto" value="<?php echo (int)$proyecto->id; ?>">
         <input type="hidden" name="sub" value="<?php echo $mostrarSub ? '1' : '0'; ?>">

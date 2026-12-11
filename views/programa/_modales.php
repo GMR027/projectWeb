@@ -51,7 +51,13 @@
                 <h3 id="prg-modal-titulo"><?php echo s(t('Actividad')); ?></h3>
             </div>
             <div class="prg-modal-cab-acciones">
-                <a href="#" class="btn btn-ghost btn-sm" id="prg-modal-completo" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> <span class="hide-m"><?php echo s(t('Página completa')); ?></span></a>
+                <button type="button" class="btn btn-ghost btn-sm" id="prg-modal-completo" aria-pressed="false"
+                        title="<?php echo s(t('Ver a ventana completa')); ?>"
+                        data-completa="<?php echo s(t('Ventana completa')); ?>"
+                        data-normal="<?php echo s(t('Tamaño normal')); ?>">
+                    <i class="fa-solid fa-expand" aria-hidden="true"></i>
+                    <span class="hide-m"><?php echo s(t('Ventana completa')); ?></span>
+                </button>
                 <button type="button" class="btn btn-ghost prg-modal-x" id="prg-modal-cerrar" aria-label="<?php echo s(t('Cerrar')); ?>"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
             </div>
         </div>

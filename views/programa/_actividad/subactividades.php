@@ -53,6 +53,7 @@ $hojaVersion = $hojaSub ? (string)$hojaSub->actualizado : '';
             <p class="text-sm"><?php echo s(t('Avance calculado:')); ?> <strong><?php echo (int)$promedioSub; ?> %</strong> · <?php echo s(t('promedio de')); ?> <?php echo (int)$totalSub; ?> <?php echo s($totalSub === 1 ? t('subactividad') : t('subactividades')); ?>.</p>
             <form method="POST" action="/programa/subactividades/editar">
                 <input type="hidden" name="actividad_id" value="<?php echo s($actividad->id); ?>">
+                <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                 <?php if ($hojaSub): ?><input type="hidden" name="hoja_version" value="<?php echo s($hojaVersion); ?>"><?php endif; ?>
                 <div class="tabla-wrapper">
                     <table class="tabla tabla-subactividades">
@@ -73,7 +74,8 @@ $hojaVersion = $hojaSub ? (string)$hojaSub->actualizado : '';
                                     <td><input type="date" name="sub[<?php echo $sid; ?>][fecha_fin]" value="<?php echo s($sub->fecha_fin); ?>" required aria-label="<?php echo s(t('Fecha de fin')); ?>"></td>
                                     <td class="mono"><input type="number" name="sub[<?php echo $sid; ?>][progreso]" value="<?php echo (int)$sub->progreso; ?>" min="0" max="100" step="1" required aria-label="<?php echo s(t('Avance')); ?> (%)" style="width:7rem"> %</td>
                                     <td class="acciones">
-                                        <a href="/programa/subactividades/editar?id=<?php echo $sid; ?>&volver=actividad" class="btn btn-xs btn-ghost" title="<?php echo s(t('Editar todos los campos de la subactividad')); ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></a>
+                                        <?php $urlEditarSub = '/programa/subactividades/editar?id=' . (int)$sid . '&volver=actividad' . ($esModal ? '&modal=1&volver_modal=1&tab=subactividades' : ''); ?>
+                                        <a href="<?php echo s($urlEditarSub); ?>" class="btn btn-xs btn-ghost" title="<?php echo s(t('Editar todos los campos de la subactividad')); ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></a>
                                         <button type="submit" form="sub-del-<?php echo $sid; ?>" class="btn btn-xs btn-danger" title="<?php echo s(t('Eliminar subactividad')); ?>" aria-label="<?php echo s(t('Eliminar subactividad')); ?>">✕</button>
                                     </td>
                                 </tr>
@@ -86,6 +88,7 @@ $hojaVersion = $hojaSub ? (string)$hojaSub->actualizado : '';
             <?php foreach ($subactividades as $sub): ?>
                 <form method="POST" action="/programa/subactividades/eliminar" id="sub-del-<?php echo (int)$sub->id; ?>" style="display:inline" data-confirm="<?php echo s(t('¿Eliminar subactividad?|Se quitará «{nombre}» y el avance de la actividad se recalculará. Esta acción no se puede deshacer.|Eliminar', ['nombre' => $sub->nombre])); ?>">
                     <input type="hidden" name="id" value="<?php echo s($sub->id); ?>">
+                    <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                     <?php if ($hojaSub): ?><input type="hidden" name="hoja_version" value="<?php echo s($hojaVersion); ?>"><?php endif; ?>
                 </form>
             <?php endforeach; ?>
@@ -94,10 +97,13 @@ $hojaVersion = $hojaSub ? (string)$hojaSub->actualizado : '';
         <div class="act-subbloque">
             <h3 class="act-subtitulo">
                 <i class="fa-solid fa-plus" aria-hidden="true"></i> <?php echo s(t('Agregar subactividad')); ?>
-                <a href="/programa/subactividades/crear?actividad=<?php echo (int)$actividad->id; ?>&volver=actividad" class="btn btn-xs btn-ghost"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> <?php echo s(t('Abrir ficha completa')); ?></a>
+                <?php if (!$esModal): ?>
+                    <a href="/programa/subactividades/crear?actividad=<?php echo (int)$actividad->id; ?>&volver=actividad" class="btn btn-xs btn-ghost"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> <?php echo s(t('Abrir ficha completa')); ?></a>
+                <?php endif; ?>
             </h3>
             <form method="POST" action="/programa/subactividades/crear" class="act-campos">
                 <input type="hidden" name="actividad_id" value="<?php echo s($actividad->id); ?>">
+                <?php if ($esModal): ?><input type="hidden" name="volver_modal" value="1"><?php endif; ?>
                 <?php if ($hojaSub): ?><input type="hidden" name="hoja_version" value="<?php echo s($hojaVersion); ?>"><?php endif; ?>
                 <div class="campo act-col-12">
                     <label for="sub-nombre"><?php echo s(t('Nombre')); ?> *</label>

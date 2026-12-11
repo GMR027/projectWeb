@@ -206,6 +206,58 @@ $ok('el Programa guarda y restaura fila, campo y scroll tras actualizar', (funct
         && str_contains($a, "cambio: 'fechas'")
         && str_contains($a, 'campo:');
 })());
+$ok('el Programa se refresca por fragmentos sin recargar', (function () {
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/ProgramaController.php');
+    $r = (string)@file_get_contents(__DIR__ . '/../public/index.php');
+    $j = (string)@file_get_contents(__DIR__ . '/../public/vendor/programa.js');
+    $a = (string)@file_get_contents(__DIR__ . '/../src/js/app.js');
+    $f = (string)@file_get_contents(__DIR__ . '/../includes/funciones.php');
+    $h = (string)@file_get_contents(__DIR__ . '/../views/programa/_hero.php');
+    $b = (string)@file_get_contents(__DIR__ . '/../views/programa/_barra.php');
+    $t = (string)@file_get_contents(__DIR__ . '/../views/programa/_tabla.php');
+    return str_contains($c, 'function estadoAjax')
+        && str_contains($c, 'function actividadRapidaAjax')
+        && str_contains($c, 'function guardarActividadRapida')
+        && str_contains($c, 'csrf_inyectar')
+        && str_contains($r, "'/api/programa/estado'")
+        && str_contains($r, "'/api/programa/actividad/rapida'")
+        && str_contains($j, 'window.prgRefrescar')
+        && str_contains($j, 'new DOMParser')
+        && str_contains($j, 'window.prgGanttRefrescar')
+        && str_contains($j, "fetch('/api/programa/actividad/rapida'")
+        && str_contains($a, "document.addEventListener('change'")
+        && str_contains($a, 'window.prgRefrescar')
+        && str_contains($a, "form.hasAttribute('data-confirm')")
+        && str_contains($f, 'function programa_url_con')
+        && str_contains($j, 'opts.params')
+        && str_contains($h, 'id="prg-hero"')
+        && str_contains($b, 'id="prg-barra"')
+        && str_contains($t, 'id="prg-tabla-resumen"')
+        && str_contains($t, 'data-sin-bloqueo');
+})());
+$ok('el router renderiza parciales sin perder las variables del layout', (function () {
+    $r = (string)@file_get_contents(__DIR__ . '/../Router.php');
+    return str_contains($r, 'function renderParcial')
+        && substr_count($r, 'extract($__variables, EXTR_SKIP)') >= 2
+        && str_contains($r, '$contenido = $this->renderParcial($view, $__variables)');
+})());
+$ok('el modal de actividad reúne las secciones de la ficha completa', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/modal.php');
+    $c = (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/contexto.php');
+    $f = (string)@file_get_contents(__DIR__ . '/../includes/funciones.php');
+    $k = (string)@file_get_contents(__DIR__ . '/../controllers/ConceptosController.php');
+    $r = (string)@file_get_contents(__DIR__ . '/../public/index.php');
+    return str_contains($v, "include __DIR__ . '/conceptos.php'")
+        && str_contains($v, "include __DIR__ . '/restricciones.php'")
+        && str_contains($v, "include __DIR__ . '/subactividades.php'")
+        && str_contains($v, 'data-act-tab="conceptos"')
+        && str_contains($v, 'data-act-tab="restricciones"')
+        && str_contains($v, 'data-act-tab="subactividades"')
+        && str_contains($c, "'subactividades'")
+        && str_contains($f, 'function programa_actividad_modal_url')
+        && str_contains($k, 'function crearRapido')
+        && str_contains($r, "'/conceptos/crear-rapido'");
+})());
 $ok('la ficha completa vuelve al Programa filtrado', (function () {
     $c = (string)@file_get_contents(__DIR__ . '/../controllers/ProgramaController.php');
     $x = (string)@file_get_contents(__DIR__ . '/../views/programa/_actividad/contexto.php');
@@ -1869,6 +1921,30 @@ $ok('un ZIP sin AndroidManifest.xml se rechaza como APK', count(\Classes\Escaner
 $ok('las rutas del APK están registradas', str_contains($asset('public/index.php'), "/api/android/version") && str_contains($asset('public/index.php'), "/api/android/descargar") && str_contains($asset('public/index.php'), "/sistema/android/subir"));
 $ok('el logo de Project Web existe en SVG', is_file(__DIR__ . '/../public/build/img/projectweb.svg') && str_contains($asset('public/build/img/projectweb.svg'), '#f97316'));
 $ok('la mascota del chatbot ya no existe', !is_dir(__DIR__ . '/../public/build/img/chatbot') && !is_file(__DIR__ . '/../android/src/assets/bot.svg'));
+
+echo "Línea de tiempo: eje y ancla\n";
+$rangoLt = \Controllers\LineatiempoController::rangoEje('2026-01-27', '2026-09-30', '2026-03-01', '2026-09-30', '2026-12-11');
+$ok('el eje empieza en el proyecto aunque las actividades visibles sean posteriores', $rangoLt['inicio'] === '2026-01-01');
+$ok('el eje termina en la última fecha del proyecto o de las actividades', $rangoLt['fin'] === '2026-09-30');
+$ok('un proyecto terminado abre en su última fecha', $rangoLt['ancla'] === '2026-09-30');
+
+$rangoLt = \Controllers\LineatiempoController::rangoEje('2027-01-01', '2027-12-31', '2026-03-01', '2026-09-30', '2026-12-11');
+$ok('las actividades viejas también entran en el eje', $rangoLt['inicio'] === '2026-03-01' && $rangoLt['fin'] === '2027-12-31');
+$ok('un proyecto futuro abre en su inicio, no en las actividades viejas', $rangoLt['ancla'] === '2027-01-01');
+
+$rangoLt = \Controllers\LineatiempoController::rangoEje('2026-05-25', '2027-07-05', '2026-10-01', '2027-07-31', '2026-12-11');
+$ok('hoy dentro del proyecto ancla la vista en hoy', $rangoLt['ancla'] === '2026-12-11');
+
+$rangoLt = \Controllers\LineatiempoController::rangoEje(null, null, '2025-01-01', '2026-12-31', '2027-06-01');
+$ok('sin fechas de proyecto el ancla se recorta al eje', $rangoLt['ancla'] === '2026-12-31');
+
+$rangoLt = \Controllers\LineatiempoController::rangoEje('2020-01-01', '2030-12-31', null, null, '2026-12-11');
+$diasEjeLt = (int)((strtotime($rangoLt['fin']) - strtotime($rangoLt['inicio'])) / 86400) + 1;
+$ok('un eje de más de 3 años se recorta a unos 3 años', $diasEjeLt <= 1096 + 31);
+$ok('el ancla queda dentro del eje recortado', $rangoLt['ancla'] >= $rangoLt['inicio'] && $rangoLt['ancla'] <= $rangoLt['fin']);
+
+$ok('la vista usa el ancla del servidor al abrir', str_contains($asset('public/vendor/lineatiempo.js'), 'LT.ancla'));
+$ok('el ancla vieja de ?mes se ignora fuera de las fechas del proyecto', str_contains($asset('controllers/LineatiempoController.php'), 'si el ancla cae fuera de sus fechas, se ignora'));
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

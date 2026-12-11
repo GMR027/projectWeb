@@ -214,6 +214,9 @@ $router->post('/api/programa/campo', [ProgramaController::class, 'campoAjax']);
 $router->post('/api/programa/dependencia', [ProgramaController::class, 'dependenciaAjax']);
 $router->post('/api/programa/columna', [ProgramaController::class, 'columnaAjax']);
 $router->post('/api/programa/orden', [ProgramaController::class, 'ordenAjax']);
+// Refresco del Programa sin recargar: fragmentos HTML y alta rápida por AJAX
+$router->get('/api/programa/estado', [ProgramaController::class, 'estadoAjax']);
+$router->post('/api/programa/actividad/rapida', [ProgramaController::class, 'actividadRapidaAjax']);
 // Partidas
 $router->get('/programa/ordenar', [ProgramaController::class, 'ordenar']);
 $router->post('/programa/ordenar', [ProgramaController::class, 'guardarOrden']);
@@ -452,6 +455,7 @@ $router->post('/conceptos/guardar', [ConceptosController::class, 'guardar']);
 $router->post('/conceptos/eliminar', [ConceptosController::class, 'eliminar']);
 $router->post('/conceptos/asignar', [ConceptosController::class, 'asignar']);
 $router->post('/conceptos/desasignar', [ConceptosController::class, 'desasignar']);
+$router->post('/conceptos/crear-rapido', [ConceptosController::class, 'crearRapido']);
 $router->post('/conceptos/repartir', [ConceptosController::class, 'repartir']);
 $router->post('/conceptos/actividad', [ConceptosController::class, 'crearActividad']);
 $router->get('/conceptos/importar', [ConceptosController::class, 'importar']);

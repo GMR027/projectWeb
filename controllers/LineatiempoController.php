@@ -13,8 +13,9 @@ use Classes\Dependencias;
 use Classes\DependenciasMateriales;
 
 /**
- * Línea de tiempo activa: Gantt diario del mes elegido, agrupado por partida y centrado en
- * lo que se está ejecutando (no iniciadas, en proceso y con restricciones).
+ * Línea de tiempo activa: Gantt diario del horizonte del proyecto y sus actividades,
+ * agrupado por partida y centrado en lo que se está ejecutando (no iniciadas, en proceso
+ * y con restricciones).
  * A diferencia del Gantt del Programa (solo lectura), aquí las barras se mueven o se
  * redimensionan con el mouse y las fechas se guardan al instante (POST /api/lineatiempo/fechas).
  */
@@ -26,11 +27,20 @@ class LineatiempoController
     {
         $proyecto = proyecto_de_peticion();
 
-        // ?mes= solo ancla la vista inicial: el diagrama abarca todos los meses con actividades
-        // y se navega dentro de la misma página (botones ‹ › y Hoy), sin filtro de mes.
+        // ?mes= solo ancla la vista inicial: el diagrama abarca el horizonte del proyecto
+        // y sus actividades, y se navega dentro de la misma página (botones ‹ › y Hoy).
         $mesAncla = null;
         $f = \DateTime::createFromFormat('!Y-m', texto_param($_GET['mes'] ?? ''));
         if ($f) $mesAncla = $f->format('Y-m');
+        // Un enlace viejo no debe dejar la vista clavada en un mes que ya no pertenece al
+        // proyecto: si el ancla cae fuera de sus fechas, se ignora.
+        if ($mesAncla) {
+            $pIni = self::fechaValida($proyecto->fecha_inicio ?? '');
+            $pFin = self::fechaValida($proyecto->fecha_fin ?? '');
+            $mIni = $pIni ? substr($pIni, 0, 7) : null;
+            $mFin = $pFin ? substr($pFin, 0, 7) : null;
+            if (($mIni && $mesAncla < $mIni) || ($mFin && $mesAncla > $mFin)) $mesAncla = null;
+        }
         $d = self::datos($proyecto);
         $d['lt']['mesAncla'] = $mesAncla;   // ancla inicial de la vista (no afecta a la exportación)
 
@@ -204,27 +214,29 @@ class LineatiempoController
             if ($a['restriccion']) $partidas[$id]['restricciones']++;
         }
 
-        // Rango del diagrama: el mes elegido, o del primer al último mes con actividades visibles
-        // (meses completos). Tope de 3 años para no generar miles de columnas en proyectos muy largos.
+        // Rango del diagrama: el horizonte del proyecto y las actividades visibles (meses
+        // completos). Así el eje sigue las fechas del proyecto aunque sus actividades estén
+        // en otro periodo, y no se queda en el primer mes de actividad.
         if ($mes !== null) {
             $inicioR = $mesInicio;
             $finR = $mesFin;
+            $ancla = $mesInicio;
         } else {
-            $inicioR = $finR = null;
+            $actInicio = $actFin = null;
             foreach ($visibles as $a) {
-                if ($inicioR === null || $a['fecha_inicio'] < $inicioR) $inicioR = $a['fecha_inicio'];
-                if ($finR === null || $a['fecha_fin'] > $finR) $finR = $a['fecha_fin'];
+                if ($actInicio === null || $a['fecha_inicio'] < $actInicio) $actInicio = $a['fecha_inicio'];
+                if ($actFin === null || $a['fecha_fin'] > $actFin) $actFin = $a['fecha_fin'];
             }
-            if ($inicioR === null) { $inicioR = date('Y-m-01'); $finR = date('Y-m-t'); }
-            $inicioR = date('Y-m-01', strtotime($inicioR));
-            $finR = date('Y-m-t', strtotime($finR));
-            $maxDias = 1096;
-            if ((int)((strtotime($finR) - strtotime($inicioR)) / 86400) + 1 > $maxDias) {
-                $ancla = ($hoy >= $inicioR && $hoy <= $finR) ? $hoy : $inicioR;
-                $ini = max(strtotime($inicioR), strtotime($ancla) - (int)($maxDias / 2) * 86400);
-                $inicioR = date('Y-m-01', $ini);
-                $finR = date('Y-m-t', $ini + ($maxDias - 1) * 86400);
-            }
+            $rango = self::rangoEje(
+                $proyecto->fecha_inicio ?? null,
+                $proyecto->fecha_fin ?? null,
+                $actInicio,
+                $actFin,
+                $hoy
+            );
+            $inicioR = $rango['inicio'];
+            $finR = $rango['fin'];
+            $ancla = $rango['ancla'];
         }
 
         $calendario = new Calendario((int)$proyecto->id);
@@ -240,7 +252,7 @@ class LineatiempoController
         return [
             'lt' => [
                 'proyecto' => (int)$proyecto->id, 'inicio' => $inicioR, 'fin' => $finR,
-                'hoy' => $hoy, 'dias' => $dias, 'partidas' => array_values($partidas),
+                'ancla' => $ancla, 'hoy' => $hoy, 'dias' => $dias, 'partidas' => array_values($partidas),
                 'actividades' => $visibles, 'total' => count(array_filter($visibles, fn($x) => $x['tipo'] === 'actividad')),
                 'totalSub' => $totalSub, 'conRestriccion' => $conRestriccion,
                 'iconos' => $iconoActivo,
@@ -249,6 +261,52 @@ class LineatiempoController
             'filtros' => ['partida' => $partidaFiltro ?: 0, 'estado' => $estado, 'restriccion' => $soloRestriccion,
                 'icono' => $iconoActivo, 'estados' => $estadosSel, 'mes' => $mes, 'sub' => $mostrarSub ? 1 : 0],
         ];
+    }
+
+    /**
+     * Rango del eje y fecha de anclaje de la vista.
+     *
+     * El eje cubre las fechas del proyecto y las de las actividades visibles (lo que quede
+     * antes o después), en meses completos. El ancla es «hoy» si está dentro del proyecto;
+     * si no, el extremo del proyecto más cercano. El tope de 3 años evita miles de columnas
+     * en proyectos muy largos.
+     *
+     * @return array{inicio:string, fin:string, ancla:string}
+     */
+    public static function rangoEje(?string $proyInicio, ?string $proyFin, ?string $actInicio, ?string $actFin, string $hoy): array
+    {
+        $proyInicio = self::fechaValida($proyInicio ?? '');
+        $proyFin = self::fechaValida($proyFin ?? '');
+        if ($proyInicio && $proyFin && $proyFin < $proyInicio) [$proyInicio, $proyFin] = [$proyFin, $proyInicio];
+        $actInicio = self::fechaValida($actInicio ?? '');
+        $actFin = self::fechaValida($actFin ?? '');
+        if ($actInicio && $actFin && $actFin < $actInicio) [$actInicio, $actFin] = [$actFin, $actInicio];
+        $hoy = self::fechaValida($hoy) ?: date('Y-m-d');
+
+        $inicios = array_filter([$proyInicio, $actInicio]);
+        $fines = array_filter([$proyFin, $actFin]);
+        $inicio = $inicios ? min($inicios) : $hoy;
+        $fin = $fines ? max($fines) : $hoy;
+        if ($inicio > $fin) [$inicio, $fin] = [$fin, $inicio];
+
+        // Ancla: hoy si está dentro del proyecto; si no, el borde del proyecto más cercano.
+        // Sin fechas de proyecto se recorta al rango de las actividades.
+        $ancla = $hoy;
+        if ($proyInicio && $hoy < $proyInicio) $ancla = $proyInicio;
+        elseif ($proyFin && $hoy > $proyFin) $ancla = $proyFin;
+        $ancla = max($inicio, min($fin, $ancla));
+
+        $inicioR = date('Y-m-01', strtotime($inicio));
+        $finR = date('Y-m-t', strtotime($fin));
+        $maxDias = 1096;
+        if ((int)((strtotime($finR) - strtotime($inicioR)) / 86400) + 1 > $maxDias) {
+            $ini = max(strtotime($inicioR), strtotime($ancla) - (int)($maxDias / 2) * 86400);
+            $inicioR = date('Y-m-01', $ini);
+            $finR = date('Y-m-t', $ini + ($maxDias - 1) * 86400);
+            $ancla = max($inicioR, min($finR, $ancla));
+        }
+
+        return ['inicio' => $inicioR, 'fin' => $finR, 'ancla' => date('Y-m-d', strtotime($ancla))];
     }
 
     /** Meses con actividades del proyecto: [Y-m => 'Marzo 2026'] (para elegir el mes en /exportar) */

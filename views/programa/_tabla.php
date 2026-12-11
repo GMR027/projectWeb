@@ -2,12 +2,14 @@
 $estadoMovil = fn($st) => '<i class="' . \Classes\EstadoActividad::icono((string)$st) . '"></i> ' . s(\Classes\EstadoActividad::etiqueta((string)$st));
 // Al abrir la ficha completa se conserva la búsqueda, los filtros y la vista.
 $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverPrograma) : '';
+// El parcial también se renderiza solo (API de fragmentos): helper de URLs.
+if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_con';
 ?>
 <div class="card prg-tabla-card">
     <div class="prg-card-cab">
         <div>
             <h3 class="card-titulo"><i class="fa-solid fa-list-tree"></i> <?php echo s(t('Desglose WBS')); ?></h3>
-            <p class="prg-card-sub">
+            <p class="prg-card-sub" id="prg-tabla-resumen">
                 <?php echo (int)$resumen['partidas']; ?> <?php echo s(t('partidas')); ?> ·
                 <?php echo (int)$resumen['actividades']; ?> <?php echo s(t('actividades')); ?><?php if (!empty($resumen['subactividades'])): ?> ·
                 <?php echo (int)$resumen['subactividades']; ?> <?php echo s(t('subactividades')); ?><?php endif; ?>
@@ -52,7 +54,7 @@ $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverProgra
                                     <i class="fa-solid fa-plus" aria-hidden="true"></i>
                                     <?php echo s(t('Agregar actividad a')); ?> <span class="mono"><?php echo s($p['codigo']); ?></span> · <?php echo s($p['nombre']); ?>
                                 </summary>
-                                <form method="POST" action="/programa/actividades/rapida" class="form-rapida prg-rapida-form">
+                                <form method="POST" action="/programa/actividades/rapida" class="form-rapida prg-rapida-form" data-sin-bloqueo>
                                     <input type="hidden" name="partida" value="<?php echo (int)$p['id']; ?>">
                                     <input type="text" name="nombre" maxlength="200" placeholder="<?php echo s(t('Nombre de la actividad (Enter para guardar)')); ?>" aria-label="<?php echo s(t('Nombre de la nueva actividad')); ?>" required>
                                     <input type="date" name="fecha_inicio" title="<?php echo s(t('Inicio (vacío = día hábil siguiente a la última actividad)')); ?>" aria-label="<?php echo s(t('Inicio')); ?>">
@@ -462,11 +464,11 @@ $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverProgra
     </div>
 </div>
 
-<?php if (($totalFilas ?? 0) > count($filas)): $qMas = $_GET; $qMas['filas'] = (int)$limiteFilas + 300; ?>
-    <div class="programa-mas no-print">
+<?php if (($totalFilas ?? 0) > count($filas)): ?>
+    <div class="programa-mas no-print" id="prg-mas">
         <span class="text-muted text-sm"><?php echo s(t('Mostrando {a} de {b} filas', ['a' => count($filas), 'b' => (int)$totalFilas])); ?></span>
-        <a class="btn btn-ghost btn-sm" href="/programa?<?php echo s(http_build_query($qMas)); ?>"><i class="fa-solid fa-chevron-down"></i> <?php echo s(t('Mostrar 300 más')); ?></a>
-        <a class="btn btn-ghost btn-sm" href="/programa?<?php echo s(http_build_query(array_merge($_GET, ['filas' => 5000]))); ?>"><?php echo s(t('Mostrar todo')); ?></a>
+        <a class="btn btn-ghost btn-sm" href="<?php echo s($prgUrlCon(['filas' => (int)$limiteFilas + 300])); ?>"><i class="fa-solid fa-chevron-down"></i> <?php echo s(t('Mostrar 300 más')); ?></a>
+        <a class="btn btn-ghost btn-sm" href="<?php echo s($prgUrlCon(['filas' => 5000])); ?>"><?php echo s(t('Mostrar todo')); ?></a>
     </div>
 <?php endif; ?>
 

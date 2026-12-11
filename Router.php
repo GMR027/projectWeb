@@ -45,14 +45,14 @@ class Router
         // (antes un $datos con la clave «view» o «contenido» las pisaba). El parámetro se
         // llama $__variables y no $datos: con EXTR_SKIP una clave «datos» quedaba sin extraer
         // y las vistas de Dependencias, Inicio, Curvas o Directorio recibían el arreglo entero.
+        $contenido = $this->renderParcial($view, $__variables);
+
+        // El layout también usa el nombre de la vista (CSS por página y data-vista) y
+        // variables de la vista (título, proyecto y el tipo de layout público/landing/auth).
+        // Se extraen aquí, sin pisar las internas.
         $__vista = $view;
         unset($view);
         extract($__variables, EXTR_SKIP);
-        unset($__variables);
-
-        ob_start();
-        include __DIR__ . "/views/{$__vista}.php";
-        $contenido = ob_get_clean();
 
         $layout = __DIR__ . '/views/layout.php';
         if (es_modal()) {
@@ -67,5 +67,21 @@ class Router
         ob_start();
         include $layout;
         echo csrf_inyectar(ob_get_clean());
+    }
+
+    /**
+     * Renderiza una vista o parcial sin layout. Se usa para devolver fragmentos HTML
+     * por AJAX (por ejemplo, la tabla y el Gantt del Programa) sin repetir la página.
+     */
+    public function renderParcial($view, $__variables = []): string
+    {
+        $__vista = $view;
+        unset($view);
+        extract($__variables, EXTR_SKIP);
+        unset($__variables);
+
+        ob_start();
+        include __DIR__ . "/views/{$__vista}.php";
+        return ob_get_clean();
     }
 }
