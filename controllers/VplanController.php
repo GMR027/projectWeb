@@ -129,12 +129,26 @@ class VplanController
             exit;
         }
         if (isset($_POST['visible'])) $l->visible = (int)(!empty($_POST['visible']));
+        $grupoAnterior = trim((string)$l->grupo);
         if (isset($_POST['grupo'])) $l->grupo = mb_substr(trim((string)$_POST['grupo']), 0, 100);
         if (isset($_POST['titulo']) && trim((string)$_POST['titulo']) !== '') $l->titulo = mb_substr(trim((string)$_POST['titulo']), 0, 200);
         // Primero los campos propios; el orden va al final para que guardar() no escriba el orden viejo
         $l->guardar();
-        if (isset($_POST['orden']) && ($_POST['orden'] = filter_var($_POST['orden'], FILTER_VALIDATE_INT)) !== false) $l->ordenar(max(0, $_POST['orden']));   // galería del Vplan: arrastrar para reordenar
-        echo json_encode(['success' => true, 'visible' => (int)$l->visible, 'grupo' => $l->grupo, 'titulo' => $l->titulo]);
+        $grupoNuevo = trim((string)$l->grupo);
+        $ordenParam = isset($_POST['orden']) ? filter_var($_POST['orden'], FILTER_VALIDATE_INT) : false;
+        if ($ordenParam !== false) {
+            $l->ordenar(max(0, $ordenParam));   // galería del Vplan: arrastrar para reordenar dentro del grupo
+        }
+        if ($grupoNuevo !== $grupoAnterior) {
+            // Al cambiar de grupo la lámina se va al final del grupo nuevo y se renumera el Vplan.
+            $nuevoOrden = VplanLamina::siguienteOrden((int)$l->paquete_id);
+            VplanLamina::ejecutar("UPDATE vplan_laminas SET orden = $nuevoOrden WHERE id = " . (int)$l->id);
+            $l->orden = $nuevoOrden;
+            VplanLamina::normalizarPorGrupos((int)$l->paquete_id);
+            $actual = VplanLamina::find((int)$l->id);
+            if ($actual) $l->orden = (int)$actual->orden;
+        }
+        echo json_encode(['success' => true, 'visible' => (int)$l->visible, 'grupo' => $l->grupo, 'titulo' => $l->titulo, 'orden' => (int)$l->orden]);
         exit;
     }
 
@@ -273,6 +287,7 @@ class VplanController
                 $r = $l->guardar();
                 if (is_array($r)) $l->id = $r['id'];
                 if ($esNueva) {
+                    VplanLamina::normalizarPorGrupos((int)$l->paquete_id);   // la nueva queda al final de su grupo
                     $l->guardarSeleccion($seleccion);   // el diseño inicial (bloques) se arma con esto al abrir la lámina
                     if ($t = self::tablaInicial($proyecto, texto_param($_POST['tabla_inicial'] ?? ''), $l->titulo)) $l->agregarTabla((int)$t->id);
                 }
@@ -335,8 +350,11 @@ class VplanController
     {
         $proyecto = proyecto_de_peticion(true);
         $l = self::laminaDe($proyecto);
-        $paquete = $l ? $l->paquete_id : null;
-        if ($l) self::borrarLamina($l);
+        $paquete = $l ? (int)$l->paquete_id : null;
+        if ($l) {
+            self::borrarLamina($l);
+            if ($paquete) VplanLamina::normalizarPorGrupos($paquete);
+        }
         header('Location: ' . ($paquete ? '/vplan/paquete?proyecto=' . $proyecto->id . '&id=' . $paquete : '/vplan?proyecto=' . $proyecto->id));
         exit;
     }

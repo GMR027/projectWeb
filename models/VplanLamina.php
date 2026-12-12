@@ -49,10 +49,61 @@ class VplanLamina extends ActiveRecord
         );
     }
 
+    /**
+     * Ordena las láminas por grupos: primero el grupo vacío y después cada grupo según
+     * su primera aparición; dentro de cada grupo conserva el orden y el id. Respeta los
+     * bloques de paquete (Vplan) en el orden en que llegan.
+     *
+     * @param VplanLamina[] $laminas
+     * @return VplanLamina[]
+     */
+    public static function ordenarPorGrupos(array $laminas): array
+    {
+        if (count($laminas) < 2) return array_values($laminas);
+        $paquetes = [];
+        foreach ($laminas as $l) $paquetes[(int)($l->paquete_id ?? 0)][] = $l;
+        $out = [];
+        foreach ($paquetes as $lista) {
+            $grupos = [];
+            $ordenGrupos = [];
+            foreach ($lista as $l) {
+                $g = trim((string)($l->grupo ?? ''));
+                if (!array_key_exists($g, $grupos)) {
+                    $grupos[$g] = [];
+                    $ordenGrupos[] = $g;
+                }
+                $grupos[$g][] = $l;
+            }
+            // El grupo vacío (sin clasificar) va primero, como en la Lista del gestor.
+            if (in_array('', $ordenGrupos, true)) {
+                $ordenGrupos = array_values(array_filter($ordenGrupos, fn($g) => $g !== ''));
+                array_unshift($ordenGrupos, '');
+            }
+            foreach ($ordenGrupos as $g) {
+                usort($grupos[$g], fn($a, $b) => [(int)$a->orden, (int)$a->id] <=> [(int)$b->orden, (int)$b->id]);
+                foreach ($grupos[$g] as $l) $out[] = $l;
+            }
+        }
+        return $out;
+    }
+
+    /** Renumera 1..N juntando los grupos y conservando el orden dentro de cada uno */
+    public static function normalizarPorGrupos(int $paqueteId): int
+    {
+        $paquete = VplanPaquete::find($paqueteId);
+        if (!$paquete) return 0;
+        $laminas = self::ordenarPorGrupos($paquete->laminas());
+        foreach ($laminas as $i => $l) {
+            self::$db->query("UPDATE vplan_laminas SET orden = " . ($i + 1) . " WHERE id = " . (int)$l->id);
+        }
+        return count($laminas);
+    }
+
     /** Láminas visibles del proyecto en el orden de los Vplan (lo que sale en el PDF de «todas») */
     public static function visiblesDeProyecto(int $proyectoId, ?int $paqueteId = null): array
     {
-        return array_values(array_filter(self::deProyecto($proyectoId), fn($l) => (int)$l->visible === 1 && (!$paqueteId || (int)$l->paquete_id === $paqueteId)));
+        $laminas = array_values(array_filter(self::deProyecto($proyectoId), fn($l) => (int)$l->visible === 1 && (!$paqueteId || (int)$l->paquete_id === $paqueteId)));
+        return self::ordenarPorGrupos($laminas);
     }
 
     public static function siguienteOrden(int $paqueteId): int
@@ -60,33 +111,74 @@ class VplanLamina extends ActiveRecord
         return (int)self::$db->query("SELECT COALESCE(MAX(orden),0)+1 FROM vplan_laminas WHERE paquete_id = $paqueteId")->fetch_row()[0];
     }
 
-    /** Intercambia el lugar con la lámina vecina del mismo Vplan (dir -1 sube, +1 baja) */
+    /** Intercambia el lugar con la lámina vecina del mismo grupo (dir -1 sube, +1 baja) */
     public function mover(int $dir): void
     {
-        $ids = array_map(fn($l) => (int)$l->id, VplanPaquete::find($this->paquete_id)?->laminas() ?? []);
-        $i = array_search((int)$this->id, $ids, true);
-        $j = $i === false ? false : $i + ($dir < 0 ? -1 : 1);
-        if ($i === false || $j < 0 || $j >= count($ids)) return;
+        $laminas = VplanPaquete::find($this->paquete_id)?->laminas() ?? [];
+        $i = null;
+        foreach ($laminas as $idx => $l) if ((int)$l->id === (int)$this->id) { $i = $idx; break; }
+        if ($i === null) return;
+        $j = $i + ($dir < 0 ? -1 : 1);
+        if ($j < 0 || $j >= count($laminas)) return;
+        // No cruzar grupos: la lámina se mueve solo dentro de su bloque.
+        if (trim((string)$laminas[$j]->grupo) !== trim((string)$this->grupo)) return;
+        $ordenAnterior = (int)$this->orden;
+        $ids = array_map(fn($l) => (int)$l->id, $laminas);
         [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
         foreach ($ids as $orden => $id) {
             self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
             if ($id === (int)$this->id) $this->orden = $orden + 1;   // el objeto también queda al día
         }
+        $this->auditarOrden($ordenAnterior);
     }
 
     /** La coloca en la posición $pos (0 = primera) del Vplan: la Galería del gestor la arrastra hasta ahí */
     public function ordenar(int $pos): void
     {
-        $ids = array_map(fn($l) => (int)$l->id, VplanPaquete::find($this->paquete_id)?->laminas() ?? []);
-        $i = array_search((int)$this->id, $ids, true);
-        if ($i === false || count($ids) < 2) return;
+        $laminas = VplanPaquete::find($this->paquete_id)?->laminas() ?? [];
+        if (count($laminas) < 2) return;
+        $porId = [];
+        $i = null;
+        foreach ($laminas as $idx => $l) {
+            $porId[(int)$l->id] = $l;
+            if ((int)$l->id === (int)$this->id) $i = $idx;
+        }
+        if ($i === null) return;
+        $ordenAnterior = (int)$this->orden;
+        $ids = array_map(fn($l) => (int)$l->id, $laminas);
         array_splice($ids, $i, 1);
-        $pos = max(0, min(count($ids), $pos));
+        // Limitar el destino al bloque del grupo: no se puede salir de él arrastrando.
+        $grupo = trim((string)$this->grupo);
+        $primero = null;
+        $ultimo = null;
+        foreach ($ids as $idx => $id) {
+            if (trim((string)($porId[$id]->grupo ?? '')) !== $grupo) continue;
+            if ($primero === null) $primero = $idx;
+            $ultimo = $idx;
+        }
+        if ($primero === null) return;   // el grupo no tiene otras láminas: no hay nada que reordenar
+        $pos = max($primero, min($ultimo + 1, $pos));
         array_splice($ids, $pos, 0, [(int)$this->id]);
         foreach ($ids as $orden => $id) {
             self::$db->query("UPDATE vplan_laminas SET orden = " . ($orden + 1) . " WHERE id = $id");
             if ($id === (int)$this->id) $this->orden = $orden + 1;   // el objeto también queda al día
         }
+        $this->auditarOrden($ordenAnterior);
+    }
+
+    /** Deja constancia del cambio de orden de esta lámina (los movimientos usan SQL directo). */
+    private function auditarOrden(int $antes): void
+    {
+        if ($antes === (int)$this->orden) return;
+        \Classes\HistorialCambios::registrar(
+            (int)$this->proyecto_id,
+            'vplan',
+            'modificado',
+            'Lámina «' . $this->titulo . '» reordenada',
+            ['orden' => $antes],
+            ['orden' => (int)$this->orden],
+            ['lamina', (int)$this->id, (string)$this->titulo]
+        );
     }
 
     /** Renumera las láminas de un Vplan 1..N respetando el orden actual (limpia huecos y duplicados) */
@@ -117,6 +209,7 @@ class VplanLamina extends ActiveRecord
             $copia->simbologia = \Classes\Imagenes::copiarVplan($this->simbologia);
         }
         $copia->id = $copia->guardar()['id'];
+        self::normalizarPorGrupos((int)$this->paquete_id);
         $porId = [];
         foreach ($this->tablas() as $t) $porId[(int)$t->id] = $t;
         $nuevas = [];

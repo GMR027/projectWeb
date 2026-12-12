@@ -39,7 +39,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
 <?php if (!$laminas): ?>
     <div class="card"><?php echo estado_vacio('fa-layer-group', 'Este Vplan aún no tiene láminas', 'Cada lámina lleva su plano, sus tablas, su título y su simbología: una por área es lo normal.', $puedeEditar ? ['texto' => '+ Nueva lámina', 'url' => '/vplan/crear?' . $q . '&paquete=' . s($paquete->id), 'icono' => 'fa-plus'] : null, $puedeEditar ? ['texto' => 'Guía de 1 minuto', 'url' => '/manual?proyecto=' . (int)$proyecto->id . '#vplan', 'icono' => 'fa-circle-play'] : null); ?></div>
 <?php else: ?>
-<?php if ($puedeEditar): ?><p class="text-sm text-muted vp-ayuda vp-ayuda-lista">Usa el ojo para mostrar u ocultar una lámina (lo oculto no se ve ni se exporta, pero se conserva). «Grupo» las reúne por disciplina, nivel o lo que prefieras. El <strong>#</strong> es el orden de la Galería, que también sigue el PDF (las ocultas no se exportan): la Lista se agrupa por grupo, pero la exportación sigue ese número.</p><?php endif; ?>
+<?php if ($puedeEditar): ?><p class="text-sm text-muted vp-ayuda vp-ayuda-lista">Usa el ojo para mostrar u ocultar una lámina (lo oculto no se ve ni se exporta, pero se conserva). «Grupo» las reúne por disciplina, nivel o lo que prefieras. El <strong>#</strong> es el orden por grupos: primero el grupo y luego la posición dentro de él; también lo sigue el PDF. Mover o arrastrar una lámina la mantiene dentro de su grupo, y al cambiar de grupo pasa al final del grupo nuevo.</p><?php endif; ?>
 <datalist id="vp-grupos"><?php foreach ($grupos as $g): ?><option value="<?php echo s($g); ?>"><?php endforeach; ?></datalist>
 <div id="vp-lista">
 <?php foreach ($porGrupo as $g => $lista): ?>
@@ -176,7 +176,17 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
         try {
             const d = await fetch('/api/vplan/lamina/ajustar', { method: 'POST', body: new URLSearchParams({ lamina: arrastrada.dataset.lamina, orden }) }).then(r => r.json());
             if (estado) estado.textContent = d.success ? 'Orden guardado ✓' : 'No se pudo guardar el orden';
-            if (!d.success) location.reload();
+            if (!d.success) {
+                location.reload();
+            } else if (d.orden) {
+                // El servidor limita el destino al grupo: si lo movimos fuera, devolvemos la tarjeta a su sitio.
+                const actual = [...galeria.querySelectorAll('.vp-gal-card')].findIndex(c => c === arrastrada);
+                const destino = Math.max(0, (parseInt(d.orden, 10) || 1) - 1);
+                if (actual !== destino) {
+                    const ref = galeria.querySelectorAll('.vp-gal-card')[destino] || null;
+                    galeria.insertBefore(arrastrada, ref);
+                }
+            }
         } catch (_) { if (estado) estado.textContent = 'No se pudo guardar el orden'; }
         arrastrada = null;
     });
@@ -214,7 +224,13 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
         i.classList.remove('msr-error');
         try {
             const d = await post({ lamina: i.dataset.lamina, grupo: i.value });
-            if (!d.success) i.classList.add('msr-error'); else i.value = d.grupo;
+            if (!d.success) {
+                i.classList.add('msr-error');
+            } else if (i.defaultValue !== d.grupo) {
+                location.reload();   // cambió de grupo: se muestra al final del grupo nuevo
+            } else {
+                i.value = d.grupo;
+            }
         } catch (_) { i.classList.add('msr-error'); }
     });
 })();

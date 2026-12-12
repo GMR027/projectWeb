@@ -61,12 +61,13 @@ class VplanPaquete extends ActiveRecord
         return $p;
     }
 
-    /** Láminas del Vplan en su orden; $soloVisibles las deja sin las ocultas */
+    /** Láminas del Vplan en su orden por grupos; $soloVisibles las deja sin las ocultas */
     public function laminas(bool $soloVisibles = false): array
     {
-        return VplanLamina::consultarSQL(
+        $laminas = VplanLamina::consultarSQL(
             "SELECT l.*, pa.nombre AS partida_nombre FROM vplan_laminas l LEFT JOIN partidas pa ON pa.id = l.partida_id
              WHERE l.paquete_id = " . (int)$this->id . ($soloVisibles ? ' AND l.visible = 1' : '') . " ORDER BY l.orden, l.id"
         );
+        return VplanLamina::ordenarPorGrupos($laminas);
     }
 }

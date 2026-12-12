@@ -77,6 +77,22 @@ $ok('Programa, Lookahead y Vplan usan la misma marca', str_contains($asset('view
 $ok('el Centro de Exportación permite ocultar las marcas', str_contains($asset('views/exportar/index.php'), 'id="exp-marcas"') && str_contains($asset('controllers/AjustesController.php'), 'marcar_subactividades'));
 $ok('el 4WLA PDF mantiene grises las celdas inhábiles de las subactividades', str_contains($asset('views/exportar/pdf-lookahead.php'), 'tr.sub td.inh'));
 $ok('Vplan actualiza el orden del objeto al reordenar', str_contains($asset('models/VplanLamina.php'), '$this->orden = $orden + 1'));
+$ok('Vplan ordena por grupos y conserva el orden dentro del grupo', (function () {
+    $a = new \Model\VplanLamina(['id' => 1, 'paquete_id' => 1, 'grupo' => 'B', 'orden' => 30]);
+    $b = new \Model\VplanLamina(['id' => 2, 'paquete_id' => 1, 'grupo' => 'A', 'orden' => 20]);
+    $c = new \Model\VplanLamina(['id' => 3, 'paquete_id' => 1, 'grupo' => 'A', 'orden' => 10]);
+    $d = new \Model\VplanLamina(['id' => 4, 'paquete_id' => 1, 'grupo' => '', 'orden' => 40]);
+    return array_map(fn($l) => (int)$l->id, \Model\VplanLamina::ordenarPorGrupos([$b, $a, $c, $d])) === [4, 3, 2, 1];
+})());
+$ok('Vplan respeta los bloques de paquete al ordenar por grupos', (function () {
+    $a = new \Model\VplanLamina(['id' => 1, 'paquete_id' => 1, 'grupo' => 'B', 'orden' => 1]);
+    $b = new \Model\VplanLamina(['id' => 2, 'paquete_id' => 2, 'grupo' => 'A', 'orden' => 1]);
+    $c = new \Model\VplanLamina(['id' => 3, 'paquete_id' => 1, 'grupo' => 'A', 'orden' => 2]);
+    return array_map(fn($l) => (int)$l->id, \Model\VplanLamina::ordenarPorGrupos([$a, $b, $c])) === [1, 3, 2];
+})());
+$ok('Vplan usa el orden por grupos en gestor y PDF', str_contains($asset('models/VplanPaquete.php'), 'VplanLamina::ordenarPorGrupos')
+    && str_contains($asset('models/VplanLamina.php'), 'function normalizarPorGrupos')
+    && str_contains($asset('classes/Exportadores/VplanPdfExporter.php'), 'VplanLamina::ordenarPorGrupos'));
 
 echo "Color\n";
 $ok('normaliza #rgb, #rrggbb y #rrggbbaa', Color::normalizar('#abc') === '#aabbcc' && Color::normalizar('#AABBCC') === '#aabbcc' && Color::normalizar('#aabbccdd') === '#aabbcc');

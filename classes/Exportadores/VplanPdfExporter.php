@@ -189,7 +189,7 @@ class VplanPdfExporter extends BaseExporter
         $proyecto = $this->proyecto;
         // Una lámina elegida se exporta aunque esté oculta; «todas» lleva solo las visibles, en el orden de los Vplan
         if ($this->ids) {
-            $laminas = array_values(array_filter(VplanLamina::deProyecto((int)$proyecto->id), fn($l) => in_array((int)$l->id, $this->ids, true)));
+            $laminas = VplanLamina::ordenarPorGrupos(array_values(array_filter(VplanLamina::deProyecto((int)$proyecto->id), fn($l) => in_array((int)$l->id, $this->ids, true))));
         } elseif ($this->lamina !== 'todas') {
             $laminas = array_values(array_filter(VplanLamina::deProyecto((int)$proyecto->id), fn($l) => (int)$l->id === (int)$this->lamina));
         } else {
