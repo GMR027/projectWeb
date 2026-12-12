@@ -829,7 +829,9 @@ function fecha_larga_es($fecha = null): string
 /** ¿La petición viene de un modal (iframe)? Los formularios se muestran sin menú y, al guardar, avisan a la página padre */
 function es_modal(): bool
 {
-    return ($_GET['modal'] ?? '') === '1';
+    // Algunos formularios del modal tienen una acción propia sin ?modal=1
+    // (p. ej. el de subactividad); llevan el indicador en un campo oculto.
+    return (($_GET['modal'] ?? $_POST['modal'] ?? '') === '1');
 }
 
 /** Termina un guardado: en un modal avisa a la página que lo abrió; si no, redirige */

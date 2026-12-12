@@ -637,12 +637,17 @@ class ProgramaController
     /** Endpoint AJAX para actualizar fechas de una subactividad (mueve el envolvente de su actividad) */
     public static function actualizarFechaSubactividadAjax()
     {
-        $proyecto = proyecto_api('gestionar');
+        // El proyecto se deduce de la propia subactividad: la tabla del Programa envía
+        // solo subactividad_id, tipo y fecha (no manda «proyecto»).
         $sub = Subactividad::find(filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT));
         $actividad = $sub ? Actividad::find((int)$sub->actividad_id) : null;
         $partida = $actividad ? Partida::find((int)$actividad->partida_id) : null;
-        if (!$sub || !$actividad || !$partida || (int)$partida->proyecto_id !== (int)$proyecto->id) {
+        $proyecto = $partida ? Proyecto::find((int)$partida->proyecto_id) : null;
+        if (!$sub || !$actividad || !$partida || !$proyecto) {
             json_respuesta(['success' => false, 'error' => 'Subactividad no encontrada'], 404);
+        }
+        if (!puede_gestionar_proyecto($proyecto)) {
+            json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
         }
         $tipo = ($_POST['tipo'] ?? '') === 'fin' ? 'fin' : 'inicio';
         $nueva = self::fechaOpcional($_POST['fecha'] ?? null);
@@ -685,12 +690,16 @@ class ProgramaController
     /** Endpoint AJAX para actualizar el avance de una subactividad (recalcula el promedio de su actividad) */
     public static function actualizarProgresoSubactividadAjax()
     {
-        $proyecto = proyecto_api('gestionar');
+        // Igual que las fechas: el proyecto sale de la subactividad, no del POST.
         $sub = Subactividad::find(filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT));
         $actividad = $sub ? Actividad::find((int)$sub->actividad_id) : null;
         $partida = $actividad ? Partida::find((int)$actividad->partida_id) : null;
-        if (!$sub || !$actividad || !$partida || (int)$partida->proyecto_id !== (int)$proyecto->id) {
+        $proyecto = $partida ? Proyecto::find((int)$partida->proyecto_id) : null;
+        if (!$sub || !$actividad || !$partida || !$proyecto) {
             json_respuesta(['success' => false, 'error' => 'Subactividad no encontrada'], 404);
+        }
+        if (!puede_gestionar_proyecto($proyecto)) {
+            json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
         }
         if (!is_numeric($_POST['progreso'] ?? null)) {
             json_respuesta(['success' => false, 'error' => 'Valor inválido'], 422);

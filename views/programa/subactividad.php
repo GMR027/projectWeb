@@ -23,6 +23,7 @@ $duracion = $subactividad->duracion($cal);
         La duración se calcula con el calendario y no se escribe a mano. El avance de la actividad será el promedio de sus subactividades.
     </p>
     <form method="POST" action="/programa/subactividades/guardar" enctype="multipart/form-data" class="formulario" id="form-subactividad">
+        <?php if (es_modal()): ?><input type="hidden" name="modal" value="1"><?php endif; ?>
         <input type="hidden" name="id" value="<?php echo (int)($subactividad->id ?? 0); ?>">
         <input type="hidden" name="actividad_id" value="<?php echo (int)$actividad->id; ?>">
         <input type="hidden" name="volver" value="<?php echo s($volver); ?>">

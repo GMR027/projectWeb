@@ -38,7 +38,7 @@ class Usuario extends ActiveRecord
      * `herramienta_permitida()`), y `tests/run.php` lo comprueba contra las rutas registradas.
      */
     public const HERRAMIENTAS = [
-        'programa' => ['Programa', ['/programa', '/api/programa', '/api/actividad', '/api/duracion-sugerida']],
+        'programa' => ['Programa', ['/programa', '/api/programa', '/api/actividad', '/api/subactividad', '/api/duracion-sugerida']],
         'dependencias' => ['Dependencias de obra', ['/dependencias', '/api/dependencias']],
         'lineatiempo' => ['Línea de tiempo activa', ['/lineatiempo', '/api/lineatiempo']],
         'planificador' => ['Planificador', ['/planificador']],

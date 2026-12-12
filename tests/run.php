@@ -195,6 +195,32 @@ $ok('el Programa permite editar la duración en línea y recalcular el fin', (fu
         && str_contains($c, 'function actualizarDuracionAjax')
         && str_contains($c, 'calcularFechaFin($actividad->fecha_inicio, $duracion)');
 })());
+$ok('las fechas y el avance de subactividad se editan desde el Programa', (function () {
+    $a = (string)@file_get_contents(__DIR__ . '/../src/js/app.js');
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/ProgramaController.php');
+    $u = (string)@file_get_contents(__DIR__ . '/../models/Usuario.php');
+    // El endpoint no puede exigir «proyecto» en el POST: la tabla envía solo la subactividad.
+    $metodo = function (string $nombre) use ($c): string {
+        if (!preg_match('/function ' . preg_quote($nombre, '/') . '\([^)]*\)\s*\{(.*?)\n    \}/s', $c, $m)) return '';
+        return $m[1];
+    };
+    $fechas = $metodo('actualizarFechaSubactividadAjax');
+    $avance = $metodo('actualizarProgresoSubactividadAjax');
+    return $fechas !== '' && $avance !== ''
+        && !str_contains($fechas, "proyecto_api('gestionar')")
+        && !str_contains($avance, "proyecto_api('gestionar')")
+        && str_contains($fechas, 'puede_gestionar_proyecto($proyecto)')
+        && str_contains($avance, 'puede_gestionar_proyecto($proyecto)')
+        && str_contains($a, "'/api/subactividad/actualizar-fecha'")
+        && str_contains($a, "'/api/subactividad/actualizar-progreso'")
+        && str_contains($u, "'/api/subactividad'");
+})());
+$ok('un formulario del modal con acción propia sigue siendo modal al guardar', (function () {
+    $f = (string)@file_get_contents(__DIR__ . '/../includes/funciones.php');
+    $v = (string)@file_get_contents(__DIR__ . '/../views/programa/subactividad.php');
+    return str_contains($f, "(\$_GET['modal'] ?? \$_POST['modal'] ?? '') === '1'")
+        && str_contains($v, '<input type="hidden" name="modal" value="1">');
+})());
 
 echo "Contexto del Programa\n";
 $ok('la URL de vuelta solo acepta el mismo proyecto y la ruta /programa',
