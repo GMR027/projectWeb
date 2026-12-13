@@ -238,6 +238,15 @@
     }
   }
 
+  // El hero crea su propio contexto de apilado (isolation: isolate; z-index: 6
+  // en _workspace.scss), así que el z-index 80 del menú «⋯» no compite con la
+  // barra de filtros pegajosa (z-index: 40) ni con la cabecera pegajosa de la
+  // tabla (z-index: 9): el menú quedaba dibujado por debajo y sus clics caían
+  // en la barra. Con el menú abierto se eleva el hero por encima de ambos.
+  .programa-header.prg-hero:has(.prg-menu-herramientas[open]) {
+    z-index: 90;
+  }
+
   // ============================================================
   // KPIs
   // ============================================================
