@@ -37,6 +37,10 @@ if (isset($proyecto) && $proyecto instanceof \Model\Proyecto) {
         <?php echo $contenido; ?>
     </main>
     <?php include_once __DIR__ . '/templates/modal-confirm.php'; ?>
+    <?php /* La paleta de colores también dentro de los formularios del modal (partida, actividad, etc.) */ ?>
+    <script src="/vendor/paletas.js?v=<?php echo filemtime(__DIR__ . '/../public/vendor/paletas.js'); ?>"></script>
+    <script src="/vendor/capa-superior.js?v=<?php echo filemtime(__DIR__ . '/../public/vendor/capa-superior.js'); ?>"></script>
+    <script src="/vendor/selector-color.js?v=<?php echo filemtime(__DIR__ . '/../public/vendor/selector-color.js'); ?>"></script>
     <script src="/build/js/bundle.min.js?v=<?php echo filemtime(__DIR__ . '/../public/build/js/bundle.min.js'); ?>"></script>
     <script>
     // Los formularios abiertos en el iframe del Programa cierran el diálogo del padre.
