@@ -20,7 +20,7 @@ if ($puedeDibujar) {
     $lzModos[] = ['id' => 'dibujar', 'texto' => t('Dibujar'), 'icono' => 'fa-pen-ruler', 'url' => $urlModo('dibujar'), 'activo' => $modoInicial === 'dibujar'];
 }
 $lzExtra = '<button type="button" class="lz-modo" id="vp-tareas-btn" aria-expanded="false" title="' . s(t('Ver la lista de tareas de la lámina')) . '"><i class="fa-solid fa-list-check"></i> ' . s(t('Tareas')) . '</button>';
-if (puede_descargar($proyecto)) {
+if (puede_descargar()) {
     // Exportar sin salir de la lámina: el PDF de ESTA lámina en un clic (el Centro de Exportación sigue para todo lo demás)
     $lzExtra .= '<form method="POST" action="/exportar/generar" class="lz-form-inline">'
         . '<input type="hidden" name="proyecto_id" value="' . (int)$proyecto->id . '"><input type="hidden" name="formato" value="vplan"><input type="hidden" name="lamina_id" value="' . (int)$lamina->id . '"><input type="hidden" name="nombre_base" value="Vplan">'

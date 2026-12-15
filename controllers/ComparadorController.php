@@ -18,7 +18,7 @@ class ComparadorController
         $proyecto = proyecto_de_peticion();
         $pid = (int)$proyecto->id;
         $fuentes = [];
-        if (puede_descargar() || es_demo()) {   // leer un archivo del proyecto equivale a descargarlo (el demo puede: sus planos son de ejemplo)
+        if (puede_descargar()) {   // leer un archivo del proyecto equivale a descargarlo
             $fuentes = Comparador::fuentes($pid);
         }
         $guardados = puede_descargar() ? Comparador::listar($pid) : [];
@@ -160,7 +160,7 @@ class ComparadorController
     public static function fuente()
     {
         $proyecto = proyecto_de_peticion();
-        if (!puede_descargar() && !es_demo()) { http_response_code(403); exit('No autorizado'); }
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
         $tipo = texto_param($_GET['tipo'] ?? '');
         if (!in_array($tipo, Comparador::FUENTES_PROYECTO, true)) { http_response_code(404); exit('Fuente no disponible'); }
         $f = Comparador::fuenteDeProyecto((int)$proyecto->id, $tipo, (int)($_GET['id'] ?? 0));
@@ -177,7 +177,7 @@ class ComparadorController
         $proyecto = $a ? \Model\Proyecto::find($a->proyecto_id) : null;
         if (!$proyecto) { http_response_code(404); exit; }
         exigir_ver_proyecto($proyecto);
-        if (!puede_descargar() && !es_demo()) { http_response_code(403); exit('No autorizado'); }
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
         $ext = $a->extension();
         $ruta = $a->ruta();
         if (!isset(self::TIPOS[$ext]) || !$ruta) { http_response_code(404); exit('Archivo no disponible'); }

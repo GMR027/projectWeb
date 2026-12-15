@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /demo
+Disallow: /api/
+Disallow: /uploads/
+Disallow: /exportaciones/

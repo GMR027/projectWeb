@@ -1,4 +1,9 @@
-# Referencias de Stitch — Landing y Servicios
+# Referencias de Stitch — Landing y Servicios (histórico)
+
+> **Referencia vigente:** la landing se reestructuró como servicio de administración de obra
+> por niveles. Las pantallas nuevas están en `design/landing-servicios/` y la implementación
+> vive en `views/landing/index.php` con los precios de `Classes\OfertaServicios`.
+> Este directorio conserva las referencias de la landing anterior (venta de plataforma).
 
 Pantallas generadas en Google Stitch con la clave `STITCH_API_KEY` de `.env` y el sistema
 **Vanguard CivilTech** (copiado del proyecto de Dashboard).

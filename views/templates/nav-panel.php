@@ -95,7 +95,7 @@ function navegacion_panel(array $grupos, ?string $claveActiva, $proyecto): void
         </div>
         <footer class="nav-panel-pie">
             <a href="/manual?proyecto=<?php echo $idProyecto; ?>"><i class="fa-solid fa-book-open" aria-hidden="true"></i> <?php echo s(t('Manual de usuario')); ?></a>
-            <a href="/acciones?proyecto=<?php echo $idProyecto; ?>"><i class="fa-solid fa-bolt" aria-hidden="true"></i> <?php echo s(t('Acciones rápidas')); ?></a>
+            <?php if (herramienta_permitida('acciones')): ?><a href="/acciones?proyecto=<?php echo $idProyecto; ?>"><i class="fa-solid fa-bolt" aria-hidden="true"></i> <?php echo s(t('Acciones rápidas')); ?></a><?php endif; ?>
         </footer>
     </dialog>
     <script>window.PW_NAV = <?php echo json_encode($datos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;</script>

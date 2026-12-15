@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+
+<html class="dark scroll-smooth" lang="es-MX"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<title>ProjectWeb | Administración de Obra en México</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#ff5a1f",
+            "background-light": "#f8f6f5",
+            "background-dark": "#23140f",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Public Sans', sans-serif;
+      background-color: #0a122a;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+    }
+    .glass-panel-orange {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid #ff5a1f;
+    }
+    .tech-grid-bg {
+      background-image: linear-gradient(to right, rgba(0, 180, 216, 0.05) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(0, 180, 216, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[#0a122a] text-slate-100 antialiased selection:bg-primary selection:text-white overflow-x-hidden">
+<!-- 1. BARRA MÓVIL SUPERIOR FIJA -->
+<header class="fixed top-0 w-full z-50 bg-slate-950/90 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-800 dark:border-slate-800 shadow-md dark:shadow-none">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-4 md:px-8 h-16">
+<!-- Logo -->
+<a class="flex items-center gap-2 text-xl font-bold tracking-tight text-white dark:text-white" href="#hero">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span>
+<span>ProjectWeb</span>
+</a>
+<!-- Desktop Nav (Hidden on Mobile) -->
+<nav class="hidden md:flex items-center gap-6 text-sm">
+<a class="text-slate-300 hover:text-cyan-400 transition-colors" href="#diagnostico">Servicio</a>
+<a class="text-slate-300 hover:text-cyan-400 transition-colors" href="#niveles">Niveles</a>
+<a class="text-slate-300 hover:text-cyan-400 transition-colors" href="#cotizador">Módulos</a>
+<a class="text-slate-300 hover:text-cyan-400 transition-colors" href="#metodologia">Cómo funciona</a>
+<a class="text-slate-300 hover:text-cyan-400 transition-colors" href="#contacto">Contacto</a>
+</nav>
+<!-- Mobile & Trailing Actions -->
+<div class="flex items-center gap-2">
+<a class="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-lg bg-emerald-950/90 border border-emerald-500/40 text-emerald-300 text-xs font-semibold hover:bg-emerald-900 transition-colors active:scale-95" href="https://wa.me/5215500000000?text=Hola%20ProjectWeb%2C%20quiero%20informaci%C3%B3n%20sobre%20administraci%C3%B3n%20de%20obra." rel="noopener" target="_blank">
+<span class="material-symbols-outlined text-[18px]">chat</span>
+<span>WhatsApp</span>
+</a>
+<button aria-label="Abrir menú" class="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg bg-slate-900 border border-slate-700 text-slate-200 hover:text-cyan-400 active:scale-95 transition-all" id="menu-toggle" type="button">
+<span class="material-symbols-outlined text-[24px]" id="menu-icon">menu</span>
+</button>
+</div>
+</div>
+<!-- Mobile Drawer Menu -->
+<div class="hidden md:hidden bg-slate-950/95 backdrop-blur-lg border-b border-slate-800 px-4 py-4 space-y-2" id="mobile-menu">
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#diagnostico">02 // Diagnóstico</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#entregables">03 // Entregables</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#niveles">04 // Niveles de servicio</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#cotizador">05 // Cotizador rápido</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#metodologia">06 // Cómo funciona</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-medium text-slate-200 hover:bg-slate-900 hover:text-cyan-400" href="#faq">07 // Preguntas frecuentes</a>
+<a class="mobile-nav-link block py-3 px-4 rounded-lg text-base font-semibold bg-primary text-white text-center mt-2" href="#contacto">Solicitar propuesta</a>
+</div>
+</header>
+<main class="pt-16 tech-grid-bg">
+<!-- 2. HERO (01 // ADMINISTRACIÓN DE OBRA) -->
+<section class="relative px-4 pt-8 pb-12 max-w-2xl mx-auto" id="hero">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-400 text-xs font-semibold tracking-wider mb-4">
+<span>01 // ADMINISTRACIÓN DE OBRA</span>
+</div>
+<h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-[1.15] mb-4">
+        Tú construyes. Nosotros te llevamos el control.
+      </h1>
+<p class="text-slate-300 text-base leading-relaxed mb-5">
+        Administración técnica de tu obra en México: gestionamos tu <strong class="text-white">programa de obra, Vplan, Lookahead, MSR y curvas de productividad</strong> semana a semana para que no pierdas dinero ni plazo.
+      </p>
+<!-- Badge / Precio -->
+<div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-slate-900/90 border border-slate-700 text-slate-200 text-xs sm:text-sm font-medium mb-6">
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+<span>Desde <strong class="text-white">$10,000 MXN/mes</strong> + IVA · Facturación incluida</span>
+</div>
+<!-- CTAs -->
+<div class="flex flex-col sm:flex-row gap-3 mb-8">
+<a class="w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-primary text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-primary/25 hover:opacity-95 active:scale-95 transition-all" href="#contacto">
+<span>Solicitar propuesta</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</a>
+<a class="w-full sm:w-auto min-h-[52px] px-6 rounded-xl bg-slate-900/80 border border-slate-700 text-slate-200 font-semibold text-base flex items-center justify-center gap-2 hover:border-cyan-400/50 hover:text-cyan-400 active:scale-95 transition-all" href="#niveles">
+<span>Ver niveles</span>
+</a>
+</div>
+<!-- Tarjeta Visual Tablero de Obra (Glassmorphism Técnico + IMAGE_4) -->
+<div class="relative rounded-xl overflow-hidden border border-cyan-500/30 shadow-2xl">
+<!-- Background Image -->
+<div class="absolute inset-0 bg-cover bg-center opacity-35" style="background-image: url('https://lh3.googleusercontent.com/aida/ALJJyrDB4qzfI-b4YOtz3FbzEkHYNmKw8dG5t7AW8J7Ha1eXWLrL91BiyRm2RoeVIhb_w4kY0tueZdlIPp5qIX5LCJzYIxJdLWanS1gv35rpKr_GZc-Kmre62tkEumWmU-DAdXlm7GHAY_INA-YMwVa0urdWN_5sC8AsdIBxKjNeRTwcHZBUA8YqEZBbh18DyNHeuYvXivJVcscIdmVeCXDuZKwQ7fzdzezMUM5Qx4F8pfistg');"></div>
+<div class="absolute inset-0 bg-gradient-to-t from-[#0a122a] via-[#0a122a]/80 to-[#0a122a]/60"></div>
+<!-- Dashboard Content -->
+<div class="relative p-4 sm:p-5 space-y-4">
+<div class="flex items-center justify-between border-b border-slate-700/70 pb-3">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+<span class="text-xs font-bold tracking-wider text-cyan-400">TABLERO DE CONTROL · SEMANA 14</span>
+</div>
+<span class="text-[11px] px-2 py-0.5 rounded bg-slate-800/90 text-slate-300 border border-slate-700">Nave Industrial QRO</span>
+</div>
+<!-- Avance Físico vs Programado -->
+<div class="glass-panel rounded-lg p-3.5 space-y-2.5">
+<div class="flex justify-between items-end">
+<div>
+<p class="text-xs text-slate-400">Avance físico vs. programado</p>
+<p class="text-xl font-extrabold text-white">64.2% <span class="text-xs font-medium text-cyan-400">/ 65.0% prog.</span></p>
+</div>
+<span class="text-xs font-semibold px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">En rango</span>
+</div>
+<div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+<div class="h-full bg-gradient-to-r from-cyan-400 to-primary rounded-full" style="width: 64.2%;"></div>
+</div>
+</div>
+<!-- Restricciones & Materiales -->
+<div class="grid grid-cols-2 gap-3">
+<div class="glass-panel rounded-lg p-3">
+<div class="flex items-center gap-1.5 text-primary mb-1">
+<span class="material-symbols-outlined text-[18px]">warning</span>
+<span class="text-xs font-bold">Restricciones</span>
+</div>
+<p class="text-lg font-bold text-white">3 activas</p>
+<p class="text-[11px] text-slate-400">2 liberadas esta semana</p>
+</div>
+<div class="glass-panel rounded-lg p-3">
+<div class="flex items-center gap-1.5 text-cyan-400 mb-1">
+<span class="material-symbols-outlined text-[18px]">inventory_2</span>
+<span class="text-xs font-bold">Materiales</span>
+</div>
+<p class="text-lg font-bold text-white">94% a tiempo</p>
+<p class="text-[11px] text-slate-400">Acero en sitio (Lote 4)</p>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. DIAGNÓSTICO (02 // DIAGNÓSTICO DE OBRA) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="diagnostico">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">02 // DIAGNÓSTICO DE OBRA</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-6">
+        No te falta un programa. Te falta quien lo mantenga vivo.
+      </h2>
+<div class="space-y-4">
+<!-- Dolor 1 -->
+<div class="glass-panel rounded-xl p-5 flex items-start gap-4">
+<div class="w-11 h-11 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined text-[24px]">event_busy</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white mb-1">Programa desactualizado</h3>
+<p class="text-sm text-slate-300 leading-relaxed">El archivo de Project se hizo al inicio y nadie lo volvió a tocar. Hoy no sabes si vas adelantado o atrasado hasta que ya es tarde.</p>
+</div>
+</div>
+<!-- Dolor 2 -->
+<div class="glass-panel rounded-xl p-5 flex items-start gap-4">
+<div class="w-11 h-11 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined text-[24px]">local_shipping</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white mb-1">Materiales que frenan la obra</h3>
+<p class="text-sm text-slate-300 leading-relaxed">Cuadrillas paradas esperando concreto, acero o equipos porque nadie cruzó las fechas de compra contra el frente de trabajo.</p>
+</div>
+</div>
+<!-- Dolor 3 -->
+<div class="glass-panel rounded-xl p-5 flex items-start gap-4">
+<div class="w-11 h-11 rounded-lg bg-primary/15 border border-primary/30 flex items-center justify-center shrink-0 text-primary">
+<span class="material-symbols-outlined text-[24px]">groups</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white mb-1">Juntas sin decisiones</h3>
+<p class="text-sm text-slate-300 leading-relaxed">Reuniones largas de obra donde todos opinan pero nadie trae datos duros, acuerdos con responsable ni seguimiento semanal.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. ENTREGABLES (03 // SERVICIO NÚCLEO) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="entregables">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">03 // SERVICIO NÚCLEO</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-2">
+        Cinco entregables bajo control
+      </h2>
+<p class="text-sm text-slate-400 mb-6">Nosotros operamos la información técnica; tú recibes claridad para decidir.</p>
+<div class="space-y-3.5">
+<div class="glass-panel rounded-xl p-4 flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+<span class="material-symbols-outlined text-[26px]">account_tree</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white">Programa de obra</h3>
+<p class="text-xs sm:text-sm text-slate-300">Línea base viva, ruta crítica clara y actualización semanal de avances reales.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+<span class="material-symbols-outlined text-[26px]">view_timeline</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white">Vplan</h3>
+<p class="text-xs sm:text-sm text-slate-300">Planeación visual por frentes y especialidades para alinear a todos los contratistas.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+<span class="material-symbols-outlined text-[26px]">calendar_view_week</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white">Lookahead</h3>
+<p class="text-xs sm:text-sm text-slate-300">Ventana móvil a 3–6 semanas para detectar y liberar restricciones antes de que frenen.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+<span class="material-symbols-outlined text-[26px]">summarize</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white">MSR (Reporte Semanal)</h3>
+<p class="text-xs sm:text-sm text-slate-300">Resumen ejecutivo listo para dirección o cliente con desvíos, riesgos y acuerdos.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-cyan-950/80 border border-cyan-500/30 flex items-center justify-center shrink-0 text-cyan-400">
+<span class="material-symbols-outlined text-[26px]">monitoring</span>
+</div>
+<div>
+<h3 class="text-base font-bold text-white">Curvas de productividad</h3>
+<p class="text-xs sm:text-sm text-slate-300">Medición de rendimientos reales vs. presupuestados para proteger tu margen.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. NIVELES DE SERVICIO (04 // NIVELES DE SERVICIO) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="niveles">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">04 // NIVELES DE SERVICIO</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-6">
+        Elige el nivel de control que tu obra necesita
+      </h2>
+<div class="space-y-4">
+<!-- Nivel 1 -->
+<div class="glass-panel rounded-xl p-5">
+<div class="flex justify-between items-start gap-2 mb-2">
+<div>
+<span class="text-xs font-bold text-cyan-400">NIVEL 1</span>
+<h3 class="text-lg font-bold text-white">Control de Programa</h3>
+</div>
+<div class="text-right">
+<p class="text-xl font-extrabold text-white">$10,000</p>
+<p class="text-[11px] text-slate-400">/mes + IVA</p>
+</div>
+</div>
+<p class="text-sm text-slate-300 mb-3">Actualización semanal de programa, ruta crítica, curvas de avance y reporte ejecutivo MSR.</p>
+<a class="inline-flex items-center justify-center w-full min-h-[48px] rounded-lg bg-slate-900 border border-slate-700 text-sm font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-400 transition-colors" href="#cotizador">
+            Cotizar Nivel 1
+          </a>
+</div>
+<!-- Nivel 2 (Destacado) -->
+<div class="glass-panel-orange rounded-xl p-5 relative shadow-lg shadow-primary/10">
+<div class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-white text-[11px] font-bold tracking-wide mb-3">
+<span class="material-symbols-outlined text-[14px]">star</span>
+<span>Más elegido</span>
+</div>
+<div class="flex justify-between items-start gap-2 mb-2">
+<div>
+<span class="text-xs font-bold text-primary">NIVEL 2</span>
+<h3 class="text-lg font-bold text-white">Control Operativo</h3>
+</div>
+<div class="text-right">
+<p class="text-xl font-extrabold text-white">$17,900</p>
+<p class="text-[11px] text-slate-400">/mes + IVA</p>
+</div>
+</div>
+<p class="text-sm text-slate-300 mb-4">Todo lo de Nivel 1 + Vplan, Lookahead semanal, gestión de restricciones y junta semanal facilitada.</p>
+<a class="inline-flex items-center justify-center w-full min-h-[48px] rounded-lg bg-primary text-white text-sm font-bold hover:opacity-95 active:scale-95 transition-all" href="#cotizador">
+            Elegir Control Operativo
+          </a>
+</div>
+<!-- Nivel 3 -->
+<div class="glass-panel rounded-xl p-5">
+<div class="flex justify-between items-start gap-2 mb-2">
+<div>
+<span class="text-xs font-bold text-cyan-400">NIVEL 3</span>
+<h3 class="text-lg font-bold text-white">Administración Total</h3>
+</div>
+<div class="text-right">
+<p class="text-xl font-extrabold text-white">$25,900</p>
+<p class="text-[11px] text-slate-400">/mes + IVA</p>
+</div>
+</div>
+<p class="text-sm text-slate-300 mb-3">Control Operativo + seguimiento de abasto, productividad en campo y control documental completo.</p>
+<a class="inline-flex items-center justify-center w-full min-h-[48px] rounded-lg bg-slate-900 border border-slate-700 text-sm font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-400 transition-colors" href="#cotizador">
+            Cotizar Nivel 3
+          </a>
+</div>
+<!-- Nivel 4 -->
+<div class="glass-panel rounded-xl p-5">
+<div class="flex justify-between items-start gap-2 mb-2">
+<div>
+<span class="text-xs font-bold text-cyan-400">NIVEL 4</span>
+<h3 class="text-lg font-bold text-white">Portafolio</h3>
+</div>
+<div class="text-right">
+<p class="text-xl font-extrabold text-white">Desde $39,900</p>
+<p class="text-[11px] text-slate-400">/mes + IVA</p>
+</div>
+</div>
+<p class="text-sm text-slate-300 mb-3">Para desarrolladoras o constructoras con múltiples frentes u obras simultáneas bajo un solo tablero.</p>
+<a class="inline-flex items-center justify-center w-full min-h-[48px] rounded-lg bg-slate-900 border border-slate-700 text-sm font-semibold text-slate-200 hover:border-cyan-400 hover:text-cyan-400 transition-colors" href="#contacto">
+            Solicitar propuesta Portafolio
+          </a>
+</div>
+</div>
+<p class="text-xs text-slate-400 text-center mt-5 leading-relaxed">
+        Precios mensuales por obra en MXN + IVA (16%). Facturación incluida. Sin permanencia.
+      </p>
+</section>
+<!-- 6. COTIZADOR MÓVIL (05 // COTIZADOR RÁPIDO) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="cotizador">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">05 // COTIZADOR RÁPIDO</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-6">
+        Arma tu servicio
+      </h2>
+<div class="glass-panel rounded-xl p-5 space-y-6">
+<!-- Selector de Nivel Base -->
+<div>
+<label class="block text-sm font-bold text-white mb-2" for="base-level">1. Selecciona tu nivel base</label>
+<select class="w-full min-h-[50px] rounded-lg bg-slate-900 border border-slate-700 text-white text-sm font-semibold px-3.5 focus:border-primary focus:ring-primary" id="base-level">
+<option data-name="Nivel 1: Control de Programa" value="10000">Nivel 1: Control de Programa — $10,000/mes</option>
+<option data-name="Nivel 2: Control Operativo" selected="" value="17900">Nivel 2: Control Operativo — $17,900/mes</option>
+<option data-name="Nivel 3: Administración Total" value="25900">Nivel 3: Administración Total — $25,900/mes</option>
+<option data-name="Nivel 4: Portafolio" value="39900">Nivel 4: Portafolio — Desde $39,900/mes</option>
+</select>
+</div>
+<!-- Checkboxes Táctiles Grandes de Módulos -->
+<div>
+<p class="text-sm font-bold text-white mb-3">2. Módulos adicionales (opcional)</p>
+<div class="space-y-2.5">
+<label class="flex items-center justify-between min-h-[54px] px-4 py-3 rounded-lg bg-slate-900/90 border border-slate-700 cursor-pointer hover:border-cyan-400/50 transition-colors">
+<div class="flex items-center gap-3">
+<input class="addon-checkbox w-5 h-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary" data-name="Abasto" type="checkbox" value="3500"/>
+<span class="text-sm font-semibold text-white">Abasto</span>
+</div>
+<span class="text-sm font-bold text-cyan-400">+$3,500</span>
+</label>
+<label class="flex items-center justify-between min-h-[54px] px-4 py-3 rounded-lg bg-slate-900/90 border border-slate-700 cursor-pointer hover:border-cyan-400/50 transition-colors">
+<div class="flex items-center gap-3">
+<input class="addon-checkbox w-5 h-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary" data-name="Campo" type="checkbox" value="3500"/>
+<span class="text-sm font-semibold text-white">Campo</span>
+</div>
+<span class="text-sm font-bold text-cyan-400">+$3,500</span>
+</label>
+<label class="flex items-center justify-between min-h-[54px] px-4 py-3 rounded-lg bg-slate-900/90 border border-slate-700 cursor-pointer hover:border-cyan-400/50 transition-colors">
+<div class="flex items-center gap-3">
+<input class="addon-checkbox w-5 h-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary" data-name="Documentos" type="checkbox" value="2500"/>
+<span class="text-sm font-semibold text-white">Documentos</span>
+</div>
+<span class="text-sm font-bold text-cyan-400">+$2,500</span>
+</label>
+<label class="flex items-center justify-between min-h-[54px] px-4 py-3 rounded-lg bg-slate-900/90 border border-slate-700 cursor-pointer hover:border-cyan-400/50 transition-colors">
+<div class="flex items-center gap-3">
+<input class="addon-checkbox w-5 h-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary" data-name="Costos y cambios" type="checkbox" value="6000"/>
+<span class="text-sm font-semibold text-white">Costos y cambios</span>
+</div>
+<span class="text-sm font-bold text-cyan-400">+$6,000</span>
+</label>
+<label class="flex items-center justify-between min-h-[54px] px-4 py-3 rounded-lg bg-slate-900/90 border border-slate-700 cursor-pointer hover:border-cyan-400/50 transition-colors">
+<div class="flex items-center gap-3">
+<input class="addon-checkbox w-5 h-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary" data-name="Calidad y cierre" type="checkbox" value="4000"/>
+<span class="text-sm font-semibold text-white">Calidad y cierre</span>
+</div>
+<span class="text-sm font-bold text-cyan-400">+$4,000</span>
+</label>
+</div>
+</div>
+<!-- Resumen -->
+<div class="pt-4 border-t border-slate-700/80">
+<div class="flex items-baseline justify-between mb-1">
+<span class="text-sm text-slate-300">Total mensual estimado:</span>
+<span class="text-2xl font-extrabold text-white" id="quote-total">$17,900 MXN</span>
+</div>
+<p class="text-xs text-slate-400 text-right mb-4">+ IVA (16%) · Facturación incluida</p>
+<a class="w-full min-h-[54px] rounded-xl bg-primary text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-primary/25 hover:opacity-95 active:scale-95 transition-all" href="https://wa.me/5215500000000" id="whatsapp-quote-btn" rel="noopener" target="_blank">
+<span class="material-symbols-outlined text-[20px]">send</span>
+<span>Enviar por WhatsApp</span>
+</a>
+</div>
+</div>
+</section>
+<!-- 7. METODOLOGÍA (06 // CÓMO FUNCIONA) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="metodologia">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">06 // CÓMO FUNCIONA</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-6">
+        De obra desordenada a control semanal en 4 pasos
+      </h2>
+<div class="space-y-4">
+<div class="glass-panel rounded-xl p-4 flex items-start gap-4">
+<span class="text-2xl font-extrabold text-primary leading-none pt-0.5">01</span>
+<div>
+<h3 class="text-base font-bold text-white">Llamada de alcance</h3>
+<p class="text-sm text-slate-300">Revisamos tu tipo de obra, etapa actual y qué frentes necesitas controlar.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-start gap-4">
+<span class="text-2xl font-extrabold text-primary leading-none pt-0.5">02</span>
+<div>
+<h3 class="text-base font-bold text-white">Diagnóstico de obra ($4,900 acreditable)</h3>
+<p class="text-sm text-slate-300">Auditamos tu programa actual, restricciones y riesgos. El monto se acredita al contratar tu primer mes.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-start gap-4">
+<span class="text-2xl font-extrabold text-primary leading-none pt-0.5">03</span>
+<div>
+<h3 class="text-base font-bold text-white">Implementación (10–15 días)</h3>
+<p class="text-sm text-slate-300">Estructuramos tu línea base, Vplan, Lookahead y tablero de control sin frenar tu obra.</p>
+</div>
+</div>
+<div class="glass-panel rounded-xl p-4 flex items-start gap-4">
+<span class="text-2xl font-extrabold text-primary leading-none pt-0.5">04</span>
+<div>
+<h3 class="text-base font-bold text-white">Operación semanal</h3>
+<p class="text-sm text-slate-300">Actualizamos avances, facilitamos juntas de seguimiento y entregamos tu MSR cada semana.</p>
+</div>
+</div>
+</div>
+</section>
+<!-- 8. FAQ Y CONTACTO (07 // PREGUNTAS FRECUENTES) -->
+<section class="px-4 py-12 max-w-2xl mx-auto border-t border-slate-800/70" id="faq">
+<div class="text-cyan-400 text-xs font-bold tracking-wider mb-2">07 // PREGUNTAS FRECUENTES</div>
+<h2 class="text-2xl sm:text-3xl font-extrabold text-white leading-tight mb-6">
+        Resolvemos tus dudas
+      </h2>
+<!-- Acordeón FAQ -->
+<div class="space-y-3 mb-12">
+<div class="glass-panel rounded-xl overflow-hidden">
+<button class="faq-btn w-full min-h-[56px] px-4 py-3.5 text-left flex items-center justify-between gap-3 text-sm sm:text-base font-bold text-white" type="button">
+<span>¿Venden software o licencias?</span>
+<span class="material-symbols-outlined text-cyan-400 transition-transform duration-200">expand_more</span>
+</button>
+<div class="faq-content hidden px-4 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
+            No. ProjectWeb es un servicio de administración de obra operado por especialistas. No te vendemos licencias para que tú las uses; nosotros hacemos el trabajo técnico y te entregamos el control.
+          </div>
+</div>
+<div class="glass-panel rounded-xl overflow-hidden">
+<button class="faq-btn w-full min-h-[56px] px-4 py-3.5 text-left flex items-center justify-between gap-3 text-sm sm:text-base font-bold text-white" type="button">
+<span>¿Mi residente o contratistas tienen que capturar datos?</span>
+<span class="material-symbols-outlined text-cyan-400 transition-transform duration-200">expand_more</span>
+</button>
+<div class="faq-content hidden px-4 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
+            No. Nosotros recabamos la información mediante sesiones breves y reportes estructurados con tu residente, sin cargarle trabajo administrativo ni obligarlo a llenar plataformas complejas.
+          </div>
+</div>
+<div class="glass-panel rounded-xl overflow-hidden">
+<button class="faq-btn w-full min-h-[56px] px-4 py-3.5 text-left flex items-center justify-between gap-3 text-sm sm:text-base font-bold text-white" type="button">
+<span>¿Hay plazos forzosos o permanencia?</span>
+<span class="material-symbols-outlined text-cyan-400 transition-transform duration-200">expand_more</span>
+</button>
+<div class="faq-content hidden px-4 pb-4 text-sm text-slate-300 leading-relaxed border-t border-slate-800/80 pt-3">
+            No hay plazos forzosos. El servicio es mensual por obra, con facturación mexicana incluida, y puedes ajustarlo o pausarlo cuando tu proyecto concluya.
+          </div>
+</div>
+</div>
+<!-- Formulario de Contacto Móvil -->
+<div class="glass-panel-orange rounded-xl p-5 sm:p-6" id="contacto">
+<h3 class="text-xl font-extrabold text-white mb-1">Solicitar propuesta</h3>
+<p class="text-sm text-slate-300 mb-5">Déjanos tus datos y te contactamos hoy mismo para revisar tu obra.</p>
+<form class="space-y-4" id="contact-form">
+<div>
+<label class="block text-xs font-semibold text-slate-300 mb-1.5" for="nombre">Nombre completo</label>
+<input class="w-full min-h-[50px] rounded-lg bg-slate-900 border border-slate-700 text-white text-sm px-4 focus:border-primary focus:ring-primary" id="nombre" placeholder="Ej. Ing. Carlos Mendoza" required="" type="text"/>
+</div>
+<div>
+<label class="block text-xs font-semibold text-slate-300 mb-1.5" for="telefono">WhatsApp / Teléfono</label>
+<input class="w-full min-h-[50px] rounded-lg bg-slate-900 border border-slate-700 text-white text-sm px-4 focus:border-primary focus:ring-primary" id="telefono" placeholder="Ej. 55 1234 5678" required="" type="tel"/>
+</div>
+<div>
+<label class="block text-xs font-semibold text-slate-300 mb-1.5" for="obra">Tipo de obra y ciudad</label>
+<input class="w-full min-h-[50px] rounded-lg bg-slate-900 border border-slate-700 text-white text-sm px-4 focus:border-primary focus:ring-primary" id="obra" placeholder="Ej. Nave industrial en Querétaro" required="" type="text"/>
+</div>
+<button class="w-full min-h-[54px] rounded-xl bg-primary text-white font-bold text-base flex items-center justify-center gap-2 shadow-lg shadow-primary/25 hover:opacity-95 active:scale-95 transition-all" type="submit">
+<span>Solicitar propuesta</span>
+<span class="material-symbols-outlined text-[20px]">arrow_forward</span>
+</button>
+<p class="hidden text-xs text-emerald-400 font-semibold text-center pt-1" id="form-success">
+            ¡Solicitud recibida! Te contactaremos por WhatsApp a la brevedad.
+          </p>
+</form>
+</div>
+</section>
+</main>
+<!-- FOOTER COMPACTO -->
+<footer class="w-full bg-slate-950 dark:bg-slate-950 border-t border-slate-800 dark:border-slate-800">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-4 md:px-8 py-8 gap-4">
+<div class="text-center md:text-left">
+<p class="text-lg font-bold tracking-tight text-white dark:text-white mb-1">ProjectWeb</p>
+<p class="text-xs text-slate-400">© 2025 ProjectWeb. Administración de obra en México.</p>
+</div>
+<div class="flex flex-wrap items-center justify-center gap-5 text-xs">
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#contacto">Iniciar sesión</a>
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#cotizador">Demo</a>
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#faq">Términos</a>
+<a class="text-cyan-400 dark:text-cyan-400 font-medium hover:text-cyan-300 transition-colors" href="https://wa.me/5215500000000" rel="noopener" target="_blank">WhatsApp</a>
+</div>
+</div>
+</footer>
+<script>
+    // Mobile Menu Toggle
+    const menuToggle = document.getElementById('menu-toggle');
+    const mobileMenu = document.getElementById('mobile-menu');
+    const menuIcon = document.getElementById('menu-icon');
+    const mobileLinks = document.querySelectorAll('.mobile-nav-link');
+
+    menuToggle.addEventListener('click', () => {
+      const isHidden = mobileMenu.classList.contains('hidden');
+      mobileMenu.classList.toggle('hidden');
+      menuIcon.textContent = isHidden ? 'close' : 'menu';
+    });
+
+    mobileLinks.forEach(link => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        menuIcon.textContent = 'menu';
+      });
+    });
+
+    // Cotizador Móvil
+    const baseLevelSelect = document.getElementById('base-level');
+    const addonCheckboxes = document.querySelectorAll('.addon-checkbox');
+    const quoteTotalEl = document.getElementById('quote-total');
+    const whatsappQuoteBtn = document.getElementById('whatsapp-quote-btn');
+
+    function updateQuote() {
+      const basePrice = parseInt(baseLevelSelect.value, 10);
+      const baseName = baseLevelSelect.options[baseLevelSelect.selectedIndex].dataset.name;
+      let addonsTotal = 0;
+      const selectedAddons = [];
+
+      addonCheckboxes.forEach(cb => {
+        if (cb.checked) {
+          addonsTotal += parseInt(cb.value, 10);
+          selectedAddons.push(cb.dataset.name);
+        }
+      });
+
+      const total = basePrice + addonsTotal;
+      quoteTotalEl.textContent = `$${total.toLocaleString('es-MX')} MXN`;
+
+      const addonsText = selectedAddons.length > 0 ? ` + Módulos: ${selectedAddons.join(', ')}` : '';
+      const message = `Hola ProjectWeb, armé mi cotización: ${baseName}${addonsText}. Total estimado: $${total.toLocaleString('es-MX')} MXN/mes + IVA. Me gustaría más información.`;
+      whatsappQuoteBtn.href = `https://wa.me/5215500000000?text=${encodeURIComponent(message)}`;
+    }
+
+    baseLevelSelect.addEventListener('change', updateQuote);
+    addonCheckboxes.forEach(cb => cb.addEventListener('change', updateQuote));
+    updateQuote();
+
+    // FAQ Accordion
+    const faqBtns = document.querySelectorAll('.faq-btn');
+    faqBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const content = btn.nextElementSibling;
+        const icon = btn.querySelector('.material-symbols-outlined');
+        const isOpen = !content.classList.contains('hidden');
+
+        content.classList.toggle('hidden');
+        icon.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+    });
+
+    // Contact Form
+    const contactForm = document.getElementById('contact-form');
+    const formSuccess = document.getElementById('form-success');
+    contactForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      formSuccess.classList.remove('hidden');
+      contactForm.reset();
+    });
+  </script>
+</body></html>

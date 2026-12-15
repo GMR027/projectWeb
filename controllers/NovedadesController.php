@@ -18,6 +18,10 @@ class NovedadesController
     public static function index(Router $router)
     {
         redirigir_si_no_auth();
+        if (es_demo()) {
+            header('Location: /dashboard');
+            exit;
+        }
         $rol = $_SESSION['rol'] ?? 'visitante';
         $usuarioId = (int)($_SESSION['id'] ?? 0);
 

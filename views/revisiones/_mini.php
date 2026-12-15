@@ -1,4 +1,5 @@
 <?php
+if (function_exists('es_demo') && es_demo()) return;   // el demo no muestra el estado de herramientas ocultas
 /** Resumen corto de revisiones de un proyecto (panel de inicio). Variable: $proyecto */
 if (!is_admin()) return;
 $rv = \Classes\Revisiones::resumen((int)$proyecto->id);

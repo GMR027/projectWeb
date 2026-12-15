@@ -72,7 +72,7 @@ class RiesgoController
     public static function pdf()
     {
         $p = proyecto_de_peticion();
-        if (!puede_descargar() && !es_demo()) { http_response_code(403); exit('No autorizado'); }
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
         $pid = (int)$p->id;
         $proyecto = $p;   // la vista usa $proyecto, como el resto de exportadores
         $lista = Riesgos::lista($pid);

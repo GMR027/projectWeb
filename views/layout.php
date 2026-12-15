@@ -55,6 +55,7 @@ if (!$ayudaBurbujas) $clasesHtml[] = 'sin-ayuda-burbujas';
     <meta name="theme-color" content="#0f172a">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="ProjectWeb">
+    <?php if (es_demo()): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?>
     <title><?php echo s($titulo ?? 'Programa de Obra'); ?> | ProjectWeb</title>
     <link rel="stylesheet" href="/vendor/fuentes/fuentes.css?v=<?php echo filemtime(__DIR__ . '/../public/vendor/fuentes/fuentes.css'); ?>">
     <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css?v=<?php echo filemtime(__DIR__ . '/../public/vendor/fontawesome/css/all.min.css'); ?>">
@@ -88,14 +89,14 @@ if (!$ayudaBurbujas) $clasesHtml[] = 'sin-ayuda-burbujas';
         })();
     </script>
 </head>
-<body data-vista="<?php echo s(str_replace('/', '-', $__vista ?? '')); ?>"<?php echo es_modal() ? ' class="body-modal"' : ''; ?>>
+<body data-vista="<?php echo s(str_replace('/', '-', $__vista ?? '')); ?>"<?php echo (es_demo() || es_modal()) ? ' class="' . trim((es_demo() ? 'es-demo ' : '') . (es_modal() ? 'body-modal' : '')) . '"' : ''; ?>>
     <div class="barra-progreso" id="pw-progreso" aria-hidden="true"></div>
     <a class="saltar-contenido" href="#contenido-principal">Saltar al contenido</a>
     <?php if (es_demo()): ?>
         <div class="demo-banner">
-            <span><i class="fa-solid fa-eye"></i> Estás viendo el <strong>demo</strong> con datos de ejemplo · solo lectura</span>
+            <span><i class="fa-solid fa-eye"></i> Estás viendo el <strong>demo</strong> con datos de ejemplo · solo lectura · sesión de 60 min</span>
             <span class="demo-banner-acciones">
-                <a href="/inicio#planes">Ver planes</a>
+                <a href="/inicio#niveles">Ver niveles y precios</a>
                 <form method="POST" action="/logout" class="form-inline"><button type="submit" class="demo-banner-salir enlace-boton">Salir del demo</button></form>
             </span>
         </div>

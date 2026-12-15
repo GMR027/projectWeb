@@ -1029,8 +1029,11 @@ if (is_auth() && debe_cambiar_password()) {
     }
 }
 
-// El demo público es de solo lectura: ninguna escritura sale de esa cuenta (defensa central,
-// no depende de que cada controlador se acuerde).
+// El demo no se indexa en buscadores y es de solo lectura: ninguna escritura sale de esa cuenta
+// (defensa central, no depende de que cada controlador se acuerde).
+if (is_auth() && es_demo()) {
+    header('X-Robots-Tag: noindex, nofollow');
+}
 if (is_auth() && es_demo() && !in_array(strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET'), ['GET', 'HEAD', 'OPTIONS'], true)) {
     $rutaDemo = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     if (!in_array($rutaDemo, ['/logout', '/login', '/idioma', '/contacto'], true)) {

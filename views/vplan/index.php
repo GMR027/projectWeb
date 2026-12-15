@@ -11,7 +11,7 @@
         </div>
     </div>
     <div class="la-controles">
-        <a href="/exportar?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</a>
+        <?php if (puede_descargar()): ?><a href="/exportar?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</a><?php endif; ?>
     </div>
 </div>
 <?php include __DIR__ . '/_tabs.php'; ?>

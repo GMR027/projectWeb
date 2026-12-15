@@ -22,7 +22,7 @@ class AnotadorController
         $pid = (int)$proyecto->id;
         if (random_int(1, 100) === 1) Anotador::limpiarHuerfanos($pid);
         $fuentes = [];
-        if (puede_descargar() || es_demo()) {
+        if (puede_descargar()) {
             $fuentes = Anotador::fuentes($pid);
         }
         $documentos = puede_descargar() ? Anotador::listar($pid) : [];
@@ -196,7 +196,7 @@ class AnotadorController
     public static function simbolos()
     {
         $proyecto = proyecto_de_peticion();
-        if (!puede_descargar() && !es_demo()) json_respuesta(['success' => false, 'error' => 'No tienes permiso para insertar símbolos.'], 403);
+        if (!puede_descargar()) json_respuesta(['success' => false, 'error' => 'No tienes permiso para insertar símbolos.'], 403);
         json_respuesta(['success' => true, 'simbolos' => Simbolo::paraEditor((int)$proyecto->id)]);
     }
 

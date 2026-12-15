@@ -1,5 +1,6 @@
 <?php
 /** Semáforo de salud de un proyecto. Variables: $proyecto; opcional $saludCompacto (true = solo lo que requiere atención, para el inicio) */
+if (es_demo()) return;   // el demo no muestra indicadores de herramientas ocultas
 $sal = \Classes\Salud::semaforo($proyecto);
 $compacto = !empty($saludCompacto);
 $rotulo = ['ok' => 'Todo en orden', 'aviso' => 'Requiere atención', 'critico' => 'Hay puntos urgentes'];

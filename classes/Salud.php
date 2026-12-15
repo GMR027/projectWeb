@@ -103,10 +103,10 @@ class Salud
         return self::$cacheRiesgos[$pid] = $out;
     }
 
-    /** Insignia HTML «En riesgo» con el detalle en la burbuja; vacío si la actividad no tiene riesgos */
+    /** Insignia HTML «En riesgo» con el detalle en la burbuja; vacío si la actividad no tiene riesgos visibles para el usuario */
     public static function insignia(array $riesgos, int $actividadId): string
     {
-        $r = $riesgos[$actividadId] ?? [];
+        $r = array_values(array_filter($riesgos[$actividadId] ?? [], fn($x) => herramienta_permitida(herramienta_de_ruta((string)($x['url'] ?? '')))));
         if (!$r) return '';
         $texto = implode(' · ', array_map(fn($x) => $x['texto'], $r));
         return '<a class="badge-riesgo" href="' . htmlspecialchars($r[0]['url'], ENT_QUOTES) . '" title="' . htmlspecialchars($texto, ENT_QUOTES) . '"><i class="fa-solid fa-triangle-exclamation"></i> En riesgo</a>';

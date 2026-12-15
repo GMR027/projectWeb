@@ -32,7 +32,7 @@ $iconosSeccion = [
                 <a href="/proyectos"><i class="fa-solid fa-building" aria-hidden="true"></i> <?php echo s(t('Todos los proyectos')); ?></a>
                 <a href="/plantillas-proyecto"><i class="fa-solid fa-copy" aria-hidden="true"></i> <?php echo s(t('Plantillas')); ?></a>
                 <a href="/manual"><i class="fa-solid fa-book-open" aria-hidden="true"></i> <?php echo s(t('Manual')); ?></a>
-                <a href="/novedades"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> <?php echo s(t('Novedades')); ?></a>
+                <?php if (!es_demo()): ?><a href="/novedades"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> <?php echo s(t('Novedades')); ?></a><?php endif; ?>
             </div>
         </div>
     <?php else: ?>
@@ -87,7 +87,7 @@ $iconosSeccion = [
         </div>
         <div class="ventana-pie">
             <a href="/manual?proyecto=<?php echo (int)$proyectoInicio->id; ?>" class="btn btn-sm btn-ghost" data-inicio-proyecto-enlace><i class="fa-solid fa-book-open" aria-hidden="true"></i> <?php echo s(t('Manual')); ?></a>
-            <a href="/acciones?proyecto=<?php echo (int)$proyectoInicio->id; ?>" class="btn btn-sm btn-ghost" data-inicio-proyecto-enlace><i class="fa-solid fa-bolt" aria-hidden="true"></i> <?php echo s(t('Acciones rápidas')); ?></a>
+            <?php if (herramienta_permitida('acciones')): ?><a href="/acciones?proyecto=<?php echo (int)$proyectoInicio->id; ?>" class="btn btn-sm btn-ghost" data-inicio-proyecto-enlace><i class="fa-solid fa-bolt" aria-hidden="true"></i> <?php echo s(t('Acciones rápidas')); ?></a><?php endif; ?>
             <span class="inicio-pie-espacio"></span>
             <span class="text-muted text-sm"><i class="fa-solid fa-keyboard" aria-hidden="true"></i> <?php echo s(t('Ctrl/⌘ K para abrir')); ?></span>
         </div>

@@ -190,6 +190,10 @@ class ProyectoController
             exit;
         }
         exigir_ver_proyecto($proyecto);
+        if (es_demo()) {
+            header('Location: /proyectos');
+            exit;
+        }
         $router->render('proyectos/ver', [
             'titulo' => $proyecto->nombre,
             'proyecto' => $proyecto

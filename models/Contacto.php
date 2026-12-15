@@ -8,11 +8,17 @@ class Contacto extends ActiveRecord
     protected static $tabla = 'contactos';
     protected static $columnasDB = ['id', 'nombre', 'empresa', 'puesto', 'correo', 'telefono', 'plan', 'proyectos_aprox', 'preferencia', 'origen', 'mensaje', 'ip', 'leido'];
 
-    /** Agrupados para el selector: plataforma, servicio de seguimiento o ambos. */
+    /** Agrupados para el selector: niveles de servicio, módulos y clientes que ya usan la plataforma. */
     public const PLANES = [
-        'Plataforma' => ['Plan Obra', 'Plan Pro', 'Plan Constructora', 'Plan Corporativo'],
-        'Servicio de seguimiento' => ['Piloto de 30 días', 'Diagnóstico de obra', 'Seguimiento quincenal', 'Seguimiento semanal', 'Oficina de control'],
-        'Plataforma + servicio' => ['Plataforma + piloto de 30 días', 'Plataforma + diagnóstico', 'Plataforma + seguimiento quincenal', 'Plataforma + seguimiento semanal', 'Plataforma + oficina de control'],
+        'Servicios de administración' => [
+            'Nivel 1 · Control de Programa',
+            'Nivel 2 · Control Operativo',
+            'Nivel 3 · Administración Total',
+            'Nivel 4 · Portafolio',
+            'Diagnóstico de obra',
+            'Módulos adicionales / a medida',
+        ],
+        'Ya soy cliente' => ['Quiero sumar el servicio a mi plan actual'],
         'Aún no lo sé' => ['Aún no lo sé'],
     ];
     public const PROYECTOS = ['1 a 10', '11 a 70', '71 a 500', 'Más de 500'];

@@ -46,7 +46,7 @@ foreach ($partesProyecto as $parte) {
 // Campana de notificaciones: novedades de la plataforma, actividades de hoy y acciones rápidas.
 // $accionesRapidas lo calcula el sidebar con el permiso del usuario: el cliente no ve las del admin.
 $notifRol = $_SESSION['rol'] ?? 'visitante';
-$notifNovedades = \Classes\Novedades::para($notifRol, (int)($_SESSION['id'] ?? 0));
+$notifNovedades = es_demo() ? [] : \Classes\Novedades::para($notifRol, (int)($_SESSION['id'] ?? 0));
 $notifSinVer = \Classes\Novedades::sinVer($notifNovedades);
 $notifProyectoId = (int)($proyectoSidebar->id ?? 0);
 // Solo «actividades de hoy» (2 consultas). El resto de acciones rápidas se cargan al abrir el menú.
@@ -103,8 +103,10 @@ $notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortaf
                         </dl>
                     <?php endif; ?>
                     <div class="appbar-panel-acciones">
+                        <?php if (!es_demo()): ?>
                         <a href="/proyectos/ver?id=<?php echo (int)$proyectoNav->id; ?>"><i class="fa-solid fa-heart-pulse" aria-hidden="true"></i> <?php echo s(t('Salud del proyecto')); ?></a>
                         <a href="/ajustes?proyecto=<?php echo (int)$proyectoNav->id; ?>"><i class="fa-solid fa-gear" aria-hidden="true"></i> <?php echo s(t('Ajustes de proyecto')); ?></a>
+                        <?php endif; ?>
                         <a href="/proyectos"><i class="fa-solid fa-building" aria-hidden="true"></i> <?php echo s(t('Ver todos los proyectos')); ?></a>
                     </div>
                 </div>
@@ -225,8 +227,12 @@ $notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortaf
                     <?php endif; ?>
                 </div>
                 <div class="notif-pie">
-                    <a href="/novedades"><?php echo s(t('Novedades de la plataforma')); ?></a>
-                    <?php if ($notifProyectoId): ?> · <a href="/acciones?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver acciones rápidas')); ?></a><?php endif; ?>
+                    <?php if (es_demo()): ?>
+                        <?php if ($notifProyectoId): ?><a href="/programa?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver el programa')); ?></a><?php endif; ?>
+                    <?php else: ?>
+                        <a href="/novedades"><?php echo s(t('Novedades de la plataforma')); ?></a>
+                        <?php if ($notifProyectoId): ?> · <a href="/acciones?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver acciones rápidas')); ?></a><?php endif; ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>

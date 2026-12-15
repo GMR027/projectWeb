@@ -62,7 +62,7 @@
 <footer class="lp-foot">
     <div class="lp-wrap">
         <span class="lp-logo"><span class="lp-logo-i"><i class="fa-solid fa-helmet-safety"></i></span> ProjectWeb</span>
-        <span>© <?php echo date('Y'); ?> ProjectWeb · Sistema de programas de obra</span>
+        <span>© <?php echo date('Y'); ?> ProjectWeb · Administración de obra y plataforma</span>
         <a href="/" class="lp-foot-link">Volver al inicio</a>
     </div>
 </footer>

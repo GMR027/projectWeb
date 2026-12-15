@@ -64,7 +64,7 @@ HTML,
 <li><strong>Documentar</strong>: archivo, redactor, planos, comparador y anotador.</li>
 <li><strong>Administrar</strong>: contratos, equipo, cierre, marca e integraciones.</li>
 <li><strong>Usar la IA</strong> con criterio y auditoría.</li>
-<li><strong>Capacitar</strong> al cliente y cerrar el piloto.</li>
+<li><strong>Capacitar</strong> al cliente y convertir el diagnóstico en servicio.</li>
 </ol>
 <p>Marca cada lección al terminarla. El avance se guarda en tu navegador; no se comparte con nadie.</p>
 HTML,
@@ -835,7 +835,7 @@ HTML,
     'id' => 'm8',
     'titulo' => 'Módulo 8 · Capacitar al cliente',
     'icono' => 'fa-chalkboard-user',
-    'objetivo' => 'Convertir lo aprendido en una capacitación de 45 minutos, un piloto de 30 días y una adopción real.',
+    'objetivo' => 'Convertir lo aprendido en una demo de 45 minutos, un diagnóstico de obra y una adopción real.',
     'duracion' => '60 min',
     'lecciones' => [
         [
@@ -849,7 +849,7 @@ HTML,
 <li><strong>15–25 min:</strong> reporte diario desde el celular, con foto y PDF. Es el momento “ajá” del residente.</li>
 <li><strong>25–35 min:</strong> materiales/submittals y una restricción que bloquea una actividad.</li>
 <li><strong>35–42 min:</strong> acceso del cliente en solo lectura y salud del proyecto.</li>
-<li><strong>42–45 min:</strong> piloto de 30 días, precio, qué incluye y siguiente paso.</li>
+<li><strong>42–45 min:</strong> siguiente paso: llamada de alcance, diagnóstico de obra ($4,900 + IVA, acreditable al primer mes) y nivel de servicio (Nivel 1 a 4).</li>
 </ol>
 <p>Nunca muestres una herramienta que el cliente no vaya a usar en su primera semana.</p>
 HTML,
@@ -882,8 +882,8 @@ HTML,
 <thead><tr><th>Objeción</th><th>Respuesta</th></tr></thead>
 <tbody>
 <tr><td>“Ya uso MS Project”</td><td>“Perfecto: lo importamos y sigues exportando. Lo que no te da es campo, materiales y acceso del cliente.”</td></tr>
-<tr><td>“Es caro”</td><td>“Un día de atraso en una obra de $30M con penalización del 0.5 % son $150,000. La plataforma cuesta menos que eso al año.”</td></tr>
-<tr><td>“Mi gente no lo va a usar”</td><td>“Por eso el piloto incluye acompañamiento. Si en 30 días no lo usan, no sigues.”</td></tr>
+<tr><td>“Es caro”</td><td>“El Nivel 1 cuesta $10,000 MXN + IVA al mes. Un día de atraso en una obra de $30M con penalización del 0.5 % son $150,000: el servicio cuesta menos que eso al mes.”</td></tr>
+<tr><td>“Mi gente no lo va a usar”</td><td>“Por eso el servicio incluye junta semanal y acompañamiento. Tú te enfocas en ejecutar; nosotros mantenemos el programa, el Vplan, el Lookahead, el MSR y las curvas al día.”</td></tr>
 <tr><td>“Mis datos”</td><td>“Son tuyos: exportas todo en PDF, Excel, XML y te llevas los archivos originales.”</td></tr>
 <tr><td>“No tengo tiempo”</td><td>“La implementación la hacemos nosotros: cargamos tu programa y capacitamos a tu equipo.”</td></tr>
 <tr><td>“¿Reemplazan a mi residente?”</td><td>“No. Somos administración y seguimiento; la responsabilidad técnica sigue siendo tuya.”</td></tr>
@@ -895,22 +895,22 @@ HTML,
         ],
         [
             'id' => 'm8-l4',
-            'titulo' => 'Checklist de onboarding y piloto de 30 días',
+            'titulo' => 'Checklist de implementación y primeros 30 días',
             'cuerpo' => <<<'HTML'
-<p>El piloto de 30 días es una prueba con una obra real, con acompañamiento y precio acreditable.</p>
+<p>El servicio arranca con una llamada de alcance, un diagnóstico de obra y una implementación de 10–15 días hábiles.</p>
 <ol>
-<li><strong>Antes de arrancar:</strong> patrocinador, campeón, una obra y 3 usuarios.</li>
-<li><strong>Día 0:</strong> organización, plan, proyecto, programa y capacitación.</li>
-<li><strong>Semana 1:</strong> reportes diarios y primer lookahead.</li>
-<li><strong>Semana 2:</strong> materiales/submittals y acceso del cliente.</li>
-<li><strong>Semana 3:</strong> restricciones, cambios y revisión de medio piloto.</li>
-<li><strong>Semana 4:</strong> informe final, ROI y junta de decisión.</li>
-<li><strong>Cierre:</strong> plan anual o cierre honesto con aprendizajes.</li>
+<li><strong>Antes de arrancar:</strong> patrocinador, campeón, obra, nivel contratado y módulos adicionales.</li>
+<li><strong>Día 0:</strong> llamada de alcance, diagnóstico de obra ($4,900 + IVA, acreditable al primer mes) y firma del alcance.</li>
+<li><strong>Semana 1:</strong> programa, calendario, Vplan y Lookahead montados; primera junta semanal.</li>
+<li><strong>Semana 2:</strong> MSR, curvas de productividad e informe ejecutivo; módulos contratados (Abasto, Campo, Documentos, Costos y cambios o Calidad y cierre).</li>
+<li><strong>Semana 3:</strong> revisión de restricciones, cambios y ajustes al tablero.</li>
+<li><strong>Semana 4:</strong> informe ejecutivo del mes, ROI y junta de decisión.</li>
+<li><strong>Cierre:</strong> continuidad mensual, cambio de nivel o cierre ordenado con entrega de la información.</li>
 </ol>
-<p>Criterios de éxito: 3 usuarios activos, 80 % de actividades actualizadas, 15 reportes diarios y al menos un riesgo detectado a tiempo.</p>
+<p>Criterios de éxito: junta semanal realizada, programa actualizado, informe ejecutivo entregado y al menos un riesgo detectado a tiempo.</p>
 HTML,
-            'ejercicio' => 'Arma el checklist de onboarding de un cliente real y agenda las cuatro juntas.',
-            'ensenar' => 'Sin campeón nombrado no hay piloto. Es la regla que evita perder el mes.',
+            'ejercicio' => 'Arma el checklist de implementación de un cliente real y agenda las cuatro juntas.',
+            'ensenar' => 'Sin campeón nombrado no hay adopción. Es la regla que evita perder el mes.',
         ],
         [
             'id' => 'm8-l5',
@@ -918,7 +918,7 @@ HTML,
             'cuerpo' => <<<'HTML'
 <p>No midas “si les gustó”. Mide uso y valor:</p>
 <table class="tabla manual-tabla">
-<thead><tr><th>Métrica</th><th>Meta del piloto</th></tr></thead>
+<thead><tr><th>Métrica</th><th>Meta del servicio</th></tr></thead>
 <tbody>
 <tr><td>Usuarios activos</td><td>3 en la semana 2</td></tr>
 <tr><td>Actividades actualizadas</td><td>≥ 80 % de la semana</td></tr>
@@ -999,7 +999,7 @@ HTML,
 <li>Nombre del administrador y fecha.</li>
 <li>Módulos completados y examen práctico.</li>
 <li>Proyecto de prueba revisado.</li>
-<li>Compromiso de capacitación: demo de 45 min y piloto de 30 días.</li>
+<li>Compromiso de capacitación: demo de 45 min, llamada de alcance y diagnóstico de obra.</li>
 </ul>
 <p>El certificado no es un adorno: es la señal de que puede capacitar a un cliente sin acompañamiento.</p>
 <p><strong>Siguiente paso:</strong> agenda una demo real con un cliente y usa el guion del Módulo 8.</p>

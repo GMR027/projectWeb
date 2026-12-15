@@ -80,12 +80,14 @@ $total = (int)($totalFilas ?? $mostrando);
                                 <option value="sin"<?php echo $filtros['restriccion'] === 'sin' ? ' selected' : ''; ?>><?php echo s(t('Sin restricción')); ?></option>
                             </select>
                         </div>
+                        <?php if (!es_demo()): ?>
                         <div class="campo prg-campo-check">
                             <label class="campo-check" for="prg-f-riesgo">
                                 <input type="checkbox" id="prg-f-riesgo" name="riesgo" value="1"<?php echo $filtros['riesgo'] === '1' ? ' checked' : ''; ?>>
                                 <?php echo s(t('Solo en riesgo (30 días)')); ?>
                             </label>
                         </div>
+                        <?php endif; ?>
                         <?php foreach ($camposCp as $cf): $vf = $filtrosCp[$cf['id']] ?? ''; ?>
                             <div class="campo">
                                 <label for="prg-f-cp<?php echo (int)$cf['id']; ?>"><?php echo s($cf['nombre']); ?></label>

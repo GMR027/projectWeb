@@ -159,7 +159,7 @@ class LandingContenido
     }
 
     /** Enlace de WhatsApp con mensaje precargado. */
-    public static function whatsappEnlace(string $mensaje = 'Hola, quiero información sobre ProjectWeb para mi obra.'): string
+    public static function whatsappEnlace(string $mensaje = 'Hola, quiero información sobre el servicio de administración de obra de ProjectWeb.'): string
     {
         $n = self::whatsappNumero();
         if ($n === '') return '';
@@ -180,21 +180,11 @@ class LandingContenido
         return '+' . $n;
     }
 
-    /** Precio de un servicio, con override opcional por .env. */
-    public static function precioServicio(string $clave): int
-    {
-        $mapa = [
-            'piloto' => ['LANDING_PILOTO_PRECIO', 3900],
-            'diagnostico' => ['LANDING_DIAGNOSTICO_PRECIO', 4900],
-            'quincenal' => ['LANDING_SEGUIMIENTO_PRECIO', 3900],
-            'semanal' => ['LANDING_SEGUIMIENTO_COMPLETO_PRECIO', 6900],
-            'oficina' => ['LANDING_OFICINA_PRECIO', 14900],
-        ];
-        [$var, $defecto] = $mapa[$clave] ?? [null, 0];
-        $valor = $var ? (getenv($var) ?: ($_ENV[$var] ?? '')) : '';
-        $valor = (int)preg_replace('/[^0-9]/', '', (string)$valor);
-        return $valor > 0 ? $valor : $defecto;
-    }
+    /*
+     * La oferta de servicios (niveles, módulos y precios + IVA) vive en
+     * Classes\OfertaServicios. Aquí queda solo el catálogo de herramientas,
+     * el contacto y los formatos de moneda/WhatsApp.
+     */
 
     /** Formato de moneda MXN sin decimales. */
     public static function mxn(int $n): string

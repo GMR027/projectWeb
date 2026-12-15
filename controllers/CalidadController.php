@@ -160,7 +160,7 @@ class CalidadController
     public static function expedientePdf()
     {
         $p = proyecto_de_peticion();
-        if (!puede_descargar() && !es_demo()) { http_response_code(403); exit('No autorizado'); }
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
         $partidaId = (int)($_GET['partida'] ?? 0);
         $e = CalidadExpediente::estado((int)$p->id, $partidaId);
         $pdf = null;

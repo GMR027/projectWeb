@@ -66,7 +66,7 @@ class CierreController
     public static function pdf()
     {
         $p = proyecto_de_peticion();
-        if (!puede_descargar() && !es_demo()) { http_response_code(403); exit('No autorizado'); }
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
         $pid = (int)$p->id;
         $config = Cierre::config($pid);
         $items = Cierre::items($pid);

@@ -102,6 +102,13 @@ class Usuario extends ActiveRecord
     ];
 
     /**
+     * Herramientas visibles en el demo público: solo la vitrina del servicio núcleo. La lista se
+     * intersecta siempre con `herramientas` del usuario demo, así que nunca puede ampliarse desde la
+     * base de datos; para abrir otra herramienta al demo hay que agregarla aquí a propósito.
+     */
+    public const DEMO_HERRAMIENTAS = ['programa', 'lineatiempo', 'lookahead', 'vplan', 'msr', 'curvas'];
+
+    /**
      * Agrupación de HERRAMIENTAS por sección, solo para presentarlas ordenadas en el formulario de
      * usuarios. La fuente de verdad sigue siendo HERRAMIENTAS: una clave nueva que no esté aquí cae
      * automáticamente en «Otras herramientas» (ver `gruposHerramientas()`).

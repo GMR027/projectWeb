@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es-MX"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Niveles y Cotizador | ProjectWeb — Administración de Obra en México</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#ff5a1f",
+            "background-light": "#f8f6f5",
+            "background-dark": "#23140f",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Public Sans', sans-serif;
+      background-color: #0a122a;
+      color: #f8fafc;
+    }
+    .engineering-grid {
+      background-color: #0a122a;
+      background-image: 
+        linear-gradient(to right, rgba(0, 180, 216, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 180, 216, 0.05) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 90, 31, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 90, 31, 0.025) 1px, transparent 1px);
+      background-size: 40px 40px, 40px 40px, 200px 200px, 200px 200px;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    .nivel-2-glow {
+      box-shadow: 0 0 32px -8px rgba(255, 90, 31, 0.35), inset 0 1px 0 0 rgba(255, 90, 31, 0.25);
+    }
+  </style>
+</head>
+<body class="engineering-grid min-h-screen flex flex-col antialiased selection:bg-primary selection:text-white">
+<!-- 1. TopNavBar Compartido -->
+<header class="fixed top-0 w-full z-50 bg-slate-950/90 dark:bg-slate-950/95 backdrop-blur-md shadow-md dark:shadow-none">
+<div class="flex justify-between items-center w-full max-w-7xl mx-auto px-4 md:px-8 h-16">
+<a class="text-xl font-headline font-bold tracking-tight text-white dark:text-white flex items-center gap-2" href="#">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary inline-block"></span>
+        ProjectWeb
+      </a>
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-slate-300 dark:text-slate-300 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors text-sm font-medium" href="#servicio">Servicio</a>
+<a class="text-cyan-400 dark:text-cyan-400 font-semibold hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors text-sm" href="#niveles">Niveles</a>
+<a class="text-slate-300 dark:text-slate-300 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors text-sm font-medium" href="#modulos">Módulos</a>
+<a class="text-slate-300 dark:text-slate-300 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors text-sm font-medium" href="#como-funciona">Cómo funciona</a>
+<a class="text-slate-300 dark:text-slate-300 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors text-sm font-medium" href="#contacto">Contacto</a>
+</nav>
+<div class="flex items-center gap-3">
+<a class="hidden sm:inline-flex items-center px-3.5 py-1.5 text-sm font-medium text-slate-300 hover:text-cyan-400 transition-colors active:scale-95 transition-transform duration-150" href="#login">
+          Iniciar sesión
+        </a>
+<a class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-primary/10 border border-primary/40 text-orange-500 dark:text-orange-400 hover:bg-primary hover:text-white text-sm font-semibold transition-all active:scale-95 duration-150" href="https://wa.me/525500000000" rel="noopener noreferrer" target="_blank">
+<span class="material-symbols-outlined text-base">chat</span>
+          WhatsApp
+        </a>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="flex-1 pt-28 pb-20">
+<div class="max-w-7xl mx-auto px-4 md:px-8">
+<!-- 2. Encabezado de sección -->
+<section class="max-w-3xl mb-14">
+<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-400 text-xs font-semibold tracking-wide mb-4">
+<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          Niveles y cotizador
+        </div>
+<h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-white leading-[1.1] mb-4">
+          Elige cuánto quieres delegar.
+        </h2>
+<p class="text-base md:text-lg text-slate-300 leading-relaxed">
+          Precios mensuales por obra en pesos mexicanos + IVA (16%). Facturación incluida. Sin permanencia.
+        </p>
+</section>
+<!-- 3. Cuatro tarjetas de nivel (grid-cols-4) -->
+<section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-16 items-stretch" id="niveles">
+<!-- Nivel 1 -->
+<div class="glass-panel rounded-xl border border-slate-700/60 p-6 flex flex-col justify-between hover:border-cyan-400/50 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-cyan-400 tracking-wide">Nivel 1</span>
+<span class="material-symbols-outlined text-slate-400 text-xl">calendar_month</span>
+</div>
+<h3 class="text-xl font-bold text-white mb-2">Control de Programa</h3>
+<div class="mb-5 pb-5 border-b border-slate-800/80">
+<span class="text-2xl font-extrabold text-white tracking-tight">$10,000</span>
+<span class="text-xs text-slate-400 font-medium block mt-0.5">MXN/mes + IVA</span>
+</div>
+<p class="text-xs font-semibold text-slate-400 mb-3">Núcleo incluido:</p>
+<ul class="space-y-2.5 text-sm text-slate-300 mb-8">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Programa y Gantt, Vplan, Lookahead 4S</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Last Planner, MSR y Curvas de productividad</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Línea de base, junta semanal e informe ejecutivo</span>
+</li>
+</ul>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg border border-slate-600 hover:border-cyan-400 text-slate-200 hover:text-cyan-400 text-sm font-semibold transition-all active:scale-95" onclick="selectLevelFromCard('nivel1')" type="button">
+            Empezar con Nivel 1
+          </button>
+</div>
+<!-- Nivel 2 (MÁS ELEGIDO) -->
+<div class="glass-panel rounded-xl border border-primary nivel-2-glow p-6 flex flex-col justify-between relative">
+<div class="absolute -top-3 left-6 px-3 py-0.5 rounded-full bg-primary text-white text-[11px] font-bold tracking-wider shadow-lg">
+            MÁS ELEGIDO
+          </div>
+<div>
+<div class="flex items-center justify-between mb-3 mt-1">
+<span class="text-xs font-semibold text-primary tracking-wide">Nivel 2</span>
+<span class="material-symbols-outlined text-primary text-xl">engineering</span>
+</div>
+<h3 class="text-xl font-bold text-white mb-2">Control Operativo</h3>
+<div class="mb-5 pb-5 border-b border-slate-800/80">
+<span class="text-2xl font-extrabold text-white tracking-tight">$17,900</span>
+<span class="text-xs text-slate-400 font-medium block mt-0.5">MXN/mes + IVA</span>
+</div>
+<p class="text-xs font-semibold text-orange-400 mb-3">Incluye Nivel 1 +</p>
+<ul class="space-y-2.5 text-sm text-slate-200 mb-8">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-primary text-base shrink-0 mt-0.5">check_circle</span>
+<span>Abasto (requisiciones y suministros)</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-primary text-base shrink-0 mt-0.5">check_circle</span>
+<span>Campo (bitácora, fuerza de trabajo, avances)</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-primary text-base shrink-0 mt-0.5">check_circle</span>
+<span>Documentos (planos, RFIs y minutas)</span>
+</li>
+</ul>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-orange-600 text-white text-sm font-bold shadow-lg shadow-primary/25 transition-all active:scale-95" onclick="selectLevelFromCard('nivel2')" type="button">
+            Quiero el Nivel 2
+          </button>
+</div>
+<!-- Nivel 3 -->
+<div class="glass-panel rounded-xl border border-slate-700/60 p-6 flex flex-col justify-between hover:border-cyan-400/50 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-cyan-400 tracking-wide">Nivel 3</span>
+<span class="material-symbols-outlined text-slate-400 text-xl">verified</span>
+</div>
+<h3 class="text-xl font-bold text-white mb-2">Administración Total</h3>
+<div class="mb-5 pb-5 border-b border-slate-800/80">
+<span class="text-2xl font-extrabold text-white tracking-tight">$25,900</span>
+<span class="text-xs text-slate-400 font-medium block mt-0.5">MXN/mes + IVA</span>
+</div>
+<p class="text-xs font-semibold text-slate-400 mb-3">Todo el Nivel 2 +</p>
+<ul class="space-y-2.5 text-sm text-slate-300 mb-8">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Costos y cambios (estimaciones, órdenes de cambio, flujo)</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Calidad y cierre (protocolos, punch list, entrega)</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Control integral de obra de principio a fin</span>
+</li>
+</ul>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg border border-slate-600 hover:border-cyan-400 text-slate-200 hover:text-cyan-400 text-sm font-semibold transition-all active:scale-95" onclick="selectLevelFromCard('nivel3')" type="button">
+            Delegar todo
+          </button>
+</div>
+<!-- Nivel 4 -->
+<div class="glass-panel rounded-xl border border-slate-700/60 p-6 flex flex-col justify-between hover:border-cyan-400/50 transition-all duration-200">
+<div>
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-semibold text-cyan-400 tracking-wide">Nivel 4</span>
+<span class="material-symbols-outlined text-slate-400 text-xl">domain</span>
+</div>
+<h3 class="text-xl font-bold text-white mb-2">Portafolio</h3>
+<div class="mb-5 pb-5 border-b border-slate-800/80">
+<span class="text-2xl font-extrabold text-white tracking-tight">desde $39,900</span>
+<span class="text-xs text-slate-400 font-medium block mt-0.5">MXN/mes + IVA</span>
+</div>
+<p class="text-xs font-semibold text-slate-400 mb-3">Cobertura multi-obra:</p>
+<ul class="space-y-2.5 text-sm text-slate-300 mb-8">
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Nivel 3 en obra principal</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Nivel 1 en dos obras adicionales</span>
+</li>
+<li class="flex items-start gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-base shrink-0 mt-0.5">check_circle</span>
+<span>Informes consolidados para dirección</span>
+</li>
+</ul>
+</div>
+<button class="w-full py-2.5 px-4 rounded-lg border border-slate-600 hover:border-cyan-400 text-slate-200 hover:text-cyan-400 text-sm font-semibold transition-all active:scale-95" onclick="selectLevelFromCard('nivel4')" type="button">
+            Cotizar portafolio
+          </button>
+</div>
+</section>
+<!-- 4. Layout de 2 columnas (7 cols izquierda, 5 cols derecha) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mb-16" id="modulos">
+<!-- Columna izquierda: 7 cols -->
+<div class="lg:col-span-7 space-y-4">
+<div class="mb-6">
+<h3 class="text-2xl font-bold text-white mb-2">Suma solo lo que tu obra necesita</h3>
+<p class="text-sm text-slate-400">Personaliza tu Nivel 1 o Nivel 2 agregando módulos operativos específicos según la etapa de tu proyecto.</p>
+</div>
+<!-- Módulo 1: Abasto -->
+<label class="glass-panel rounded-xl border border-slate-700/60 hover:border-cyan-400/50 p-4 flex items-center justify-between gap-4 cursor-pointer transition-all group">
+<div class="flex items-center gap-4">
+<input class="module-checkbox w-5 h-5 rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary focus:ring-offset-slate-950" data-label="Abasto" data-module="abasto" data-price="3500" type="checkbox"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-lg">inventory_2</span>
+<span class="font-bold text-white group-hover:text-cyan-400 transition-colors">Abasto</span>
+</div>
+<p class="text-xs text-slate-400 mt-0.5">Control de requisiciones, comparativas, órdenes de compra y seguimiento de entregas en sitio.</p>
+</div>
+</div>
+<span class="text-sm font-bold text-white whitespace-nowrap">+$3,500/mes</span>
+</label>
+<!-- Módulo 2: Campo -->
+<label class="glass-panel rounded-xl border border-slate-700/60 hover:border-cyan-400/50 p-4 flex items-center justify-between gap-4 cursor-pointer transition-all group">
+<div class="flex items-center gap-4">
+<input class="module-checkbox w-5 h-5 rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary focus:ring-offset-slate-950" data-label="Campo" data-module="campo" data-price="3500" type="checkbox"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-lg">construction</span>
+<span class="font-bold text-white group-hover:text-cyan-400 transition-colors">Campo</span>
+</div>
+<p class="text-xs text-slate-400 mt-0.5">Bitácora diaria digital, registro fotográfico, estado de fuerza de trabajo y avance físico real.</p>
+</div>
+</div>
+<span class="text-sm font-bold text-white whitespace-nowrap">+$3,500/mes</span>
+</label>
+<!-- Módulo 3: Documentos -->
+<label class="glass-panel rounded-xl border border-slate-700/60 hover:border-cyan-400/50 p-4 flex items-center justify-between gap-4 cursor-pointer transition-all group">
+<div class="flex items-center gap-4">
+<input class="module-checkbox w-5 h-5 rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary focus:ring-offset-slate-950" data-label="Documentos" data-module="documentos" data-price="2500" type="checkbox"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-lg">folder_managed</span>
+<span class="font-bold text-white group-hover:text-cyan-400 transition-colors">Documentos</span>
+</div>
+<p class="text-xs text-slate-400 mt-0.5">Control de versiones de planos, gestión de RFIs, minutas de obra y trazabilidad documental.</p>
+</div>
+</div>
+<span class="text-sm font-bold text-white whitespace-nowrap">+$2,500/mes</span>
+</label>
+<!-- Módulo 4: Costos y cambios -->
+<label class="glass-panel rounded-xl border border-slate-700/60 hover:border-cyan-400/50 p-4 flex items-center justify-between gap-4 cursor-pointer transition-all group">
+<div class="flex items-center gap-4">
+<input class="module-checkbox w-5 h-5 rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary focus:ring-offset-slate-950" data-label="Costos y cambios" data-module="costos" data-price="6000" type="checkbox"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-lg">payments</span>
+<span class="font-bold text-white group-hover:text-cyan-400 transition-colors">Costos y cambios</span>
+</div>
+<p class="text-xs text-slate-400 mt-0.5">Revisión de estimaciones, control de órdenes de cambio, flujo de caja y proyecciones financieras.</p>
+</div>
+</div>
+<span class="text-sm font-bold text-white whitespace-nowrap">+$6,000/mes</span>
+</label>
+<!-- Módulo 5: Calidad y cierre -->
+<label class="glass-panel rounded-xl border border-slate-700/60 hover:border-cyan-400/50 p-4 flex items-center justify-between gap-4 cursor-pointer transition-all group">
+<div class="flex items-center gap-4">
+<input class="module-checkbox w-5 h-5 rounded border-slate-600 bg-slate-900 text-primary focus:ring-primary focus:ring-offset-slate-950" data-label="Calidad y cierre" data-module="calidad" data-price="4000" type="checkbox"/>
+<div>
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-lg">fact_check</span>
+<span class="font-bold text-white group-hover:text-cyan-400 transition-colors">Calidad y cierre</span>
+</div>
+<p class="text-xs text-slate-400 mt-0.5">Listas de verificación, punch list, pruebas de instalaciones y dossier de entrega final.</p>
+</div>
+</div>
+<span class="text-sm font-bold text-white whitespace-nowrap">+$4,000/mes</span>
+</label>
+</div>
+<!-- Columna derecha: 5 cols (Cotizador sticky "Arma tu servicio") -->
+<div class="lg:col-span-5 lg:sticky lg:top-24">
+<div class="glass-panel rounded-xl border border-cyan-500/30 p-6 shadow-2xl">
+<div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-800">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-cyan-400 text-xl">tune</span>
+<h3 class="text-lg font-bold text-white">Arma tu servicio</h3>
+</div>
+<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded bg-slate-800 text-cyan-400 border border-slate-700">Tablero en vivo</span>
+</div>
+<!-- Selector de nivel -->
+<div class="mb-5">
+<label class="block text-xs font-semibold text-slate-400 mb-2" for="level-select">Nivel base</label>
+<select class="w-full rounded-lg bg-slate-900/90 border border-slate-700 text-white text-sm font-medium px-3.5 py-2.5 focus:border-cyan-400 focus:ring-cyan-400" id="level-select">
+<option data-name="Nivel 1 · Control de Programa" data-price="10000" value="nivel1">Nivel 1 · Control de Programa ($10,000)</option>
+<option data-name="Nivel 2 · Control Operativo" data-price="17900" value="nivel2">Nivel 2 · Control Operativo ($17,900)</option>
+<option data-name="Nivel 3 · Administración Total" data-price="25900" selected="" value="nivel3">Nivel 3 · Administración Total ($25,900)</option>
+<option data-name="Nivel 4 · Portafolio" data-price="39900" value="nivel4">Nivel 4 · Portafolio (desde $39,900)</option>
+</select>
+</div>
+<!-- Checkboxes rápidos de módulos en el cotizador -->
+<div class="mb-5">
+<span class="block text-xs font-semibold text-slate-400 mb-2">Módulos adicionales</span>
+<div class="grid grid-cols-2 gap-2 text-xs">
+<label class="flex items-center gap-2 p-2 rounded bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700">
+<input class="quote-sync-checkbox rounded border-slate-600 bg-slate-950 text-primary focus:ring-primary" data-sync="abasto" type="checkbox"/>
+<span class="text-slate-300">Abasto</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700">
+<input class="quote-sync-checkbox rounded border-slate-600 bg-slate-950 text-primary focus:ring-primary" data-sync="campo" type="checkbox"/>
+<span class="text-slate-300">Campo</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700">
+<input class="quote-sync-checkbox rounded border-slate-600 bg-slate-950 text-primary focus:ring-primary" data-sync="documentos" type="checkbox"/>
+<span class="text-slate-300">Documentos</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700">
+<input class="quote-sync-checkbox rounded border-slate-600 bg-slate-950 text-primary focus:ring-primary" data-sync="costos" type="checkbox"/>
+<span class="text-slate-300">Costos y cambios</span>
+</label>
+<label class="flex items-center gap-2 p-2 rounded bg-slate-900/60 border border-slate-800 cursor-pointer hover:border-slate-700 col-span-2">
+<input class="quote-sync-checkbox rounded border-slate-600 bg-slate-950 text-primary focus:ring-primary" data-sync="calidad" type="checkbox"/>
+<span class="text-slate-300">Calidad y cierre</span>
+</label>
+</div>
+</div>
+<!-- Desglose de conceptos -->
+<div class="bg-slate-950/60 rounded-lg border border-slate-800/80 p-4 mb-5">
+<span class="block text-xs font-semibold text-slate-400 mb-2.5">Desglose mensual</span>
+<div class="space-y-1.5 text-sm" id="breakdown-list">
+<div class="flex justify-between text-slate-200">
+<span>Nivel 3 · Administración Total</span>
+<span class="font-semibold">$25,900</span>
+</div>
+</div>
+</div>
+<!-- Total mensual grande -->
+<div class="mb-6">
+<div class="flex items-baseline justify-between">
+<span class="text-sm font-medium text-slate-300">Total mensual</span>
+<span class="text-3xl font-extrabold text-white tracking-tight" id="total-mxn">$25,900 MXN</span>
+</div>
+<div class="flex items-center justify-between text-xs text-slate-400 mt-1">
+<span>+ IVA (16%)</span>
+<span class="font-semibold text-cyan-400" id="iva-mxn">$4,144</span>
+</div>
+<p class="text-[11px] text-slate-400 mt-3 pt-3 border-t border-slate-800/80 flex items-center gap-1.5">
+<span class="material-symbols-outlined text-cyan-400 text-sm">verified_user</span>
+                Facturación incluida · Sin permanencia
+              </p>
+</div>
+<!-- CTAs -->
+<div class="space-y-3">
+<a class="w-full py-3 px-4 rounded-lg bg-primary hover:bg-orange-600 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-lg shadow-primary/25 transition-all active:scale-95" href="#" id="whatsapp-cta" rel="noopener noreferrer" target="_blank">
+<span class="material-symbols-outlined text-lg">send</span>
+                Enviar esta configuración por WhatsApp
+              </a>
+<a class="block text-center text-xs font-semibold text-slate-300 hover:text-cyan-400 transition-colors py-1" href="#contacto">
+                Solicitar propuesta
+              </a>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Barra de confianza inferior con 3 pilares técnicos -->
+<section class="glass-panel rounded-xl border border-slate-800 p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
+<div class="flex items-center gap-3.5">
+<div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-xl">analytics</span>
+</div>
+<p class="text-sm font-semibold text-slate-200">Diagnóstico de obra $4,900 MXN + IVA, acreditable al primer mes</p>
+</div>
+<div class="flex items-center gap-3.5">
+<div class="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-cyan-400 text-xl">devices</span>
+</div>
+<p class="text-sm font-semibold text-slate-200">Plataforma incluida</p>
+</div>
+<div class="flex items-center gap-3.5">
+<div class="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-cyan-400 text-xl">lock</span>
+</div>
+<p class="text-sm font-semibold text-slate-200">Tu información es tuya</p>
+</div>
+</section>
+</div>
+</main>
+<!-- 6. Footer Compartido -->
+<footer class="w-full bg-slate-950 dark:bg-slate-950 border-t border-slate-800 dark:border-slate-800">
+<div class="flex flex-col md:flex-row justify-between items-center w-full max-w-7xl mx-auto px-4 md:px-8 py-8 gap-4">
+<div class="flex flex-col md:flex-row items-center gap-3">
+<span class="text-lg font-headline font-bold tracking-tight text-white dark:text-white">ProjectWeb</span>
+<span class="text-slate-400 dark:text-slate-400 text-xs">© 2025 ProjectWeb. Administración de obra en México.</span>
+</div>
+<div class="flex flex-wrap items-center gap-6 text-xs">
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#login">Iniciar sesión</a>
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#demo">Demo</a>
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="#terminos">Términos</a>
+<a class="text-slate-400 dark:text-slate-400 hover:text-cyan-400 dark:hover:text-cyan-400 transition-colors" href="https://wa.me/525500000000" rel="noopener noreferrer" target="_blank">WhatsApp</a>
+</div>
+</div>
+</footer>
+<!-- Interactive Cotizador Script -->
+<script>
+    const levelSelect = document.getElementById('level-select');
+    const moduleCheckboxes = document.querySelectorAll('.module-checkbox');
+    const syncCheckboxes = document.querySelectorAll('.quote-sync-checkbox');
+    const breakdownList = document.getElementById('breakdown-list');
+    const totalMxnEl = document.getElementById('total-mxn');
+    const ivaMxnEl = document.getElementById('iva-mxn');
+    const whatsappCta = document.getElementById('whatsapp-cta');
+
+    function formatCurrency(num) {
+      return '$' + num.toLocaleString('es-MX');
+    }
+
+    function updateQuote() {
+      const selectedOption = levelSelect.options[levelSelect.selectedIndex];
+      const basePrice = parseInt(selectedOption.getAttribute('data-price'), 10);
+      const baseName = selectedOption.getAttribute('data-name');
+
+      let total = basePrice;
+      let html = `
+        <div class="flex justify-between text-slate-200">
+          <span>${baseName}</span>
+          <span class="font-semibold">${formatCurrency(basePrice)}</span>
+        </div>
+      `;
+
+      const selectedModules = [];
+      moduleCheckboxes.forEach(cb => {
+        if (cb.checked) {
+          const price = parseInt(cb.getAttribute('data-price'), 10);
+          const label = cb.getAttribute('data-label');
+          total += price;
+          selectedModules.push(label);
+          html += `
+            <div class="flex justify-between text-cyan-300">
+              <span>+ ${label}</span>
+              <span class="font-semibold">${formatCurrency(price)}</span>
+            </div>
+          `;
+        }
+      });
+
+      const iva = Math.round(total * 0.16);
+      breakdownList.innerHTML = html;
+      totalMxnEl.textContent = `${formatCurrency(total)} MXN`;
+      ivaMxnEl.textContent = formatCurrency(iva);
+
+      const modulesText = selectedModules.length > 0 ? ` + Módulos: ${selectedModules.join(', ')}` : '';
+      const message = encodeURIComponent(`Hola ProjectWeb, me interesa cotizar: ${baseName}${modulesText}. Total estimado: ${formatCurrency(total)} MXN/mes + IVA.`);
+      whatsappCta.href = `https://wa.me/525500000000?text=${message}`;
+    }
+
+    function selectLevelFromCard(levelValue) {
+      levelSelect.value = levelValue;
+      updateQuote();
+      document.getElementById('modulos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    moduleCheckboxes.forEach(cb => {
+      cb.addEventListener('change', () => {
+        const mod = cb.getAttribute('data-module');
+        const sync = document.querySelector(`.quote-sync-checkbox[data-sync="${mod}"]`);
+        if (sync) sync.checked = cb.checked;
+        updateQuote();
+      });
+    });
+
+    syncCheckboxes.forEach(sync => {
+      sync.addEventListener('change', () => {
+        const mod = sync.getAttribute('data-sync');
+        const cb = document.querySelector(`.module-checkbox[data-module="${mod}"]`);
+        if (cb) cb.checked = sync.checked;
+        updateQuote();
+      });
+    });
+
+    levelSelect.addEventListener('change', updateQuote);
+
+    // Initialize on load
+    updateQuote();
+  </script>
+</body></html>

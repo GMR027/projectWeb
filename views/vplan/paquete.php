@@ -25,7 +25,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
     </div>
     <div class="la-controles">
         <a href="/vplan?<?php echo $q; ?>" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i> Vplans</a>
-        <a href="/exportar?<?php echo $q; ?>&vplan=<?php echo s($paquete->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</a>
+        <?php if (puede_descargar()): ?><a href="/exportar?<?php echo $q; ?>&vplan=<?php echo s($paquete->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</a><?php endif; ?>
         <span class="vp-seg" role="group" aria-label="Vista de la lista">
             <button type="button" class="btn btn-sm btn-ghost" id="vp-vista-galeria" title="Tarjetas con miniatura"><i class="fa-solid fa-table-cells-large"></i> <span class="hide-m">Galería</span></button>
             <button type="button" class="btn btn-sm btn-ghost" id="vp-vista-tabla" title="Lista detallada con orden y grupos"><i class="fa-solid fa-table-list"></i> <span class="hide-m">Lista</span></button>

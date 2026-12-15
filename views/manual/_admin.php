@@ -319,7 +319,7 @@ HTML],
 <p class="manual-nota">La ruta crítica solo se compara si las dependencias de obra del proyecto están encendidas.</p>
 HTML],
 
-['id' => 'datos-obra', 'despues' => 'lineas-base', 'titulo' => 'Datos de obra', 'icono' => 'fa-file-contract', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'datos-obra', 'despues' => 'lineas-base', 'titulo' => 'Datos de obra', 'icono' => 'fa-file-contract', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'datos-obra', 'cuerpo' => <<<'HTML'
 <p>Concentra lo que el <em>Ensamblador</em> extrajo de contratos, minutas y especificaciones y lo pone a la vista. Está en el menú del proyecto como <strong>Datos de obra</strong>.</p>
 [[fig:datos-obra]]
 <ul>
@@ -331,7 +331,7 @@ HTML],
 </ul>
 HTML],
 
-['id' => 'revisiones', 'despues' => 'datos-obra', 'titulo' => 'Revisiones', 'icono' => 'fa-traffic-light', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'revisiones', 'despues' => 'datos-obra', 'titulo' => 'Revisiones', 'icono' => 'fa-traffic-light', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'revisiones', 'cuerpo' => <<<'HTML'
 <p>Lleva el control de qué materiales, actividades y <strong>RFI</strong> ya revisaste y qué herramientas de IA están al día. Está en el menú del proyecto como <strong>Revisiones</strong>; un resumen corto aparece también en Inicio.</p>
 [[fig:revisiones]]
 <h4>Veredictos ①</h4>
@@ -351,7 +351,7 @@ HTML],
 <p class="manual-nota">La IA propone y tú decides: el veredicto de Revisiones es independiente de la verificación automática de Materiales inteligentes.</p>
 HTML],
 
-['id' => 'punch', 'despues' => 'revisiones', 'titulo' => 'Punch list', 'icono' => 'fa-screwdriver-wrench', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'punch', 'despues' => 'revisiones', 'titulo' => 'Punch list', 'icono' => 'fa-screwdriver-wrench', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'punch', 'cuerpo' => <<<'HTML'
 <p>Lista de pendientes de calidad y cierre: detalles por corregir antes de entregar. Está en el menú del proyecto como <strong>Punch list</strong>.</p>
 [[fig:punch]]
 <ol>
@@ -364,7 +364,7 @@ HTML],
 </ol>
 HTML],
 
-['id' => 'seguridad', 'despues' => 'punch', 'titulo' => 'Seguridad y permisos', 'icono' => 'fa-helmet-safety', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'seguridad', 'despues' => 'punch', 'titulo' => 'Seguridad y permisos', 'icono' => 'fa-helmet-safety', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'seguridad', 'cuerpo' => <<<'HTML'
 <p>Controla los permisos de trabajo de alto riesgo y los incidentes. Está en el menú del proyecto como <strong>Seguridad y permisos</strong>.</p>
 [[fig:seguridad]]
 <ul>
@@ -380,7 +380,7 @@ HTML],
 <p>Si el pronóstico del proyecto marca lluvia o viento fuerte en los próximos 7 días y hay permisos de trabajo vigentes (aprobados o por aprobar) de altura, izaje, excavación, eléctrico o en caliente, aparece la tabla <em>Permisos en días de lluvia o viento</em> para que decidas si reprogramas o suspendes. La propuesta de «día no hábil por clima» también menciona cuántos permisos caen ese día.</p>
 HTML],
 
-['id' => 'normativa', 'despues' => 'seguridad', 'titulo' => 'Normativa y especificaciones', 'icono' => 'fa-scale-balanced', 'roles' => ['admin'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'normativa', 'despues' => 'seguridad', 'titulo' => 'Normativa y especificaciones', 'icono' => 'fa-scale-balanced', 'roles' => ['admin'], 'herr' => 'normativa', 'cuerpo' => <<<'HTML'
 <p>Biblioteca de normas y especificaciones del proyecto, con búsqueda y vínculos a las actividades y materiales a los que aplican. Está en el menú del proyecto como <strong>Normativa y especificaciones</strong>. <strong>Este módulo es solo del administrador</strong>: el cliente y el visitante no lo ven en el menú ni en la búsqueda, y no pueden abrir sus páginas.</p>
 [[fig:normativa]]
 <ol>
@@ -392,7 +392,7 @@ HTML],
 </ol>
 HTML],
 
-['id' => 'tipo-obra', 'despues' => 'normativa', 'titulo' => 'Tipo de obra y Mapa de avance', 'icono' => 'fa-layer-group', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'tipo-obra', 'despues' => 'normativa', 'titulo' => 'Tipo de obra y Mapa de avance', 'icono' => 'fa-layer-group', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'plantillas', 'cuerpo' => <<<'HTML'
 <h4>Tipo de obra</h4>
 <p>Identifica qué clase de obra es tu proyecto y muestra qué aporta: <em>secuencia típica</em>, <em>submittals habituales</em>, <em>materiales críticos y plazo típico</em> y el <em>contexto</em> que se entrega a la IA para que sus propuestas sean más acertadas. Elige el tipo y pulsa <strong>Guardar</strong>, o usa <em>Identificar</em> para que el sistema lo deduzca del programa. En <em>Registro de tipos de obra</em> están todos los disponibles: videovigilancia, control de acceso, cableado, edificación, vivienda unifamiliar, edificio multifamiliar o comercial, nave industrial, remodelación y urbanización. En un proyecto sin partidas puedes crear una <strong>base de partidas y actividades</strong> con duraciones típicas.</p>
 <h4>Mapa de avance</h4>
@@ -400,7 +400,7 @@ HTML],
 HTML],
 
 
-['id' => 'calidad', 'despues' => 'punch', 'titulo' => 'Calidad e inspecciones (ITP)', 'icono' => 'fa-clipboard-check', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'calidad', 'despues' => 'punch', 'titulo' => 'Calidad e inspecciones (ITP)', 'icono' => 'fa-clipboard-check', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'calidad', 'cuerpo' => <<<'HTML'
 <p>Planes de inspección, pruebas y puntos de control por actividad o para todo el proyecto. Está en <strong>Campo y ejecución → Calidad e inspecciones</strong>.</p>
 <ol>
 <li><strong>Nuevo plan:</strong> título, tipo (ITP, inspección o prueba), actividad, norma de referencia, responsable y fecha. En la primera captura escribe los <em>puntos de inspección</em>, uno por línea; puedes añadir el criterio después de una barra vertical (<code>Resistencia del concreto | f'c ≥ 250 kg/cm²</code>).</li>
@@ -425,7 +425,7 @@ HTML],
 </ul>
 HTML],
 
-['id' => 'equipo', 'despues' => 'calidad', 'titulo' => 'Equipo y maquinaria', 'icono' => 'fa-truck', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'equipo', 'despues' => 'calidad', 'titulo' => 'Equipo y maquinaria', 'icono' => 'fa-truck', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'equipo', 'cuerpo' => <<<'HTML'
 <p>Registro del equipo propio o rentado, sus horas de trabajo y su costo. Está en <strong>Administración → Equipo y maquinaria</strong>.</p>
 <ol>
 <li><strong>Nuevo equipo:</strong> nombre, tipo, marca/modelo, serie, propietario, tarifa por hora y estado. Puedes fijar el próximo servicio por fecha o por horas acumuladas.</li>
@@ -434,7 +434,7 @@ HTML],
 </ol>
 HTML],
 
-['id' => 'contratos', 'despues' => 'normativa', 'titulo' => 'Contratos, fianzas y seguros', 'icono' => 'fa-file-signature', 'roles' => ['admin', 'cliente'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'contratos', 'despues' => 'normativa', 'titulo' => 'Contratos, fianzas y seguros', 'icono' => 'fa-file-signature', 'roles' => ['admin', 'cliente'], 'herr' => 'contratos', 'cuerpo' => <<<'HTML'
 <p>Registro de contratos, fianzas, seguros y licencias con su monto, vigencia y documento. Está en <strong>Administración → Contratos y fianzas</strong>.</p>
 <ol>
 <li><strong>Nuevo registro:</strong> tipo, número, contraparte, objeto, monto y moneda, inicio y vencimiento, y los días de aviso previo.</li>
@@ -443,7 +443,7 @@ HTML],
 </ol>
 HTML],
 
-['id' => 'cierre', 'despues' => 'contratos', 'titulo' => 'Cierre de obra', 'icono' => 'fa-flag-checkered', 'roles' => ['admin', 'cliente'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'cierre', 'despues' => 'contratos', 'titulo' => 'Cierre de obra', 'icono' => 'fa-flag-checkered', 'roles' => ['admin', 'cliente'], 'herr' => 'cierre', 'cuerpo' => <<<'HTML'
 <p>Lista de entrega-recepción del proyecto y acta en PDF. Está en <strong>Administración → Cierre de obra</strong>.</p>
 <p class="manual-nota"><strong>Compuerta de punch:</strong> si alguna partida tiene pendientes altos o críticos abiertos, el avance de entrega se topa en <strong>99 %</strong> y el punto de categoría <em>Punch list</em> no se puede marcar como completado. Resuelve y cierra esos pendientes para liberar la entrega.</p>
 <ol>
@@ -451,7 +451,7 @@ HTML],
 <li>Agrega o edita puntos con categoría, responsable, fecha compromiso, estado y documento del Archivo. El avance se calcula solo.</li>
 <li>Completa los <strong>datos del acta</strong> (fecha, responsable y notas) y descarga el <strong>Acta PDF</strong> con la tabla por categoría y las firmas.</li>
 </ol>
-['id' => 'riesgos', 'despues' => 'lastplanner', 'titulo' => 'Registro de riesgos', 'icono' => 'fa-triangle-exclamation', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'riesgos', 'despues' => 'lastplanner', 'titulo' => 'Registro de riesgos', 'icono' => 'fa-triangle-exclamation', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'riesgos', 'cuerpo' => <<<'HTML'
 <p>Lista de lo que <strong>puede pasar</strong> en la obra, con quién responde y qué se va a hacer. Está en <strong>Planeación → Riesgos</strong>.</p>
 <ol>
 <li><strong>Nuevo riesgo:</strong> una frase clara («lluvia en la temporada de colados»), categoría, <strong>probabilidad</strong> (baja, media, alta) e <strong>impacto</strong> (bajo, medio, alto). Verás la severidad calculada al instante.</li>
@@ -463,7 +463,7 @@ HTML],
 <h4>Cuando el riesgo ocurre</h4>
 <p>Pulsa <strong>Materializar</strong>: se crea una <strong>restricción activa</strong> en la actividad ligada (con su tipo según la categoría) y el riesgo pasa a <em>materializado</em>. No se captura dos veces. Los riesgos que no ocurrieron se cierran al final de la obra y quedan como lección aprendida.</p>
 <p>El botón <strong>PDF</strong> genera la matriz y la lista para la junta semanal. Solo el dueño del proyecto o el administrador pueden eliminar un riesgo; el visitante solo consulta.</p>
-['id' => 'almacen', 'despues' => 'msr', 'titulo' => 'Almacén y órdenes de compra', 'icono' => 'fa-warehouse', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'almacen', 'despues' => 'msr', 'titulo' => 'Almacén y órdenes de compra', 'icono' => 'fa-warehouse', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'almacen', 'cuerpo' => <<<'HTML'
 <p>Sigue el material desde que lo pides hasta que se instala. Está en <strong>Materiales y compras → Almacén</strong>.</p>
 <ol>
 <li><strong>Orden de compra:</strong> proveedor, partida, fecha y líneas de material con cantidad y precio. El total se reserva como <strong>compromiso</strong> en Costos.</li>
@@ -472,7 +472,7 @@ HTML],
 <li><strong>Ajuste:</strong> corrige una diferencia física con un motivo obligatorio. Queda en el historial.</li>
 </ol>
 <p>La existencia se calcula sumando entradas y restando salidas y ajustes; no se escribe a mano. El <strong>mínimo</strong> se configura en el material y la fila se marca cuando baja de ahí.</p>
-['id' => 'subcontratos', 'despues' => 'contratos', 'titulo' => 'Subcontratos', 'icono' => 'fa-handshake', 'roles' => ['admin', 'cliente'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'subcontratos', 'despues' => 'contratos', 'titulo' => 'Subcontratos', 'icono' => 'fa-handshake', 'roles' => ['admin', 'cliente'], 'herr' => 'subcontratos', 'cuerpo' => <<<'HTML'
 <p>Un subcontrato tiene alcance, monto, retención, anticipo, documentos obligatorios y estimaciones propias. Está en <strong>Administración → Subcontratos</strong>.</p>
 <ol>
 <li><strong>Nuevo subcontrato:</strong> subcontratista, partida, alcance, monto, retención, anticipo y fechas. Al guardarlo, su monto se reserva como <strong>compromiso</strong> en Costos.</li>
@@ -482,7 +482,7 @@ HTML],
 <h4>La compuerta de pago</h4>
 <p>Si falta un documento obligatorio, está vencido o no está validado, <strong>no se puede aprobar ni pagar</strong>. Solo el <strong>administrador</strong> puede autorizarlo escribiendo un <strong>motivo</strong> (mínimo 10 caracteres); queda firmado con su nombre y visible en la estimación.</p>
 <p>El botón <strong>PDF</strong> genera la ficha del subcontrato con alcance, documentos, estimaciones y firmas.</p>
-['id' => 'envios', 'despues' => 'archivos', 'titulo' => 'Envíos y acuses de plano', 'icono' => 'fa-paper-plane', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'envios', 'despues' => 'archivos', 'titulo' => 'Envíos y acuses de plano', 'icono' => 'fa-paper-plane', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'archivos', 'cuerpo' => <<<'HTML'
 <p>Registra a quién se le envió cada documento y con qué revisión, y recoge el acuse de recibo. Está en <strong>Archivo → Envíos</strong>.</p>
 <ol>
 <li><strong>Nuevo envío:</strong> número, fecha, asunto, medio y los documentos del Archivo. Al guardarlo se congela la revisión de cada documento.</li>
@@ -490,7 +490,7 @@ HTML],
 <li><strong>Acuse:</strong> el destinatario abre el enlace sin crear usuario y marca <em>recibido conforme</em>, <em>con observaciones</em> o <em>no recibido</em>. Queda su nombre, fecha, hora e IP.</li>
 </ol>
 <p>Si un envío no tiene acuse o se pasó la fecha límite, aparece en <strong>Salud del proyecto</strong>, pero <strong>no bloquea</strong> la obra. El botón <strong>PDF</strong> genera la hoja formal con documentos, revisión y acuses.</p>
-['id' => 'balance', 'despues' => 'lineatiempo', 'titulo' => 'Línea de balance (takt)', 'icono' => 'fa-chart-column', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => null, 'cuerpo' => <<<'HTML'
+['id' => 'balance', 'despues' => 'lineatiempo', 'titulo' => 'Línea de balance (takt)', 'icono' => 'fa-chart-column', 'roles' => ['admin', 'cliente', 'visitante'], 'herr' => 'balance', 'cuerpo' => <<<'HTML'
 <p>Vista para obra repetitiva (pisos, túneles, tramos): muestra cómo avanza cada oficio por los frentes. Está en <strong>Planeación → Línea de balance</strong>.</p>
 <ol>
 <li><strong>Tipos de frente:</strong> los base son piso, tramo, túnel, anillo y otro, pero puedes crear los tuyos (manzana, bloque, eje, cámara, nivel…) en <em>Tipos de frente</em>, con su orden y color. Un tipo con frentes no se puede borrar hasta reasignarlos.</li>

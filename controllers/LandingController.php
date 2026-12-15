@@ -2,8 +2,8 @@
 
 namespace Controllers;
 
-use Classes\Ahorro;
 use Classes\LandingContenido;
+use Classes\OfertaServicios;
 use MVC\Router;
 use Model\Proyecto;
 use Model\Usuario;
@@ -33,49 +33,41 @@ class LandingController
             'titulo' => 'Términos y condiciones',
             'landingLayout' => true,
             'actualizado' => '14 de octubre de 2026',
-            'descripcion' => 'Términos y condiciones de uso de ProjectWeb, sistema de programas de obra.',
+            'descripcion' => 'Términos y condiciones de uso de ProjectWeb, servicio de administración de obra y plataforma de programas de obra.',
             'ogImage' => '/build/img/landing/hero.jpg',
         ]);
     }
 
-    /** Servicios administrativos de seguimiento de obra (página pública) */
-    public static function servicios(Router $router)
+    /** La página de servicios se integró en la landing: /servicios redirige a los niveles. */
+    public static function servicios()
     {
-        $router->render('landing/servicios', [
-            'titulo' => 'Servicios de seguimiento de obra',
-            'descripcion' => 'Servicios administrativos de seguimiento de obra: programa, materiales, reportes, cambios y documentación al día. La experiencia técnica de cada disciplina sigue siendo tuya.',
-            'ogImage' => '/build/img/landing/campo.jpg',
-            'landingLayout' => true,
-            'demoDisponible' => (bool)self::proyectoDemo(),
-            'whatsapp' => LandingContenido::whatsappFormateado(),
-            'whatsappUrl' => LandingContenido::whatsappEnlace('Hola, quiero información sobre el servicio de seguimiento de obra de ProjectWeb.'),
-            'precios' => [
-                'piloto' => LandingContenido::precioServicio('piloto'),
-                'diagnostico' => LandingContenido::precioServicio('diagnostico'),
-                'quincenal' => LandingContenido::precioServicio('quincenal'),
-                'semanal' => LandingContenido::precioServicio('semanal'),
-                'oficina' => LandingContenido::precioServicio('oficina'),
-            ],
-        ]);
+        header('Location: /#niveles', true, 301);
+        exit;
     }
 
     private static function render(Router $router): void
     {
         $router->render('landing/index', [
-            'titulo' => 'Programas de obra bajo control',
-            'descripcion' => 'ProjectWeb reúne programa, Gantt, lookahead, Last Planner, Vplan, materiales, reportes diarios, documentos y control de cambios en una sola plataforma. Menos programas, menos costo y una sola fuente de verdad.',
+            'titulo' => 'Administración de obra en México',
+            'descripcion' => 'Administramos tu programa de obra, Vplan, Lookahead, MSR y curvas de productividad. Niveles desde $10,000 MXN/mes + IVA (16%). Facturación incluida. Diagnóstico de obra acreditable al primer mes.',
             'ogImage' => '/build/img/landing/hero.jpg',
             'landingLayout' => true,
             'demoDisponible' => (bool)self::proyectoDemo(),
             'contacto' => LandingContenido::contacto(),
             'whatsapp' => LandingContenido::whatsappFormateado(),
+            'whatsappNumero' => LandingContenido::whatsappNumero(),
             'whatsappUrl' => LandingContenido::whatsappEnlace(),
-            'frentes' => LandingContenido::frentes(),
+            'niveles' => OfertaServicios::niveles(),
+            'modulos' => OfertaServicios::modulos(),
+            'nucleo' => OfertaServicios::NUCLEO,
+            'transversales' => OfertaServicios::TRANSVERSALES,
             'totalHerramientas' => LandingContenido::total(),
-            'ahorroEscenarios' => Ahorro::escenarios(),
-            'ahorroRoles' => Ahorro::roles(),
-            'ahorroReemplazos' => Ahorro::reemplazos(),
-            'ahorroSupuestos' => Ahorro::supuestos(),
+            'diagnostico' => OfertaServicios::diagnostico(),
+            'obraExtra' => [
+                'precio' => OfertaServicios::precioObraExtra(),
+                'iva' => OfertaServicios::iva(OfertaServicios::precioObraExtra()),
+                'total_con_iva' => OfertaServicios::totalConIva(OfertaServicios::precioObraExtra()),
+            ],
         ]);
     }
 
@@ -87,6 +79,8 @@ class LandingController
     /** Entra como el usuario demo (rol visitante: solo puede ver) y abre el proyecto de ejemplo */
     public static function demo()
     {
+        header('X-Robots-Tag: noindex, nofollow');
+        header('Cache-Control: no-store');
         if (is_auth() && !es_demo()) {
             header('Location: /dashboard');
             exit;
@@ -98,10 +92,13 @@ class LandingController
             exit;
         }
         session_regenerate_id(true);
+        $_SESSION = [];
         $_SESSION['id'] = $usuario->id;
         $_SESSION['nombre'] = $usuario->nombre;
         $_SESSION['email'] = $usuario->email;
         $_SESSION['rol'] = $usuario->rol;
+        $_SESSION['_demo_inicio'] = time();
+        $_SESSION['_demo_visto'] = time();
         header('Location: /programa?proyecto=' . $proyecto->id);
         exit;
     }

@@ -105,7 +105,7 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                             <?php if ($puedeBorrar): ?><td class="td-sel"><input type="checkbox" class="sel-fila" value="p<?php echo (int)$fila['id']; ?>" aria-label="Seleccionar partida"></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
                             <td class="mono negrita hide-m"><?php echo s($fila['codigo']); ?></td>
-                            <?php break; case 'nombre': $pb = (int)($punchBloqueos[(int)$fila['id']] ?? 0); ?>
+                            <?php break; case 'nombre': $pb = es_demo() ? 0 : (int)($punchBloqueos[(int)$fila['id']] ?? 0); ?>
                             <td class="negrita prg-nombre-partida">
                                 <button type="button" class="prg-partida-toggle" data-partida-toggle="<?php echo (int)$fila['id']; ?>" aria-expanded="true" title="<?php echo s(t('Contraer o expandir las actividades de esta partida')); ?>" aria-label="<?php echo s(t('Contraer o expandir las actividades de esta partida')); ?>"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
                                 <span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span> <?php echo s($fila['nombre']); ?>
@@ -228,7 +228,7 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                                             <i class="fa-solid fa-lock text-muted" data-ayuda="El avance es el promedio de <?php echo (int)$fila['subactividades_total']; ?> subactividad(es). Se editan dentro de la actividad." data-manual="/manual#programa" title="Promedio de <?php echo (int)$fila['subactividades_total']; ?> subactividad(es)"></i>
                                         <?php endif; ?>
                                     <?php endif; ?>
-                                    <?php if ($bloq): ?>
+                                    <?php if ($bloq && !es_demo()): ?>
                                         <a class="cal-lock<?php echo $congelado ? ' cal-lock-nc' : ''; ?>" href="/calidad?proyecto=<?php echo s($proyecto->id); ?><?php echo $bloq['plan_id'] ? '&ver=' . (int)$bloq['plan_id'] : ''; ?>"
                                            title="<?php echo s($bloq['motivo']); ?>" aria-label="<?php echo s($bloq['motivo']); ?>" data-ayuda="<?php echo s($bloq['motivo']); ?>" data-manual="/manual#calidad">
                                             <i class="fa-solid <?php echo $bloq['nivel'] === 'liberada' ? 'fa-lock-open' : 'fa-lock'; ?>"></i>

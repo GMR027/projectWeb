@@ -22,6 +22,7 @@ class DashboardController
         // Inicio personalizado por usuario (Fase 4.5): bloques activos y en su orden
         $inicio = InicioUsuario::de((int)$usuario['id']);
         $activos = array_column(array_filter($inicio['bloques'], fn($b) => $b['on']), 'k');
+        if (es_demo()) $activos = array_values(array_diff($activos, ['novedades']));   // el demo no ve novedades internas
 
         // Proyecto de referencia del lanzador de herramientas: la obra activa más reciente.
         $proyectoInicio = null;
@@ -54,7 +55,7 @@ class DashboardController
             'inicio' => $inicio,
             'activos' => $activos,
             'datos' => InicioUsuario::datos($proyectos, $activos),
-            'novedades' => in_array('novedades', $activos, true) ? array_slice(Novedades::para($usuario['rol'], (int)$usuario['id']), 0, 4) : [],
+            'novedades' => in_array('novedades', $activos, true) && !es_demo() ? array_slice(Novedades::para($usuario['rol'], (int)$usuario['id']), 0, 4) : [],
             'personalizando' => isset($_GET['personalizar']),
         ]);
     }

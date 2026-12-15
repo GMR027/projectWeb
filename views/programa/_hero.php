@@ -92,6 +92,7 @@ $completadas = (int)$resumen['completadas'];
             <span><?php echo (int)$resumen['completadas']; ?> <?php echo s(t('completadas')); ?> · <?php echo (int)$resumen['en_proceso']; ?> <?php echo s(t('en proceso')); ?></span>
         </span>
     </a>
+    <?php if (!es_demo()): ?>
     <a class="prg-kpi prg-kpi-warning" href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>&riesgo=1">
         <span class="prg-kpi-icono"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i></span>
         <span class="prg-kpi-txt">
@@ -100,6 +101,7 @@ $completadas = (int)$resumen['completadas'];
             <span><?php echo s(t('Material, punch o permisos')); ?></span>
         </span>
     </a>
+    <?php endif; ?>
     <a class="prg-kpi prg-kpi-danger" href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>&restriccion=con">
         <span class="prg-kpi-icono"><i class="fa-solid fa-lock" aria-hidden="true"></i></span>
         <span class="prg-kpi-txt">
@@ -116,7 +118,7 @@ $completadas = (int)$resumen['completadas'];
             <span><?php echo s(t('Fin')); ?>: <?php echo formatear_fecha($proyecto->fecha_fin, 'd/m/Y'); ?></span>
         </span>
     </a>
-    <?php if (!empty($resumen['punch_bloqueos']) || !empty($resumen['calidad_bloqueos'])): ?>
+    <?php if (!es_demo() && (!empty($resumen['punch_bloqueos']) || !empty($resumen['calidad_bloqueos']))): ?>
         <a class="prg-kpi prg-kpi-bloqueo" href="/punch?proyecto=<?php echo (int)$proyecto->id; ?>&estado=pendientes">
             <span class="prg-kpi-icono"><i class="fa-solid fa-ban" aria-hidden="true"></i></span>
             <span class="prg-kpi-txt">
@@ -128,7 +130,7 @@ $completadas = (int)$resumen['completadas'];
     <?php endif; ?>
 </div>
 
-<?php if (!empty($alertasObra)): ?>
+<?php if (!es_demo() && !empty($alertasObra)): ?>
     <div class="prg-alertas" role="status">
         <?php foreach ($alertasObra as $al): ?>
             <a class="prg-alerta <?php echo $al['nivel'] === 'critica' ? 'prg-alerta-error' : 'prg-alerta-warning'; ?>" href="/datos-obra?proyecto=<?php echo (int)$proyecto->id; ?>">

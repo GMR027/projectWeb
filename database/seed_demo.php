@@ -442,9 +442,11 @@ foreach ($curvas as [$nombre, $ref, $cant, $uni, $tipoC, $semIni, $semFin]) {
 $q("UPDATE proyectos SET fecha_fin = (SELECT MAX(fecha_fin) FROM partidas WHERE proyecto_id = $pid) WHERE id = $pid");
 
 // ---------------------------------------------------------------- usuario demo (solo lectura)
+// El demo solo ve la vitrina (Usuario::DEMO_HERRAMIENTAS); el resto de la plataforma queda oculto.
 $q("DELETE FROM usuarios WHERE email = 'demo@projectweb.demo'");
 $hash = password_hash(bin2hex(random_bytes(24)), PASSWORD_BCRYPT);   // contraseña aleatoria que nadie conoce
-$uid = (int)$q("INSERT INTO usuarios (nombre, email, password, rol, confirmado) VALUES ('Usuario Demo', 'demo@projectweb.demo', {$str($hash)}, 'visitante', 1)");
+$herramientasDemo = json_encode(\Model\Usuario::DEMO_HERRAMIENTAS, JSON_UNESCAPED_UNICODE);
+$uid = (int)$q("INSERT INTO usuarios (nombre, email, password, rol, confirmado, herramientas) VALUES ('Usuario Demo', 'demo@projectweb.demo', {$str($hash)}, 'visitante', 1, {$str($herramientasDemo)})");
 $q("INSERT INTO proyecto_accesos (proyecto_id, usuario_id) VALUES ($pid, $uid)");
 
 require __DIR__ . '/seed_demo_extras.php';       // dependencias, Archivo, Editor, Símbolos y View360

@@ -66,6 +66,23 @@ function sesion_por_inactividad(): void
     if (str_contains($_SERVER['HTTP_USER_AGENT'] ?? '', 'ProjectWebDesktop')) return;
     if (session_status() !== PHP_SESSION_ACTIVE || empty($_SESSION['id'])) return;
     $ahora = time();
+    if (es_demo()) {
+        $inicioDemo = (int)($_SESSION['_demo_inicio'] ?? $ahora);
+        $vistoDemo = (int)($_SESSION['_demo_visto'] ?? $ahora);
+        if (($ahora - $inicioDemo) > DEMO_SESION_MAXIMA || ($ahora - $vistoDemo) > DEMO_SESION_INACTIVA) {
+            $_SESSION = [];
+            session_regenerate_id(true);
+            $rutaDemo = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+            if (!str_starts_with($rutaDemo, '/api/')) {
+                header('Location: /inicio?demo=expirado');
+                exit;
+            }
+            return;
+        }
+        $_SESSION['_demo_inicio'] = $inicioDemo;
+        $_SESSION['_demo_visto'] = $ahora;
+        return;
+    }
     $limite = 12 * 3600;              // inactividad máxima de la web
     $absoluta = 7 * 24 * 3600;        // vida máxima de la sesión, aunque haya actividad
     if (empty($_SESSION['_inicio'])) $_SESSION['_inicio'] = $ahora;
@@ -120,6 +137,8 @@ function manejar_error_no_controlado(\Throwable $e): void
 
 /** Usuario de solo lectura que se usa en el demo público (lo crea database/seed_demo.php) */
 const DEMO_EMAIL = 'demo@projectweb.demo';
+const DEMO_SESION_INACTIVA = 1800;   // el demo se cierra tras 30 min sin actividad
+const DEMO_SESION_MAXIMA = 3600;     // y a la hora, aunque se siga navegando
 
 function es_demo(): bool
 {
@@ -938,8 +957,13 @@ function herramientas_visitante(): ?array
 {
     static $cache = false;
     if ($cache !== false) return $cache;
-    if (!is_auth() || !is_visitante() || es_demo()) return $cache = null;
+    if (!is_auth() || !is_visitante()) return $cache = null;
     $u = \Model\Usuario::find((int)$_SESSION['id']);
+    if (es_demo()) {
+        // El demo nunca hereda «todas»: se queda dentro de la vitrina, aun si en la BD se amplió su lista.
+        $propias = $u ? $u->herramientasPermitidas() : null;
+        return $cache = array_values(array_intersect($propias ?? \Model\Usuario::DEMO_HERRAMIENTAS, \Model\Usuario::DEMO_HERRAMIENTAS));
+    }
     return $cache = $u ? $u->herramientasPermitidas() : null;
 }
 

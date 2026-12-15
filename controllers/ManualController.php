@@ -23,7 +23,13 @@ class ManualController
         }
         $secciones = array_values(array_filter(
             $todas,
-            fn($s) => in_array($rol, $s['roles'], true) && herramienta_permitida($s['herr'] ?? null)
+            function ($s) use ($rol) {
+                if (!in_array($rol, $s['roles'], true)) return false;
+                // El demo solo ve el manual de las herramientas de su vitrina: las secciones generales
+                // (sin `herr`) explican toda la plataforma y no forman parte del recorrido público.
+                if (es_demo()) return !empty($s['herr']) && herramienta_permitida($s['herr']);
+                return herramienta_permitida($s['herr'] ?? null);
+            }
         ));
         foreach ($secciones as &$s) $s['cuerpo'] = self::figuras($s['cuerpo'], $figuras);
         unset($s);
