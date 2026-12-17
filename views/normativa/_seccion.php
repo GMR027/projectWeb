@@ -47,7 +47,7 @@ $propN = count($vinculosN) - $aplN;
                         <?php if ($v['requisito']): ?><small class="text-muted block"><?php echo s($v['requisito']); ?></small>
                         <?php elseif ($v['ftexto']): ?><small class="text-muted block"><?php echo s(mb_substr(trim($v['ftitulo'] . '. ' . $v['ftexto']), 0, 220)); ?>…</small><?php endif; ?>
                         <?php if ($v['nota'] !== ''): ?><small class="text-muted block">Nota: <?php echo s($v['nota']); ?></small><?php endif; ?>
-                        <?php if ($v['documento_id'] && $cN['pagina']): ?><a class="text-sm" href="/normativa/pdf?proyecto=<?php echo $pidN; ?>&id=<?php echo (int)$v['documento_id']; ?>#page=<?php echo (int)$cN['pagina']; ?>" target="_blank" rel="noopener">Ver en el documento (pág. <?php echo (int)$cN['pagina']; ?>)</a><?php endif; ?>
+                        <?php if ($v['documento_id'] && $cN['pagina']): ?><a class="text-sm" href="/normativa/documento?proyecto=<?php echo $pidN; ?>&id=<?php echo (int)$v['documento_id']; ?>&pagina=<?php echo (int)$cN['pagina']; ?>#norm-visor" target="_blank" rel="noopener">Ver en el visor (pág. <?php echo (int)$cN['pagina']; ?>)</a><?php endif; ?>
                     </div>
                     <span>
                         <?php if ($v['estado'] === 'propuesta'): ?><button type="button" class="btn btn-sm btn-primary" data-norm="aceptada">Aplica</button><button type="button" class="btn btn-sm btn-ghost" data-norm="rechazada">No aplica</button>

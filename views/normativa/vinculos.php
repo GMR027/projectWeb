@@ -35,7 +35,7 @@ $est = $filtros['estado'] ?? 'propuesta';
             <?php if ($x['ftexto']): ?><details><summary>Texto original de la cláusula</summary><p><?php echo s(trim($x['ftitulo'] . '. ' . $x['ftexto'])); ?></p></details><?php endif; ?>
             <?php if ($x['nota'] !== ''): ?><p class="text-muted"><?php echo s($x['nota']); ?></p><?php endif; ?>
             <div class="inc-botones">
-                <?php if ($x['documento_id']): ?><a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="/normativa/pdf?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$x['documento_id']; ?>#page=<?php echo (int)($c['pagina'] ?: 1); ?>">Abrir el PDF<?php echo $c['pagina'] ? ' en la página ' . (int)$c['pagina'] : ''; ?></a><?php endif; ?>
+                <?php if ($x['documento_id']): ?><a class="btn btn-sm btn-ghost" target="_blank" rel="noopener" href="/normativa/documento?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$x['documento_id']; ?>&pagina=<?php echo (int)($c['pagina'] ?: 1); ?>#norm-visor"><i class="fa-solid fa-eye"></i> Ver en el visor<?php echo $c['pagina'] ? ' (pág. ' . (int)$c['pagina'] . ')' : ''; ?></a><?php endif; ?>
                 <?php if ($puede && $x['estado'] === 'propuesta'): ?>
                     <button type="button" class="btn btn-sm btn-primary" data-norm="aceptada"><i class="fa-solid fa-check"></i> Aplica: vincular</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-norm="rechazada"><i class="fa-solid fa-xmark"></i> No aplica</button>

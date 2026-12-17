@@ -410,10 +410,11 @@
   // ============================================================
   .prg-cmd-wrap {
     position: sticky;
-    top: 0;
+    top: var(--pw-appbar-h, 5rem);
     z-index: 40;
     margin-bottom: 1.2rem;
     padding-top: .2rem;
+    background: var(--bg-primary);
   }
 
   // «Estás en…»: contexto de la fila después de guardar.
@@ -526,8 +527,7 @@
     padding: .7rem .8rem;
     border: 1px solid var(--prg-line);
     border-radius: 1rem;
-    background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
-    backdrop-filter: blur(14px) saturate(1.15);
+    background: var(--bg-primary);
     box-shadow: 0 14px 34px -30px rgba(2, 6, 23, .85);
   }
 
@@ -815,6 +815,7 @@
     border: 1px solid var(--prg-line);
     border-radius: .9rem;
     background: var(--surface);
+    overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--text-dim) 40%, transparent) transparent;
 
@@ -836,7 +837,7 @@
       z-index: 9;
       padding: .8rem .7rem;
       border-bottom: 1px solid var(--prg-line);
-      background: color-mix(in srgb, var(--surface-raised) 88%, var(--surface));
+      background: var(--surface-raised);
       color: var(--text-muted);
       font-family: $font-mono;
       font-size: 1rem;
@@ -845,7 +846,6 @@
       text-transform: uppercase;
       text-align: left;
       white-space: nowrap;
-      backdrop-filter: blur(8px);
 
       &[draggable="true"] { cursor: grab; }
       &.prg-destino { box-shadow: inset 3px 0 0 var(--primary); color: var(--primary-ink); }
@@ -908,6 +908,65 @@
     &:hover { border-color: var(--primary-line); color: var(--primary-ink); background: var(--surface-hover); }
     &:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   }
+
+  // Arrastrar para reordenar y renumerar (Programa)
+  .prg-asa {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2.2rem;
+    height: 2.6rem;
+    margin-right: .25rem;
+    border-radius: .45rem;
+    color: var(--text-dim);
+    cursor: grab;
+    font-size: 1.1rem;
+    vertical-align: middle;
+    touch-action: none;
+    transition: color .15s ease, background-color .15s ease;
+    &:hover { color: var(--primary-ink); background: var(--surface-hover); }
+    &:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; color: var(--primary-ink); }
+    &:active { cursor: grabbing; }
+  }
+  .prg-reordenando .prg-asa { cursor: grabbing; }
+  .prg-guardando-orden .prg-asa { pointer-events: none; opacity: .4; }
+  .tabla-programa tbody tr.prg-arrastrando > td { opacity: .38; }
+  .tabla-programa tbody tr.prg-soltar-dentro > td { background-color: var(--primary-soft) !important; }
+  .tabla-programa tbody tr.prg-marcador > td,
+  .tabla-programa tbody tr.prg-marcador:hover > td {
+    padding: .16rem .35rem !important;
+    border-bottom: 0 !important;
+    background: transparent !important;
+    opacity: 1 !important;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+  .prg-marcador-caja {
+    display: flex;
+    align-items: center;
+    gap: .55rem;
+    min-height: 3.2rem;
+    padding: .4rem .85rem;
+    border: 1.5px dashed var(--primary);
+    border-radius: .65rem;
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    font-family: $font-body;
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.25;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 8%, transparent);
+    i { flex: none; font-size: 1rem; }
+    span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  .prg-marcador--act .prg-marcador-caja { margin-left: 2.1rem; }
+  .prg-marcador--sub .prg-marcador-caja { margin-left: 4.4rem; }
+  body.prg-arrastrando-nodo,
+  body.prg-arrastrando-nodo * { cursor: grabbing !important; }
+  .prg-arrastre-aviso { color: var(--text-dim); font-size: 1.05rem; }
+  @media (max-width: $bp-mobile) { .prg-asa { display: none; } }
 
   .prg-nombre-actividad, .prg-nombre-sub { overflow-wrap: anywhere; }
   .prg-solo-tel { display: none; }
@@ -1688,6 +1747,19 @@
     i { color: var(--success-ink); }
     &.visible { opacity: 1; transform: translate(-50%, 0); }
     &.prg-toast-error { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); i { color: var(--danger-ink); } }
+    &.prg-toast-orden { pointer-events: auto; gap: .8rem; }
+    .prg-toast-btn {
+      border: 1px solid var(--primary-line);
+      border-radius: .5rem;
+      background: var(--primary-soft);
+      color: var(--primary-ink);
+      padding: .3rem .7rem;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      &:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+      &:disabled { opacity: .5; cursor: default; }
+    }
   }
 
   // ============================================================
@@ -1893,8 +1965,7 @@
     padding: 1rem 2rem;
     border-top: 1px solid var(--border);
     border-radius: 0 0 .8rem .8rem;
-    background: color-mix(in srgb, var(--surface) 92%, transparent);
-    backdrop-filter: blur(10px);
+    background: var(--surface);
   }
 
   .prg-form-pie-final {

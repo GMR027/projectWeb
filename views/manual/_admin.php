@@ -385,8 +385,8 @@ HTML],
 [[fig:normativa]]
 <ol>
 <li><strong>Carga ①</strong> uno o varios PDF o Word. El título, código y tipo se detectan del contenido.</li>
-<li><strong>Busca ②</strong> en todos los documentos; la búsqueda cruza español e inglés. Dentro de un documento también puedes buscar y ver cada cláusula.</li>
-<li><strong>Vincula ③.</strong> El sistema (o la IA, desde la app de escritorio) <em>propone</em> a qué actividades y materiales aplica cada cláusula. Tú marcas <em>Aplica</em> o <em>No aplica</em>, o <em>Desvincula</em>. Nada queda vinculado sin tu confirmación. Cada propuesta muestra el <strong>documento, la sección, la cláusula y la página</strong> (con enlace al PDF en esa página) y el requisito resumido.</li>
+<li><strong>Busca ②</strong> en todos los documentos; la búsqueda cruza español e inglés. Dentro de un documento se abre el <strong>visor</strong>: lee el PDF en pantalla (los Word se convierten a PDF) con zoom y navegación por páginas, y a la derecha aparecen las cláusulas indexadas; al pulsar «Ir a la página» el visor salta a esa página. También puedes buscar dentro del documento y descargar el original.</li>
+<li><strong>Vincula ③.</strong> El sistema (o la IA, desde la app de escritorio) <em>propone</em> a qué actividades y materiales aplica cada cláusula. Tú marcas <em>Aplica</em> o <em>No aplica</em>, o <em>Desvincula</em>. Nada queda vinculado sin tu confirmación. Cada propuesta muestra el <strong>documento, la sección, la cláusula y la página</strong> (con enlace al visor en esa página) y el requisito resumido.</li>
 <li><strong>Por material y actividad ④</strong> (botón junto a <em>Vínculos</em>): una lista por elemento con toda la normativa que le aplica o se le propone. Filtra por material/actividad, estado, «solo sin normativa aplicada» o texto; abre la ficha del elemento, acepta todas sus propuestas de una vez o pide <em>Sugerir de los documentos</em>.</li>
 <li>Descarga el <strong>PDF</strong> del documento o de una cláusula. El informe de «Aplicar normativa y especificaciones» (app de escritorio) trae la cita completa (documento, sección, cláusula, página) y una lista por elemento.</li>
 </ol>

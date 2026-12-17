@@ -12,16 +12,75 @@ class Renumeracion
 {
     use AccesoDb;
 
-    /** Estructura actual: [{id, codigo, nombre, actividades:[{id, codigo, nombre}]}] en orden */
+    /** Estructura actual: [{id, codigo, nombre, actividades:[{id, codigo, nombre, subactividades:[{id, codigo, nombre}]}]}] en orden */
     public static function estructura(int $pid): array
     {
         $db = self::db();
         $partidas = [];
         $r = $db->query("SELECT id, codigo, nombre FROM partidas WHERE proyecto_id = $pid ORDER BY orden ASC, id ASC");
         foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $p) $partidas[(int)$p['id']] = ['id' => (int)$p['id'], 'codigo' => $p['codigo'], 'nombre' => $p['nombre'], 'actividades' => []];
+        $actIdx = [];
         $r = $db->query("SELECT a.id, a.partida_id, a.codigo, a.nombre FROM actividades a JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY a.orden ASC, a.id ASC");
-        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) $partidas[(int)$a['partida_id']]['actividades'][] = ['id' => (int)$a['id'], 'codigo' => $a['codigo'], 'nombre' => $a['nombre']];
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) {
+            $pidP = (int)$a['partida_id'];
+            if (!isset($partidas[$pidP])) continue;
+            $actIdx[(int)$a['id']] = [$pidP, count($partidas[$pidP]['actividades'])];
+            $partidas[$pidP]['actividades'][] = ['id' => (int)$a['id'], 'codigo' => $a['codigo'], 'nombre' => $a['nombre'], 'subactividades' => []];
+        }
+        $r = $db->query("SELECT s.id, s.actividad_id, s.nombre FROM subactividades s JOIN actividades a ON a.id = s.actividad_id JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY s.orden ASC, s.fecha_inicio ASC, s.id ASC");
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $s) {
+            $aid = (int)$s['actividad_id'];
+            if (!isset($actIdx[$aid])) continue;
+            [$pidP, $iAct] = $actIdx[$aid];
+            $pos = count($partidas[$pidP]['actividades'][$iAct]['subactividades']);
+            $partidas[$pidP]['actividades'][$iAct]['subactividades'][] = [
+                'id' => (int)$s['id'],
+                'codigo' => $partidas[$pidP]['actividades'][$iAct]['codigo'] . '.' . ($pos + 1),
+                'nombre' => $s['nombre'],
+            ];
+        }
         return array_values($partidas);
+    }
+
+    /** Huella de la estructura actual para detectar cambios concurrentes al arrastrar */
+    public static function huella(int $pid): string
+    {
+        return self::hashEstructura(self::estructura($pid));
+    }
+
+    public static function hashEstructura(array $estructura): string
+    {
+        return md5((string)json_encode($estructura));
+    }
+
+    /** Prefijo de los códigos de las actividades de una partida: «3.0» → «3» */
+    private static function prefijoPartidaCodigo(string $codigo, int $porDefecto): string
+    {
+        $pre = preg_replace('/\.0+$/', '', trim($codigo));
+        return $pre === null || $pre === '' ? (string)$porDefecto : $pre;
+    }
+
+    /** Códigos derivados de las subactividades (N.M.K) para el mapa de códigos de actividades dado */
+    private static function codigosSubactividades(array $estructura, array $codigosAct, array $soloActividades = []): array
+    {
+        $out = [];
+        foreach ($estructura as $p) foreach ($p['actividades'] as $a) {
+            if ($soloActividades && !isset($soloActividades[(int)$a['id']])) continue;
+            $cod = $codigosAct['a' . $a['id']] ?? null;
+            if ($cod === null) continue;
+            foreach ($a['subactividades'] ?? [] as $k => $s) $out['s' . $s['id']] = $cod . '.' . ($k + 1);
+        }
+        return $out;
+    }
+
+    /** Mapa unificado de códigos: 'p<id>' => N.0, 'a<id>' => N.M, 's<id>' => N.M.K */
+    private static function mapaCodigos(array $estructura, array $orden, array $codigosAct = []): array
+    {
+        $bruto = self::codigos($orden);
+        $out = [];
+        foreach ($bruto as $k => $v) $out[is_int($k) || ctype_digit((string)$k) ? 'p' . $k : $k] = $v;
+        $out += $codigosAct;
+        return $out + self::codigosSubactividades($estructura, $out);
     }
 
     /**
@@ -60,7 +119,7 @@ class Renumeracion
      * Los códigos son únicos por proyecto/partida, así que primero se pasan a un valor temporal.
      * @return array{partidas:int, actividades:int}
      */
-    public static function aplicar(int $pid, array $orden, bool $renumerar, ?array $parciales = null, string $origen = ''): array
+    public static function aplicar(int $pid, array $orden, bool $renumerar, ?array $parciales = null, string $origen = '', ?array $suborden = null): array
     {
         $db = self::db();
         $antes = self::instantanea($pid);
@@ -87,6 +146,15 @@ class Renumeracion
                     $na++;
                 }
             }
+            if ($suborden !== null) {
+                foreach ($suborden as $aid => $sids) {
+                    $aid = (int)$aid;
+                    foreach (array_values((array)$sids) as $k => $sid) {
+                        $sid = (int)$sid;
+                        $db->query("UPDATE subactividades SET orden = " . ($k + 1) . " WHERE id = $sid AND actividad_id = $aid");
+                    }
+                }
+            }
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollback();
@@ -94,39 +162,59 @@ class Renumeracion
         }
         foreach (Partida::whereAll('proyecto_id', $pid) as $p) $p->recalcularFechas();
         $cambios = self::contarCambios($antes, self::instantanea($pid));
-        Auditoria::registrar($pid, 'ordenar', 'aplicado', 'ordenar_renumerar', ($origen !== '' ? "Ordenar y renumerar ($origen)" : 'Ordenar y renumerar') . ": {$cambios['codigos']} código(s) y {$cambios['movidas']} actividad(es) con otra posición o partida", $antes, ['renumerar' => $renumerar] + $cambios, null, '', ['proyecto', $pid, 'Orden del programa']);
+        $resumen = ($origen !== '' ? "Ordenar y renumerar ($origen)" : 'Ordenar y renumerar') . ": {$cambios['codigos']} código(s) y {$cambios['movidas']} actividad(es) con otra posición o partida"
+            . (!empty($cambios['submovidas']) ? " y {$cambios['submovidas']} subactividad(es) reordenada(s)" : '');
+        Auditoria::registrar($pid, 'ordenar', 'aplicado', 'ordenar_renumerar', $resumen, $antes, ['renumerar' => $renumerar] + $cambios, null, '', ['proyecto', $pid, 'Orden del programa']);
+        $deshacerId = (int)$db->insert_id;   // id de la fila de auditoría de «ordenar» (antes de anotar en el historial)
         // También en el Historial de cambios (para que el dueño vea lo que hizo un colaborador)
-        \Classes\HistorialCambios::registrar($pid, 'programa', 'modificado',
-            ($origen !== '' ? "Ordenar y renumerar ($origen)" : 'Ordenar y renumerar') . ": {$cambios['codigos']} código(s) y {$cambios['movidas']} actividad(es) con otra posición o partida",
-            $antes, ['renumerar' => $renumerar] + $cambios, ['proyecto', $pid, 'Orden del programa']);
-        return ['partidas' => count($orden), 'actividades' => $na, 'cambios' => $cambios, 'deshacer_id' => (int)$db->insert_id];
+        \Classes\HistorialCambios::registrar($pid, 'programa', 'modificado', $resumen, $antes, ['renumerar' => $renumerar] + $cambios, ['proyecto', $pid, 'Orden del programa']);
+        return ['partidas' => count($orden), 'actividades' => $na, 'cambios' => $cambios, 'deshacer_id' => $deshacerId];
     }
 
-    /** Foto del orden, la partida y el código de cada partida/actividad (para deshacer): [{id, codigo, orden, actividades:[{id, codigo, orden}]}] */
+    /** Foto del orden, la partida, el código y las subactividades de cada partida/actividad (para deshacer) */
     public static function instantanea(int $pid): array
     {
         $db = self::db();
         $partidas = [];
         $r = $db->query("SELECT id, codigo, orden FROM partidas WHERE proyecto_id = $pid ORDER BY orden ASC, id ASC");
         foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $p) $partidas[(int)$p['id']] = ['id' => (int)$p['id'], 'codigo' => $p['codigo'], 'orden' => (int)$p['orden'], 'actividades' => []];
+        $subs = [];
+        $r = $db->query("SELECT s.id, s.actividad_id, s.orden FROM subactividades s JOIN actividades a ON a.id = s.actividad_id JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY s.orden ASC, s.fecha_inicio ASC, s.id ASC");
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $s) $subs[(int)$s['actividad_id']][] = ['id' => (int)$s['id'], 'orden' => (int)$s['orden']];
         $r = $db->query("SELECT a.id, a.partida_id, a.codigo, a.orden FROM actividades a JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY a.orden ASC, a.id ASC");
-        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) $partidas[(int)$a['partida_id']]['actividades'][] = ['id' => (int)$a['id'], 'codigo' => $a['codigo'], 'orden' => (int)$a['orden']];
+        foreach ($r ? $r->fetch_all(MYSQLI_ASSOC) : [] as $a) {
+            $aid = (int)$a['id'];
+            $partidas[(int)$a['partida_id']]['actividades'][] = ['id' => $aid, 'codigo' => $a['codigo'], 'orden' => (int)$a['orden'], 'subactividades' => $subs[$aid] ?? []];
+        }
         return array_values($partidas);
     }
 
-    /** @return array{codigos:int, movidas:int} códigos distintos y actividades que cambiaron de partida o de posición */
+    /** @return array{codigos:int, movidas:int, submovidas:int} códigos distintos y actividades/subactividades que cambiaron de lugar */
     private static function contarCambios(array $antes, array $despues): array
     {
         $a = $d = [];
-        foreach ($antes as $p) { $a['p' . $p['id']] = [$p['codigo'], $p['orden'], 0]; foreach ($p['actividades'] as $x) $a['a' . $x['id']] = [$x['codigo'], $x['orden'], $p['id']]; }
-        foreach ($despues as $p) { $d['p' . $p['id']] = [$p['codigo'], $p['orden'], 0]; foreach ($p['actividades'] as $x) $d['a' . $x['id']] = [$x['codigo'], $x['orden'], $p['id']]; }
-        $codigos = $movidas = 0;
+        foreach ($antes as $p) {
+            $a['p' . $p['id']] = [$p['codigo'], $p['orden'], 0];
+            foreach ($p['actividades'] as $x) {
+                $a['a' . $x['id']] = [$x['codigo'], $x['orden'], $p['id']];
+                foreach ($x['subactividades'] ?? [] as $pos => $s) $a['s' . $s['id']] = [(string)$pos, (int)$s['orden'], $x['id']];
+            }
+        }
+        foreach ($despues as $p) {
+            $d['p' . $p['id']] = [$p['codigo'], $p['orden'], 0];
+            foreach ($p['actividades'] as $x) {
+                $d['a' . $x['id']] = [$x['codigo'], $x['orden'], $p['id']];
+                foreach ($x['subactividades'] ?? [] as $pos => $s) $d['s' . $s['id']] = [(string)$pos, (int)$s['orden'], $x['id']];
+            }
+        }
+        $codigos = $movidas = $submovidas = 0;
         foreach ($d as $k => $v) {
             if (!isset($a[$k])) continue;
-            if ($a[$k][0] !== $v[0]) $codigos++;
+            if ($k[0] !== 's' && $a[$k][0] !== $v[0]) $codigos++;
             if ($k[0] === 'a' && ($a[$k][1] !== $v[1] || $a[$k][2] !== $v[2])) $movidas++;
+            if ($k[0] === 's' && $a[$k] !== $v) $submovidas++;
         }
-        return ['codigos' => $codigos, 'movidas' => $movidas];
+        return ['codigos' => $codigos, 'movidas' => $movidas, 'submovidas' => $submovidas];
     }
 
     /** Última aplicación que aún se puede deshacer (no deshecha): {id, creado, usuario, resumen} o null */
@@ -152,9 +240,22 @@ class Renumeracion
         $antes = json_decode((string)($r ? ($r->fetch_assoc()['antes_json'] ?? '') : ''), true);
         if (!is_array($antes)) return 'No hay copia del orden anterior.';
         $actual = self::instantanea($pid);
-        $ids = fn(array $e) => array_merge(array_map(fn($p) => 'p' . $p['id'], $e), ...array_values(array_map(fn($p) => array_map(fn($x) => 'a' . $x['id'], $p['actividades']), $e)));
-        $x = $ids($antes); $y = $ids($actual); sort($x); sort($y);
-        if ($x !== $y) return 'Después de ordenar se agregaron o quitaron partidas o actividades; no se puede deshacer en automático.';
+        // Las copias anteriores a las subactividades no traen esa clave: en ese caso no se validan ni restauran.
+        $tieneSub = false;
+        foreach ($antes as $p) foreach ($p['actividades'] ?? [] as $a) if (array_key_exists('subactividades', $a)) { $tieneSub = true; break 2; }
+        $ids = function (array $e, bool $conSub): array {
+            $out = [];
+            foreach ($e as $p) {
+                $out[] = 'p' . $p['id'];
+                foreach ($p['actividades'] as $x) {
+                    $out[] = 'a' . $x['id'];
+                    if ($conSub) foreach ($x['subactividades'] ?? [] as $s) $out[] = 's' . $s['id'];
+                }
+            }
+            return $out;
+        };
+        $x = $ids($antes, $tieneSub); $y = $ids($actual, $tieneSub); sort($x); sort($y);
+        if ($x !== $y) return 'Después de ordenar se agregaron o quitaron partidas, actividades o subactividades; no se puede deshacer en automático.';
         $db->begin_transaction();
         try {
             $db->query("UPDATE partidas SET codigo = CONCAT('~', id) WHERE proyecto_id = $pid");
@@ -162,7 +263,13 @@ class Renumeracion
             foreach ($antes as $p) {
                 $id = (int)$p['id'];
                 $db->query("UPDATE partidas SET orden = " . (int)$p['orden'] . ", codigo = '" . $db->escape_string($p['codigo']) . "' WHERE id = $id AND proyecto_id = $pid");
-                foreach ($p['actividades'] as $a) $db->query("UPDATE actividades SET partida_id = $id, orden = " . (int)$a['orden'] . ", codigo = '" . $db->escape_string($a['codigo']) . "' WHERE id = " . (int)$a['id']);
+                foreach ($p['actividades'] as $a) {
+                    $aid = (int)$a['id'];
+                    $db->query("UPDATE actividades SET partida_id = $id, orden = " . (int)$a['orden'] . ", codigo = '" . $db->escape_string($a['codigo']) . "' WHERE id = $aid");
+                    if ($tieneSub) foreach ($a['subactividades'] ?? [] as $s) {
+                        $db->query("UPDATE subactividades SET orden = " . (int)$s['orden'] . " WHERE id = " . (int)$s['id'] . " AND actividad_id = $aid");
+                    }
+                }
             }
             $db->commit();
         } catch (\Throwable $e) {
@@ -173,6 +280,118 @@ class Renumeracion
         Auditoria::registrar($pid, 'ordenar', 'revertido', 'ordenar_renumerar', 'Se deshizo el orden y la numeración: ' . $u['resumen'], null, null, $auditoriaId, '', ['proyecto', $pid, 'Orden del programa']);
         \Classes\HistorialCambios::registrar($pid, 'programa', 'modificado', 'Se deshizo el orden y la numeración: ' . $u['resumen'], null, null, ['proyecto', $pid, 'Orden del programa']);
         return '';
+    }
+
+    /**
+     * Mueve una partida, actividad o subactividad arrastrada en el Programa y renumera su alcance.
+     * $tipo / $destinoTipo: 'p' partida, 'a' actividad, 's' subactividad.
+     * $posicion: antes | despues | dentro (dentro = al final del contenedor: actividad en partida o subactividad en su actividad).
+     * Devuelve el error (texto) o {codigos, huella, deshacer_id, cambios, tipo, id}.
+     */
+    public static function mover(int $pid, string $huella, string $tipo, int $id, string $destinoTipo, int $destinoId, string $posicion)
+    {
+        $estructura = self::estructura($pid);
+        if ($huella === '' || !hash_equals(self::hashEstructura($estructura), $huella)) {
+            return 'El programa cambió mientras ordenabas (otra persona agregó, quitó o movió partidas, actividades o subactividades). Recarga la página.';
+        }
+        if (!in_array($tipo, ['p', 'a', 's'], true)) return 'Tipo no válido.';
+        if (!in_array($destinoTipo, ['p', 'a', 's'], true)) return 'Tipo de destino no válido.';
+        if (!in_array($posicion, ['antes', 'despues', 'dentro'], true)) $posicion = 'despues';
+        $ordenBase = [];
+        foreach ($estructura as $p) $ordenBase[] = ['id' => (int)$p['id'], 'actividades' => array_column($p['actividades'], 'id')];
+
+        if ($tipo === 'p') {
+            if ($destinoTipo !== 'p') return 'Suelta la partida sobre otra partida.';
+            if ($destinoId === $id) return 'La partida no se puede soltar sobre sí misma.';
+            $idsP = array_column($estructura, 'id');
+            $i = array_search($id, $idsP, true);
+            $j = array_search($destinoId, $idsP, true);
+            if ($i === false || $j === false) return 'La partida de destino ya no existe.';
+            if ($posicion === 'dentro') $posicion = 'despues';
+            $orden = $ordenBase;
+            $mov = array_splice($orden, $i, 1);
+            $j2 = array_search($destinoId, array_column($orden, 'id'), true);
+            array_splice($orden, $posicion === 'antes' ? $j2 : $j2 + 1, 0, $mov);
+            if ($orden === $ordenBase) return 'La partida ya estaba en esa posición.';
+            $codigos = self::mapaCodigos($estructura, $orden);
+            $r = self::aplicar($pid, $orden, true, null, 'arrastrar partida');
+            return ['codigos' => $codigos, 'huella' => self::huella($pid), 'deshacer_id' => $r['deshacer_id'], 'cambios' => $r['cambios'], 'tipo' => 'p', 'id' => $id];
+        }
+
+        if ($tipo === 'a') {
+            $origenPid = 0; $existe = false;
+            foreach ($estructura as $p) foreach ($p['actividades'] as $a) if ((int)$a['id'] === $id) { $origenPid = (int)$p['id']; $existe = true; break 2; }
+            if (!$existe) return 'La actividad ya no existe.';
+            $destPid = 0;
+            if ($destinoTipo === 'p') {
+                if ($posicion !== 'dentro') return 'Suelta la actividad sobre otra actividad o dentro de una partida.';
+                foreach ($estructura as $p) if ((int)$p['id'] === $destinoId) { $destPid = (int)$p['id']; break; }
+                if (!$destPid) return 'La partida de destino ya no existe.';
+            } elseif ($destinoTipo === 'a') {
+                if ($destinoId === $id) return 'La actividad no se puede soltar sobre sí misma.';
+                foreach ($estructura as $p) foreach ($p['actividades'] as $a) if ((int)$a['id'] === $destinoId) { $destPid = (int)$p['id']; break 2; }
+                if (!$destPid) return 'La actividad de destino ya no existe.';
+            } else return 'Suelta la actividad sobre una actividad o una partida.';
+
+            $orden = $ordenBase;
+            foreach ($orden as &$p) $p['actividades'] = array_values(array_filter($p['actividades'], fn($aid) => (int)$aid !== $id));
+            unset($p);
+            foreach ($orden as &$p) {
+                if ((int)$p['id'] !== $destPid) continue;
+                if ($destinoTipo === 'p') {
+                    $p['actividades'][] = $id;
+                } else {
+                    $idx = array_search($destinoId, $p['actividades'], true);
+                    if ($idx === false) return 'La actividad de destino ya no existe.';
+                    $k = $posicion === 'antes' ? $idx : $idx + 1;
+                    array_splice($p['actividades'], $k, 0, [$id]);
+                }
+                break;
+            }
+            unset($p);
+            if ($orden === $ordenBase) return 'La actividad ya estaba en esa posición.';
+
+            $afectadas = [$origenPid => true, $destPid => true];
+            $codPartida = [];
+            foreach ($estructura as $p) $codPartida[(int)$p['id']] = (string)$p['codigo'];
+            $parciales = [];
+            foreach ($orden as $i => $p) {
+                if (!isset($afectadas[(int)$p['id']])) continue;
+                $pre = self::prefijoPartidaCodigo($codPartida[(int)$p['id']] ?? '', $i + 1);
+                foreach ($p['actividades'] as $j => $aid) $parciales['a' . (int)$aid] = $pre . '.' . ($j + 1);
+            }
+            $codigos = $parciales + self::codigosSubactividades($estructura, $parciales, array_fill_keys(array_map(fn($k) => (int)substr((string)$k, 1), array_keys($parciales)), true));
+            $r = self::aplicar($pid, $orden, false, $parciales, 'arrastrar actividad');
+            return ['codigos' => $codigos, 'huella' => self::huella($pid), 'deshacer_id' => $r['deshacer_id'], 'cambios' => $r['cambios'], 'tipo' => 'a', 'id' => $id];
+        }
+
+        // Subactividad: solo se reordena dentro de su actividad
+        $parent = null; $existe = false;
+        foreach ($estructura as $p) foreach ($p['actividades'] as $a) foreach ($a['subactividades'] ?? [] as $s) if ((int)$s['id'] === $id) { $parent = $a; $existe = true; break 3; }
+        if (!$existe || !$parent) return 'La subactividad ya no existe.';
+        $pidParent = (int)$parent['id'];
+        $actual = array_map('intval', array_column($parent['subactividades'] ?? [], 'id'));
+        if ($destinoTipo === 's') {
+            if ($destinoId === $id) return 'La subactividad no se puede soltar sobre sí misma.';
+            $pertenece = false;
+            foreach ($parent['subactividades'] ?? [] as $s) if ((int)$s['id'] === $destinoId) { $pertenece = true; break; }
+            if (!$pertenece) return 'Solo se pueden reordenar subactividades dentro de su actividad.';
+        } elseif ($destinoTipo === 'a') {
+            if ($destinoId !== $pidParent) return 'Solo se pueden reordenar subactividades dentro de su actividad.';
+        } else return 'Suelta la subactividad dentro de su actividad.';
+        $nuevo = array_values(array_filter($actual, fn($sid) => $sid !== $id));
+        if ($destinoTipo === 'a') {
+            $nuevo[] = $id;
+        } else {
+            $idx = array_search($destinoId, $nuevo, true);
+            if ($idx === false) return 'La subactividad de destino ya no existe.';
+            array_splice($nuevo, $posicion === 'antes' ? $idx : $idx + 1, 0, [$id]);
+        }
+        if ($nuevo === $actual) return 'La subactividad ya estaba en esa posición.';
+        $r = self::aplicar($pid, $ordenBase, false, null, 'arrastrar subactividad', [$pidParent => $nuevo]);
+        $codigos = [];
+        foreach ($nuevo as $k => $sid) $codigos['s' . $sid] = $parent['codigo'] . '.' . ($k + 1);
+        return ['codigos' => $codigos, 'huella' => self::huella($pid), 'deshacer_id' => $r['deshacer_id'], 'cambios' => $r['cambios'], 'tipo' => 's', 'id' => $id];
     }
 
     /**

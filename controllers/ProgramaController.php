@@ -174,6 +174,7 @@ class ProgramaController
             'volverPrograma' => $volverPrograma,
             'puedeGestionar' => puede_gestionar_proyecto($proyecto),
             'puedeBorrar' => puede_borrar_contenido($proyecto),
+            'huellaPrograma' => \Classes\Renumeracion::huella($proyectoId),
         ];
     }
 
@@ -191,12 +192,16 @@ class ProgramaController
         }
 
         $vars = self::datos($proyecto);
-        $html = [
-            'hero' => csrf_inyectar($router->renderParcial('programa/_hero', $vars)),
-            'barra' => csrf_inyectar($router->renderParcial('programa/_barra', $vars)),
-        ];
+        $soloGantt = ($_GET['solo'] ?? '') === 'gantt';
+        $html = [];
+        if (!$soloGantt) {
+            $html = [
+                'hero' => csrf_inyectar($router->renderParcial('programa/_hero', $vars)),
+                'barra' => csrf_inyectar($router->renderParcial('programa/_barra', $vars)),
+            ];
+        }
         // Solo se renderiza lo que la vista actual muestra (Tabla, Gantt o Ambos).
-        if (($vars['vista'] ?? 'ambos') !== 'gantt') $html['tabla'] = csrf_inyectar($router->renderParcial('programa/_tabla', $vars));
+        if (!$soloGantt && ($vars['vista'] ?? 'ambos') !== 'gantt') $html['tabla'] = csrf_inyectar($router->renderParcial('programa/_tabla', $vars));
         if (($vars['vista'] ?? 'ambos') !== 'tabla') $html['gantt'] = csrf_inyectar($router->renderParcial('programa/_gantt', $vars));
 
         $hoy = date('Y-m-d');
@@ -217,6 +222,7 @@ class ProgramaController
             'depFlechas' => $vars['depFlechas'] ?? [],
             'hoyCol' => $hoyCol,
             'resumen' => $vars['resumen'] ?? [],
+            'huella' => $vars['huellaPrograma'] ?? '',
         ]);
     }
 
@@ -917,6 +923,29 @@ class ProgramaController
         $r = \Classes\Renumeracion::aplicar((int)$proyecto->id, $orden, !empty($_POST['renumerar']));
         echo json_encode(['success' => true] + $r);
         exit;
+    }
+
+    /** Reordena arrastrando una partida, actividad o subactividad en el Programa (AJAX, sin recargar) */
+    public static function moverNodoAjax()
+    {
+        if (!is_auth()) json_respuesta(['success' => false, 'error' => 'Tu sesión venció. Vuelve a iniciar sesión.'], 401);
+        $proyecto = Proyecto::find(filter_var($_POST['proyecto'] ?? null, FILTER_VALIDATE_INT));
+        if (!$proyecto || !puede_gestionar_proyecto($proyecto)) {
+            json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        }
+        $r = \Classes\Renumeracion::mover(
+            (int)$proyecto->id,
+            texto_param($_POST['huella'] ?? ''),
+            texto_param($_POST['tipo'] ?? ''),
+            (int)filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT),
+            texto_param($_POST['destino_tipo'] ?? ''),
+            (int)filter_var($_POST['destino_id'] ?? 0, FILTER_VALIDATE_INT),
+            texto_param($_POST['posicion'] ?? 'despues')
+        );
+        if (is_string($r)) {
+            json_respuesta(['success' => false, 'error' => $r, 'huella' => \Classes\Renumeracion::huella((int)$proyecto->id)], 409);
+        }
+        json_respuesta(['success' => true] + $r);
     }
 
     public static function crearPartida(Router $router)

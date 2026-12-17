@@ -5,6 +5,7 @@ namespace Controllers;
 use MVC\Router;
 use Model\Proyecto;
 use Classes\Normativa;
+use Classes\VistaArchivo;
 
 /** Normativa y especificaciones: documentos PDF indexados, vínculos con materiales y actividades. Solo admin (todo el módulo, incluidas las propuestas de IA) */
 class NormativaController
@@ -53,10 +54,62 @@ class NormativaController
         $d = Normativa::obtener((int)$proyecto->id, (int)($_GET['id'] ?? 0));
         if (!$d) { header('Location: /normativa?proyecto=' . (int)$proyecto->id); exit; }
         $q = trim(texto_param($_GET['q'] ?? ''));
-        $router->render('normativa/documento', ['titulo' => $d['titulo'] . ' - ' . $proyecto->nombre, 'proyecto' => $proyecto, 'doc' => $d, 'fragmentos' => Normativa::fragmentos((int)$d['id'], $q), 'q' => $q, 'puede' => puede_gestionar_proyecto($proyecto)]);
+        $paginas = max(1, (int)$d['paginas']);
+        $pagina = max(1, min($paginas, (int)($_GET['pagina'] ?? 1)));
+        $ext = strtolower(pathinfo((string)$d['archivo'], PATHINFO_EXTENSION));
+        $ruta = Normativa::ruta($d);
+        $modoVisor = 'texto';
+        $avisoVisor = '';
+        if (!is_file($ruta)) {
+            $avisoVisor = 'El archivo original ya no está en el servidor; se muestran las cláusulas indexadas.';
+        } elseif ($ext === 'pdf') {
+            $modoVisor = 'pdf';
+        } elseif (in_array($ext, Normativa::EXT_WORD, true)) {
+            $pdf = VistaArchivo::hayLibreOffice() ? VistaArchivo::pdfDe($ruta, $ext) : null;
+            if ($pdf) {
+                $modoVisor = 'pdf';
+            } else {
+                $avisoVisor = VistaArchivo::hayLibreOffice()
+                    ? 'No se pudo convertir el documento de Word para verlo; descárgalo o consulta las cláusulas indexadas.'
+                    : 'Este servidor no puede previsualizar Word (falta LibreOffice); descárgalo o consulta las cláusulas indexadas.';
+            }
+        } else {
+            $avisoVisor = 'Este formato no se puede previsualizar; descárgalo o consulta las cláusulas indexadas.';
+        }
+        $router->render('normativa/documento', [
+            'titulo' => $d['titulo'] . ' - ' . $proyecto->nombre, 'proyecto' => $proyecto, 'doc' => $d,
+            'fragmentos' => Normativa::fragmentos((int)$d['id'], $q), 'q' => $q,
+            'puede' => puede_gestionar_proyecto($proyecto),
+            'pagina' => $pagina, 'paginas' => $paginas, 'modoVisor' => $modoVisor, 'avisoVisor' => $avisoVisor,
+        ]);
     }
 
-    /** Entrega el PDF original (con control de acceso; fuera de public) */
+    /** PDF listo para el visor (los Word se convierten a PDF con caché vía LibreOffice) */
+    public static function ver()
+    {
+        $p = self::soloAdmin();
+        $d = Normativa::obtener((int)$p->id, (int)($_GET['id'] ?? 0));
+        if (!$d) { http_response_code(404); exit('Documento no encontrado'); }
+        $ruta = Normativa::ruta($d);
+        if (!is_file($ruta)) { http_response_code(404); exit('El archivo original ya no está en el servidor'); }
+        $ext = strtolower(pathinfo($ruta, PATHINFO_EXTENSION));
+        if ($ext !== 'pdf') {
+            if (!in_array($ext, Normativa::EXT_WORD, true)) { http_response_code(415); exit('Este formato no se puede mostrar en el visor'); }
+            $pdf = VistaArchivo::pdfDe($ruta, $ext);
+            if (!$pdf) { http_response_code(422); exit('No se pudo convertir el documento para verlo; descárgalo.'); }
+            $ruta = $pdf;
+        }
+        $nombre = slug_archivo($d['titulo']) . '.pdf';
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="' . $nombre . '"');
+        header('Content-Length: ' . filesize($ruta));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=300');
+        readfile($ruta);
+        exit;
+    }
+
+    /** Entrega el archivo original (con control de acceso; fuera de public) */
     public static function pdf()
     {
         $p = self::soloAdmin();
@@ -65,8 +118,9 @@ class NormativaController
         if (!$d || !is_file($ruta)) { http_response_code(404); exit('Documento no encontrado'); }
         $ext = strtolower(pathinfo($ruta, PATHINFO_EXTENSION));
         $esPdf = $ext === 'pdf';
+        $descargar = !empty($_GET['descargar']);
         header('Content-Type: ' . ($esPdf ? 'application/pdf' : ($ext === 'docx' ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/msword')));
-        header('Content-Disposition: ' . ($esPdf ? 'inline' : 'attachment') . '; filename="' . slug_archivo($d['titulo']) . '.' . $ext . '"');
+        header('Content-Disposition: ' . ($esPdf && !$descargar ? 'inline' : 'attachment') . '; filename="' . slug_archivo($d['titulo']) . '.' . $ext . '"');
         header('Content-Length: ' . filesize($ruta));
         header('X-Content-Type-Options: nosniff');
         readfile($ruta);

@@ -309,6 +309,10 @@
                 const tbodyNuevo = doc.querySelector('#prg-tabla tbody');
                 const tbody = document.querySelector('#prg-tabla tbody');
                 if (tbody && tbodyNuevo) tbody.innerHTML = tbodyNuevo.innerHTML;
+                if (j.huella) {
+                    const tHuella = document.getElementById('prg-tabla');
+                    if (tHuella && tHuella.hasAttribute('data-huella')) tHuella.dataset.huella = j.huella;
+                }
                 const resumenNuevo = doc.querySelector('#prg-tabla-resumen');
                 const resumen = document.getElementById('prg-tabla-resumen');
                 if (resumen && resumenNuevo) resumen.innerHTML = resumenNuevo.innerHTML;
@@ -436,6 +440,607 @@
             });
         }
         aplicar();
+    })();
+
+    // ============ ARRASTRAR PARA REORDENAR Y RENUMERAR ============
+    (function () {
+        const tabla = document.getElementById('prg-tabla');
+        if (!tabla) return;
+        const tbody = tabla.tBodies[0] || tabla.querySelector('tbody');
+        if (!tbody) return;
+        const proyecto = tabla.dataset.proyecto || (PRG.proyecto || '');
+        if (!proyecto) return;
+
+        const tipoFila = (tr) => tr.classList.contains('prg-partida') ? 'p' : (tr.classList.contains('prg-subactividad') ? 's' : (tr.classList.contains('prg-actividad') ? 'a' : ''));
+        const idFila = (tr, tipo) => Number(tipo === 'p' ? tr.dataset.partidaId : (tipo === 's' ? tr.dataset.subactividadId : tr.dataset.actividadId)) || 0;
+        const esMarcador = (tr) => !!(tr && tr.classList.contains && tr.classList.contains('prg-marcador'));
+
+        const bloquePartida = (tr) => {
+            const out = [tr];
+            let n = tr.nextElementSibling;
+            while (n && !n.classList.contains('prg-partida')) {
+                if (!esMarcador(n)) out.push(n);
+                n = n.nextElementSibling;
+            }
+            return out;
+        };
+        const bloqueActividad = (tr) => {
+            const out = [tr];
+            const aid = String(tr.dataset.actividadId || '');
+            let n = tr.nextElementSibling;
+            while (n) {
+                if (esMarcador(n)) { n = n.nextElementSibling; continue; }
+                if (!n.classList.contains('prg-subactividad') || String(n.dataset.padreId || '') !== aid) break;
+                out.push(n);
+                n = n.nextElementSibling;
+            }
+            return out;
+        };
+        const partidaDeFila = (tr) => {
+            if (!tr) return null;
+            if (tr.classList.contains('prg-partida')) return tr;
+            const pid = tr.dataset ? (tr.dataset.partidaId || '') : '';
+            if (pid) {
+                const p = tabla.querySelector('.prg-partida[data-partida-id="' + pid + '"]');
+                if (p) return p;
+            }
+            let n = tr.previousElementSibling;
+            while (n && !n.classList.contains('prg-partida')) n = n.previousElementSibling;
+            return n || null;
+        };
+
+        const celdasCod = (key) => Array.from(tabla.querySelectorAll('[data-cod="' + key + '"]'));
+        const ponerCod = (key, valor) => celdasCod(key).forEach((el) => { if (el.textContent !== valor) el.textContent = valor; });
+        const codDe = (key) => { const el = tabla.querySelector('[data-cod="' + key + '"]'); return el ? el.textContent.trim() : ''; };
+        const aplicarCodigos = (mapa) => { if (!mapa) return; Object.keys(mapa).forEach((k) => ponerCod(k, String(mapa[k]))); };
+
+        const firma = () => Array.from(tabla.querySelectorAll('tbody tr'))
+            .filter((tr) => !esMarcador(tr))
+            .map((tr) => {
+                const t = tipoFila(tr);
+                if (!t) return tr.classList.contains('fila-rapida') ? 'q' + (tr.dataset.partidaId || '') : '';
+                if (t === 'p') return 'p' + (tr.dataset.partidaId || '');
+                if (t === 'a') return 'a' + (tr.dataset.actividadId || '') + '@' + (tr.dataset.partidaId || '');
+                return 's' + (tr.dataset.subactividadId || '') + '@' + (tr.dataset.padreId || '');
+            }).join('|');
+
+        const renumerarActividadesEnPartida = (pTr, prefijo) => {
+            const bloque = bloquePartida(pTr);
+            let j = 0, kSub = 0;
+            bloque.slice(1).forEach((tr) => {
+                if (tr.classList.contains('prg-actividad')) {
+                    j++;
+                    kSub = 0;
+                    ponerCod('a' + String(tr.dataset.actividadId || ''), prefijo + '.' + j);
+                } else if (tr.classList.contains('prg-subactividad')) {
+                    kSub++;
+                    ponerCod('s' + String(tr.dataset.subactividadId || ''), prefijo + '.' + j + '.' + kSub);
+                }
+            });
+        };
+        const renumerarPrograma = () => {
+            const partidas = Array.from(tabla.querySelectorAll('.prg-partida'));
+            partidas.forEach((pTr, i) => {
+                ponerCod('p' + String(pTr.dataset.partidaId || ''), (i + 1) + '.0');
+                renumerarActividadesEnPartida(pTr, String(i + 1));
+            });
+        };
+        const renumerarPartidaPorCodigo = (pid) => {
+            const pTr = tabla.querySelector('.prg-partida[data-partida-id="' + pid + '"]');
+            if (!pTr) return;
+            const idx = Array.from(tabla.querySelectorAll('.prg-partida')).indexOf(pTr);
+            const pre = (codDe('p' + pid) || '').replace(/\.0+$/, '') || String(idx + 1);
+            renumerarActividadesEnPartida(pTr, pre);
+        };
+        const renumerarSubsDeActividad = (actividadId) => {
+            const aTr = tabla.querySelector('.prg-actividad[data-actividad-id="' + actividadId + '"]');
+            if (!aTr) return;
+            const codA = codDe('a' + actividadId) || '';
+            if (!codA) return;
+            let k = 0, n = aTr.nextElementSibling;
+            while (n) {
+                if (esMarcador(n)) { n = n.nextElementSibling; continue; }
+                if (!n.classList.contains('prg-subactividad') || String(n.dataset.padreId || '') !== String(actividadId)) break;
+                k++;
+                ponerCod('s' + String(n.dataset.subactividadId || ''), codA + '.' + k);
+                n = n.nextElementSibling;
+            }
+        };
+        const insertarBloque = (bloque, anchor) => {
+            if (anchor && bloque.indexOf(anchor) !== -1) {
+                anchor = bloque[bloque.length - 1].nextElementSibling;
+                if (bloque.indexOf(anchor) !== -1) anchor = null;
+            }
+            const frag = document.createDocumentFragment();
+            bloque.forEach((tr) => frag.appendChild(tr));
+            tbody.insertBefore(frag, anchor || null);
+        };
+
+        let origen = null;
+        let destino = null;
+        let destinoKey = '';
+        let guardando = false;
+        let toastOrden = null;
+        let timerToast = null;
+        let marcador = null;
+        let cancelado = false;
+        let scrollRaf = 0;
+        let ultimoPuntero = { x: 0, y: 0 };
+        let expandTimer = null;
+        let expandirPara = '';
+
+        const columnasTabla = Math.max(1, (tabla.querySelector('thead tr') && tabla.querySelector('thead tr').children.length) || 1);
+
+        const limpiarResalte = () => {
+            tbody.querySelectorAll('.prg-soltar-dentro').forEach((tr) => tr.classList.remove('prg-soltar-dentro'));
+        };
+        const quitarMarcador = () => {
+            if (marcador && marcador.parentNode) marcador.parentNode.removeChild(marcador);
+        };
+        const asegurarMarcador = () => {
+            if (marcador) return marcador;
+            marcador = document.createElement('tr');
+            marcador.className = 'prg-marcador';
+            marcador.setAttribute('aria-hidden', 'true');
+            const td = document.createElement('td');
+            td.colSpan = columnasTabla;
+            const caja = document.createElement('div');
+            caja.className = 'prg-marcador-caja';
+            const icono = document.createElement('i');
+            icono.className = 'fa-solid fa-arrow-down';
+            icono.setAttribute('aria-hidden', 'true');
+            const texto = document.createElement('span');
+            caja.appendChild(icono);
+            caja.appendChild(texto);
+            td.appendChild(caja);
+            marcador.appendChild(td);
+            return marcador;
+        };
+        const textoDestino = (o, d) => {
+            if (o.tipo === 'p') {
+                const c = codDe('p' + d.id) || 'la partida';
+                return (d.posicion === 'antes' ? 'Soltar partida aquí · antes de ' : 'Soltar partida aquí · después de ') + c;
+            }
+            if (o.tipo === 'a') {
+                if (d.tipo === 'p') return 'Soltar actividad aquí · al final de la partida ' + (codDe('p' + d.id) || '');
+                const c = codDe('a' + d.id) || 'la actividad';
+                return (d.posicion === 'antes' ? 'Soltar actividad aquí · antes de ' : 'Soltar actividad aquí · después de ') + c;
+            }
+            if (d.tipo === 'a') return 'Soltar subactividad aquí · al final de la actividad ' + (codDe('a' + d.id) || '');
+            const c = codDe('s' + d.id) || 'la subactividad';
+            return (d.posicion === 'antes' ? 'Soltar subactividad aquí · antes de ' : 'Soltar subactividad aquí · después de ') + c;
+        };
+        const aplicarResalte = (o, d) => {
+            limpiarResalte();
+            if (!d) return;
+            if (d.tipo === 'p' && d.posicion === 'dentro' && d.row) d.row.classList.add('prg-soltar-dentro');
+            else if (o.tipo === 's' && d.tipo === 'a' && d.row) d.row.classList.add('prg-soltar-dentro');
+        };
+
+        // Antes de insertar un bloque (o el marcador) en el DOM: dónde va según el destino lógico.
+        const calcularAncla = (o, d) => {
+            if (d.tipo === 'p') {
+                const pRow = d.row;
+                if (d.posicion === 'antes') return pRow;
+                const blk = bloquePartida(pRow);
+                const quick = blk.find((tr) => tr.classList.contains('fila-rapida') && String(tr.dataset.partidaId || '') === String(d.id));
+                if (d.posicion === 'dentro') {
+                    if (quick) return quick;
+                    return blk[blk.length - 1].nextElementSibling;
+                }
+                return blk[blk.length - 1].nextElementSibling;
+            }
+            if (d.tipo === 'a') {
+                const aRow = d.row;
+                if (d.posicion === 'antes') return aRow;
+                if (d.posicion === 'despues') {
+                    const blk = bloqueActividad(aRow);
+                    return blk[blk.length - 1].nextElementSibling;
+                }
+                // dentro: al final de las subactividades de la actividad (para subactividades)
+                let anchor = aRow.nextElementSibling;
+                while (anchor) {
+                    if (esMarcador(anchor)) { anchor = anchor.nextElementSibling; continue; }
+                    if (!anchor.classList.contains('prg-subactividad') || String(anchor.dataset.padreId || '') !== String(d.id)) break;
+                    anchor = anchor.nextElementSibling;
+                }
+                return anchor;
+            }
+            if (d.tipo === 's') return d.posicion === 'antes' ? d.row : d.row.nextElementSibling;
+            return null;
+        };
+
+        const ponerMarcador = (o, d) => {
+            const m = asegurarMarcador();
+            m.className = 'prg-marcador' + (o.tipo === 'p' ? ' prg-marcador--partida' : (o.tipo === 'a' ? ' prg-marcador--act' : ' prg-marcador--sub'));
+            const txt = m.querySelector('.prg-marcador-caja span');
+            if (txt) txt.textContent = textoDestino(o, d);
+            if (m.parentNode) m.parentNode.removeChild(m);
+            const anchor = calcularAncla(o, d);
+            tbody.insertBefore(m, anchor && anchor.parentNode === tbody ? anchor : null);
+        };
+
+        const cancelarExpandir = () => {
+            if (expandTimer) { clearTimeout(expandTimer); expandTimer = null; }
+            expandirPara = '';
+        };
+        const programarExpandir = (pid) => {
+            const key = String(pid);
+            if (expandTimer && expandirPara === key) return;
+            cancelarExpandir();
+            expandirPara = key;
+            expandTimer = setTimeout(() => {
+                expandTimer = null;
+                if (!origen || expandirPara !== key) return;
+                expandirPara = '';
+                const pRow = tabla.querySelector('.prg-partida[data-partida-id="' + key + '"]');
+                if (pRow && pRow.classList.contains('prg-colapsada') && typeof window.prgExpandirPartida === 'function') {
+                    window.prgExpandirPartida(key);
+                    if (typeof window.prgAplicarColapso === 'function') window.prgAplicarColapso();
+                    if (origen && !cancelado) procesarPuntero(ultimoPuntero.x, ultimoPuntero.y);
+                }
+            }, 450);
+        };
+
+        // Traduce la fila bajo el cursor en un destino válido {tipo, id, posicion, row}
+        const calcularDestino = (o, tr, x, y) => {
+            const tt = tipoFila(tr);
+            if (o.tipo === 'p') {
+                const pRow = partidaDeFila(tr);
+                if (!pRow) return null;
+                const pid = idFila(pRow, 'p');
+                if (pid === o.id) return null;
+                let pos = 'despues';
+                if (tr === pRow) {
+                    const r = pRow.getBoundingClientRect();
+                    pos = y < r.top + r.height / 2 ? 'antes' : 'despues';
+                }
+                return { tipo: 'p', id: pid, posicion: pos, row: pRow };
+            }
+            if (o.tipo === 'a') {
+                if (tr.classList.contains('fila-rapida')) {
+                    const pRow = partidaDeFila(tr);
+                    if (!pRow) return null;
+                    return { tipo: 'p', id: idFila(pRow, 'p'), posicion: 'dentro', row: pRow };
+                }
+                if (tt === 'p') return { tipo: 'p', id: idFila(tr, 'p'), posicion: 'dentro', row: tr };
+                let actRow = null;
+                if (tt === 'a') actRow = tr;
+                else if (tt === 's') actRow = tabla.querySelector('.prg-actividad[data-actividad-id="' + String(tr.dataset.padreId || '') + '"]');
+                if (!actRow) return null;
+                if (o.bloque.indexOf(actRow) !== -1) return null;
+                const blk = bloqueActividad(actRow);
+                const top = actRow.getBoundingClientRect().top;
+                const bottom = blk[blk.length - 1].getBoundingClientRect().bottom;
+                const pos = y < top + (bottom - top) / 2 ? 'antes' : 'despues';
+                return { tipo: 'a', id: idFila(actRow, 'a'), posicion: pos, row: actRow };
+            }
+            // Subactividad: solo dentro de su actividad
+            const padreId = String(o.row.dataset.padreId || '');
+            if (tt === 's') {
+                if (String(tr.dataset.padreId || '') !== padreId) return null;
+                if (tr === o.row) return null;
+                const r = tr.getBoundingClientRect();
+                return { tipo: 's', id: idFila(tr, 's'), posicion: y < r.top + r.height / 2 ? 'antes' : 'despues', row: tr };
+            }
+            if (tt === 'a') {
+                if (String(tr.dataset.actividadId || '') !== padreId) return null;
+                return { tipo: 'a', id: Number(padreId), posicion: 'dentro', row: tr };
+            }
+            return null;
+        };
+
+        const procesarPuntero = (x, y) => {
+            if (!origen || guardando || cancelado) return null;
+            ultimoPuntero.x = x;
+            ultimoPuntero.y = y;
+            // Si el cursor está dentro del hueco del marcador, conservar el destino actual (evita parpadeo)
+            if (marcador && marcador.parentNode === tbody) {
+                const mr = marcador.getBoundingClientRect();
+                if (y >= mr.top && y <= mr.bottom) return destino;
+            }
+            const el = document.elementFromPoint(x, y);
+            if (!el || !el.closest) return destino;
+            const tr = el.closest('tr');
+            if (!tr || !tbody.contains(tr) || esMarcador(tr)) return destino;
+            // Sobre el propio bloque arrastrado: conservar el último destino visible
+            if (origen.bloque.indexOf(tr) !== -1) return destino;
+
+            const nuevo = calcularDestino(origen, tr, x, y);
+            if (!nuevo) {
+                quitarMarcador();
+                limpiarResalte();
+                cancelarExpandir();
+                destino = null;
+                destinoKey = '';
+                return null;
+            }
+            if (origen.tipo === 'a' && nuevo.tipo === 'p') {
+                const pRow = nuevo.row;
+                if (pRow && pRow.classList.contains('prg-colapsada')) programarExpandir(nuevo.id);
+                else cancelarExpandir();
+            } else cancelarExpandir();
+
+            const key = nuevo.tipo + ':' + nuevo.id + ':' + nuevo.posicion;
+            if (key === destinoKey && marcador && marcador.parentNode === tbody) {
+                destino = nuevo;
+                aplicarResalte(origen, nuevo);
+                return destino;
+            }
+            quitarMarcador();
+            destino = nuevo;
+            destinoKey = key;
+            ponerMarcador(origen, nuevo);
+            aplicarResalte(origen, nuevo);
+            return destino;
+        };
+
+        const bucleScroll = () => {
+            if (!origen) { scrollRaf = 0; return; }
+            const x = ultimoPuntero.x, y = ultimoPuntero.y;
+            let movido = false;
+            const edge = 92;
+            const sc = tabla.closest('.prg-tabla-scroll');
+            if (sc && !cancelado) {
+                const r = sc.getBoundingClientRect();
+                if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+                    const maxTop = sc.scrollHeight - sc.clientHeight;
+                    if (maxTop > 0) {
+                        let t = 0;
+                        if (y < r.top + edge) t = -Math.min(1, (r.top + edge - y) / edge);
+                        else if (y > r.bottom - edge) t = Math.min(1, (y - (r.bottom - edge)) / edge);
+                        if (t !== 0) {
+                            const paso = Math.sign(t) * Math.ceil(18 * t * t);
+                            const antes = sc.scrollTop;
+                            sc.scrollTop = Math.max(0, Math.min(maxTop, antes + paso));
+                            if (sc.scrollTop !== antes) movido = true;
+                            else if ((t < 0 && window.scrollY > 0) || (t > 0 && window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 1)) {
+                                window.scrollBy(0, Math.sign(t) * Math.ceil(14 * Math.abs(t)));
+                                movido = true;
+                            }
+                        }
+                    }
+                }
+            }
+            if (!movido && !cancelado) {
+                const vh = window.innerHeight || document.documentElement.clientHeight;
+                let t = 0;
+                if (y < edge && window.scrollY > 0) t = -Math.min(1, (edge - y) / edge);
+                else if (y > vh - edge && window.scrollY + vh < document.documentElement.scrollHeight - 1) t = Math.min(1, (y - (vh - edge)) / edge);
+                if (t !== 0) {
+                    window.scrollBy(0, Math.sign(t) * Math.ceil(14 * Math.abs(t)));
+                    movido = true;
+                }
+            }
+            if (movido) procesarPuntero(x, y);
+            scrollRaf = requestAnimationFrame(bucleScroll);
+        };
+
+        const limpiarArrastre = () => {
+            if (origen) origen.bloque.forEach((tr) => tr.classList.remove('prg-arrastrando'));
+            if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
+            cancelarExpandir();
+            quitarMarcador();
+            limpiarResalte();
+            origen = null;
+            destino = null;
+            destinoKey = '';
+            cancelado = false;
+            tabla.classList.remove('prg-reordenando');
+            document.body.classList.remove('prg-arrastrando-nodo');
+        };
+
+        const refrescarGantt = () => {
+            const grid = document.getElementById('prg-gantt-grid');
+            if (!grid) return;
+            const q = new URLSearchParams(location.search);
+            ['foco', 'cambio', 'editado', 'creado', 'eliminado', 'nueva', 'modal'].forEach((k) => q.delete(k));
+            q.set('proyecto', proyecto);
+            q.set('solo', 'gantt');
+            fetch('/api/programa/estado?' + q.toString(), { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+                .then((r) => r.json())
+                .then((j) => {
+                    if (!j || !j.success || !j.html || !j.html.gantt) return;
+                    const doc = new DOMParser().parseFromString(j.html.gantt, 'text/html');
+                    const gridNuevo = doc.querySelector('#prg-gantt-grid');
+                    if (!gridNuevo) return;
+                    grid.innerHTML = gridNuevo.innerHTML;
+                    grid.setAttribute('style', gridNuevo.getAttribute('style') || '');
+                    grid.dataset.hoy = gridNuevo.dataset.hoy || '';
+                    if (window.PRG) { window.PRG.depFlechas = j.depFlechas || []; window.PRG.hoyCol = j.hoyCol || 0; }
+                    if (typeof window.prgGanttRefrescar === 'function') window.prgGanttRefrescar();
+                })
+                .catch(() => {});
+        };
+
+        const mostrarToastOrden = (deshacerId) => {
+            if (toastOrden) { toastOrden.remove(); toastOrden = null; }
+            if (timerToast) { clearTimeout(timerToast); timerToast = null; }
+            const puede = !!(PRG && PRG.puedeDeshacer);
+            const el = document.createElement('div');
+            el.className = 'prg-toast prg-toast-orden';
+            el.setAttribute('role', 'status');
+            el.innerHTML = '<i class="fa-solid fa-circle-check"></i><span></span>';
+            el.querySelector('span').textContent = 'Orden y numeración actualizados';
+            if (puede && deshacerId) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'prg-toast-btn';
+                btn.textContent = 'Deshacer';
+                btn.addEventListener('click', () => {
+                    if (guardando) return;
+                    btn.disabled = true;
+                    guardando = true;
+                    fetch('/programa/ordenar/deshacer', { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams({ proyecto: proyecto, id: String(deshacerId) }) })
+                        .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+                        .then(({ ok, j }) => {
+                            if (ok && j && j.success) {
+                                if (toastOrden) { toastOrden.remove(); toastOrden = null; }
+                                toast('Orden deshecho');
+                                prgRefrescar();
+                            } else toast((j && j.error) || 'No se pudo deshacer', 'error');
+                        })
+                        .catch(() => toast('Error de conexión al deshacer', 'error'))
+                        .finally(() => { guardando = false; });
+                });
+                el.appendChild(btn);
+            }
+            document.body.appendChild(el);
+            requestAnimationFrame(() => el.classList.add('visible'));
+            toastOrden = el;
+            timerToast = setTimeout(() => {
+                if (toastOrden === el) {
+                    el.classList.remove('visible');
+                    setTimeout(() => el.remove(), 250);
+                    toastOrden = null;
+                }
+            }, puede && deshacerId ? 7000 : 2800);
+        };
+
+        const guardarMovimiento = (o, d) => {
+            const payload = {
+                proyecto: proyecto,
+                huella: tabla.dataset.huella || '',
+                tipo: o.tipo,
+                id: o.id,
+                destino_tipo: d.tipo,
+                destino_id: d.id,
+                posicion: d.posicion
+            };
+            guardando = true;
+            tabla.classList.add('prg-guardando-orden');
+            fetch('/api/programa/mover-nodo', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                body: new URLSearchParams(payload)
+            })
+                .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+                .then(({ ok, j }) => {
+                    if (!ok || !j || !j.success) {
+                        toast((j && j.error) || 'No se pudo reordenar', 'error');
+                        prgRefrescar();
+                        return;
+                    }
+                    if (j.huella) tabla.dataset.huella = j.huella;
+                    aplicarCodigos(j.codigos || {});
+                    refrescarGantt();
+                    mostrarToastOrden(j.deshacer_id);
+                })
+                .catch(() => { toast('Error de conexión al reordenar', 'error'); prgRefrescar(); })
+                .finally(() => { guardando = false; tabla.classList.remove('prg-guardando-orden'); });
+        };
+
+        const ejecutarMovimiento = (o, d) => {
+            if (guardando) return;
+            const antes = firma();
+            const anchor = calcularAncla(o, d);
+            const srcPid = o.tipo === 'a' ? Number(o.row.dataset.partidaId) : 0;
+            const destPRow = d.tipo === 'p' ? d.row : (d.row ? partidaDeFila(d.row) : null);
+            const destPid = destPRow ? idFila(destPRow, 'p') : 0;
+            const destColapsada = o.tipo === 'a' && d.tipo === 'p' && destPRow ? destPRow.classList.contains('prg-colapsada') : false;
+
+            if (o.tipo === 'a') {
+                o.bloque.forEach((tr) => { if (tr.dataset.partidaId !== undefined) tr.dataset.partidaId = String(destPid); });
+            }
+            insertarBloque(o.bloque, anchor);
+            if (destColapsada && destPid && typeof window.prgExpandirPartida === 'function') window.prgExpandirPartida(destPid);
+            if (typeof window.prgAplicarColapso === 'function') window.prgAplicarColapso();
+            if (antes === firma()) return;
+
+            if (o.tipo === 'p') {
+                renumerarPrograma();
+            } else if (o.tipo === 'a') {
+                renumerarPartidaPorCodigo(srcPid);
+                if (destPid && destPid !== srcPid) renumerarPartidaPorCodigo(destPid);
+            } else if (o.tipo === 's') {
+                renumerarSubsDeActividad(String(o.row.dataset.padreId || ''));
+            }
+            guardarMovimiento(o, d);
+        };
+
+        tabla.addEventListener('dragstart', (e) => {
+            if (guardando || !tabla.dataset.huella || !e.target.closest) return;
+            const asa = e.target.closest('.prg-asa');
+            if (!asa || !tabla.contains(asa)) return;
+            const row = asa.closest('tr');
+            const tipo = row ? tipoFila(row) : '';
+            const id = row ? idFila(row, tipo) : 0;
+            if (!tipo || !id) { e.preventDefault(); return; }
+            const bloque = tipo === 'p' ? bloquePartida(row) : (tipo === 'a' ? bloqueActividad(row) : [row]);
+            origen = { tipo, id, row, bloque };
+            destino = null;
+            destinoKey = '';
+            cancelado = false;
+            ultimoPuntero.x = e.clientX || 0;
+            ultimoPuntero.y = e.clientY || 0;
+            e.dataTransfer.effectAllowed = 'move';
+            try { e.dataTransfer.setData('text/plain', tipo + ':' + id); } catch (err) {}
+            bloque.forEach((tr) => tr.classList.add('prg-arrastrando'));
+            tabla.classList.add('prg-reordenando');
+            document.body.classList.add('prg-arrastrando-nodo');
+            if (!scrollRaf) scrollRaf = requestAnimationFrame(bucleScroll);
+        });
+
+        tabla.addEventListener('dragover', (e) => {
+            if (!origen) return;
+            // No permitir soltar sobre el encabezado pegajoso
+            if (e.target.closest && e.target.closest('thead')) return;
+            if (!e.target.closest || !e.target.closest('#prg-tabla')) return;
+            e.preventDefault();
+            try { e.dataTransfer.dropEffect = 'move'; } catch (err) {}
+            procesarPuntero(e.clientX, e.clientY);
+        });
+
+        tabla.addEventListener('drop', (e) => {
+            if (!origen) return;
+            e.preventDefault();
+            const o = origen, d = destino, cancel = cancelado;
+            limpiarArrastre();
+            if (!d || cancel || guardando) return;
+            ejecutarMovimiento(o, d);
+        });
+
+        tabla.addEventListener('dragend', () => { limpiarArrastre(); });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape' || !origen) return;
+            cancelado = true;
+            quitarMarcador();
+            limpiarResalte();
+            destino = null;
+            destinoKey = '';
+        });
+
+        // Alternativa con teclado: Alt+↑ / Alt+↓ sobre el asa mueve un lugar (mismo endpoint)
+        tabla.addEventListener('keydown', (e) => {
+            if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+            const asa = e.target.closest && e.target.closest('.prg-asa');
+            if (!asa) return;
+            const row = asa.closest('tr');
+            const tipo = row ? tipoFila(row) : '';
+            const id = row ? idFila(row, tipo) : 0;
+            if (!tipo || !id || guardando || !tabla.dataset.huella) return;
+            e.preventDefault();
+            let vecino = null, d = null;
+            if (tipo === 'p') {
+                vecino = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+                while (vecino && !vecino.classList.contains('prg-partida')) vecino = e.key === 'ArrowUp' ? vecino.previousElementSibling : vecino.nextElementSibling;
+                if (vecino) d = { tipo: 'p', id: idFila(vecino, 'p'), posicion: e.key === 'ArrowUp' ? 'antes' : 'despues', row: vecino };
+            } else if (tipo === 'a') {
+                vecino = e.key === 'ArrowUp' ? row.previousElementSibling : (bloqueActividad(row).slice(-1)[0]).nextElementSibling;
+                while (vecino && tipoFila(vecino) !== 'a') vecino = e.key === 'ArrowUp' ? vecino.previousElementSibling : vecino.nextElementSibling;
+                if (vecino && String(vecino.dataset.partidaId) === String(row.dataset.partidaId)) d = { tipo: 'a', id: idFila(vecino, 'a'), posicion: e.key === 'ArrowUp' ? 'antes' : 'despues', row: vecino };
+            } else {
+                const pid = String(row.dataset.padreId || '');
+                vecino = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+                while (vecino && (tipoFila(vecino) !== 's' || String(vecino.dataset.padreId || '') !== pid)) vecino = e.key === 'ArrowUp' ? vecino.previousElementSibling : vecino.nextElementSibling;
+                if (vecino) d = { tipo: 's', id: idFila(vecino, 's'), posicion: e.key === 'ArrowUp' ? 'antes' : 'despues', row: vecino };
+            }
+            if (!d) return;
+            const bloque = tipo === 'p' ? bloquePartida(row) : (tipo === 'a' ? bloqueActividad(row) : [row]);
+            ejecutarMovimiento({ tipo, id, row, bloque }, d);
+        });
     })();
 
     // ============ MODAL DE ACTIVIDAD / PARTIDA / SUBACTIVIDAD ============

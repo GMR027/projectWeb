@@ -214,6 +214,7 @@ $router->post('/api/programa/campo', [ProgramaController::class, 'campoAjax']);
 $router->post('/api/programa/dependencia', [ProgramaController::class, 'dependenciaAjax']);
 $router->post('/api/programa/columna', [ProgramaController::class, 'columnaAjax']);
 $router->post('/api/programa/orden', [ProgramaController::class, 'ordenAjax']);
+$router->post('/api/programa/mover-nodo', [ProgramaController::class, 'moverNodoAjax']);
 // Refresco del Programa sin recargar: fragmentos HTML y alta rápida por AJAX
 $router->get('/api/programa/estado', [ProgramaController::class, 'estadoAjax']);
 $router->post('/api/programa/actividad/rapida', [ProgramaController::class, 'actividadRapidaAjax']);
@@ -776,6 +777,7 @@ $router->get('/api/revisiones/resumen', [RevisionController::class, 'resumen']);
 $router->get('/normativa', [NormativaController::class, 'index']);
 $router->post('/normativa/subir', [NormativaController::class, 'subir']);
 $router->get('/normativa/documento', [NormativaController::class, 'documento']);
+$router->get('/normativa/ver', [NormativaController::class, 'ver']);
 $router->get('/normativa/pdf', [NormativaController::class, 'pdf']);
 $router->post('/normativa/reindexar', [NormativaController::class, 'reindexar']);
 $router->post('/normativa/eliminar', [NormativaController::class, 'eliminar']);

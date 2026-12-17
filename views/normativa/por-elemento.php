@@ -78,7 +78,7 @@ $sinFiltros = ($filtros['tipo'] ?? '') === '' && ($filtros['estado'] ?? '') === 
                             <?php if ($v['requisito']): ?><small class="text-muted block"><?php echo s($v['requisito']); ?></small>
                             <?php elseif ($v['ftexto']): ?><small class="text-muted block"><?php echo s(mb_substr(trim($v['ftitulo'] . '. ' . $v['ftexto']), 0, 260)); ?>…</small><?php endif; ?>
                             <?php if ($v['nota'] !== ''): ?><small class="text-muted block">Nota: <?php echo s($v['nota']); ?></small><?php endif; ?>
-                            <?php if ($v['documento_id'] && $c['pagina']): ?><a class="text-sm" href="/normativa/pdf?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$v['documento_id']; ?>#page=<?php echo (int)$c['pagina']; ?>" target="_blank" rel="noopener">Ver en el documento (pág. <?php echo (int)$c['pagina']; ?>)</a><?php endif; ?>
+                            <?php if ($v['documento_id'] && $c['pagina']): ?><a class="text-sm" href="/normativa/documento?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$v['documento_id']; ?>&pagina=<?php echo (int)$c['pagina']; ?>#norm-visor" target="_blank" rel="noopener">Ver en el visor (pág. <?php echo (int)$c['pagina']; ?>)</a><?php endif; ?>
                         </div>
                         <span>
                             <?php if ($v['estado'] === 'propuesta'): ?><button type="button" class="btn btn-sm btn-primary" data-norm="aceptada">Aplica</button><button type="button" class="btn btn-sm btn-ghost" data-norm="rechazada">No aplica</button>

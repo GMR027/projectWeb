@@ -498,6 +498,9 @@ $ok('un nombre dentro de otro se acerca a coincidir', Classes\Ensamblador::simil
 $ok('esPregunta: con signo o palabra interrogativa y sin botones', Classes\Ensamblador::esPregunta('¿cuántas cámaras hay?', []) && !Classes\Ensamblador::esPregunta('¿cuántas?', ['materiales']) && !Classes\Ensamblador::esPregunta('agrega los materiales', []));
 $cod = Classes\Renumeracion::codigos([['id' => 9, 'actividades' => [4, 5]], ['id' => 3, 'actividades' => [7]]]);
 $ok('renumerar: partidas N.0 y actividades N.M en el nuevo orden', $cod[9] === '1.0' && $cod['a5'] === '1.2' && $cod[3] === '2.0' && $cod['a7'] === '2.1');
+$eA = [['id' => 1, 'codigo' => '1.0', 'actividades' => [['id' => 4, 'codigo' => '1.1', 'subactividades' => [['id' => 8, 'codigo' => '1.1.1']]]]]];
+$eB = [['id' => 2, 'codigo' => '2.0', 'actividades' => []]];
+$ok('huella del programa: estable y cambia al mover', Classes\Renumeracion::hashEstructura($eA) === Classes\Renumeracion::hashEstructura($eA) && Classes\Renumeracion::hashEstructura($eA) !== Classes\Renumeracion::hashEstructura($eB));
 
 echo "Estampas inteligentes\n";
 use Classes\Estampas;
@@ -962,6 +965,9 @@ $cita = \Classes\Normativa::cita(['referencia' => 'NOM-001-STPS', 'clausula' => 
 $ok('un vínculo manual conserva su referencia', $cita['documento'] === '' && $cita['seccion'] === '' && $cita['referencia'] === 'NOM-001-STPS');
 $ok('la búsqueda conserva códigos con números y guiones', \Classes\Normativa::codigosDe('Cable THW-90 NOM-063-SCFI IP66 Q465') === ['thw-90', 'nom-063-scfi', 'ip66', 'q465']);
 $ok('la búsqueda ampliada usa el perfil del material y una pasada exacta', str_contains($asset('classes/Normativa.php'), 'MaterialAtributo::deMaterial') && str_contains($asset('classes/Normativa.php'), "'codigo'") && str_contains($asset('classes/Normativa.php'), 'textoFicha'));
+$ok('Normativa integra un visor de documentos (ruta, vista y PDF.js)', str_contains($asset('public/index.php'), "'/normativa/ver'") && str_contains($asset('controllers/NormativaController.php'), 'function ver()') && str_contains($asset('views/normativa/documento.php'), 'id="norm-canvas"') && str_contains($asset('public/vendor/normativa-visor.js'), 'pdfjsLib') && str_contains($asset('public/vendor/normativa-visor.js'), 'getDocument'));
+$ok('las citas de normativa abren el visor en la página de la cláusula', str_contains($asset('views/normativa/index.php'), '&pagina=') && str_contains($asset('views/normativa/index.php'), '#norm-visor') && str_contains($asset('views/normativa/por-elemento.php'), '#norm-visor') && str_contains($asset('views/normativa/_seccion.php'), '#norm-visor') && str_contains($asset('views/normativa/vinculos.php'), '#norm-visor'));
+$ok('el visor de normativa entrega PDF convertido desde Word con control de admin', str_contains($asset('controllers/NormativaController.php'), 'VistaArchivo::pdfDe') && str_contains($asset('controllers/NormativaController.php'), 'soloAdmin()') && str_contains($asset('views/normativa/documento.php'), 'normativa-visor.js'));
 $ok('el máximo se llama «Máximo de materiales por corrida»', str_contains($asset('classes/Herramientas/NormativaAplicar.php'), 'Máximo de materiales por corrida'));
 $ok('los atributos del material tienen tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS material_atributos') && is_file(__DIR__ . '/../database/migracion_material_atributos.sql') && is_file(__DIR__ . '/../models/MaterialAtributo.php'));
 

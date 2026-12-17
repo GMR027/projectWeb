@@ -4,6 +4,9 @@ $estadoMovil = fn($st) => '<i class="' . \Classes\EstadoActividad::icono((string
 $volverQ = !empty($volverPrograma) ? '&amp;volver=' . rawurlencode($volverPrograma) : '';
 // El parcial también se renderiza solo (API de fragmentos): helper de URLs.
 if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_con';
+// Arrastrar para reordenar solo con el programa completo a la vista (sin filtros ni corte de filas).
+$puedeArrastrar = $puedeGestionar && empty($hayFiltros) && (($totalFilas ?? count($filas)) <= count($filas));
+$asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0" title="' . s(t('Arrastrar para mover (Alt+↑/↓)')) . '" aria-label="' . s(t('Arrastrar para reordenar')) . '"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></span>';
 ?>
 <div class="card prg-tabla-card">
     <div class="prg-card-cab">
@@ -14,6 +17,7 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                 <?php echo (int)$resumen['actividades']; ?> <?php echo s(t('actividades')); ?><?php if (!empty($resumen['subactividades'])): ?> ·
                 <?php echo (int)$resumen['subactividades']; ?> <?php echo s(t('subactividades')); ?><?php endif; ?>
                 <?php if ($hayFiltros): ?><span class="prg-filtrado">· <?php echo s(t('filtrado')); ?></span><?php endif; ?>
+                <?php if ($puedeGestionar && !$puedeArrastrar && !empty($filas)): ?><span class="prg-arrastre-aviso">· <?php echo s(t('Quita filtros o «Mostrar más» para arrastrar')); ?></span><?php endif; ?>
             </p>
         </div>
         <div class="prg-card-acciones">
@@ -84,7 +88,7 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
             return $f['progreso'] ?? null;
         };
         ?>
-        <table class="tabla tabla-programa" id="prg-tabla" data-proyecto="<?php echo (int)$proyecto->id; ?>" data-sin-buscador>
+        <table class="tabla tabla-programa" id="prg-tabla" data-proyecto="<?php echo (int)$proyecto->id; ?>" data-sin-buscador<?php echo $puedeArrastrar ? ' data-huella="' . s($huellaPrograma ?? '') . '"' : ''; ?>>
             <thead>
                 <tr>
                     <?php if ($puedeBorrar): ?><th class="th-sel" scope="col"><input type="checkbox" id="sel-todo" title="Seleccionar todo" aria-label="Seleccionar todo"></th><?php endif; ?>
@@ -104,11 +108,12 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                         <tr class="fila-partida prg-partida" id="fila-p<?php echo (int)$fila['id']; ?>" data-partida-id="<?php echo (int)$fila['id']; ?>" <?php if ($fila['color_bg']) echo 'style="background-color: ' . s($fila['color_bg']) . '22; border-left: 3px solid ' . s($fila['color_bg']) . ';"'; ?>>
                             <?php if ($puedeBorrar): ?><td class="td-sel"><input type="checkbox" class="sel-fila" value="p<?php echo (int)$fila['id']; ?>" aria-label="Seleccionar partida"></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
-                            <td class="mono negrita hide-m"><?php echo s($fila['codigo']); ?></td>
+                            <td class="mono negrita hide-m" data-cod="p<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': $pb = es_demo() ? 0 : (int)($punchBloqueos[(int)$fila['id']] ?? 0); ?>
                             <td class="negrita prg-nombre-partida">
+                                <?php if ($puedeArrastrar) echo $asaArrastre; ?>
                                 <button type="button" class="prg-partida-toggle" data-partida-toggle="<?php echo (int)$fila['id']; ?>" aria-expanded="true" title="<?php echo s(t('Contraer o expandir las actividades de esta partida')); ?>" aria-label="<?php echo s(t('Contraer o expandir las actividades de esta partida')); ?>"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
-                                <span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span> <?php echo s($fila['nombre']); ?>
+                                <span class="solo-movil mono text-sm" data-cod="p<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></span> <?php echo s($fila['nombre']); ?>
                                 <?php if (!empty($fila['cerrada'])): ?><span class="badge badge-cliente" title="Partida cerrada"><i class="fa-solid fa-lock"></i> Cerrada</span>
                                 <?php elseif ($pb): ?><a class="badge badge-pdf" href="/punch?proyecto=<?php echo (int)$proyecto->id; ?>&estado=pendientes" title="No se puede cerrar: <?php echo $pb; ?> pendiente(s) grave(s) de punch"><i class="fa-solid fa-lock"></i> <?php echo $pb; ?> punch</a><?php endif; ?>
                                 <span class="prg-solo-tel prg-movil-meta"><span class="mono"><?php echo s($fila['progreso']); ?>%</span></span>
@@ -159,9 +164,9 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                         <tr class="fila-actividad prg-actividad" id="fila-a<?php echo (int)$fila['id']; ?>" data-actividad-id="<?php echo s($fila['id']); ?>" data-partida-id="<?php echo (int)$fila['partida_id']; ?>" data-estado="<?php echo s($fila['status']); ?>">
                             <?php if ($puedeBorrar): ?><td class="td-sel"><input type="checkbox" class="sel-fila" value="a<?php echo (int)$fila['id']; ?>" aria-label="Seleccionar actividad"></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
-                            <td class="mono indent hide-m"><?php echo s($fila['codigo']); ?></td>
+                            <td class="mono indent hide-m" data-cod="a<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': ?>
-                            <td class="indent prg-nombre-actividad"><span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span> <?php echo s($fila['nombre']); ?><?php $py = $proyecciones[(int)$fila['id']] ?? null; ?><?php if ($py && $py['aviso']): ?><span class="badge badge-pdf" title="<?php echo s($py['aviso']); ?>"><i class="fa-solid fa-triangle-exclamation"></i> Fecha</span><?php elseif ($py && $py['tarde']): ?><span class="badge badge-visitante" title="Fin proyectado: <?php echo s(formatear_fecha($py['fin'], 'd/m/Y')); ?>"><i class="fa-solid fa-clock"></i> Tarde</span><?php endif; ?><?php echo \Classes\Salud::insignia($riesgos, (int)$fila['id']); ?> <?php if (isset($revAct[(string)$fila['id']])) echo \Classes\Revisiones::chip('actividad', (string)$fila['id'], $revAct[(string)$fila['id']], $puedeRev, 'Cumplimiento'); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
+                            <td class="indent prg-nombre-actividad"><?php if ($puedeArrastrar) echo $asaArrastre; ?><span class="solo-movil mono text-sm" data-cod="a<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></span> <?php echo s($fila['nombre']); ?><?php $py = $proyecciones[(int)$fila['id']] ?? null; ?><?php if ($py && $py['aviso']): ?><span class="badge badge-pdf" title="<?php echo s($py['aviso']); ?>"><i class="fa-solid fa-triangle-exclamation"></i> Fecha</span><?php elseif ($py && $py['tarde']): ?><span class="badge badge-visitante" title="Fin proyectado: <?php echo s(formatear_fecha($py['fin'], 'd/m/Y')); ?>"><i class="fa-solid fa-clock"></i> Tarde</span><?php endif; ?><?php echo \Classes\Salud::insignia($riesgos, (int)$fila['id']); ?> <?php if (isset($revAct[(string)$fila['id']])) echo \Classes\Revisiones::chip('actividad', (string)$fila['id'], $revAct[(string)$fila['id']], $puedeRev, 'Cumplimiento'); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
                             <?php break; case 'fecha_inicio': ?>
                             <td class="fecha-editable">
                                 <?php if ($puedeGestionar): ?>
@@ -348,9 +353,9 @@ if (!isset($prgUrlCon) || !is_callable($prgUrlCon)) $prgUrlCon = 'programa_url_c
                         <tr class="fila-actividad fila-subactividad prg-subactividad" id="fila-s<?php echo (int)$fila['id']; ?>" data-subactividad-id="<?php echo (int)$fila['id']; ?>" data-padre-id="<?php echo (int)$fila['actividad_id']; ?>" data-partida-id="<?php echo (int)$fila['partida_id']; ?>" data-estado="<?php echo s($fila['status']); ?>">
                             <?php if ($puedeBorrar): ?><td class="td-sel"></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
-                            <td class="mono indent-sub hide-m"><?php echo s($fila['codigo']); ?></td>
+                            <td class="mono indent-sub hide-m" data-cod="s<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': ?>
-                            <td class="indent-sub prg-nombre-sub"><span class="solo-movil mono text-sm"><?php echo s($fila['codigo']); ?></span><?php echo marca_subactividad(); ?><?php echo s($fila['nombre']); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
+                            <td class="indent-sub prg-nombre-sub"><?php if ($puedeArrastrar) echo $asaArrastre; ?><span class="solo-movil mono text-sm" data-cod="s<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></span><?php echo marca_subactividad(); ?><?php echo s($fila['nombre']); ?><span class="prg-solo-tel prg-movil-meta"><span class="badge-status status-<?php echo s($fila['status']); ?>"><?php echo $estadoMovil($fila['status']); ?></span><span class="mono"><?php echo (int)$fila['progreso']; ?>%</span></span></td>
                             <?php break; case 'fecha_inicio': ?>
                             <td class="fecha-editable">
                                 <?php if ($puedeGestionar): ?>

@@ -6,6 +6,7 @@ $prgConfig = [
     'depFlechas' => $depFlechas ?? [],
     'puedeGestionar' => $puedeGestionar,
     'puedeBorrar' => $puedeBorrar,
+    'puedeDeshacer' => puede_eliminar_contenido($proyecto),
 ];
 // Columna de la semana actual, para la línea de «Hoy» del Gantt.
 $hoyJS = date('Y-m-d');

@@ -96,7 +96,7 @@ $nClausulas = array_sum(array_map(fn($d) => (int)$d['fragmentos'], $documentos))
             <ul class="inc-lista"><?php foreach ($resultados as $r): ?>
                 <li class="card inc-item sev-baja"><div class="inc-cab"><strong><?php echo archivo_icono_html('pdf'); ?> <?php echo s($r['doc']); ?></strong><small class="text-muted"><?php echo s(($r['clausula'] !== '' ? $r['clausula'] . ' · ' : '') . 'pág. ' . $r['pagina'] . ' · ' . strtoupper($r['idioma']) . ' · coincidencia ' . $r['puntaje'] . '%'); ?></small></div>
                     <p><?php echo s(mb_substr(trim($r['titulo'] . '. ' . $r['texto']), 0, 420)); ?>…</p>
-                    <a class="btn btn-sm btn-ghost" href="/normativa/pdf?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$r['documento_id']; ?>#page=<?php echo (int)$r['pagina']; ?>" target="_blank" rel="noopener">Abrir el PDF en la página <?php echo (int)$r['pagina']; ?></a></li>
+                    <a class="btn btn-sm btn-ghost" href="/normativa/documento?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$r['documento_id']; ?>&pagina=<?php echo (int)$r['pagina']; ?>#norm-visor" target="_blank" rel="noopener"><i class="fa-solid fa-eye"></i> Ver en el visor (pág. <?php echo (int)$r['pagina']; ?>)</a></li>
             <?php endforeach; ?></ul>
         <?php endif; ?></div></div>
 <?php endif; ?>
@@ -105,7 +105,7 @@ $nClausulas = array_sum(array_map(fn($d) => (int)$d['fragmentos'], $documentos))
     <div class="suite-panel"><?php echo estado_vacio('fa-scale-balanced', 'Aún no hay documentos', 'Sube las normas y especificaciones del proyecto. Después, la app de escritorio puede revisar los materiales y actividades con IA y proponer a cuáles aplican.'); ?></div>
 <?php else: ?>
     <div class="suite-panel">
-    <div class="suite-panel-cab"><div><h3><i class="fa-solid fa-book"></i> Documentos <span class="suite-chip"><?php echo $nDocs; ?></span></h3><p class="text-muted text-sm">Abre un documento para buscar en sus cláusulas.</p></div></div>
+    <div class="suite-panel-cab"><div><h3><i class="fa-solid fa-book"></i> Documentos <span class="suite-chip"><?php echo $nDocs; ?></span></h3><p class="text-muted text-sm">Abre un documento para leerlo en el visor y buscar en sus cláusulas.</p></div></div>
     <div class="suite-panel-cuerpo">
     <div class="prg-tabla-wrap"><table class="prg-tabla">
         <thead><tr><th>Documento</th><th>Tipo</th><th>Idioma</th><th class="num">Páginas</th><th class="num">Cláusulas</th><th>Estado</th><th></th></tr></thead>
@@ -116,10 +116,11 @@ $nClausulas = array_sum(array_map(fn($d) => (int)$d['fragmentos'], $documentos))
                 <td class="num"><?php echo (int)$d['paginas']; ?></td><td class="num"><?php echo (int)$d['fragmentos']; ?></td>
                 <td><span class="hist-ev ev-<?php echo $d['estado'] === 'indexado' ? 'aplicado' : 'rechazado'; ?>"><?php echo s($estadoTxt[$d['estado']]); ?></span><?php echo $d['nota'] !== '' ? '<br><small class="text-muted">' . s($d['nota']) . '</small>' : ''; ?></td>
                 <td class="prg-acepta">
-                    <a class="btn btn-sm btn-ghost" href="/normativa/pdf?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$d['id']; ?>" target="_blank" rel="noopener"><i class="fa-solid fa-file-pdf"></i></a>
+                    <a class="btn btn-sm btn-ghost" href="/normativa/documento?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$d['id']; ?>" title="Ver documento en el visor" aria-label="Ver documento en el visor"><i class="fa-solid fa-eye"></i></a>
+                    <a class="btn btn-sm btn-ghost" href="/normativa/pdf?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$d['id']; ?>&descargar=1" title="Descargar archivo" aria-label="Descargar archivo"><i class="fa-solid fa-download"></i></a>
                     <?php if ($puede): ?>
-                        <form method="post" action="/normativa/reindexar"><input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>"><button class="btn btn-sm btn-ghost" type="submit" title="Volver a leer el PDF"><i class="fa-solid fa-rotate"></i></button></form>
-                        <form method="post" action="/normativa/eliminar" data-confirmar="¿Eliminar el documento, sus cláusulas y los vínculos que tenga?"><input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>"><button class="btn btn-sm btn-ghost" type="submit"><i class="fa-solid fa-trash"></i></button></form>
+                        <form method="post" action="/normativa/reindexar"><input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>"><button class="btn btn-sm btn-ghost" type="submit" title="Volver a leer el documento" aria-label="Volver a leer el documento"><i class="fa-solid fa-rotate"></i></button></form>
+                        <form method="post" action="/normativa/eliminar" data-confirmar="¿Eliminar el documento, sus cláusulas y los vínculos que tenga?"><input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo (int)$d['id']; ?>"><button class="btn btn-sm btn-ghost" type="submit" title="Eliminar documento" aria-label="Eliminar documento"><i class="fa-solid fa-trash"></i></button></form>
                     <?php endif; ?>
                 </td>
             </tr>

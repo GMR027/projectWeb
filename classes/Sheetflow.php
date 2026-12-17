@@ -886,7 +886,11 @@ class Sheetflow
         $red = !empty($op['redactor']);
         $esc = fn($t) => htmlspecialchars((string)$t, ENT_QUOTES, 'UTF-8');
         $alin = ['izquierda' => 'left', 'centro' => 'center', 'derecha' => 'right'];
-        $borde = $red ? 'border:1px #888888 solid;' : ($e['bordes'] ? 'border:1px solid #b6bfcc;' : 'border-bottom:1px solid #e2e8f0;');
+        $enLinea = empty($op['pdf']) && !$red;   // vista web: bordes y cebra siguen el tema claro/oscuro
+        $borde = $red ? 'border:1px #888888 solid;' : ($e['bordes']
+            ? 'border:1px solid ' . ($enLinea ? 'var(--border-accent, #cbd5e1)' : '#b6bfcc') . ';'
+            : 'border-bottom:1px solid ' . ($enLinea ? 'var(--border, #e2e8f0)' : '#e2e8f0') . ';');
+        $zebra = $enLinea ? 'var(--bg-secondary, #f1f5f9)' : '#f1f5f9';
         $bg = $red ? 'background-color:' : 'background:';
         $img = function (array $f) use ($op, $esc) {
             if (empty($f['im'])) return '';
@@ -930,7 +934,7 @@ class Sheetflow
                     if ($cs > 1) $span .= ' colspan="' . $cs . '"';
                     if ($rs > 1) $span .= ' rowspan="' . $rs . '"';
                 }
-                $cero = $e['zebra'] && $r % 2 && empty($f['bg']) ? ';' . $bg . '#f1f5f9' : '';
+                $cero = $e['zebra'] && $r % 2 && empty($f['bg']) ? ';' . $bg . $zebra : '';
                 $cf = $cond["$r,$c"] ?? null;
                 if ($cf) {
                     if (!empty($cf['bg'])) $f['bg'] = $cf['bg'];

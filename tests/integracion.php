@@ -1130,5 +1130,61 @@ $GLOBALS['db']->query("DELETE FROM asistente_conversaciones WHERE id = $convAs")
 $GLOBALS['db']->query("DELETE FROM bitacora WHERE descripcion = 'Nota del borrador'");
 $_SESSION = [];
 
+// ---------- Arrastrar para reordenar y renumerar (partidas, actividades y subactividades) ----------
+echo "Programa: arrastrar y renumerar\n";
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$proyOrd = new Model\Proyecto(['codigo' => 'CI-ORD', 'nombre' => 'Programa orden', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
+$rProyOrd = $proyOrd->guardar();
+$proyOrd->id = (int)($rProyOrd['id'] ?? 0);
+$proyOrd->inicializarJornadaDefault();
+$pidOrd = (int)$proyOrd->id;
+$db = $GLOBALS['db'];
+$mkPartida = function (string $codigo, string $nombre, int $orden) use ($db, $pidOrd): int {
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidOrd, '" . $db->real_escape_string($codigo) . "', '" . $db->real_escape_string($nombre) . "', $orden)");
+    return (int)$db->insert_id;
+};
+$mkActividad = function (int $partidaId, string $codigo, string $nombre, int $orden) use ($db): int {
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden) VALUES ($partidaId, '" . $db->real_escape_string($codigo) . "', '" . $db->real_escape_string($nombre) . "', '2026-11-02', 1, '2026-11-02', $orden)");
+    return (int)$db->insert_id;
+};
+$mkSub = function (int $actividadId, string $nombre, int $orden) use ($db): int {
+    $db->query("INSERT INTO subactividades (actividad_id, nombre, fecha_inicio, fecha_fin, orden) VALUES ($actividadId, '" . $db->real_escape_string($nombre) . "', '2026-11-02', '2026-11-02', $orden)");
+    return (int)$db->insert_id;
+};
+if ($pidOrd > 0) {
+    $pOa = $mkPartida('1.0', 'Partida A', 1);
+    $pOb = $mkPartida('2.0', 'Partida B', 2);
+    $aOa1 = $mkActividad($pOa, '1.1', 'Actividad A1', 1);
+    $aOa2 = $mkActividad($pOa, '1.2', 'Actividad A2', 2);
+    $aOb1 = $mkActividad($pOb, '2.1', 'Actividad B1', 1);
+    $sOa1 = $mkSub($aOa1, 'Sub A1-1', 1);
+    $sOa2 = $mkSub($aOa1, 'Sub A1-2', 2);
+    $est = Classes\Renumeracion::estructura($pidOrd);
+    $ok('estructura incluye subactividades con código derivado', count($est) === 2 && ($est[0]['actividades'][0]['subactividades'][1]['codigo'] ?? '') === '1.1.2');
+    $huella = Classes\Renumeracion::huella($pidOrd);
+    $r = Classes\Renumeracion::mover($pidOrd, $huella, 'p', $pOb, 'p', $pOa, 'antes');
+    $ok('mover partida renumera partidas, actividades y subactividades', is_array($r) && ($r['codigos']['p' . $pOb] ?? '') === '1.0' && ($r['codigos']['p' . $pOa] ?? '') === '2.0'
+        && ($r['codigos']['a' . $aOb1] ?? '') === '1.1' && ($r['codigos']['a' . $aOa1] ?? '') === '2.1' && ($r['codigos']['s' . $sOa2] ?? '') === '2.1.2');
+    $ok('la nueva huella invalida la anterior', is_string(Classes\Renumeracion::mover($pidOrd, $huella, 'p', $pOb, 'p', $pOa, 'despues')));
+    if (is_array($r)) {
+        $err = Classes\Renumeracion::deshacer($pidOrd, (int)$r['deshacer_id']);
+        $e2 = Classes\Renumeracion::estructura($pidOrd);
+        $ok('deshacer restaura partidas, códigos y subactividades', $err === '' && $e2[0]['id'] === $pOa && $e2[0]['codigo'] === '1.0'
+            && ($e2[0]['actividades'][0]['subactividades'][0]['codigo'] ?? '') === '1.1.1' && ($e2[0]['actividades'][0]['codigo'] ?? '') === '1.1');
+    }
+    $r2 = Classes\Renumeracion::mover($pidOrd, Classes\Renumeracion::huella($pidOrd), 's', $sOa2, 's', $sOa1, 'antes');
+    $ok('mover subactividad reordena y deriva N.M.K', is_array($r2) && ($r2['codigos']['s' . $sOa2] ?? '') === '1.1.1' && ($r2['codigos']['s' . $sOa1] ?? '') === '1.1.2'
+        && array_column(Classes\Renumeracion::estructura($pidOrd)[0]['actividades'][0]['subactividades'], 'id') === [$sOa2, $sOa1]);
+    $r3 = Classes\Renumeracion::mover($pidOrd, Classes\Renumeracion::huella($pidOrd), 'a', $aOa1, 'p', $pOb, 'dentro');
+    $e3 = Classes\Renumeracion::estructura($pidOrd);
+    $ok('mover actividad a otra partida actualiza partida y renumera solo las afectadas', is_array($r3) && ($r3['codigos']['a' . $aOa2] ?? '') === '1.1'
+        && ($r3['codigos']['a' . $aOa1] ?? '') === '2.2' && ($r3['codigos']['s' . $sOa2] ?? '') === '2.2.1' && !isset($r3['codigos']['p' . $pOa]));
+    $ok('una subactividad no se puede mover a otra actividad', is_string(Classes\Renumeracion::mover($pidOrd, Classes\Renumeracion::huella($pidOrd), 's', $sOa2, 'a', $aOa2, 'dentro')));
+    $db->query("DELETE FROM proyectos WHERE id = $pidOrd");
+} else {
+    $ok('proyecto de prueba para orden', false);
+}
+$_SESSION = [];
+
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nIntegración OK\n";
 exit($fallos ? 1 : 0);
