@@ -10,6 +10,11 @@
     <div class="mat-seccion-cuerpo">
         <div class="mat-grid">
             <div class="campo mat-col-4">
+                <label for="proveedor">Proveedor</label>
+                <input type="text" id="proveedor" name="proveedor" maxlength="200" value="<?php echo s($material->proveedor ?? ''); ?>" placeholder="Ej: Aceros del Norte">
+                <small class="text-muted">Se comparte con «Datos del proveedor» en el MSR: si cambias uno, se actualiza el otro.</small>
+            </div>
+            <div class="campo mat-col-4">
                 <label for="compra">Estado de compra</label>
                 <select id="compra" name="compra" data-mat-preview-compra>
                     <?php foreach (\Model\Material::COMPRA as $k => $etq): ?>

@@ -33,22 +33,8 @@
             <?php if (!empty($camposCp)): ?>
                 <?php $cpCampos = $camposCp; $cpValores = $valoresCp; $cpPrefijo = 'cp'; $cpModo = 'campo'; $cpClaseCampo = 'campo'; include __DIR__ . '/../templates/campos-form.php'; ?>
             <?php endif; ?>
-            <div class="campo campo-full">
-                <label>Materiales del paquete</label>
-                <small class="text-muted">Cada material marcado genera su renglón en el MSR. <a href="/materiales/crear?proyecto=<?php echo s($proyecto->id); ?>">Agregar material al catálogo</a></small>
-                <?php
-                $noAprobados = is_admin() ? ($noAprobados ?? []) : [];
-                $items = array_map(fn($m) => ['id' => (int)$m->id, 'titulo' => $m->nombre . (isset($noAprobados[(int)$m->id]) ? ' ⚠ NO APROBADO por normativa: ' . $noAprobados[(int)$m->id]['resumen'] : ''), 'detalle' => trim($m->especialidad . ' ' . $m->referencia)], $materiales);
-                $nombreCampo = 'materiales';
-                $marcados = $marcados ?? [];
-                include __DIR__ . '/../templates/lista-accesos.php';
-                ?>
-                <?php if ($noAprobados): ?>
-                    <div class="norma-aviso" role="alert">
-                        <strong><i class="fa-solid fa-triangle-exclamation"></i> Hay materiales no aprobados por las normativas y especificaciones</strong> (marcados con ⚠ en la lista).
-                        <label class="campo-check"><input type="checkbox" name="confirmar_no_aprobados" value="1"<?php echo !empty($pedirConfirmacion) ? ' checked' : ''; ?>> Entiendo el riesgo: enviar el paquete aunque incluya materiales no aprobados</label>
-                    </div>
-                <?php endif; ?>
+            <div class="campo-full sp-mat-campo">
+                <?php include __DIR__ . '/_materiales-paquete.php'; ?>
             </div>
             <div class="campo campo-full">
                 <label for="laminas">Láminas del Editor <span class="text-muted">(opcional)</span></label>
@@ -122,3 +108,4 @@
 })();
 </script>
 <?php endif; ?>
+<script src="/vendor/submittal-materiales.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/submittal-materiales.js'); ?>"></script>

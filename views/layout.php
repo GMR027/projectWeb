@@ -4,6 +4,7 @@ require_once __DIR__ . '/templates/herramientas-proyecto.php';
 require_once __DIR__ . '/templates/navegacion-global.php';
 require_once __DIR__ . '/templates/nav-contexto.php';
 require_once __DIR__ . '/templates/nav-riel.php';
+require_once __DIR__ . '/templates/nav-lateral.php';
 require_once __DIR__ . '/templates/nav-panel.php';
 require_once __DIR__ . '/templates/nav-inferior.php';
 
@@ -39,9 +40,11 @@ $gruposHerramientasProyecto = $proyectoSidebar ? herramientas_proyecto($proyecto
 $navActiva = nav_activa($gruposHerramientasProyecto);
 $navClaveActiva = $navActiva[0];
 $navGrupoActivo = (int)($navActiva[2] ?? 0);
+$navConRiel = $menuModoProyecto === 'panel' && $proyectoSidebar && $gruposHerramientasProyecto;
+$navConLateral = $menuModoProyecto === 'lateral' && $proyectoSidebar && $gruposHerramientasProyecto;
 $clasesHtml = [];
 if ($nombresHerramientas) $clasesHtml[] = 'herr-con-nombres';
-$clasesHtml[] = $menuModoProyecto === 'panel' ? 'menu-panel' : 'menu-compacto';
+$clasesHtml[] = $navConLateral ? 'menu-lateral' : ($navConRiel ? 'menu-panel' : 'menu-compacto');
 if (!$ayudaBurbujas) $clasesHtml[] = 'sin-ayuda-burbujas';
 ?>
 <!DOCTYPE html>
@@ -142,11 +145,13 @@ if (!$ayudaBurbujas) $clasesHtml[] = 'sin-ayuda-burbujas';
         <?php include_once __DIR__ . '/templates/appbar.php'; ?>
         <?php include_once __DIR__ . '/templates/sidebar.php'; ?>
         <div class="app-cuerpo">
-            <?php if ($menuModoProyecto === 'panel' && $proyectoSidebar && $gruposHerramientasProyecto): ?>
+            <?php if ($navConRiel): ?>
                 <?php navegacion_riel($gruposHerramientasProyecto, $navClaveActiva, $navGrupoActivo, $proyectoSidebar); ?>
+            <?php elseif ($navConLateral): ?>
+                <?php navegacion_lateral($gruposHerramientasProyecto, $navClaveActiva, $proyectoSidebar); ?>
             <?php endif; ?>
             <div class="app-principal">
-                <?php if ($menuModoProyecto !== 'panel'): ?>
+                <?php if (!$navConRiel && !$navConLateral): ?>
                     <?php if ($proyectoSidebar && $gruposHerramientasProyecto): ?>
                         <?php navegacion_proyecto($proyectoSidebar, $gruposHerramientasProyecto, $navClaveActiva, $navGrupoActivo); ?>
                     <?php else: ?>

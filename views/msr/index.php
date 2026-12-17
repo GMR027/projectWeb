@@ -17,8 +17,9 @@ $celdaFecha = function ($it, $c) use ($puedeEditar, $fd) {
     return '<span class="mono" data-campo="' . $c . '" data-v="' . s($it->$c) . '">' . s($fd($it->$c)) . '</span>';
 };
 $celdaTexto = function ($it, $c) use ($puedeEditar) {
+    $title = $c === 'proveedor' ? ' title="Datos del proveedor · se actualiza con el campo Proveedor del catálogo de materiales"' : '';
     return $puedeEditar
-        ? '<input type="text" class="msr-input msr-texto" data-id="' . (int)$it->id . '" data-campo="' . $c . '" value="' . s($it->$c) . '">'
+        ? '<input type="text" class="msr-input msr-texto" data-id="' . (int)$it->id . '" data-campo="' . $c . '" value="' . s($it->$c) . '"' . $title . '>'
         : s($it->$c);
 };
 $nItems = count($items);
@@ -178,7 +179,8 @@ foreach ($items as $it) {
         <tr><td colspan="<?php echo $nCols; ?>" class="text-muted" style="padding:2rem">Sin renglones todavía. Crea un paquete de submittal con materiales<?php echo $puedeEditar ? ' o importa tu MSR en Excel' : ''; ?>.</td></tr>
     <?php endif; ?>
     <?php foreach ($secciones as $nombreSec => $lista): ?>
-        <?php if ($nombreSec !== ''): $cs = $coloresSec[$nombreSec] ?? ''; ?><tr class="msr-seccion" data-sec="<?php echo s($nombreSec); ?>" data-color="<?php echo s($cs); ?>"<?php echo $puedeEditar ? ' title="Doble clic para cambiar el título y el color de la partida"' : ''; ?>><td colspan="<?php echo $nCols; ?>"<?php echo $cs ? ' style="background:' . s($cs) . ';color:' . $tinta($cs) . '"' : ''; ?>><?php echo s($nombreSec); ?></td></tr><?php endif; ?>
+        <?php if ($nombreSec !== ''): $cs = $coloresSec[$nombreSec] ?? ''; ?><tr class="msr-seccion" data-sec="<?php echo s($nombreSec); ?>" data-color="<?php echo s($cs); ?>"<?php echo $puedeEditar ? ' title="Doble clic para cambiar el título y el color de la partida"' : ''; ?>><td colspan="<?php echo $nCols; ?>"<?php echo $cs ? ' style="background:' . s($cs) . ';color:' . $tinta($cs) . '"' : ''; ?>><?php echo s($nombreSec); ?></td></tr>
+        <?php else: ?><tr class="msr-seccion msr-seccion-sin-partida"><td colspan="<?php echo $nCols; ?>" style="background:#6b7280;color:#fff"><?php echo s(\Model\Msr::SIN_PARTIDA); ?></td></tr><?php endif; ?>
         <?php foreach ($lista as $it): $dias = $it->diasEntrega(); ?>
             <tr data-status="<?php echo s($it->status); ?>" data-prov="<?php echo s(mb_strtolower($it->proveedor)); ?>" data-id="<?php echo (int)$it->id; ?>" data-mat="<?php echo (int)$it->material_id; ?>" data-sub="<?php echo (int)$it->submittal_id; ?>">
                 <?php if ($puedeEditar): ?><td class="no-print msr-mover"><button type="button" class="msr-ord" data-dir="-1" aria-label="Subir material" title="Subir">▲</button><button type="button" class="msr-ord" data-dir="1" aria-label="Bajar material" title="Bajar">▼</button></td><?php endif; ?>
@@ -188,7 +190,9 @@ foreach ($items as $it) {
                     <?php elseif ($c === 'sub_numero'): ?>
                         <td class="mono<?php echo $hm; ?>"><?php echo s($it->sub_numero); ?></td>
                     <?php elseif ($c === 'referencia'): ?>
-                        <td class="mono<?php echo $hm; ?>"><?php echo s($it->mat_referencia); ?></td>
+                        <td class="mono<?php echo $hm; ?>"><?php echo $puedeEditar
+                            ? '<input type="text" class="msr-input" data-id="' . (int)$it->id . '" data-campo="referencia" value="' . s($it->mat_referencia) . '" maxlength="100" title="Spec Number · se actualiza en el catálogo de materiales">'
+                            : s($it->mat_referencia); ?></td>
                     <?php elseif ($c === 'descripcion'): ?>
                         <td class="msr-desc<?php echo $hm; ?>"><?php echo s($it->mat_nombre); ?></td>
                     <?php elseif ($c === 'status'): ?>
@@ -315,6 +319,7 @@ foreach ($items as $it) {
             const d = await post('/api/msr/campo', { id: inp.dataset.id, campo: inp.dataset.campo, valor: inp.value });
             if (!d.success) { inp.classList.add('msr-error'); return; }
             if (d.compartido && tabla.querySelectorAll('tr[data-' + d.compartido.attr + '="' + d.compartido.id + '"]').length > 1) { location.reload(); return; }
+            if (d.valor !== undefined) inp.value = d.valor;
             if (inp.dataset.campo === 'proveedor') tr.dataset.prov = inp.value.toLowerCase();
             const dias = tr.querySelector('.msr-dias');
             if (dias) { dias.textContent = d.dias === null ? '' : Number(d.dias).toFixed(2); dias.classList.toggle('msr-crit', d.critico); }
@@ -416,7 +421,7 @@ foreach ($items as $it) {
             dlgS.querySelectorAll('.msr-sw').forEach(b => b.classList.toggle('on', b.dataset.c.toLowerCase() === color.toLowerCase()));
         };
         tabla.addEventListener('dblclick', e => {
-            const tr = e.target.closest('tr.msr-seccion'); if (!tr) return;
+            const tr = e.target.closest('tr.msr-seccion'); if (!tr || !tr.dataset.sec) return;
             barra = tr; color = tr.dataset.color || '';
             const n = (() => { let c = 0, x = tr.nextElementSibling; while (x && x.dataset.id) { c++; x = x.nextElementSibling; } return c; })();
             $('msr-sec-sub').textContent = n + (n === 1 ? ' material en esta partida' : ' materiales en esta partida');

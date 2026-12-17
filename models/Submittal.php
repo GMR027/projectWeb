@@ -241,17 +241,25 @@ class Submittal extends ActiveRecord
             $ya = $db->query("SELECT id FROM msr_items WHERE submittal_id = $sid AND material_id = $mid LIMIT 1");
             if ($ya && ($fila = $ya->fetch_row())) {
                 // Ya existe el renglón del submittal (por ejemplo, se movió de MSR): se fusiona cualquier copia manual
-                $db->query("UPDATE msr_items SET msr_id = $msr WHERE id = " . (int)$fila[0]);
+                $fid = (int)$fila[0];
+                $db->query("UPDATE msr_items SET msr_id = $msr WHERE id = $fid");
                 MsrItem::consolidar($msr, $mid);
+                // Si quedó sin partida, hereda la del mismo material o la de los demás renglones del submittal
+                $sec = MsrItem::seccionSugerida($msr, $mid, $sid, $fid);
+                if ($sec !== '') $db->query("UPDATE msr_items SET seccion = '" . $db->escape_string($sec) . "' WHERE id = $fid AND seccion = ''");
                 continue;
             }
             // Si el material ya estaba en una partida como renglón manual, se convierte en el renglón del submittal
             $manual = MsrItem::consolidarManual($msr, $mid);
             if ($manual) {
                 $db->query("UPDATE msr_items SET submittal_id = $sid, msr_id = $msr, status = '$st', fecha_respuesta = $resp WHERE id = $manual");
+                $sec = MsrItem::seccionSugerida($msr, $mid, $sid, $manual);
+                if ($sec !== '') $db->query("UPDATE msr_items SET seccion = '" . $db->escape_string($sec) . "' WHERE id = $manual AND seccion = ''");
                 continue;
             }
-            $db->query("INSERT IGNORE INTO msr_items (proyecto_id, msr_id, submittal_id, material_id, orden) VALUES ($pid, $msr, $sid, $mid, " . (++$orden) . ")");
+            $sec = MsrItem::seccionSugerida($msr, $mid, $sid);
+            $secSql = $db->escape_string($sec);
+            $db->query("INSERT IGNORE INTO msr_items (proyecto_id, msr_id, submittal_id, material_id, seccion, orden) VALUES ($pid, $msr, $sid, $mid, '$secSql', " . (++$orden) . ")");
             if ($db->affected_rows > 0) {
                 $nuevo = (int)$db->insert_id;
                 MsrItem::heredarDeOtroMsr($nuevo);
@@ -259,7 +267,7 @@ class Submittal extends ActiveRecord
                 $db->query("UPDATE msr_items SET status = '$st', fecha_respuesta = $resp WHERE id = $nuevo");
             }
         }
-        self::$db->query("UPDATE msr_items i JOIN materiales m ON m.id = i.material_id SET i.fecha_compra_prog = m.fecha_compra_prog, i.fecha_compra_real = m.fecha_compra_real, i.fecha_entrega_prog = m.fecha_entrega_prog, i.fecha_entrega_real = m.fecha_entrega_real WHERE i.submittal_id = $sid");
+        self::$db->query("UPDATE msr_items i JOIN materiales m ON m.id = i.material_id SET i.fecha_compra_prog = m.fecha_compra_prog, i.fecha_compra_real = m.fecha_compra_real, i.fecha_entrega_prog = m.fecha_entrega_prog, i.fecha_entrega_real = m.fecha_entrega_real, i.proveedor = m.proveedor WHERE i.submittal_id = $sid");
         self::$db->query("UPDATE msr_items SET fecha_envio_real = '" . self::$db->escape_string($this->fecha) . "' WHERE submittal_id = $sid");
         if ($this->fecha_respuesta) self::$db->query("UPDATE msr_items SET fecha_respuesta = '" . self::$db->escape_string($this->fecha_respuesta) . "' WHERE submittal_id = $sid AND fecha_respuesta IS NULL");
         // Los materiales se agregan/quitan en bloque: se anota un solo cambio (sin reversión automática)

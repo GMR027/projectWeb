@@ -107,13 +107,18 @@ $tinta = function ($hex) {
             </section>
 
             <section class="msr-aj-card" id="msr-partidas">
-                <header class="msr-aj-card-cab">
+                <header class="msr-aj-card-cab msr-aj-card-cab-partidas">
                     <span class="msr-aj-card-icono"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
                     <div><h3>Partidas</h3><p>Agrupa los materiales por sección. Un material que ya viene de un submittal se mueve a la partida, no se duplica.</p></div>
+                    <div class="msr-aj-partidas-herramientas">
+                        <span class="msr-aj-cols-cuenta"><b id="msr-aj-partidas-n"><?php echo count($pv['partidas']); ?></b> partidas · <b id="msr-aj-materiales-n"><?php echo (int)$pv['totalMateriales']; ?></b> materiales</span>
+                        <button type="button" class="btn btn-ghost btn-sm" id="msr-part-expandir"><i class="fa-solid fa-angles-down" aria-hidden="true"></i> Expandir todas</button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="msr-part-contraer"><i class="fa-solid fa-angles-up" aria-hidden="true"></i> Contraer todas</button>
+                    </div>
                 </header>
                 <div class="msr-aj-card-cuerpo">
                     <div class="msr-aj-partidas-cab">
-                        <span class="text-muted text-sm"><b id="msr-aj-partidas-n"><?php echo count($pv['partidas']); ?></b> partida(s) · <b id="msr-aj-materiales-n"><?php echo (int)$pv['totalMateriales']; ?></b> material(es)</span>
+                        <span class="text-muted text-sm">Abre una partida con <strong>Editar partida</strong> para ver y marcar sus materiales. Lo seleccionado queda resaltado en verde.</span>
                         <span class="msr-aj-aviso" id="msr-aj-aviso" role="status" aria-live="polite"></span>
                     </div>
                     <div id="partidas" class="msr-aj-partidas"></div>
@@ -256,10 +261,12 @@ $tinta = function ($hex) {
         subir.append(el('i', { class: 'fa-solid fa-arrow-up', 'aria-hidden': 'true' }));
         const bajar = el('button', { type: 'button', class: 'msr-aj-btn', title: 'Bajar partida', 'aria-label': 'Bajar partida', 'data-dir': '1' });
         bajar.append(el('i', { class: 'fa-solid fa-arrow-down', 'aria-hidden': 'true' }));
-        const plegar = el('button', { type: 'button', class: 'msr-aj-btn', title: 'Contraer o abrir partida', 'aria-label': 'Contraer o abrir partida', 'data-plegar': '1' });
-        plegar.append(el('i', { class: 'fa-solid fa-chevron-down', 'aria-hidden': 'true' }));
+        const plegar = el('button', { type: 'button', class: 'msr-aj-btn msr-aj-btn-editar', title: 'Abrir o contraer la partida para editar sus materiales', 'aria-label': 'Editar partida', 'aria-expanded': 'false', 'data-plegar': '1' });
+        plegar.append(el('i', { class: 'fa-solid fa-pen', 'aria-hidden': 'true' }), el('span', { class: 'msr-aj-btn-editar-txt', text: 'Editar partida' }), el('i', { class: 'fa-solid fa-chevron-down msr-aj-chev', 'aria-hidden': 'true' }));
         const quitar = el('button', { type: 'button', class: 'msr-aj-btn msr-aj-btn-peligro', title: 'Quitar partida', 'aria-label': 'Quitar partida' });
         quitar.append(el('i', { class: 'fa-solid fa-xmark', 'aria-hidden': 'true' }));
+        const acciones = el('div', { class: 'msr-aj-partida-acciones' }, [subir, bajar, plegar, quitar]);
+        const resumen = el('div', { class: 'msr-aj-partida-resumen', 'aria-live': 'polite' });
 
         const setColor = () => {
             color.disabled = !usarColor.checked;
@@ -269,15 +276,59 @@ $tinta = function ($hex) {
         usarColor.addEventListener('change', () => { setColor(); marcarSucio(); renderPreview(); });
         color.addEventListener('input', () => { setColor(); marcarSucio(); renderPreview(); });
 
-        cab.append(asa, orden, idIn, ordenIn, titulo, cuenta, etiquetaColor, color, sinColor, subir, bajar, plegar, quitar);
+        cab.append(asa, orden, idIn, ordenIn, titulo, cuenta, etiquetaColor, color, sinColor, acciones, resumen);
 
         const cuerpo = el('div', { class: 'msr-aj-partida-cuerpo' });
         const buscar = el('input', { type: 'search', placeholder: 'Filtrar materiales en esta partida…', class: 'msr-aj-busca', autocomplete: 'off', 'aria-label': 'Filtrar materiales en esta partida' });
         const buscaWrap = el('div', { class: 'msr-aj-busca-wrap' }, [el('i', { class: 'fa-solid fa-magnifying-glass', 'aria-hidden': 'true' }), buscar]);
-        const listaMats = el('div', { class: 'msr-aj-mats' });
-        const items = [...catalogo].sort((a, b) => marcados.has(num(b.id)) - marcados.has(num(a.id))).map(m => {
+        const barra = el('div', { class: 'msr-aj-partida-barra' });
+        let filtroEstado = 'todos';
+        const segBtns = {};
+        const seg = el('div', { class: 'msr-aj-seg', role: 'group', 'aria-label': 'Filtrar materiales por selección' });
+        [['todos', 'Todos'], ['sel', 'Seleccionados'], ['disp', 'Sin seleccionar']].forEach(([k, etq]) => {
+            const b = el('button', { type: 'button', class: 'msr-aj-seg-btn' + (k === 'todos' ? ' is-on' : ''), 'data-filtro': k, 'aria-pressed': k === 'todos' ? 'true' : 'false' });
+            b.textContent = etq;
+            segBtns[k] = b;
+            seg.append(b);
+        });
+        barra.append(buscaWrap, seg);
+
+        const bloqSel = el('div', { class: 'msr-aj-bloque msr-aj-bloque-sel' });
+        const selTitulo = el('div', { class: 'msr-aj-bloque-tit' }, [el('i', { class: 'fa-solid fa-circle-check', 'aria-hidden': 'true' })]);
+        const selCuenta = el('span', { class: 'msr-aj-bloque-cuenta' });
+        selTitulo.append(document.createTextNode(' En esta partida '), selCuenta);
+        const selCab = el('div', { class: 'msr-aj-bloque-cab' }, [selTitulo]);
+        const listaSel = el('div', { class: 'msr-aj-mats msr-aj-mats-sel' });
+        const selVacio = el('p', { class: 'msr-aj-bloque-vacio', text: 'Aún no hay materiales en esta partida. Márcalos en el catálogo de abajo.' });
+        bloqSel.append(selCab, listaSel, selVacio);
+
+        const bloqDisp = el('div', { class: 'msr-aj-bloque msr-aj-bloque-disp' });
+        const dispTitulo = el('div', { class: 'msr-aj-bloque-tit' }, [el('i', { class: 'fa-solid fa-boxes-stacked', 'aria-hidden': 'true' })]);
+        const dispCuenta = el('span', { class: 'msr-aj-bloque-cuenta' });
+        dispTitulo.append(document.createTextNode(' Catálogo disponible '), dispCuenta);
+        const dispCab = el('div', { class: 'msr-aj-bloque-cab' }, [dispTitulo]);
+        const listaDisp = el('div', { class: 'msr-aj-mats msr-aj-mats-disp' });
+        const dispVacio = el('p', { class: 'msr-aj-bloque-vacio', text: 'Todos los materiales están seleccionados en esta partida.' });
+        bloqDisp.append(dispCab, listaDisp, dispVacio);
+        const sinResultados = el('p', { class: 'msr-aj-sin-resultados', hidden: true, text: 'No hay materiales que coincidan con la búsqueda.' });
+
+        const pie = el('div', { class: 'msr-aj-partida-pie' });
+        const btnSelVisibles = el('button', { type: 'button', class: 'msr-aj-link', 'data-accion': 'sel-visibles' });
+        btnSelVisibles.append(el('i', { class: 'fa-solid fa-check-double', 'aria-hidden': 'true' }), document.createTextNode(' Seleccionar todos los visibles'));
+        const btnQuitarSel = el('button', { type: 'button', class: 'msr-aj-link msr-aj-link-peligro', 'data-accion': 'quitar-sel' });
+        btnQuitarSel.append(el('i', { class: 'fa-solid fa-eraser', 'aria-hidden': 'true' }), document.createTextNode(' Quitar selección de esta partida'));
+        pie.append(btnSelVisibles, btnQuitarSel);
+
+        const pintarAccion = (lbl, sel) => {
+            lbl.classList.toggle('is-sel', sel);
+            lbl.classList.toggle('is-disp', !sel);
+            const acc = lbl.querySelector('.msr-aj-accion');
+            if (acc) acc.textContent = sel ? 'Quitar' : '+ Agregar';
+        };
+        const item = m => {
             const cb = el('input', { type: 'checkbox', name: `partidas[${i}][materiales][]`, value: m.id });
             cb.checked = marcados.has(num(m.id));
+            const check = el('span', { class: 'msr-aj-check', 'aria-hidden': 'true' }, [el('i', { class: 'fa-solid fa-check' })]);
             const foto = m.img
                 ? el('img', { class: 'msr-aj-thumb', src: '/uploads/materiales/' + m.img, alt: '', loading: 'lazy' })
                 : el('span', { class: 'msr-aj-thumb msr-aj-thumb-vacio' }, [el('i', { class: 'fa-regular fa-image', 'aria-hidden': 'true' })]);
@@ -285,54 +336,150 @@ $tinta = function ($hex) {
                 el('b', { text: m.nombre }),
                 el('small', { text: [m.ref, m.esp].filter(Boolean).join(' · ') })
             ]);
-            const lbl = el('label', { class: 'msr-aj-mat', title: m.nombre + (m.ref ? ' · ' + m.ref : '') }, [cb, foto, txt]);
+            const accion = el('span', { class: 'msr-aj-accion', 'aria-hidden': 'true' });
+            const lbl = el('label', { class: 'msr-aj-mat' + (cb.checked ? ' is-sel' : ' is-disp'), title: m.nombre + (m.ref ? ' · ' + m.ref : '') }, [cb, check, foto, txt]);
             if (m.sub) lbl.append(el('span', { class: 'msr-aj-sub', title: 'Ya viene del submittal ' + m.sub, text: m.sub }));
+            lbl.append(accion);
             lbl.dataset.texto = liso(m.nombre + ' ' + m.ref + ' ' + m.esp + ' ' + (m.sub || ''));
             lbl.dataset.material = m.id;
+            pintarAccion(lbl, cb.checked);
             return lbl;
-        });
-        if (!catalogo.length) listaMats.append(el('p', { class: 'text-muted text-sm', text: 'El catálogo de materiales está vacío.' }));
-        items.forEach(l => listaMats.append(l));
-        cuerpo.append(buscaWrap, listaMats);
+        };
+        const items = [...catalogo].map(m => ({ m, lbl: item(m) }));
+        cuerpo.append(barra, bloqSel, bloqDisp, sinResultados, pie);
         bloque.append(cab, cuerpo);
 
         const actualizarCuenta = () => {
             const c = bloque.querySelectorAll('input[type="checkbox"][name*="[materiales]"]:checked').length;
             cuenta.textContent = c + (c === 1 ? ' material' : ' materiales');
+            cuenta.classList.toggle('is-llena', c > 0);
             return c;
         };
+        const actualizarResumen = () => {
+            resumen.replaceChildren();
+            const ids = [...bloque.querySelectorAll('input[type="checkbox"][name*="[materiales]"]:checked')].map(x => x.value);
+            if (!ids.length) {
+                resumen.append(el('span', { class: 'msr-aj-resumen-vacio', text: 'Sin materiales seleccionados' }));
+                return;
+            }
+            ids.slice(0, 3).forEach(id => {
+                const m = catalogoMap[String(id)];
+                if (m) resumen.append(el('span', { class: 'msr-aj-resumen-chip', title: m.nombre, text: m.nombre }));
+            });
+            if (ids.length > 3) resumen.append(el('span', { class: 'msr-aj-resumen-mas', text: '+' + (ids.length - 3) + ' más' }));
+        };
+        const actualizarFiltro = () => {
+            const q = liso(buscar.value || '');
+            let nSel = 0, nDisp = 0, visSel = 0, visDisp = 0;
+            items.forEach(({ lbl }) => {
+                const cb = lbl.querySelector('input[type="checkbox"]');
+                const sel = !!(cb && cb.checked);
+                if (sel) nSel++; else nDisp++;
+                const coincide = !q || lbl.dataset.texto.includes(q);
+                const visible = coincide && (filtroEstado === 'todos' || (filtroEstado === 'sel' && sel) || (filtroEstado === 'disp' && !sel));
+                lbl.style.display = visible ? '' : 'none';
+                if (visible) { if (sel) visSel++; else visDisp++; }
+            });
+            segBtns.todos.textContent = 'Todos (' + (nSel + nDisp) + ')';
+            segBtns.sel.textContent = 'Seleccionados (' + nSel + ')';
+            segBtns.disp.textContent = 'Sin seleccionar (' + nDisp + ')';
+            selCuenta.textContent = nSel + (nSel === 1 ? ' seleccionado' : ' seleccionados');
+            dispCuenta.textContent = nDisp + ' sin seleccionar';
+            if (!catalogo.length) {
+                bloqSel.hidden = true; bloqDisp.hidden = true;
+                sinResultados.hidden = false; sinResultados.textContent = 'El catálogo de materiales está vacío.';
+                btnSelVisibles.disabled = true; btnQuitarSel.disabled = true;
+                return;
+            }
+            const sinMatch = !!q && visSel === 0 && visDisp === 0;
+            sinResultados.hidden = !sinMatch;
+            sinResultados.textContent = 'No hay materiales que coincidan con la búsqueda.';
+            const mostrarSel = !sinMatch && filtroEstado !== 'disp';
+            const mostrarDisp = !sinMatch && filtroEstado !== 'sel';
+            bloqSel.hidden = !mostrarSel;
+            bloqDisp.hidden = !mostrarDisp;
+            selVacio.hidden = !(mostrarSel && visSel === 0);
+            dispVacio.hidden = !(mostrarDisp && visDisp === 0);
+            selVacio.textContent = nSel === 0 ? 'Aún no hay materiales en esta partida. Márcalos en el catálogo de abajo.' : 'Ningún material seleccionado coincide con la búsqueda.';
+            dispVacio.textContent = nDisp === 0 ? 'Todos los materiales están seleccionados en esta partida.' : 'Ningún material del catálogo coincide con la búsqueda.';
+            btnSelVisibles.disabled = !items.some(({ lbl }) => { const cb = lbl.querySelector('input'); return cb && !cb.checked && lbl.style.display !== 'none'; });
+            btnQuitarSel.disabled = nSel === 0;
+        };
+        const sincronizar = () => { actualizarCuenta(); actualizarResumen(); actualizarFiltro(); };
         const plegarBloque = (si) => {
             bloque.classList.toggle('is-open', si);
-            plegar.querySelector('i').className = si ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+            plegar.setAttribute('aria-expanded', si ? 'true' : 'false');
+            const txt = plegar.querySelector('.msr-aj-btn-editar-txt');
+            if (txt) txt.textContent = si ? 'Cerrar partida' : 'Editar partida';
         };
         // Solo el primer bloque (o el primero con materiales) se abre por comodidad
         plegarBloque(!!abrirInicial);
 
-        buscar.addEventListener('input', () => {
-            const q = liso(buscar.value);
-            items.forEach(l => { l.style.display = !q || l.dataset.texto.includes(q) ? '' : 'none'; });
+        cab.addEventListener('click', e => {
+            if (e.target.closest('input, button, label, select, textarea, a, .msr-aj-asa')) return;
+            plegarBloque(!bloque.classList.contains('is-open'));
         });
-        listaMats.addEventListener('change', e => {
-            const cb = e.target.closest('input[type="checkbox"]');
+        buscar.addEventListener('input', actualizarFiltro);
+        Object.entries(segBtns).forEach(([k, b]) => b.addEventListener('click', () => {
+            filtroEstado = k;
+            Object.entries(segBtns).forEach(([k2, b2]) => {
+                b2.classList.toggle('is-on', k2 === k);
+                b2.setAttribute('aria-pressed', k2 === k ? 'true' : 'false');
+            });
+            actualizarFiltro();
+        }));
+
+        let silenciar = false;
+        cuerpo.addEventListener('change', e => {
+            const cb = e.target.closest('input[type="checkbox"][name*="[materiales]"]');
             if (!cb) return;
             if (cb.checked) {
                 const otros = [...cont.querySelectorAll('input[type="checkbox"]:checked')].filter(x => x !== cb && x.value === cb.value);
                 if (otros.length) {
                     const primero = otros[0].closest('.msr-aj-partida');
-                    const titulo = primero.querySelector('[data-rol="titulo"]').value.trim() || 'otra partida';
+                    const tituloP = primero.querySelector('[data-rol="titulo"]').value.trim() || 'otra partida';
                     otros.forEach(x => {
                         x.checked = false;
                         x.dispatchEvent(new Event('change', { bubbles: true }));
                     });
-                    avisar('Material movido de «' + titulo + '» a esta partida.');
+                    if (!silenciar) avisar('Material movido de «' + tituloP + '» a esta partida.');
                 }
             }
-            actualizarCuenta(); renderPreview(); renderCuentas(); marcarSucio();
+            const lbl = cb.closest('.msr-aj-mat');
+            if (lbl) {
+                pintarAccion(lbl, cb.checked);
+                (cb.checked ? listaSel : listaDisp).append(lbl);
+            }
+            sincronizar(); renderPreview(); renderCuentas(); marcarSucio();
+        });
+        btnSelVisibles.addEventListener('click', () => {
+            const visibles = items.map(x => x.lbl).filter(l => {
+                const cb = l.querySelector('input');
+                return cb && !cb.checked && l.style.display !== 'none';
+            });
+            if (!visibles.length) { avisar('No hay materiales sin seleccionar visibles.'); return; }
+            let movidos = 0;
+            silenciar = true;
+            visibles.forEach(l => {
+                const cb = l.querySelector('input');
+                if ([...cont.querySelectorAll('input[type="checkbox"]:checked')].some(x => x !== cb && x.value === cb.value)) movidos++;
+                cb.checked = true;
+                cb.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            silenciar = false;
+            if (movidos) avisar('Se movieron ' + movidos + ' material(es) desde otras partidas.');
+        });
+        btnQuitarSel.addEventListener('click', () => {
+            const cbs = [...bloque.querySelectorAll('input[type="checkbox"][name*="[materiales]"]:checked')];
+            if (!cbs.length) return;
+            silenciar = true;
+            cbs.forEach(cb => { cb.checked = false; cb.dispatchEvent(new Event('change', { bubbles: true })); });
+            silenciar = false;
         });
         titulo.addEventListener('input', () => { marcarSucio(); renderPreview(); });
         subir.addEventListener('click', () => moverPartida(bloque, -1));
         bajar.addEventListener('click', () => moverPartida(bloque, 1));
-        plegar.addEventListener('click', () => { plegarBloque(!bloque.classList.contains('is-open')); });
+        plegar.addEventListener('click', () => plegarBloque(!bloque.classList.contains('is-open')));
         quitar.addEventListener('click', () => {
             const c = actualizarCuenta();
             if (c && !confirm('¿Quitar esta partida? Los materiales seguirán en el MSR y podrás volver a agruparlos.')) return;
@@ -346,8 +493,9 @@ $tinta = function ($hex) {
         asa.addEventListener('dragend', () => bloque.classList.remove('arrastrando'));
 
         setColor();
-        actualizarCuenta();
         cont.append(bloque);
+        items.forEach(({ m, lbl }) => (marcados.has(num(m.id)) ? listaSel : listaDisp).append(lbl));
+        sincronizar();
         return bloque;
     };
 
@@ -381,6 +529,18 @@ $tinta = function ($hex) {
         origen.classList.remove('arrastrando');
         renumerarPartidas(); renderPreview(); marcarSucio();
     });
+    const plegarTodasPartidas = (si) => {
+        [...cont.children].forEach(b => {
+            b.classList.toggle('is-open', si);
+            const btn = b.querySelector('[data-plegar]');
+            if (!btn) return;
+            btn.setAttribute('aria-expanded', si ? 'true' : 'false');
+            const txt = btn.querySelector('.msr-aj-btn-editar-txt');
+            if (txt) txt.textContent = si ? 'Cerrar partida' : 'Editar partida';
+        });
+    };
+    document.getElementById('msr-part-expandir')?.addEventListener('click', () => plegarTodasPartidas(true));
+    document.getElementById('msr-part-contraer')?.addEventListener('click', () => plegarTodasPartidas(false));
 
     // ---------- Columnas ----------
     const fila = c => {

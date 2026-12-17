@@ -298,6 +298,17 @@
     }));
     $('[data-riel-cerrar]')?.addEventListener('click', cerrarRiel);
 
+    // ---------- Panel lateral con nombres: deja visible la herramienta activa ----------
+    const navLateral = $('.nav-lateral');
+    const activaLateral = navLateral ? $('.nav-lateral-item.activa', navLateral) : null;
+    if (navLateral && activaLateral) {
+        const r = activaLateral.getBoundingClientRect();
+        const lr = navLateral.getBoundingClientRect();
+        if (r.top < lr.top || r.bottom > lr.bottom) {
+            navLateral.scrollTop += r.top - lr.top - lr.height / 3;
+        }
+    }
+
     // ---------- Menús de la barra: proyecto y cuenta ----------
     const cerrarProyecto = () => {
         const panel = document.getElementById('appbar-proyecto-panel');

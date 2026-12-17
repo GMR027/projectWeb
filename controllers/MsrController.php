@@ -250,6 +250,20 @@ class MsrController
     {
         $item = self::itemEditable();
         $campo = $_POST['campo'] ?? '';
+        if ($campo === 'referencia') {   // Spec Number: vive en el catálogo de materiales (actualización bidireccional)
+            $mat = Material::find($item->material_id);
+            if (!$mat || (int)$mat->proyecto_id !== (int)$item->proyecto_id) json_respuesta(['success' => false, 'error' => 'Material no encontrado'], 404);
+            $valor = mb_substr(trim(texto_param($_POST['valor'] ?? '')), 0, 100);
+            $mat->referencia = $valor;
+            $mat->guardar();
+            $item = MsrItem::find($item->id);
+            $umbral = max(1, (int)(Proyecto::find($item->proyecto_id)->msr_umbral_critico ?? 60));
+            json_respuesta([
+                'success' => true, 'valor' => $valor, 'dias' => $item->diasEntrega(), 'critico' => $item->esCritico($umbral),
+                'atrasoCompra' => (bool)$item->compraAtrasada(), 'atrasoEntrega' => (bool)$item->entregaAtrasada(),
+                'compartido' => ['attr' => 'mat', 'id' => (int)$mat->id],
+            ]);
+        }
         if (preg_match('/^txt_\d{1,6}$/', $campo)) {   // columna de texto libre del usuario
             $item->fijarExtra($campo, mb_substr(trim(texto_param($_POST['valor'] ?? '')), 0, 2000));
             $item->guardar();
@@ -286,6 +300,10 @@ class MsrController
                 $sub->sincronizarFechas();
                 $compartido = ['attr' => 'sub', 'id' => (int)$sub->id];
             }
+        } elseif ($campo === 'proveedor') {
+            // «Datos del proveedor» se comparte con el campo Proveedor del catálogo de materiales (Logística y entrega)
+            MsrItem::sincronizarProveedorMaterial((int)$item->id);
+            if ($mat = Material::find($item->material_id)) $compartido = ['attr' => 'mat', 'id' => (int)$mat->id];
         }
         $item = MsrItem::find($item->id);
         $umbral = max(1, (int)(Proyecto::find($item->proyecto_id)->msr_umbral_critico ?? 60));

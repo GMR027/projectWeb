@@ -147,6 +147,7 @@
 
     if (!LT.actividades.length) {
       $('lt-labels').innerHTML = '<div class="lt-lab-cab" style="height:' + HEAD + 'px">Actividad / partida</div>';
+      $('lt-canvas').style.height = (HEAD + 80) + 'px';
       $('lt-canvas').innerHTML = '<div class="lt-vacio">No hay actividades que cumplan los filtros. Cambia la partida, el estado o quita «Solo con restricción».</div>';
       mesesIdx = [];
       return;
@@ -201,6 +202,9 @@
     });
 
     $('lt-labels').innerHTML = labels;
+    // La altura explícita del lienzo (las filas son absolutas) es lo que permite que
+    // la banda de fechas (.lt-eje) y la cabecera de etiquetas queden fijas al desplazar.
+    $('lt-canvas').style.height = Math.max(y, HEAD) + 'px';
     $('lt-canvas').innerHTML = '<div class="lt-eje">' + bandas + eje + '</div>' + fondo + filas;
     sc.scrollLeft = sl; sc.scrollTop = st;
     actualizarNav();
@@ -219,12 +223,22 @@
       .then(d => {
         if (!d.success) { aviso(d.error || 'No se pudo guardar el cambio', 'error'); return false; }
         a.fecha_inicio = d.fecha_inicio; a.fecha_fin = d.fecha_fin; a.duracion_dias = d.duracion_dias;
-        // Una subactividad mueve el envolvente del padre; un padre con hijas las desplaza a todas (se recarga para verlas).
+        // Una subactividad mueve el envolvente del padre; un padre con hijas las desplaza a todas (se actualizan abajo).
         if (a.tipo === 'subactividad' && d.actividad_fecha_inicio) {
           const padre = LT.actividades.find(x => x.tipo !== 'subactividad' && x.id === a.actividad_id);
           if (padre) { padre.fecha_inicio = d.actividad_fecha_inicio; padre.fecha_fin = d.actividad_fecha_fin; }
         }
-        if (a.con_sub) { window.location.reload(); return true; }
+        // Actividad con subactividades: el servidor devuelve las hijas ya desplazadas; se
+        // actualizan en el mismo diagrama sin recargar (se conserva el desplazamiento).
+        if (Array.isArray(d.subactividades)) {
+          d.subactividades.forEach(s => {
+            const hija = LT.actividades.find(x => String(x.id) === String(s.id));
+            if (!hija) return;
+            hija.fecha_inicio = s.fecha_inicio;
+            hija.fecha_fin = s.fecha_fin;
+            hija.duracion_dias = s.duracion_dias;
+          });
+        }
         if (d.dependientes_movidas > 0) aviso('<strong>' + d.dependientes_movidas + '</strong> actividad(es) dependiente(s) se reprogramaron con este movimiento (dependencias en modo automático).', 'ok');
         return true;
       })

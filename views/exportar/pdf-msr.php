@@ -86,7 +86,8 @@ $nCols = max(1, count($columnas));
     </thead>
     <tbody>
     <?php foreach ($secciones as $nombreSec => $lista): ?>
-        <?php if ($nombreSec !== ''): $cs = $coloresSec[$nombreSec] ?? ''; ?><tr class="sec"><td colspan="<?php echo $nCols; ?>"<?php echo $cs ? ' style="background:' . s($cs) . ';color:' . $tinta($cs) . '"' : ''; ?>><?php echo s($nombreSec); ?></td></tr><?php endif; ?>
+        <?php if ($nombreSec !== ''): $cs = $coloresSec[$nombreSec] ?? ''; ?><tr class="sec"><td colspan="<?php echo $nCols; ?>"<?php echo $cs ? ' style="background:' . s($cs) . ';color:' . $tinta($cs) . '"' : ''; ?>><?php echo s($nombreSec); ?></td></tr>
+        <?php else: ?><tr class="sec"><td colspan="<?php echo $nCols; ?>" style="background:#6b7280;color:#fff"><?php echo s(\Model\Msr::SIN_PARTIDA); ?></td></tr><?php endif; ?>
         <?php foreach ($lista as $it): $dias = $it->diasEntrega(); ?>
         <tr>
             <?php foreach ($columnas as $col): $k = $col['k']; ?>

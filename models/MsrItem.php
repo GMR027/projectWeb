@@ -93,6 +93,21 @@ class MsrItem extends ActiveRecord
     }
 
     /**
+     * Propaga el proveedor de un renglón del MSR al material y a todos sus renglones
+     * (actualización bidireccional con el campo Proveedor del catálogo de materiales).
+     */
+    public static function sincronizarProveedorMaterial(int $itemId): void
+    {
+        $item = self::find($itemId);
+        if (!$item) return;
+        $mat = Material::find($item->material_id);
+        if (!$mat) return;
+        $mat->proveedor = mb_substr(trim((string)$item->proveedor), 0, 200);
+        $mat->guardar();
+        $mat->sincronizarMsr();
+    }
+
+    /**
      * Un renglón nuevo hereda lo ya capturado del mismo material en otro MSR del proyecto
      * (prefiere el que viene de un paquete de submittal y el que ya tiene status).
      * Con submittal, el status y las fechas de envío/respuesta los manda el submittal y no se copian.
@@ -114,6 +129,28 @@ class MsrItem extends ActiveRecord
             $sets[] = "$c = " . ($o[$c] === null || $o[$c] === '' ? ($c === 'status' ? "'P'" : (in_array($c, ['proveedor', 'observaciones', 'no_submittal_contratista'], true) ? "''" : 'NULL')) : "'" . $db->escape_string($o[$c]) . "'");
         }
         $db->query("UPDATE msr_items SET " . implode(', ', $sets) . " WHERE id = $itemId");
+    }
+
+    /**
+     * Partida sugerida para un renglón que quedó sin sección: primero la de otro renglón del
+     * mismo material en el MSR; si no hay, la partida más usada por los demás renglones de su
+     * submittal en el mismo MSR (por ejemplo, al agregar un material nuevo a un paquete ya agrupado).
+     */
+    public static function seccionSugerida(int $msrId, int $materialId, ?int $submittalId = null, int $excluirId = 0): string
+    {
+        $db = self::$db;
+        $excluir = $excluirId > 0 ? " AND id <> $excluirId" : '';
+        $res = $db->query("SELECT seccion FROM msr_items
+            WHERE msr_id = $msrId AND material_id = $materialId AND seccion <> ''$excluir
+            ORDER BY (submittal_id IS NULL) ASC, orden ASC, id ASC LIMIT 1");
+        if ($res && ($r = $res->fetch_row())) return (string)$r[0];
+        if ($submittalId) {
+            $res = $db->query("SELECT seccion, COUNT(*) AS n, MIN(orden) AS primera FROM msr_items
+                WHERE msr_id = $msrId AND submittal_id = $submittalId AND seccion <> ''$excluir
+                GROUP BY seccion ORDER BY n DESC, primera ASC, seccion ASC LIMIT 1");
+            if ($res && ($r = $res->fetch_row())) return (string)$r[0];
+        }
+        return '';
     }
 
     /** ¿El valor está vacío? (null o cadena vacía) */

@@ -125,6 +125,7 @@ class Subactividades
 
         // El envolvente deja la actividad en el nuevo inicio y su fin correspondiente.
         $res = self::recalcular($actividad, $opciones);
+        $res['dependencias_movidas'] = (int)($res['movidas'] ?? 0);
         $res['movidas'] = $movidas;
         $res['errores'] = array_merge($errores, $res['errores'] ?? []);
         return $res;

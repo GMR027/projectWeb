@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Project Web — Ajustes del MSR · Partidas</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-lowest": "#080e1d",
+            "tertiary": "#4edea3",
+            "primary": "#ffb690",
+            "on-secondary-fixed": "#001e2c",
+            "primary-fixed-dim": "#ffb690",
+            "primary-container": "#f97316",
+            "surface-tint": "#ffb690",
+            "surface-container-high": "#242a3a",
+            "error-container": "#93000a",
+            "on-background": "#dde2f8",
+            "on-surface": "#dde2f8",
+            "surface-container-highest": "#2f3445",
+            "on-error": "#690005",
+            "tertiary-fixed-dim": "#4edea3",
+            "on-primary-fixed": "#341100",
+            "on-tertiary-fixed": "#002113",
+            "on-error-container": "#ffdad6",
+            "secondary-fixed": "#c4e7ff",
+            "surface-container": "#191f2f",
+            "inverse-primary": "#9d4300",
+            "surface": "#0d1322",
+            "on-secondary": "#00354a",
+            "on-secondary-container": "#00374d",
+            "surface-bright": "#33394a",
+            "on-primary": "#552100",
+            "on-surface-variant": "#e0c0b1",
+            "surface-dim": "#0d1322",
+            "outline": "#a78b7d",
+            "tertiary-container": "#00b07a",
+            "secondary-container": "#00a6e0",
+            "on-tertiary-fixed-variant": "#005236",
+            "primary-fixed": "#ffdbca",
+            "on-primary-container": "#582200",
+            "background": "#0d1322",
+            "inverse-surface": "#dde2f8",
+            "on-primary-fixed-variant": "#783200",
+            "on-tertiary-container": "#003b26",
+            "on-secondary-fixed-variant": "#004c69",
+            "secondary-fixed-dim": "#7bd0ff",
+            "surface-variant": "#2f3445",
+            "secondary": "#7bd0ff",
+            "tertiary-fixed": "#6ffbbe",
+            "on-tertiary": "#003824",
+            "outline-variant": "#584237",
+            "error": "#ffb4ab",
+            "inverse-on-surface": "#2a3040",
+            "surface-container-low": "#151b2b"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "margin": "1.5rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.25rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "title-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "headline-md": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "label-md": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "title-md": ["Inter"],
+            "mono-md": ["Fira Code"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .glass-panel {
+      background-color: rgba(23, 31, 51, 0.78);
+      backdrop-filter: blur(12px);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md min-h-screen flex flex-col antialiased selection:bg-primary-container selection:text-on-surface">
+<!-- TopNavBar -->
+<header class="bg-surface-container dark:bg-surface-container backdrop-blur-md shadow-sm flex justify-between items-center w-full px-6 h-16 sticky top-0 z-50">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary-fixed">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+</div>
+<span class="text-title-lg font-title-lg font-bold text-on-surface dark:text-on-surface tracking-tight">Project Web</span>
+</div>
+<nav aria-label="Navegación principal" class="hidden md:flex items-center gap-6">
+<a class="text-primary dark:text-primary font-semibold border-b-2 border-primary dark:border-primary pb-1 font-label-md text-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Obras</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-label-md text-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Licitaciones</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-label-md text-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Proveedores</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant font-label-md text-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Documentos</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<div class="hidden lg:flex items-center bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-1.5 w-64 focus-within:border-secondary transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] mr-2">search</span>
+<input class="bg-transparent border-none p-0 text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 w-full" placeholder="Buscar obra, código o MSR..." type="text"/>
+</div>
+<button class="flex items-center gap-2 bg-surface-container-high hover:bg-surface-bright text-on-surface font-label-md text-label-md px-3 py-1.5 rounded-lg border border-outline-variant/40 transition-all duration-150 active:scale-95" type="button">
+<span class="material-symbols-outlined text-[16px] text-primary">domain</span>
+<span>Selector de Proyecto</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+</button>
+<button aria-label="notifications" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button aria-label="help" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">help</span>
+</button>
+<img alt="Avatar de usuario" class="w-8 h-8 rounded-full object-cover border border-outline-variant/60" data-alt="Retrato profesional de un ingeniero civil con casco de seguridad blanco y chaleco técnico oscuro en una obra moderna iluminada con luz fría azulada y acentos naranja industrial, estilo corporativo de alta precisión." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAP54zZQ9TnUF_iK4O6ijcG2l11OsIlZmUE6ijxfLJk-P3krChrtunS1-Qh9DygoEKiGjS3QSXGZMBgMBompjB9fq-KhaG5AKNObCDn6HVwMhWLU4nWMrgxKVK5PAac1VMMHF9GKE6-daxW8_H-8sxbhIgAX-uQzJWBEZ4z3_kTpKW0-VJ7VapMie6FRQ-lG8lMw8ARek2EqT48vNM89mQ9QLbDd-6wkCy9jgXwtQa9ec0RE4gP3PJABbiCfmOnDZg"/>
+</div>
+</header>
+<div class="flex flex-1 min-h-0">
+<!-- SideNavBar -->
+<aside class="bg-surface-container-low dark:bg-surface-container-low border-r border-outline-variant/30 dark:border-outline-variant/30 hidden xl:flex flex-col w-60 shrink-0 py-4 px-3 gap-2">
+<div class="flex items-center gap-3 px-3 py-2.5 mb-2 rounded-lg bg-surface-container border border-outline-variant/30">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[18px]">apartment</span>
+</div>
+<div class="min-w-0">
+<div class="text-title-md font-title-md font-bold text-on-surface dark:text-on-surface truncate">Project Web</div>
+<div class="text-body-sm font-body-sm text-on-surface-variant truncate">Gestión de Obra</div>
+</div>
+</div>
+<nav aria-label="Navegación de proyecto" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 font-label-md text-label-md hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span>Resumen</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-primary dark:text-primary font-semibold border-l-2 border-primary dark:border-primary pl-3 bg-surface-container/60 font-label-md text-label-md hover:bg-surface-container-high dark:hover:bg-surface-container-high transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+<span>Especificaciones</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 font-label-md text-label-md hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">request_quote</span>
+<span>Presupuesto</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 font-label-md text-label-md hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">folder_open</span>
+<span>Documentos</span>
+</a>
+<a class="flex items-center gap-3 py-2.5 rounded-lg text-on-surface-variant dark:text-on-surface-variant pl-3 font-label-md text-label-md hover:bg-surface-container-high dark:hover:bg-surface-container-high hover:text-on-surface dark:hover:text-on-surface transition-all duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">fact_check</span>
+<span>Checklist</span>
+</a>
+</nav>
+</aside>
+<!-- Main Workspace -->
+<main class="flex-1 min-w-0 p-6 max-w-[1200px] mx-auto w-full flex flex-col gap-5">
+<!-- Breadcrumb -->
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 text-body-sm font-body-sm text-on-surface-variant">
+<a class="hover:text-secondary transition-colors" href="#">Ajustes del MSR (Material Status Report)</a>
+<span class="material-symbols-outlined text-[16px] text-outline">chevron_right</span>
+<span class="text-on-surface font-medium">Partidas</span>
+</nav>
+<!-- Main Card: Partidas -->
+<section class="glass-panel rounded-xl border border-outline-variant/30 shadow-lg overflow-hidden flex flex-col">
+<!-- Card Header -->
+<div class="p-5 border-b border-outline-variant/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-surface-container/70">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-lg bg-primary-container/15 border border-primary-container/40 flex items-center justify-center text-primary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[22px]">layers</span>
+</div>
+<div>
+<h1 class="font-headline-sm text-headline-sm text-on-surface">Partidas</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-0.5">Agrupa los materiales por sección. Un material que ya viene de un submittal se mueve a la partida, no se duplica.</p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-3 shrink-0">
+<span class="font-mono-md text-mono-md text-secondary bg-secondary/10 border border-secondary/30 px-3 py-1.5 rounded-lg">4 partidas · 38 materiales</span>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" id="btn-expand-all" type="button">Expandir todas</button>
+<button class="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" id="btn-collapse-all" type="button">Contraer todas</button>
+</div>
+</div>
+<!-- Partidas List -->
+<div class="p-5 flex flex-col gap-4">
+<!-- Partida 01: Control de Acceso (Expanded) -->
+<article class="partida-card rounded-xl bg-surface-container-low border border-outline-variant/40 border-l-4 border-l-primary-container overflow-hidden">
+<div aria-expanded="true" class="partida-header w-full p-4 flex items-center justify-between gap-4 cursor-pointer hover:bg-surface-container/60 transition-colors" role="button" tabindex="0">
+<div class="flex items-center gap-3.5 min-w-0">
+<span class="font-mono-md text-mono-md text-primary bg-primary-container/15 border border-primary-container/40 px-2.5 py-1 rounded">01</span>
+<h2 class="font-title-lg text-title-lg text-on-surface truncate">Control de Acceso</h2>
+<span class="font-label-md text-label-md text-tertiary bg-tertiary/10 border border-tertiary/30 px-2.5 py-0.5 rounded-full shrink-0">10 seleccionados</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="edit-partida-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" onclick="event.stopPropagation()" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
+<span>Editar partida</span>
+</button>
+<span class="chevron-icon material-symbols-outlined text-[26px] text-on-surface-variant transition-transform duration-200 rotate-180">expand_more</span>
+</div>
+</div>
+<!-- Expanded Body -->
+<div class="partida-body border-t border-outline-variant/30 p-4 flex flex-col gap-4 bg-surface-container-lowest/40">
+<!-- Filter & Segmented Control -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+<div class="relative flex-1 max-w-md">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2">search</span>
+<input class="w-full bg-surface-container-lowest border border-outline-variant/50 rounded-lg pl-9 pr-3 py-2 text-body-md font-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:ring-1 focus:ring-secondary" id="search-p1" placeholder="Filtrar materiales en esta partida..." type="text"/>
+</div>
+<div class="inline-flex p-1 rounded-lg bg-surface-container-lowest border border-outline-variant/40 self-start">
+<button class="seg-btn px-3 py-1.5 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="all" type="button">Todos (24)</button>
+<button class="seg-btn px-3 py-1.5 rounded font-label-md text-label-md bg-tertiary/20 text-tertiary border border-tertiary/40 transition-colors" data-filter="selected" type="button">Seleccionados (10)</button>
+<button class="seg-btn px-3 py-1.5 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="unselected" type="button">Sin seleccionar (14)</button>
+</div>
+</div>
+<!-- Block 1: En esta partida · 10 seleccionados -->
+<div class="rounded-xl bg-tertiary/5 border border-tertiary/30 p-4 flex flex-col gap-3" id="block-selected">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<h3 class="font-title-md text-title-md text-tertiary">En esta partida · 10 seleccionados</h3>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+<!-- Selected Item 1 -->
+<div class="material-item selected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container border border-tertiary/30 hover:border-tertiary/60 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check</span>
+</div>
+<img alt="Lectora biométrica" class="w-10 h-10 rounded object-cover border border-outline-variant/40 shrink-0" data-alt="Lectora biométrica y de proximidad RFID para control de acceso industrial, carcasa metálica negra mate con indicador LED azul cian, fotografía de producto técnico sobre fondo oscuro pizarra." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBVEwM81lIwLW7PDaX4BKVHLCE9qSB1wX4gbsj3U8oefdehpP7C2RB9DTGdqEzjWgbg4vWPysSLLWn20U__VkZqKtNFn_YKc2IT6x31gFnLrO4RKYD2vbthi7HAEw601gbdaq-48ECMb8JLsX0AkFZEQld8_s8yYMKbVtAIcSLKexoHlUpy8fAOAz3RGfof8Eu2x1G7HYyLXPPKRybTx7COFEkEqPiO7tMxbgNThcuM1_gGlsYZFUNMh57OjrsyoSk"/>
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Lectora biométrica RFID IP65</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">REF-AC-104</span>
+<span class="font-label-sm text-label-sm text-secondary bg-secondary/15 border border-secondary/30 px-1.5 py-0.5 rounded">submittal</span>
+</div>
+</div>
+</div>
+<button class="btn-quitar px-2.5 py-1 rounded text-label-md font-label-md text-error hover:bg-error/10 transition-colors shrink-0" type="button">Quitar</button>
+</div>
+<!-- Selected Item 2 -->
+<div class="material-item selected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container border border-tertiary/30 hover:border-tertiary/60 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check</span>
+</div>
+<img alt="Controlador 4 puertas" class="w-10 h-10 rounded object-cover border border-outline-variant/40 shrink-0" data-alt="Controlador de acceso de 4 puertas en gabinete metálico NEMA 1 con placa electrónica visible y bornes de conexión, iluminación técnica fría sobre fondo oscuro." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAyfP-Xa9ire_5OStFZ8tYC1jClxe25yCT5pcPG_ikdB8yST9lDUTOOYXie_R5Y-vb3TQgpVLmrzKS2XKfRwFmCZAYgmoIjrwUAFDOLSdPE6-r31g42Omi4YMRPUPddB05GmaXutv0omvbv6D1k-82cHYW_8NbAfnoRgoNjZi6ejVufOzLTThHpQRCGYip6MhTrXOkx7e1EkddJVkw34dDPr48sKO0r_2WQ3mhqZ_-AnihX1m3e_Am7vC8IN1SRnco"/>
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Controlador de acceso IP 4 puertas</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">REF-AC-108</span>
+<span class="font-label-sm text-label-sm text-secondary bg-secondary/15 border border-secondary/30 px-1.5 py-0.5 rounded">submittal</span>
+</div>
+</div>
+</div>
+<button class="btn-quitar px-2.5 py-1 rounded text-label-md font-label-md text-error hover:bg-error/10 transition-colors shrink-0" type="button">Quitar</button>
+</div>
+<!-- Selected Item 3 -->
+<div class="material-item selected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container border border-tertiary/30 hover:border-tertiary/60 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check</span>
+</div>
+<img alt="Electroimán 600 lbs" class="w-10 h-10 rounded object-cover border border-outline-variant/40 shrink-0" data-alt="Electroimán de sujeción de 600 libras en aluminio anodizado para puerta de seguridad, fotografía técnica industrial sobre fondo azul pizarra oscuro." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD8ZRuw9SnnsI-94SNUiuJFe4qNYDM2J-rwrq1NmAP8KV8HmXX-RWZxeX1PMMlzaA4AJL2G0tIQGsmUUsra_K7NHNn_s-NFlacKqMuVIzlBgiyBCeF-tKYyWFSXJCRnKiVzQjtJaLfLrVJh2k_JhAKeb29suREpq_FRmST2hqbOVVElK3dD8lbu_Z97YB1833Z3xhK5i6kX45q_56vlNSV2TuKcFG8nO5W-2rTUVft4exv3X16gal2AhO8VCw5RtIE"/>
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Electroimán 600 lbs con sensor</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">REF-AC-112</span>
+<span class="font-label-sm text-label-sm text-secondary bg-secondary/15 border border-secondary/30 px-1.5 py-0.5 rounded">submittal</span>
+</div>
+</div>
+</div>
+<button class="btn-quitar px-2.5 py-1 rounded text-label-md font-label-md text-error hover:bg-error/10 transition-colors shrink-0" type="button">Quitar</button>
+</div>
+<!-- Selected Item 4 -->
+<div class="material-item selected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container border border-tertiary/30 hover:border-tertiary/60 transition-colors">
+<div class="flex items-center gap-3 min-w-0">
+<div class="w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">check</span>
+</div>
+<img alt="Botón de salida" class="w-10 h-10 rounded object-cover border border-outline-variant/40 shrink-0" data-alt="Botón de salida sin contacto infrarrojo en placa de acero inoxidable cepillado con anillo luminoso verde, estilo fotografía de catálogo técnico oscuro." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAQ3im0xFMA1uniNR_tN3oP0EQrOJ3tzC30cv_2ulGLhEoTabkWYX03UDEcoXcUDgbvcK31LMz6wP-vbnDgV2dTelrJNJldOpgC3TvmZBBcs5nu6caTFWD1ZhTFU04wNsft_FGclhvY1iTYzJ6iYk_D3M9L4o0Qb_aGs2pv5gi9TyBXU0HK7ZPJxt5UdrNV8GOnQWOLL4RkYzYdUg-_vNHfo80Bu_8FtWHwaR81S-8SIAB5yG4D7e_nrf-c9KRtjX8"/>
+<div class="min-w-0">
+<div class="font-body-md text-body-md font-medium text-on-surface truncate">Botón de salida infrarrojo acero inox</div>
+<div class="flex items-center gap-2 mt-0.5">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">REF-AC-119</span>
+<span class="font-label-sm text-label-sm text-secondary bg-secondary/15 border border-secondary/30 px-1.5 py-0.5 rounded">submittal</span>
+</div>
+</div>
+</div>
+<button class="btn-quitar px-2.5 py-1 rounded text-label-md font-label-md text-error hover:bg-error/10 transition-colors shrink-0" type="button">Quitar</button>
+</div>
+</div>
+</div>
+<!-- Block 2: Catálogo disponible · 14 sin seleccionar -->
+<div class="rounded-xl bg-surface-container-lowest/80 border border-dashed border-outline-variant/50 p-4 flex flex-col gap-3" id="block-unselected">
+<div class="flex items-center justify-between">
+<h3 class="font-title-md text-title-md text-on-surface-variant">Catálogo disponible · 14 sin seleccionar</h3>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+<!-- Unselected Item 1 -->
+<div class="material-item unselected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low/70 border border-dashed border-outline-variant/40 hover:border-secondary/50 transition-colors">
+<div class="min-w-0">
+<div class="font-body-md text-body-md text-on-surface-variant truncate">Fuente de poder 12VDC 5A con respaldo</div>
+<div class="font-mono-sm text-mono-sm text-outline mt-0.5">CAT-AC-201</div>
+</div>
+<button class="btn-agregar px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-fixed text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors shrink-0" type="button">+ Agregar</button>
+</div>
+<!-- Unselected Item 2 -->
+<div class="material-item unselected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low/70 border border-dashed border-outline-variant/40 hover:border-secondary/50 transition-colors">
+<div class="min-w-0">
+<div class="font-body-md text-body-md text-on-surface-variant truncate">Contacto magnético de uso rudo para cortina</div>
+<div class="font-mono-sm text-mono-sm text-outline mt-0.5">CAT-AC-205</div>
+</div>
+<button class="btn-agregar px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-fixed text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors shrink-0" type="button">+ Agregar</button>
+</div>
+<!-- Unselected Item 3 -->
+<div class="material-item unselected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low/70 border border-dashed border-outline-variant/40 hover:border-secondary/50 transition-colors">
+<div class="min-w-0">
+<div class="font-body-md text-body-md text-on-surface-variant truncate">Cable multiconductor blindado 6x22 AWG</div>
+<div class="font-mono-sm text-mono-sm text-outline mt-0.5">CAT-VV-011</div>
+</div>
+<button class="btn-agregar px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-fixed text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors shrink-0" type="button">+ Agregar</button>
+</div>
+<!-- Unselected Item 4 -->
+<div class="material-item unselected-item flex items-center justify-between gap-3 p-2.5 rounded-lg bg-surface-container-low/70 border border-dashed border-outline-variant/40 hover:border-secondary/50 transition-colors">
+<div class="min-w-0">
+<div class="font-body-md text-body-md text-on-surface-variant truncate">Brazo hidráulico cierrapuertas tráfico pesado</div>
+<div class="font-mono-sm text-mono-sm text-outline mt-0.5">CAT-AC-214</div>
+</div>
+<button class="btn-agregar px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary-container hover:text-on-primary-fixed text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors shrink-0" type="button">+ Agregar</button>
+</div>
+</div>
+</div>
+<!-- Partida Footer -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-outline-variant/20">
+<button class="font-label-md text-label-md text-secondary hover:underline" type="button">Seleccionar todos los visibles</button>
+<button class="font-label-md text-label-md text-error hover:underline" type="button">Quitar selección de esta partida</button>
+</div>
+</div>
+</article>
+<!-- Partida 02: Video Vigilancia (Collapsed) -->
+<article class="partida-card rounded-xl bg-surface-container-low border border-outline-variant/40 border-l-4 border-l-secondary overflow-hidden">
+<div aria-expanded="false" class="partida-header w-full p-4 flex flex-col gap-2.5 cursor-pointer hover:bg-surface-container/60 transition-colors" role="button" tabindex="0">
+<div class="flex items-center justify-between gap-4">
+<div class="flex items-center gap-3.5 min-w-0">
+<span class="font-mono-md text-mono-md text-secondary bg-secondary/10 border border-secondary/30 px-2.5 py-1 rounded">02</span>
+<h2 class="font-title-lg text-title-lg text-on-surface truncate">Video Vigilancia</h2>
+<span class="font-label-md text-label-md text-tertiary bg-tertiary/10 border border-tertiary/30 px-2.5 py-0.5 rounded-full shrink-0">6 seleccionados</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="edit-partida-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" onclick="event.stopPropagation()" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
+<span>Editar partida</span>
+</button>
+<span class="chevron-icon material-symbols-outlined text-[26px] text-on-surface-variant transition-transform duration-200">expand_more</span>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-1.5 pl-12">
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Cámara domo IP 4MP</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">NVR 32 canales 4K</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Switch PoE+ 24 puertos</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">+3 más</span>
+</div>
+</div>
+<div class="partida-body hidden border-t border-outline-variant/30 p-4 bg-surface-container-lowest/40">
+<p class="font-body-md text-body-md text-on-surface-variant">Contenido de materiales para Video Vigilancia (6 seleccionados).</p>
+</div>
+</article>
+<!-- Partida 03: Soportería y tubería (Collapsed) -->
+<article class="partida-card rounded-xl bg-surface-container-low border border-outline-variant/40 border-l-4 border-l-tertiary overflow-hidden">
+<div aria-expanded="false" class="partida-header w-full p-4 flex flex-col gap-2.5 cursor-pointer hover:bg-surface-container/60 transition-colors" role="button" tabindex="0">
+<div class="flex items-center justify-between gap-4">
+<div class="flex items-center gap-3.5 min-w-0">
+<span class="font-mono-md text-mono-md text-tertiary bg-tertiary/10 border border-tertiary/30 px-2.5 py-1 rounded">03</span>
+<h2 class="font-title-lg text-title-lg text-on-surface truncate">Soportería y tubería</h2>
+<span class="font-label-md text-label-md text-tertiary bg-tertiary/10 border border-tertiary/30 px-2.5 py-0.5 rounded-full shrink-0">17 seleccionados</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="edit-partida-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" onclick="event.stopPropagation()" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
+<span>Editar partida</span>
+</button>
+<span class="chevron-icon material-symbols-outlined text-[26px] text-on-surface-variant transition-transform duration-200">expand_more</span>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-1.5 pl-12">
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Tubería conduit pared gruesa 3/4"</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Unicanal perforado 4x4</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Abrazadera tipo omega</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">+14 más</span>
+</div>
+</div>
+<div class="partida-body hidden border-t border-outline-variant/30 p-4 bg-surface-container-lowest/40">
+<p class="font-body-md text-body-md text-on-surface-variant">Contenido de materiales para Soportería y tubería (17 seleccionados).</p>
+</div>
+</article>
+<!-- Partida 04: Accesorios Anti explosión (Collapsed) -->
+<article class="partida-card rounded-xl bg-surface-container-low border border-outline-variant/40 border-l-4 border-l-primary overflow-hidden">
+<div aria-expanded="false" class="partida-header w-full p-4 flex flex-col gap-2.5 cursor-pointer hover:bg-surface-container/60 transition-colors" role="button" tabindex="0">
+<div class="flex items-center justify-between gap-4">
+<div class="flex items-center gap-3.5 min-w-0">
+<span class="font-mono-md text-mono-md text-primary bg-primary/10 border border-primary/30 px-2.5 py-1 rounded">04</span>
+<h2 class="font-title-lg text-title-lg text-on-surface truncate">Accesorios Anti explosión</h2>
+<span class="font-label-md text-label-md text-tertiary bg-tertiary/10 border border-tertiary/30 px-2.5 py-0.5 rounded-full shrink-0">5 seleccionados</span>
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<button class="edit-partida-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-bright text-on-surface border border-outline-variant/40 font-label-md text-label-md transition-colors" onclick="event.stopPropagation()" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">edit</span>
+<span>Editar partida</span>
+</button>
+<span class="chevron-icon material-symbols-outlined text-[26px] text-on-surface-variant transition-transform duration-200">expand_more</span>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-1.5 pl-12">
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Condulet a prueba de explosión</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Sello cortafuego EYS 3/4"</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">Cople flexible EX</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant bg-surface-container px-2.5 py-0.5 rounded-full border border-outline-variant/30">+2 más</span>
+</div>
+</div>
+<div class="partida-body hidden border-t border-outline-variant/30 p-4 bg-surface-container-lowest/40">
+<p class="font-body-md text-body-md text-on-surface-variant">Contenido de materiales para Accesorios Anti explosión (5 seleccionados).</p>
+</div>
+</article>
+<!-- Bottom Wide Button: + Agregar partida -->
+<button class="w-full py-3.5 rounded-xl border-2 border-dashed border-outline-variant/50 hover:border-primary-container hover:bg-primary-container/5 text-on-surface-variant hover:text-primary font-title-md text-title-md transition-all duration-150 flex items-center justify-center gap-2" type="button">
+<span>+ Agregar partida</span>
+</button>
+</div>
+</section>
+</main>
+</div>
+<script>
+    // Accordion toggle for Partida cards
+    document.querySelectorAll('.partida-header').forEach(header => {
+      header.addEventListener('click', () => {
+        const card = header.closest('.partida-card');
+        const body = card.querySelector('.partida-body');
+        const chevron = header.querySelector('.chevron-icon');
+        const isExpanded = header.getAttribute('aria-expanded') === 'true';
+
+        header.setAttribute('aria-expanded', String(!isExpanded));
+        body.classList.toggle('hidden', isExpanded);
+        chevron.classList.toggle('rotate-180', !isExpanded);
+      });
+    });
+
+    // Expand all / Collapse all
+    document.getElementById('btn-expand-all').addEventListener('click', () => {
+      document.querySelectorAll('.partida-card').forEach(card => {
+        card.querySelector('.partida-header').setAttribute('aria-expanded', 'true');
+        card.querySelector('.partida-body').classList.remove('hidden');
+        card.querySelector('.chevron-icon').classList.add('rotate-180');
+      });
+    });
+
+    document.getElementById('btn-collapse-all').addEventListener('click', () => {
+      document.querySelectorAll('.partida-card').forEach(card => {
+        card.querySelector('.partida-header').setAttribute('aria-expanded', 'false');
+        card.querySelector('.partida-body').classList.add('hidden');
+        card.querySelector('.chevron-icon').classList.remove('rotate-180');
+      });
+    });
+
+    // Segmented control filtering
+    const segButtons = document.querySelectorAll('.seg-btn');
+    const blockSelected = document.getElementById('block-selected');
+    const blockUnselected = document.getElementById('block-unselected');
+
+    segButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        segButtons.forEach(b => {
+          b.className = 'seg-btn px-3 py-1.5 rounded font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors';
+        });
+        btn.className = 'seg-btn px-3 py-1.5 rounded font-label-md text-label-md bg-tertiary/20 text-tertiary border border-tertiary/40 transition-colors';
+
+        const filter = btn.dataset.filter;
+        if (filter === 'all') {
+          blockSelected.classList.remove('hidden');
+          blockUnselected.classList.remove('hidden');
+        } else if (filter === 'selected') {
+          blockSelected.classList.remove('hidden');
+          blockUnselected.classList.add('hidden');
+        } else {
+          blockSelected.classList.add('hidden');
+          blockUnselected.classList.remove('hidden');
+        }
+      });
+    });
+
+    // Search filter in Partida 01
+    document.getElementById('search-p1').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll('.material-item').forEach(item => {
+        const text = item.textContent.toLowerCase();
+        item.classList.toggle('hidden', !text.includes(q));
+      });
+    });
+  </script>
+</body></html>

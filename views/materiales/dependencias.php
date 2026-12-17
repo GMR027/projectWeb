@@ -99,7 +99,7 @@ $modos = [
 
 <?php if ($puedeEditar): ?>
 <div class="modal-overlay" id="md-modal-conectar" aria-hidden="true">
-    <div class="modal-card md-modal" role="dialog" aria-modal="true" aria-labelledby="md-mc-t">
+    <div class="modal-card md-modal md-modal-conectar" role="dialog" aria-modal="true" aria-labelledby="md-mc-t">
         <div class="md-modal-cab">
             <div><h3 id="md-mc-t">Conectar materiales</h3><p class="text-muted text-sm">Elige qué materiales deben estar disponibles antes. Puedes marcar varios.</p></div>
             <button type="button" class="btn btn-ghost btn-sm" data-cerrar="md-modal-conectar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>

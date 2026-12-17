@@ -55,7 +55,11 @@ col proyectos registros_por_pagina "ALTER TABLE proyectos ADD COLUMN registros_p
 col proyectos tema_modo "ALTER TABLE proyectos ADD COLUMN tema_modo ENUM('usuario','claro','oscuro') NOT NULL DEFAULT 'usuario';"
 col proyectos tema_paleta "ALTER TABLE proyectos ADD COLUMN tema_paleta VARCHAR(20) NOT NULL DEFAULT 'naranja';"
 col proyectos nombres_herramientas "ALTER TABLE proyectos ADD COLUMN nombres_herramientas TINYINT(1) NOT NULL DEFAULT 0 AFTER tema_paleta;"
-col proyectos menu_superior "ALTER TABLE proyectos ADD COLUMN menu_superior ENUM('clasico','panel','pestanas') NOT NULL DEFAULT 'clasico' AFTER nombres_herramientas;"
+col proyectos menu_superior "ALTER TABLE proyectos ADD COLUMN menu_superior ENUM('clasico','panel','pestanas','lateral') NOT NULL DEFAULT 'clasico' AFTER nombres_herramientas;"
+echo "ALTER TABLE proyectos MODIFY COLUMN menu_superior ENUM('clasico','panel','pestanas','lateral') NOT NULL DEFAULT 'clasico';" | sql   # idempotente
+col materiales proveedor "ALTER TABLE materiales ADD COLUMN proveedor VARCHAR(200) NOT NULL DEFAULT '' AFTER nombre;"
+echo "UPDATE materiales m SET m.proveedor = COALESCE((SELECT i.proveedor FROM msr_items i WHERE i.material_id = m.id AND i.proveedor <> '' ORDER BY i.id DESC LIMIT 1), m.proveedor) WHERE m.proveedor = '';" | sql
+echo "UPDATE msr_items i JOIN materiales m ON m.id = i.material_id SET i.proveedor = m.proveedor WHERE m.proveedor <> '' AND i.proveedor <> m.proveedor;" | sql
 col proyectos limite_almacenamiento_mb "ALTER TABLE proyectos ADD COLUMN limite_almacenamiento_mb INT NULL AFTER marca_color2;"
 col costos_partidas ajuste "ALTER TABLE costos_partidas ADD COLUMN ajuste DECIMAL(16,2) NOT NULL DEFAULT 0 AFTER presupuesto_manual;"
 echo "ALTER TABLE costos_partidas MODIFY COLUMN origen ENUM('manual','cantidades','conceptos') NOT NULL DEFAULT 'manual';" | sql   # idempotente

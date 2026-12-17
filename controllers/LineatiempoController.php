@@ -398,8 +398,20 @@ class LineatiempoController
                 $r = \Classes\Subactividades::moverInicio($actividad, $ini);
                 if (!empty($r['errores'])) json_respuesta(['success' => false, 'error' => implode(' ', $r['errores'])], 422);
                 $actividad = Actividad::find((int)$actividad->id);
+                // Fechas nuevas de las hijas para que la vista las mueva sin recargar la página
+                $subs = [];
+                foreach (\Model\Subactividad::deActividad((int)$actividad->id) as $s) {
+                    $calSub = new Calendario((int)$p->id, (int)($s->calendario_id ?? 0));
+                    $subs[] = [
+                        'id' => 's' . (int)$s->id,
+                        'fecha_inicio' => (string)$s->fecha_inicio,
+                        'fecha_fin' => (string)$s->fecha_fin,
+                        'duracion_dias' => (int)ceil($s->duracion($calSub)),
+                    ];
+                }
                 json_respuesta([
-                    'success' => true, 'dependientes_movidas' => (int)($r['movidas'] ?? 0),
+                    'success' => true, 'dependientes_movidas' => (int)($r['dependencias_movidas'] ?? 0),
+                    'subactividades' => $subs,
                     'fecha_inicio' => $actividad->fecha_inicio, 'fecha_fin' => $actividad->fecha_fin,
                     'duracion_dias' => (int)$actividad->duracion_dias,
                     'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),

@@ -104,6 +104,8 @@ class Msr extends ActiveRecord
         'observaciones' => 'Notas del renglón.',
     ];
     public const CLASICO = ['imagen', 'sub_numero', 'referencia', 'descripcion', 'fecha_envio_requerida', 'no_submittal_contratista', 'fecha_envio_real', 'fecha_respuesta', 'status', 'dias', 'fecha_compra_prog', 'fecha_instalacion_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real', 'proveedor', 'observaciones'];
+    /** Título de los renglones que todavía no pertenecen a ninguna partida */
+    public const SIN_PARTIDA = 'Sin partida';
 
     public function esClasico(): bool
     {
@@ -360,10 +362,10 @@ class Msr extends ActiveRecord
         foreach ($destino as $p) {
             $t = $esc($p['titulo']);
             foreach ($p['materiales'] as $matId) {
-                // Prefiere el renglón del submittal y fusiona las copias manuales del mismo material
-                $canonico = MsrItem::consolidar($mid, $matId);
-                if ($canonico) {
-                    $db->query("UPDATE msr_items SET seccion = '$t' WHERE id = $canonico");
+                // Prefiere el renglón del submittal y fusiona las copias manuales del mismo material;
+                // todos los renglones del material en el MSR comparten la misma partida (aunque esté en varios submittals)
+                if (MsrItem::consolidar($mid, $matId)) {
+                    $db->query("UPDATE msr_items SET seccion = '$t' WHERE msr_id = $mid AND material_id = $matId");
                     continue;
                 }
                 $orden = (int)$db->query("SELECT COALESCE(MAX(orden),0) FROM msr_items WHERE proyecto_id = $pid")->fetch_row()[0];
@@ -390,10 +392,11 @@ class Msr extends ActiveRecord
                 fn() => $db->query("DELETE FROM msr_partidas WHERE id = $id"));
         }
 
-        // Fechas de compra/entrega compartidas con el catálogo
+        // Fechas de compra/entrega y proveedor compartidos con el catálogo
         $db->query("UPDATE msr_items i JOIN materiales m ON m.id = i.material_id
             SET i.fecha_compra_prog = m.fecha_compra_prog, i.fecha_compra_real = m.fecha_compra_real,
-                i.fecha_entrega_prog = m.fecha_entrega_prog, i.fecha_entrega_real = m.fecha_entrega_real
+                i.fecha_entrega_prog = m.fecha_entrega_prog, i.fecha_entrega_real = m.fecha_entrega_real,
+                i.proveedor = m.proveedor
             WHERE i.msr_id = $mid AND i.submittal_id IS NULL");
         // Los renglones se agregan/quitan en bloque (uno por material): se anotan como un solo cambio
         $nRenglones1 = (int)$db->query("SELECT COUNT(*) FROM msr_items WHERE msr_id = $mid")->fetch_row()[0];

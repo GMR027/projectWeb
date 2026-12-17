@@ -332,7 +332,7 @@ class AjustesController
         $modo = TemaProyecto::normModo($_POST['tema_modo'] ?? 'usuario');
         $paleta = TemaProyecto::normPaleta($_POST['tema_paleta'] ?? 'naranja');
         $nombres = TemaProyecto::nombresHerramientas($_POST['nombres_herramientas'] ?? 0) ? 1 : 0;   // barra compacta: nombre junto al icono
-        $menu = TemaProyecto::normMenu($_POST['menu_superior'] ?? 'clasico');   // barra compacta o riel lateral
+        $menu = TemaProyecto::normMenu($_POST['menu_superior'] ?? 'clasico');   // barra compacta, riel lateral o panel lateral con nombres
         $ayuda = TemaProyecto::ayudasVisibles($_POST['ayuda_burbujas'] ?? 1) ? 1 : 0;   // burbujas de ayuda de la interfaz
         $color = TemaProyecto::colorCaratula($paleta);   // la carátula del portafolio usa el mismo acento
         // Fondo: textura + halo radial. El color del halo vacío significa «usa el acento de la paleta».

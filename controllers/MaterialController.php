@@ -235,6 +235,7 @@ class MaterialController
         $material->valor_extra = mb_substr(trim($_POST['valor_extra'] ?? ''), 0, 150);
         $material->armarNombre();
         $material->referencia = trim($_POST['referencia'] ?? '');
+        $material->proveedor = mb_substr(trim($_POST['proveedor'] ?? ''), 0, 200);   // Logística y entrega; se comparte con «Datos del proveedor» del MSR
         $material->especialidad = \Model\Especialidad::resolver((int)$proyecto->id, $_POST['especialidad'] ?? '');
         $material->link_web = trim($_POST['link_web'] ?? '') ?: null;
         $material->certificado_calidad = trim($_POST['certificado_calidad'] ?? '') ?: null;

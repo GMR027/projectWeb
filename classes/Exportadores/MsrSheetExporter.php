@@ -162,16 +162,14 @@ class MsrSheetExporter extends BaseExporter
         foreach ($cols as $i => $col) $idx[$col['k']] = $i + 1;
         $r = 16;
         foreach ($d['secciones'] as $nombreSec => $lista) {
-            if ($nombreSec !== '') {
-                $r++;
-                $h->getRowDimension($r)->setRowHeight(15);
-                $cs = $d['coloresSec'][$nombreSec] ?? '#3F3F3F';
-                $texto("A$r", $nombreSec);
-                $h->mergeCells("A$r:{$ultC}$r");
-                self::relleno($h, "A$r:{$ultC}$r", $rgb($cs));
-                $h->getStyle("A$r")->getFont()->setBold(true)->setSize(6)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color($tinta($cs)));
-                $h->getStyle("A$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-            }
+            $r++;
+            $h->getRowDimension($r)->setRowHeight(15);
+            $cs = $nombreSec !== '' ? ($d['coloresSec'][$nombreSec] ?? '#3F3F3F') : '#6B7280';
+            $texto("A$r", $nombreSec !== '' ? $nombreSec : \Model\Msr::SIN_PARTIDA);
+            $h->mergeCells("A$r:{$ultC}$r");
+            self::relleno($h, "A$r:{$ultC}$r", $rgb($cs));
+            $h->getStyle("A$r")->getFont()->setBold(true)->setSize(6)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color($tinta($cs)));
+            $h->getStyle("A$r")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             foreach ($lista as $it) {
                 $r++;
                 foreach ($cols as $i => $col) {

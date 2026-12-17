@@ -197,7 +197,7 @@ CREATE TABLE proyectos (
     tema_halo_intensidad TINYINT UNSIGNED NOT NULL DEFAULT 45,   -- 0-100
     tema_halo_expansion SMALLINT UNSIGNED NOT NULL DEFAULT 100,   -- 50-250 (%)
     nombres_herramientas TINYINT(1) NOT NULL DEFAULT 1,   -- barra compacta: nombre junto al icono (Ajustes → Apariencia)
-    menu_superior ENUM('clasico','panel','pestanas') NOT NULL DEFAULT 'clasico',   -- barra superior: clásico, panel fijo o pestañas por sección
+    menu_superior ENUM('clasico','panel','pestanas','lateral') NOT NULL DEFAULT 'clasico',   -- barra superior: clásico, riel, pestañas o panel lateral con nombres
     ayuda_burbujas TINYINT(1) NOT NULL DEFAULT 1,   -- mensajes emergentes de ayuda de la interfaz (Ajustes → Apariencia)
     clima_auto TINYINT(1) NOT NULL DEFAULT 0,     -- bitácora de clima automática + aviso del pronóstico (Telegram)
     clima_ultimo DATE NULL,
@@ -456,6 +456,7 @@ CREATE TABLE materiales (
     modelo VARCHAR(100) NOT NULL DEFAULT '',
     valor_extra VARCHAR(150) NOT NULL DEFAULT '',
     nombre VARCHAR(255) NOT NULL,                -- nombre completo armado
+    proveedor VARCHAR(200) NOT NULL DEFAULT '',   -- Logística y entrega; compartido con «Datos del proveedor» del MSR
     especialidad VARCHAR(100) NOT NULL DEFAULT '',
     link_web VARCHAR(500) DEFAULT NULL,
     imagen VARCHAR(100) DEFAULT NULL,

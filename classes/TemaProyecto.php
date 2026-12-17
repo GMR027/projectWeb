@@ -71,18 +71,21 @@ class TemaProyecto
 
     /**
      * Apariencia de la barra superior de herramientas (proyectos.menu_superior):
-     * clásico = barra compacta de dos filas (96 px); panel = riel lateral de 64 px.
+     * clásico = barra compacta de dos filas (96 px); panel = riel lateral de 64 px;
+     * lateral = panel lateral fijo con los nombres e iconos de todas las herramientas.
      * El valor antiguo «pestanas» se conserva en la BD y se muestra como barra compacta.
      */
     public const MENUS = [
         'clasico' => 'Barra compacta (recomendado)',
         'panel'   => 'Riel lateral',
+        'lateral' => 'Panel lateral (nombres visibles)',
     ];
 
     /** Texto de ayuda de cada modo (bajo el selector de Apariencia del proyecto) */
     public const MENUS_AYUDA = [
         'clasico' => 'Dos filas finas: proyecto, búsqueda y cuenta arriba; herramientas de la sección activa abajo. Ocupa 96 px y deja el contenido a la vista.',
         'panel'   => 'Mueve las secciones a un riel lateral de 64 px y deja la barra superior en 56 px. El panel de herramientas se abre sobre el contenido.',
+        'lateral' => 'Panel fijo a la izquierda con todas las secciones y herramientas: cada una muestra su icono y su nombre completo, siempre a la vista. Pensado para quien prefiere ver todo el menú sin abrir paneles. La barra superior queda en 56 px.',
     ];
 
     /** Modo válido o 'clasico' (incluye el antiguo 'pestanas') */
@@ -95,6 +98,12 @@ class TemaProyecto
     public static function esPanel($valor): bool
     {
         return self::normMenu($valor) === 'panel';
+    }
+
+    /** Panel lateral fijo con los nombres e iconos de todas las herramientas. */
+    public static function esLateral($valor): bool
+    {
+        return self::normMenu($valor) === 'lateral';
     }
 
     /** Compatibilidad: el antiguo modo pestaña ahora usa la barra compacta. */

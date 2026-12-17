@@ -3,14 +3,15 @@
 // ============================================================
 // Navegación — barra compacta (96 px), riel lateral y panel de herramientas
 // ============================================================
-// Dos filas: .appbar (56 px) + .nav-contexto (40 px). La barra de aplicación
+// Dos filas: .appbar (56 px) + .nav-contexto (46 px). La barra de aplicación
 // queda fija; la de contexto se va con el scroll (56 px visibles al leer).
 // En móvil: .appbar (56 px) + .nav-inferior (64 px).
 
 :root {
   --pw-appbar-h: 5rem;       // 56 px con html al 70 %
-  --pw-contexto-h: 3.6rem;   // 40 px
+  --pw-contexto-h: 4.1rem;   // 46 px
   --pw-riel-w: 5.7rem;       // 64 px
+  --pw-lateral-w: 28rem;     // panel lateral con nombres
   --pw-nav-inf-h: 5.7rem;    // 64 px
 }
 
@@ -362,14 +363,14 @@ html {
 .nav-seccion-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  height: 2.8rem;
-  padding: 0 0.8rem;
+  gap: 0.6rem;
+  height: 3.2rem;
+  padding: 0 1rem;
   border: 1px solid var(--border);
   border-radius: 0.6rem;
   background: var(--surface);
   color: var(--text);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -421,7 +422,7 @@ html {
   font-family: $font-mono;
 }
 
-.nav-sep { flex: none; width: 1px; height: 2rem; background: var(--border); }
+.nav-sep { flex: none; width: 1px; height: 2.4rem; background: var(--border); }
 
 .nav-dock {
   flex: 1 1 auto;
@@ -450,20 +451,20 @@ html {
 .nav-herramienta {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   flex: none;
-  height: 2.6rem;
-  padding: 0 0.65rem;
+  height: 3rem;
+  padding: 0 0.75rem;
   border: 1px solid transparent;
   border-radius: 0.6rem;
   color: var(--text-muted);
-  font-size: 1.1rem;
+  font-size: 1.2rem;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 
-  i { flex: none; font-size: 1.1rem; }
+  i { flex: none; font-size: 1.2rem; }
   &:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); opacity: 1; }
   &:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   &.activa { background: var(--primary-glow); color: var(--primary-ink); border-color: var(--primary-line); }
@@ -472,7 +473,7 @@ html {
 .nav-herramienta-nombre { display: none; }
 
 html.herr-con-nombres .nav-herramienta {
-  height: 2.7rem;
+  height: 3.1rem;
   .nav-herramienta-nombre { display: inline; }
 }
 
@@ -481,14 +482,14 @@ html.herr-con-nombres .nav-herramienta {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 2.8rem;
-  height: 2.8rem;
+  width: 3.2rem;
+  height: 3.2rem;
   padding: 0;
   border: 1px solid transparent;
   border-radius: 0.6rem;
   background: transparent;
   color: var(--text-muted);
-  font-size: 1.2rem;
+  font-size: 1.3rem;
   cursor: pointer;
 
   &:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); }
@@ -507,33 +508,36 @@ html.herr-con-nombres .nav-herramienta {
 .nav-global-item {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   flex: none;
-  height: 2.8rem;
-  padding: 0 0.8rem;
+  height: 3.2rem;
+  padding: 0 0.95rem;
   border: 1px solid transparent;
   border-radius: 0.6rem;
   color: var(--text-muted);
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
 
-  i { font-size: 1.15rem; }
+  i { font-size: 1.25rem; }
   .nav-badge { margin-left: 0.3rem; min-width: 1.8rem; height: 1.8rem; font-size: 0.95rem; }
   &:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); opacity: 1; }
   &:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
   &.activa { background: var(--primary-glow); color: var(--primary-ink); border-color: var(--primary-line); }
 }
 
-// ============ RIEL LATERAL (modo panel) ============
+// ============ RIEL LATERAL (modo panel) Y PANEL LATERAL CON NOMBRES (modo lateral) ============
 @media (min-width: ($bp-movil + 0.01rem)) {
-  .menu-panel .app-cuerpo {
+  .menu-panel .app-cuerpo,
+  .menu-lateral .app-cuerpo {
     display: grid;
-    grid-template-columns: var(--pw-riel-w) minmax(0, 1fr);
     align-items: start;
   }
-  .menu-panel .app-principal { min-width: 0; }
+  .menu-panel .app-cuerpo { grid-template-columns: var(--pw-riel-w) minmax(0, 1fr); }
+  .menu-lateral .app-cuerpo { grid-template-columns: var(--pw-lateral-w) minmax(0, 1fr); }
+  .menu-panel .app-principal,
+  .menu-lateral .app-principal { min-width: 0; }
 }
 
 .nav-riel {
@@ -683,6 +687,107 @@ html.herr-con-nombres .nav-herramienta {
 
   i { width: 1.8rem; text-align: center; color: var(--primary-ink); }
   &:hover { border-color: var(--primary-line); color: var(--text); background: var(--surface-hover); }
+}
+
+// ============ PANEL LATERAL CON NOMBRES (modo lateral) ============
+.nav-lateral {
+  position: sticky;
+  top: var(--pw-appbar-h);
+  z-index: 800;
+  display: none;
+  flex-direction: column;
+  width: var(--pw-lateral-w);
+  height: calc(100vh - var(--pw-appbar-h));
+  height: calc(100dvh - var(--pw-appbar-h));
+  padding: 1.1rem 0.9rem 1.4rem;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@media (min-width: ($bp-movil + 0.01rem)) {
+  .menu-lateral .nav-lateral { display: flex; }
+}
+
+.nav-lateral-cab {
+  flex: none;
+  margin-bottom: 0.5rem;
+  padding: 0.1rem 0.5rem 0.85rem;
+  border-bottom: 1px solid var(--border);
+
+  p {
+    margin: 0.35rem 0 0;
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.nav-lateral-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--primary-ink);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-lateral-grupo {
+  flex: none;
+  padding: 0.4rem 0 0.5rem;
+}
+
+.nav-lateral-titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.35rem;
+  padding: 0 0.5rem;
+  color: var(--text-dim);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+
+  i { flex: none; width: 1.5rem; text-align: center; font-size: 1rem; color: var(--text-muted); }
+}
+
+.nav-lateral-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.nav-lateral-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.62rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+
+  > i { flex: none; width: 1.8rem; text-align: center; font-size: 1.2rem; color: var(--primary-ink); }
+  > span { min-width: 0; }
+  &:hover { background: var(--surface-hover); color: var(--text); border-color: var(--border); opacity: 1; }
+  &:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+  &.activa { background: var(--primary-glow); color: var(--primary-ink); border-color: var(--primary-line); }
+}
+
+.nav-lateral-pie {
+  flex: none;
+  margin-top: auto;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
 }
 
 // ============ PANEL «TODAS LAS HERRAMIENTAS» ============
@@ -1077,9 +1182,11 @@ html.herr-con-nombres .nav-herramienta {
 
   .nav-contexto { display: none; }
 
-  .menu-panel .app-cuerpo { display: block; }
+  .menu-panel .app-cuerpo,
+  .menu-lateral .app-cuerpo { display: block; }
   .nav-riel { display: none !important; }
   .nav-riel-panel { display: none !important; }
+  .nav-lateral { display: none !important; }
 
   .nav-panel {
     width: 100%;
@@ -1114,6 +1221,7 @@ html.herr-con-nombres .nav-herramienta {
   .nav-contexto,
   .nav-riel,
   .nav-riel-panel,
+  .nav-lateral,
   .nav-inferior,
   .nav-panel,
   .sidebar,

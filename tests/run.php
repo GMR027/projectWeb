@@ -1157,6 +1157,20 @@ $ok('las rutas del almacén están registradas', (function () {
 })());
 $ok('el material guarda su existencia mínima', str_contains((string)@file_get_contents(__DIR__ . '/../models/Material.php'), 'stock_minimo')
     && str_contains((string)@file_get_contents(__DIR__ . '/../views/materiales/_form/inventario.php'), 'name="stock_minimo"'));
+$ok('el proveedor del material se comparte en los dos sentidos con «Datos del proveedor» del MSR', (function () {
+    $mat = (string)@file_get_contents(__DIR__ . '/../models/Material.php');
+    $log = (string)@file_get_contents(__DIR__ . '/../views/materiales/_form/logistica.php');
+    $ctrl = (string)@file_get_contents(__DIR__ . '/../controllers/MaterialController.php');
+    $msr = (string)@file_get_contents(__DIR__ . '/../controllers/MsrController.php');
+    $item = (string)@file_get_contents(__DIR__ . '/../models/MsrItem.php');
+    $mig = (string)@file_get_contents(__DIR__ . '/../database/migracion_material_proveedor.sql');
+    $schema = (string)@file_get_contents(__DIR__ . '/../database/schema.sql');
+    return str_contains($log, 'name="proveedor"') && str_contains($ctrl, "\$_POST['proveedor']")
+        && str_contains($mat, "'proveedor'") && str_contains($mat, "proveedor = '")
+        && str_contains($msr, "campo === 'proveedor'") && str_contains($msr, 'sincronizarProveedorMaterial')
+        && str_contains($item, 'function sincronizarProveedorMaterial')
+        && str_contains($mig, 'ADD COLUMN proveedor') && str_contains($schema, 'proveedor VARCHAR(200)');
+})());
 $ok('la existencia se calcula con entradas menos salidas y ajustes', str_contains((string)@file_get_contents(__DIR__ . '/../classes/Almacen.php'), "tipo IN ('entrada','ajuste_entrada')")
     && str_contains((string)@file_get_contents(__DIR__ . '/../classes/Almacen.php'), 'stockMaterial('));
 
@@ -1615,19 +1629,45 @@ $menuHerramientas = $asset('views/templates/herramientas-proyecto.php');
 $ok('el menú recategoriza costos, cambios, riesgos y recursos en Administración', str_contains($menuHerramientas, "['Administración', '/costos'") && str_contains($menuHerramientas, "['Administración', '/cambios'") && str_contains($menuHerramientas, "['Administración', '/riesgos'") && str_contains($menuHerramientas, "['Administración', '/recursos'"));
 $ok('el menú recategoriza líneas base en Planeación y separa Materiales y compras', str_contains($menuHerramientas, "['Planeación', '/lineas-base'") && str_contains($menuHerramientas, "['Materiales y compras', '/materiales'") && !str_contains($menuHerramientas, "['Materiales y cambios'"));
 
+echo "Submittals: selector de materiales\n";
+$formSub = $asset('views/submittals/formulario.php');
+$matPaq = $asset('views/submittals/_materiales-paquete.php');
+$jsMatPaq = $asset('public/vendor/submittal-materiales.js');
+$ok('el formulario de submittal usa el selector de materiales con buscador y filtros',
+    str_contains($formSub, '_materiales-paquete.php')
+    && !str_contains($formSub, "include __DIR__ . '/../templates/lista-accesos.php';")
+    && str_contains($matPaq, 'sp-mat-q')
+    && str_contains($matPaq, 'sp-mat-chip')
+    && str_contains($matPaq, 'sp-mat-lateral')
+    && str_contains($jsMatPaq, 'pintarSeleccionados'));
+$ok('el selector conserva materiales[] y la confirmación de no aprobados',
+    str_contains($matPaq, 'name="materiales[]"')
+    && str_contains($matPaq, 'name="confirmar_no_aprobados"')
+    && str_contains($matPaq, 'data-no-ap')
+    && str_contains($formSub, 'submittal-materiales.js')
+    && str_contains($asset('src/scss/paginas/_documentos.scss'), '.sp-mat-card')
+    && str_contains($asset('views/manual/_secciones.php'), 'panel <em>Seleccionados</em>'));
+
 echo "Navegación compacta\n";
 $layoutNav = $asset('views/layout.php');
 $ok('el layout usa la barra de aplicación, la barra de contexto, el riel, el panel y la barra móvil',
     str_contains($layoutNav, 'templates/appbar.php')
     && str_contains($layoutNav, 'navegacion_proyecto(')
     && str_contains($layoutNav, 'navegacion_riel(')
+    && str_contains($layoutNav, 'navegacion_lateral(')
     && str_contains($layoutNav, 'navegacion_panel(')
     && str_contains($layoutNav, 'navegacion_inferior(')
     && !str_contains($layoutNav, 'templates/topbar.php'));
 $ok('la barra compacta es el modo predeterminado y el antiguo pestaña se muestra como compacta',
     \Classes\TemaProyecto::normMenu('pestanas') === 'clasico'
-    && count(\Classes\TemaProyecto::MENUS) === 2
-    && isset(\Classes\TemaProyecto::MENUS['clasico'], \Classes\TemaProyecto::MENUS['panel']));
+    && count(\Classes\TemaProyecto::MENUS) === 3
+    && isset(\Classes\TemaProyecto::MENUS['clasico'], \Classes\TemaProyecto::MENUS['panel'], \Classes\TemaProyecto::MENUS['lateral'])
+    && \Classes\TemaProyecto::esLateral('lateral'));
+$ok('el panel lateral muestra todas las herramientas con icono y nombre completo',
+    str_contains($asset('views/templates/nav-lateral.php'), 'nav-lateral-item')
+    && str_contains($asset('views/templates/nav-lateral.php'), "t(\$item['label'])")
+    && str_contains($asset('database/migracion_menu_lateral.sql'), "'lateral'")
+    && str_contains($asset('src/scss/layout/_navegacion.scss'), '.menu-lateral .app-cuerpo'));
 $ok('la herramienta activa se deduce por la ruta y sus alias', (function () {
     require_once __DIR__ . '/../views/templates/nav-contexto.php';
     $grupos = [
@@ -2011,6 +2051,13 @@ $ok('las rutas del APK están registradas', str_contains($asset('public/index.ph
 $ok('el logo de Project Web existe en SVG', is_file(__DIR__ . '/../public/build/img/projectweb.svg') && str_contains($asset('public/build/img/projectweb.svg'), '#f97316'));
 $ok('la mascota del chatbot ya no existe', !is_dir(__DIR__ . '/../public/build/img/chatbot') && !is_file(__DIR__ . '/../android/src/assets/bot.svg'));
 
+echo "MSR: renglones sin partida\n";
+$ok('la vista, el PDF y la hoja muestran un encabezado para los renglones sin partida',
+    str_contains($asset('views/msr/index.php'), 'Msr::SIN_PARTIDA')
+    && str_contains($asset('views/exportar/pdf-msr.php'), 'Msr::SIN_PARTIDA')
+    && str_contains($asset('classes/Exportadores/MsrSheetExporter.php'), 'Msr::SIN_PARTIDA'));
+$ok('la sección sin partida no se edita como si fuera una partida', str_contains($asset('views/msr/index.php'), "!tr.dataset.sec"));
+
 echo "Línea de tiempo: eje y ancla\n";
 $rangoLt = \Controllers\LineatiempoController::rangoEje('2026-01-27', '2026-09-30', '2026-03-01', '2026-09-30', '2026-12-11');
 $ok('el eje empieza en el proyecto aunque las actividades visibles sean posteriores', $rangoLt['inicio'] === '2026-01-01');
@@ -2033,6 +2080,9 @@ $ok('un eje de más de 3 años se recorta a unos 3 años', $diasEjeLt <= 1096 + 
 $ok('el ancla queda dentro del eje recortado', $rangoLt['ancla'] >= $rangoLt['inicio'] && $rangoLt['ancla'] <= $rangoLt['fin']);
 
 $ok('la vista usa el ancla del servidor al abrir', str_contains($asset('public/vendor/lineatiempo.js'), 'LT.ancla'));
+$ok('mover una actividad con subactividades no recarga la página', !str_contains($asset('public/vendor/lineatiempo.js'), 'location.reload')
+    && str_contains($asset('public/vendor/lineatiempo.js'), 'd.subactividades')
+    && str_contains($asset('controllers/LineatiempoController.php'), "'subactividades' => \$subs"));
 $ok('el ancla vieja de ?mes se ignora fuera de las fechas del proyecto', str_contains($asset('controllers/LineatiempoController.php'), 'si el ancla cae fuera de sus fechas, se ignora'));
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";

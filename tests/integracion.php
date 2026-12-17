@@ -777,6 +777,47 @@ $itemsCi = Model\MsrItem::deProyecto((int)$proy->id, (int)$msrCi->id);
 $ok('volver a agregarlo al submittal reutiliza el renglón de la partida', count($itemsCi) === 1
     && (int)$itemsCi[0]->submittal_id === (int)$subCi->id && $itemsCi[0]->seccion === 'C');
 
+// MSR: un material en varios submittals comparte partida y los renglones nuevos heredan la del paquete
+$msrSec = new Model\Msr(['proyecto_id' => (int)$proy->id, 'nombre' => 'MSR secciones CI']);
+$msrSec->id = (int)$msrSec->guardar()['id'];
+$matSec1 = new Model\Material(['proyecto_id' => (int)$proy->id, 'nombre' => 'Material partida CI 1', 'referencia' => 'MSR-SEC-1']);
+$matSec1->id = (int)$matSec1->guardar()['id'];
+$matSec2 = new Model\Material(['proyecto_id' => (int)$proy->id, 'nombre' => 'Material partida CI 2', 'referencia' => 'MSR-SEC-2']);
+$matSec2->id = (int)$matSec2->guardar()['id'];
+$subSec1 = new Model\Submittal(['proyecto_id' => (int)$proy->id, 'msr_id' => $msrSec->id, 'fecha' => '2026-11-10', 'numero_submittal' => 'SUB-SEC-1']);
+$subSec1->id = (int)$subSec1->guardar()['id'];
+$subSec2 = new Model\Submittal(['proyecto_id' => (int)$proy->id, 'msr_id' => $msrSec->id, 'fecha' => '2026-11-11', 'numero_submittal' => 'SUB-SEC-2']);
+$subSec2->id = (int)$subSec2->guardar()['id'];
+$subSec1->sincronizarMateriales([(int)$matSec1->id]);
+$subSec2->sincronizarMateriales([(int)$matSec1->id]);
+$msrSec->sincronizarPartidas([['id' => 0, 'titulo' => 'Grupo A', 'materiales' => [(int)$matSec1->id], 'orden' => 0]]);
+$filasSec = Model\MsrItem::consultarSQL("SELECT * FROM msr_items WHERE msr_id = {$msrSec->id} AND material_id = {$matSec1->id}");
+$ok('asignar una partida agrupa todos los renglones del mismo material en el MSR', count($filasSec) === 2
+    && count(array_filter($filasSec, fn($i) => $i->seccion === 'Grupo A')) === 2);
+$subSec1->sincronizarMateriales([(int)$matSec1->id, (int)$matSec2->id]);
+$filaSec2 = Model\MsrItem::consultarSQL("SELECT * FROM msr_items WHERE msr_id = {$msrSec->id} AND submittal_id = {$subSec1->id} AND material_id = {$matSec2->id}")[0] ?? null;
+$ok('un material nuevo en un submittal hereda la partida de los demás renglones del paquete', $filaSec2 && $filaSec2->seccion === 'Grupo A');
+$db->query("UPDATE msr_items SET seccion = '' WHERE submittal_id = {$subSec1->id} AND material_id = {$matSec2->id}");
+$subSec1->sincronizarMateriales([(int)$matSec1->id, (int)$matSec2->id]);
+$filaSec2 = Model\MsrItem::consultarSQL("SELECT * FROM msr_items WHERE msr_id = {$msrSec->id} AND submittal_id = {$subSec1->id} AND material_id = {$matSec2->id}")[0] ?? null;
+$ok('guardar el submittal completa la partida de un renglón viejo sin sección', $filaSec2 && $filaSec2->seccion === 'Grupo A');
+
+// Proveedor del material ↔ «Datos del proveedor» del MSR (bidireccional)
+$matSec1->proveedor = 'Proveedor Prueba SA';
+$matSec1->guardar();
+$matSec1->sincronizarMsr();
+$filasProv = Model\MsrItem::consultarSQL("SELECT * FROM msr_items WHERE material_id = {$matSec1->id}");
+$ok('el proveedor del material se copia a todos sus renglones del MSR', count($filasProv) >= 2
+    && count(array_filter($filasProv, fn($i) => $i->proveedor === 'Proveedor Prueba SA')) === count($filasProv));
+$filaProv = $filasProv[0];
+$filaProv->proveedor = 'Proveedor desde MSR';
+$filaProv->guardar();
+Model\MsrItem::sincronizarProveedorMaterial((int)$filaProv->id);
+$matProv = Model\Material::find((int)$matSec1->id);
+$filasProv2 = Model\MsrItem::consultarSQL("SELECT * FROM msr_items WHERE material_id = {$matSec1->id}");
+$ok('cambiar «Datos del proveedor» en el MSR actualiza el material y sus renglones', $matProv->proveedor === 'Proveedor desde MSR'
+    && count(array_filter($filasProv2, fn($i) => $i->proveedor === 'Proveedor desde MSR')) === count($filasProv2));
+
 $porMat = \Classes\DependenciasMateriales::actividadesPorMaterial($pidH);
 $ok('las dependencias de materiales ven la subactividad', count(array_filter($porMat[$matSub] ?? [], fn($x) => (int)($x['subactividad_id'] ?? 0) === (int)$s0a->id)) === 1);
 $cruceSub = \Classes\CruceMateriales::cruzar($proy);

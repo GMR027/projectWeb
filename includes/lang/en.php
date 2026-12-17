@@ -668,6 +668,7 @@ return [
     'Tema' => 'Theme',
     'Barra compacta (recomendado)' => 'Compact bar (recommended)',
     'Riel lateral' => 'Side rail',
+    'Panel lateral (nombres visibles)' => 'Side panel (visible names)',
     // Etiquetas cortas del dock
     'Línea tiempo' => 'Timeline',
     'L. base' => 'Baseline',

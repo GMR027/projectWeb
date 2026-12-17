@@ -43,6 +43,7 @@ de Planeación con nombres.
 |---|---|---|
 | `clasico` | **Barra compacta (recomendado)** | 56 px de aplicación + 40 px de sección y herramientas. Es el modo predeterminado. |
 | `panel` | **Riel lateral** | Riel de 64 px con las 7 secciones; el panel de la sección se abre sobre el contenido. La barra superior queda en 56 px. |
+| `lateral` | **Panel lateral (nombres visibles)** | Panel fijo a la izquierda con todas las secciones y herramientas, cada una con su icono y nombre completo siempre visibles. La barra superior queda en 56 px. |
 | `pestanas` (antiguo) | — | Se muestra como barra compacta. `TemaProyecto::normMenu()` lo normaliza a `clasico`. |
 
 El ajuste `proyectos.nombres_herramientas` sigue vigente: con **Sí** el dock escribe la etiqueta
@@ -83,6 +84,14 @@ el puntero). El panel, el riel y la hoja móvil muestran siempre los nombres.
   la ruta al cerrar.
 - En móvil el riel se oculta y mandan la barra inferior y la hoja «Más».
 
+### Panel lateral con nombres (`views/templates/nav-lateral.php`)
+
+- Solo en escritorio; ancho fijo de 28 rem bajo la barra de aplicación, con scroll propio.
+- Todas las secciones y herramientas visibles a la vez, agrupadas por sección, con icono y nombre completo
+  (no la etiqueta corta); la herramienta activa queda resaltada y el panel se desplaza hasta ella al cargar.
+- Pensado para usuarios que prefieren explorar todo el menú sin abrir paneles ni recordar iconos.
+- En móvil se oculta igual que el riel y mandan la barra inferior y la hoja «Más».
+
 ### Panel «Todas las herramientas» (`views/templates/nav-panel.php`)
 
 - `<dialog>` nativo: foco atrapado, Escape, backdrop y animación.
@@ -108,6 +117,7 @@ el puntero). El panel, el riel y la hoja móvil muestran siempre los nombres.
 | `views/templates/appbar.php` | Nuevo: barra de aplicación, popover del proyecto, notificaciones y menú de la cuenta. |
 | `views/templates/nav-contexto.php` | Nuevo: `nav_activa()`, `navegacion_proyecto()` y `navegacion_global()`. |
 | `views/templates/nav-riel.php` | Nuevo: riel y panel de sección. |
+| `views/templates/nav-lateral.php` | Nuevo: panel lateral fijo con nombres e iconos de todas las herramientas (modo `lateral`). |
 | `views/templates/nav-panel.php` | Nuevo: panel «Todas las herramientas» y `window.PW_NAV`. |
 | `views/templates/nav-inferior.php` | Nuevo: barra inferior móvil. |
 | `views/templates/navegacion-global.php` | Nuevo: `menu_global_nav()` (fuente única del menú lateral y la barra global). |
@@ -124,7 +134,8 @@ el puntero). El panel, el riel y la hoja móvil muestran siempre los nombres.
 No hay columnas nuevas: se reutilizan `menu_superior` y `nombres_herramientas`. La migración
 `database/migracion_navegacion_compacta.sql` (idempotente) pone el valor por defecto de
 `nombres_herramientas` en 1 y enciende los nombres en los proyectos existentes; cada proyecto
-puede volver a «No» en Ajustes → Apariencia.
+puede volver a «No» en Ajustes → Apariencia. `database/migracion_menu_lateral.sql` (idempotente)
+agrega el valor `lateral` al ENUM de `menu_superior`.
 
 ## Pantallas de Stitch
 

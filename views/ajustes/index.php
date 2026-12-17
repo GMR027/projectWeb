@@ -399,7 +399,7 @@ $haloColorVista = $temaFondo['halo_color'] !== '' ? $temaFondo['halo_color'] : $
                     </label>
                 <?php endforeach; ?>
             </div>
-            <p class="text-muted text-sm" style="margin:.6rem 0 0">En la barra compacta, muestra el nombre junto al icono de cada herramienta. Con «No» queda solo el icono y el nombre aparece al pasar el puntero. En el panel «Todas las herramientas» y en el riel lateral los nombres siempre se ven.</p>
+            <p class="text-muted text-sm" style="margin:.6rem 0 0">En la barra compacta, muestra el nombre junto al icono de cada herramienta. Con «No» queda solo el icono y el nombre aparece al pasar el puntero. En el panel «Todas las herramientas», en el riel lateral y en el panel lateral con nombres, los nombres siempre se ven.</p>
         </div>
 
         <div class="tema-bloque">

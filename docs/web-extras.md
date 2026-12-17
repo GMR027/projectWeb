@@ -37,7 +37,7 @@ _Movido de `AGENTS.md`. Se lee solo al trabajar en este módulo._
 
 ## 🧾 MSR configurable
 
-- Cada MSR puede tener columnas propias: `msrs.columnas_json` (NULL = diseño clásico; `Msr::normalizarColumnas`), columnas de texto libre `txt_N` guardadas en `msr_items.extras_json` y color de título por partida propia en `msr_partidas.color`. En la tabla se arrastra el encabezado para reordenar (`POST` orden) y con doble clic se cambia título, color y grupo (`MsrController::orden|columna`). Migración: `database/migracion_msr_columnas.sql` (también en `schema.sql`; **aplicar en el clúster**). El PDF/Excel (`MsrSheetExporter`, `pdf-msr.php`) y el importador (`MsrImportador`) respetan esas columnas.
+- Cada MSR puede tener columnas propias: `msrs.columnas_json` (NULL = diseño clásico; `Msr::normalizarColumnas`), columnas de texto libre `txt_N` guardadas en `msr_items.extras_json` y color de título por partida propia en `msr_partidas.color`. En la tabla se arrastra el encabezado para reordenar (`POST` orden) y con doble clic se cambia título, color y grupo (`MsrController::orden|columna`). El **Spec Number** (`referencia`) se edita en línea en la tabla del MSR (`POST /api/msr/campo` con `campo=referencia`): se guarda en `materiales.referencia` y, como las vistas y exportaciones leen el material por JOIN, el cambio se refleja en todos los MSR y en el catálogo (actualización bidireccional). Migración: `database/migracion_msr_columnas.sql` (también en `schema.sql`; **aplicar en el clúster**). El PDF/Excel (`MsrSheetExporter`, `pdf-msr.php`) y el importador (`MsrImportador`) respetan esas columnas.
 
 ## 🖥 Sesión persistente en la app de escritorio
 

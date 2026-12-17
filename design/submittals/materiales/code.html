@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Nuevo paquete de submittal · Project Web</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#004c69",
+            "error": "#ffb4ab",
+            "on-primary": "#552100",
+            "on-primary-container": "#582200",
+            "background": "#0d1322",
+            "tertiary-container": "#00b07a",
+            "on-tertiary-fixed": "#002113",
+            "surface-container": "#191f2f",
+            "surface": "#0d1322",
+            "secondary-container": "#00a6e0",
+            "on-tertiary-fixed-variant": "#005236",
+            "secondary-fixed": "#c4e7ff",
+            "primary-fixed": "#ffdbca",
+            "on-secondary-container": "#00374d",
+            "inverse-primary": "#9d4300",
+            "on-primary-fixed": "#341100",
+            "surface-tint": "#ffb690",
+            "surface-container-highest": "#2f3445",
+            "surface-container-high": "#242a3a",
+            "surface-dim": "#0d1322",
+            "on-primary-fixed-variant": "#783200",
+            "surface-container-lowest": "#080e1d",
+            "secondary-fixed-dim": "#7bd0ff",
+            "surface-bright": "#33394a",
+            "outline-variant": "#584237",
+            "primary-fixed-dim": "#ffb690",
+            "surface-container-low": "#151b2b",
+            "tertiary": "#4edea3",
+            "on-surface": "#dde2f8",
+            "on-error": "#690005",
+            "tertiary-fixed": "#6ffbbe",
+            "primary": "#ffb690",
+            "on-tertiary": "#003824",
+            "on-secondary": "#00354a",
+            "on-secondary-fixed": "#001e2c",
+            "tertiary-fixed-dim": "#4edea3",
+            "on-error-container": "#ffdad6",
+            "surface-variant": "#2f3445",
+            "on-tertiary-container": "#003b26",
+            "on-background": "#dde2f8",
+            "primary-container": "#f97316",
+            "on-surface-variant": "#e0c0b1",
+            "outline": "#a78b7d",
+            "secondary": "#7bd0ff",
+            "error-container": "#93000a",
+            "inverse-surface": "#dde2f8",
+            "inverse-on-surface": "#2a3040"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "space-xl": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "margin": "1.5rem"
+          },
+          "fontFamily": {
+            "body-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "headline-md": ["Inter"],
+            "title-md": ["Inter"],
+            "label-md": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "body-lg": ["Inter"],
+            "body-md": ["Inter"],
+            "title-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"]
+          },
+          "fontSize": {
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .glass-card {
+      background: rgba(25, 31, 47, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: rgba(13, 19, 34, 0.6);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(167, 139, 125, 0.35);
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: rgba(249, 115, 22, 0.6);
+    }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- Main Container (1440px max width) -->
+<div class="w-full max-w-[1440px] mx-auto px-6 pt-6 pb-28 flex-1 flex flex-col gap-5">
+<!-- 1. Page Header -->
+<header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-2.5">
+<span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-container/15 border border-primary-container/30 text-primary-container">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+</span>
+<h1 class="font-headline-md text-headline-md text-on-surface">Nuevo paquete de submittal</h1>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant pl-10.5 flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-secondary">domain</span>
+<span>Torre Corporativa · Centro de datos</span>
+</p>
+</div>
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-high/80 hover:bg-surface-container-highest border border-outline-variant/40 text-on-surface font-label-md text-label-md transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">arrow_back</span>
+<span>Volver</span>
+</button>
+</div>
+</header>
+<!-- 2. Top Compact 'Datos del paquete' Card -->
+<section class="glass-card rounded-xl border border-outline-variant/40 p-4 shadow-sm">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">description</span>
+<h2 class="font-title-md text-title-md text-on-surface">Datos del paquete</h2>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">BORRADOR · MSR-2025</span>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+<!-- Fecha -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="field-fecha">Fecha</label>
+<input class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2 font-mono-md text-mono-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="field-fecha" type="date" value="2025-05-14"/>
+</div>
+<!-- MSR -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="field-msr">MSR</label>
+<input class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2 font-mono-md text-mono-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="field-msr" type="text" value="MSR-TC-042"/>
+</div>
+<!-- Número de submittal -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="field-submittal">Número de submittal</label>
+<input class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2 font-mono-md text-mono-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="field-submittal" type="text" value="SUB-EL-019"/>
+</div>
+<!-- Departamento -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="field-depto">Departamento</label>
+<select class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2 font-body-md text-body-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="field-depto">
+<option selected="" value="ingenieria">Ingeniería de Obra</option>
+<option value="procura">Procura y Compras</option>
+<option value="calidad">Control de Calidad</option>
+</select>
+</div>
+<!-- Especialidad -->
+<div class="flex flex-col gap-1.5">
+<label class="font-label-md text-label-md text-on-surface-variant" for="field-especialidad">Especialidad</label>
+<select class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2 font-body-md text-body-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="field-especialidad">
+<option selected="" value="electrica">Eléctrica</option>
+<option value="mecanica">Mecánica</option>
+<option value="comunicaciones">Comunicaciones</option>
+<option value="estructura">Estructura</option>
+<option value="acabados">Acabados</option>
+</select>
+</div>
+</div>
+</section>
+<!-- 3. Hero Focus Section: 'Materiales del paquete' Picker -->
+<section class="glass-card rounded-xl border border-outline-variant/40 p-5 shadow-sm flex flex-col gap-4">
+<!-- Section Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-outline-variant/30">
+<div class="flex items-start gap-3">
+<span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-secondary/15 border border-secondary/30 text-secondary shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[20px]">category</span>
+</span>
+<div>
+<h2 class="font-title-lg text-title-lg text-on-surface">Materiales del paquete</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Cada material marcado genera su renglón en el MSR.</p>
+</div>
+</div>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-secondary/40 text-secondary font-label-md text-label-md transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+<span>Agregar material al catálogo</span>
+</button>
+</div>
+<!-- Summary / Toolbar -->
+<div class="flex flex-col gap-3">
+<div class="flex flex-col lg:flex-row lg:items-center gap-3">
+<!-- Large Search Input -->
+<div class="relative flex-1">
+<span class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant/60 pl-10 pr-4 py-2.5 font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-secondary focus:ring-1 focus:ring-secondary outline-none transition-colors" id="material-search" placeholder="Buscar por nombre, marca, modelo o referencia…" type="text"/>
+</div>
+<!-- State Filter Selector & Quick Actions -->
+<div class="flex flex-wrap items-center gap-2.5">
+<select class="rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-2.5 font-body-md text-body-md text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="state-filter">
+<option value="all">Todos</option>
+<option value="selected">Seleccionados</option>
+<option value="unreviewed">Sin revisar</option>
+</select>
+<button class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/50 text-on-surface font-label-md text-label-md transition-colors" id="btn-mark-visible" type="button">
+<span class="material-symbols-outlined text-[16px] text-tertiary">done_all</span>
+<span>Marcar visibles</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/50 text-on-surface-variant hover:text-on-surface font-label-md text-label-md transition-colors" id="btn-unmark-visible" type="button">
+<span class="material-symbols-outlined text-[16px]">remove_done</span>
+<span>Quitar visibles</span>
+</button>
+</div>
+</div>
+<!-- Specialty Filter Chips -->
+<div class="flex flex-wrap items-center gap-2" id="specialty-chips">
+<button class="specialty-chip active px-3 py-1.5 rounded-full font-label-md text-label-md bg-primary-container text-on-primary-container border border-primary-container transition-colors" data-specialty="all" type="button">Todas 128</button>
+<button class="specialty-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant border border-outline-variant/40 transition-colors" data-specialty="Eléctrica" type="button">Eléctrica 34</button>
+<button class="specialty-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant border border-outline-variant/40 transition-colors" data-specialty="Mecánica" type="button">Mecánica 22</button>
+<button class="specialty-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant border border-outline-variant/40 transition-colors" data-specialty="Comunicaciones" type="button">Comunicaciones 18</button>
+<button class="specialty-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant border border-outline-variant/40 transition-colors" data-specialty="Estructura" type="button">Estructura 16</button>
+<button class="specialty-chip px-3 py-1.5 rounded-full font-label-md text-label-md bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant border border-outline-variant/40 transition-colors" data-specialty="Acabados" type="button">Acabados 38</button>
+</div>
+</div>
+<!-- Main Picker Area: Two Columns -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start mt-1">
+<!-- LEFT (Wide, 8 cols): Scrollable Material List -->
+<div class="lg:col-span-8 flex flex-col gap-2.5">
+<div class="flex flex-col gap-2 max-h-[540px] overflow-y-auto custom-scrollbar pr-1.5" id="material-list">
+<!-- Rows injected/managed via JS for full interactivity -->
+</div>
+<!-- Result Counter -->
+<div class="flex items-center justify-between pt-2 px-1 border-t border-outline-variant/30">
+<span class="font-body-sm text-body-sm text-on-surface-variant" id="result-counter">Mostrando 8 de 128 materiales</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">Catálogo v4.2</span>
+</div>
+</div>
+<!-- RIGHT (Narrow, Sticky, 4 cols): Seleccionados & Alert -->
+<aside class="lg:col-span-4 lg:sticky lg:top-6 flex flex-col gap-4">
+<!-- Seleccionados Summary Panel -->
+<div class="rounded-xl bg-surface-container-low/90 border border-outline-variant/50 p-4 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary-container">checklist</span>
+<h3 class="font-title-md text-title-md text-on-surface" id="selected-heading">Seleccionados (3)</h3>
+</div>
+<button class="font-label-md text-label-md text-secondary hover:underline" id="btn-clear-all" type="button">Quitar todos</button>
+</div>
+<div class="flex flex-col gap-2 max-h-[280px] overflow-y-auto custom-scrollbar pr-1" id="selected-list">
+<!-- Selected items rendered by JS -->
+</div>
+</div>
+<!-- Amber/Red Alert Banner for Unapproved Normative Materials -->
+<div class="rounded-xl bg-error-container/25 border border-error/50 p-4 flex flex-col gap-3" id="unapproved-alert">
+<div class="flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5">warning</span>
+<div class="flex flex-col gap-1">
+<span class="font-title-md text-title-md text-error">Materiales sin aprobación normativa</span>
+<p class="font-body-sm text-body-sm text-on-error-container">
+                  El paquete incluye materiales marcados como <span class="font-semibold">NO APROBADO</span>. Confirma para continuar con el envío.
+                </p>
+</div>
+</div>
+<label class="flex items-start gap-2.5 cursor-pointer select-none pt-1 border-t border-error/25">
+<input class="mt-0.5 w-4 h-4 rounded border-error/60 bg-surface-container-lowest text-primary-container focus:ring-primary-container" id="risk-confirm-checkbox" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface">Entiendo el riesgo: enviar el paquete aunque incluya materiales no aprobados</span>
+</label>
+</div>
+</aside>
+</div>
+</section>
+<!-- 4. Compact Optional 'Láminas del Editor' Section -->
+<section class="glass-card rounded-xl border border-outline-variant/40 p-4 shadow-sm flex flex-col gap-3">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px] text-secondary">layers</span>
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Láminas del Editor <span class="font-body-sm text-body-sm text-on-surface-variant font-normal">(Opcional)</span></h2>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant" for="lamina-filter">Categoría:</label>
+<select class="rounded-lg bg-surface-container-lowest border border-outline-variant/60 px-3 py-1.5 font-body-sm text-body-sm text-on-surface focus:border-secondary focus:ring-1 focus:ring-secondary outline-none" id="lamina-filter">
+<option value="all">Todas las categorías</option>
+<option value="unifilar">Diagramas Unifilares</option>
+<option value="detalles">Detalles Constructivos</option>
+<option value="implantacion">Implantación</option>
+</select>
+</div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+<label class="flex items-center gap-3 p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/50 cursor-pointer transition-colors">
+<input checked="" class="w-4 h-4 rounded border-outline-variant bg-surface-container-lowest text-primary-container focus:ring-primary-container" type="checkbox"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Diagrama Unifilar Tablero General</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">LAM-EL-101 · Rev. 03</span>
+</div>
+</label>
+<label class="flex items-center gap-3 p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/50 cursor-pointer transition-colors">
+<input class="w-4 h-4 rounded border-outline-variant bg-surface-container-lowest text-primary-container focus:ring-primary-container" type="checkbox"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Detalle de Canalización en Piso Técnico</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">LAM-EL-204 · Rev. 01</span>
+</div>
+</label>
+<label class="flex items-center gap-3 p-3 rounded-lg bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/50 cursor-pointer transition-colors">
+<input class="w-4 h-4 rounded border-outline-variant bg-surface-container-lowest text-primary-container focus:ring-primary-container" type="checkbox"/>
+<div class="flex flex-col min-w-0">
+<span class="font-body-md text-body-md text-on-surface font-medium truncate">Implantación Sala de UPS Nivel S1</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">LAM-AR-018 · Rev. 02</span>
+</div>
+</label>
+</div>
+</section>
+</div>
+<!-- 5. Bottom Sticky Action Bar -->
+<footer class="sticky bottom-0 z-40 w-full bg-surface-container/90 backdrop-blur-md border-t border-outline-variant/40">
+<div class="max-w-[1440px] mx-auto px-6 py-3.5 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 text-on-surface-variant font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[18px] text-tertiary">verified_user</span>
+<span>Los renglones del MSR se generarán automáticamente al guardar.</span>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-4 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/50 text-on-surface font-label-md text-label-md transition-colors" type="button">
+          Cancelar
+        </button>
+<button class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-container hover:bg-primary-container/90 text-on-primary-container font-title-md text-title-md shadow-sm transition-all" type="button">
+<span class="material-symbols-outlined text-[18px]">save</span>
+<span>Guardar paquete</span>
+</button>
+</div>
+</div>
+</footer>
+<script>
+    const materialsData = [
+      {
+        id: "mat-1",
+        name: "Interruptor Termomagnético 3P 400A",
+        ref: "EL-ITM-400A",
+        brand: "Schneider Electric · Compact NSX400F",
+        specialty: "Eléctrica",
+        approved: true,
+        selected: true,
+        unreviewed: false
+      },
+      {
+        id: "mat-2",
+        name: "Cable de Cobre XLPE 4/0 AWG 600V",
+        ref: "EL-CBL-40X",
+        brand: "Condumex · Vinanel XXI",
+        specialty: "Eléctrica",
+        approved: false,
+        selected: true,
+        unreviewed: false
+      },
+      {
+        id: "mat-3",
+        name: "Charola Portacables Tipo Escalerilla 600mm",
+        ref: "EL-CHR-600",
+        brand: "Charofil · Serie Pesada Galvanizada",
+        specialty: "Eléctrica",
+        approved: true,
+        selected: true,
+        unreviewed: false
+      },
+      {
+        id: "mat-4",
+        name: "Unidad Manejadora de Aire de Precisión 25 TR",
+        ref: "MC-UMA-025",
+        brand: "Vertiv · Liebert DS",
+        specialty: "Mecánica",
+        approved: true,
+        selected: false,
+        unreviewed: true
+      },
+      {
+        id: "mat-5",
+        name: "Patch Panel Cat6A 48 Puertos Blindado",
+        ref: "CM-PP6A-48",
+        brand: "Panduit · Mini-Com TX6A",
+        specialty: "Comunicaciones",
+        approved: true,
+        selected: false,
+        unreviewed: false
+      },
+      {
+        id: "mat-6",
+        name: "Perfil Estructural IPR 18x7.5 A992",
+        ref: "ES-IPR-187",
+        brand: "Gerdau Corsa · Grado 50",
+        specialty: "Estructura",
+        approved: false,
+        selected: false,
+        unreviewed: true
+      },
+      {
+        id: "mat-7",
+        name: "Piso Técnico Elevado Antiestático 60x60cm",
+        ref: "AC-PTE-060",
+        brand: "Tate · ConCore 1250",
+        specialty: "Acabados",
+        approved: true,
+        selected: false,
+        unreviewed: false
+      },
+      {
+        id: "mat-8",
+        name: "Tablero de Distribución Autosoportado 2000A",
+        ref: "EL-TDA-2000",
+        brand: "Siemens · Sivacon S8",
+        specialty: "Eléctrica",
+        approved: true,
+        selected: false,
+        unreviewed: true
+      }
+    ];
+
+    let activeSpecialty = "all";
+    let activeState = "all";
+    let searchQuery = "";
+
+    const materialListEl = document.getElementById("material-list");
+    const selectedListEl = document.getElementById("selected-list");
+    const selectedHeadingEl = document.getElementById("selected-heading");
+    const resultCounterEl = document.getElementById("result-counter");
+    const unapprovedAlertEl = document.getElementById("unapproved-alert");
+
+    function getFilteredMaterials() {
+      return materialsData.filter(item => {
+        const matchesSpecialty = activeSpecialty === "all" || item.specialty === activeSpecialty;
+        const matchesState =
+          activeState === "all" ||
+          (activeState === "selected" && item.selected) ||
+          (activeState === "unreviewed" && item.unreviewed);
+        const q = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+          !q ||
+          item.name.toLowerCase().includes(q) ||
+          item.ref.toLowerCase().includes(q) ||
+          item.brand.toLowerCase().includes(q);
+        return matchesSpecialty && matchesState && matchesSearch;
+      });
+    }
+
+    function renderMaterials() {
+      const filtered = getFilteredMaterials();
+      materialListEl.innerHTML = "";
+
+      filtered.forEach(item => {
+        const row = document.createElement("label");
+        row.className = item.selected
+          ? "flex items-center justify-between gap-3 p-3.5 rounded-xl bg-primary-container/10 border border-primary-container/40 border-l-4 border-l-primary-container cursor-pointer transition-all"
+          : "flex items-center justify-between gap-3 p-3.5 rounded-xl bg-surface-container-low/80 hover:bg-surface-container-high/70 border border-outline-variant/40 cursor-pointer transition-all";
+
+        row.innerHTML = `
+          <div class="flex items-center gap-3.5 min-w-0">
+            <input type="checkbox" ${item.selected ? "checked" : ""} data-id="${item.id}" class="material-checkbox w-4 h-4 rounded border-outline-variant bg-surface-container-lowest text-primary-container focus:ring-primary-container shrink-0">
+            <div class="w-9 h-9 rounded-lg bg-surface-container-high border border-outline-variant/40 flex items-center justify-center text-secondary shrink-0">
+              <span class="material-symbols-outlined text-[20px]">deployed_code</span>
+            </div>
+            <div class="flex flex-col min-w-0 gap-0.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-title-md text-title-md text-on-surface">${item.name}</span>
+                ${!item.approved ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container/40 border border-error/50 text-error font-label-sm text-label-sm">NO APROBADO</span>` : ""}
+              </div>
+              <div class="flex items-center gap-2.5 flex-wrap text-on-surface-variant">
+                <span class="font-mono-sm text-mono-sm text-secondary">${item.ref}</span>
+                <span class="text-outline-variant">•</span>
+                <span class="font-body-sm text-body-sm truncate">${item.brand}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="px-2.5 py-1 rounded-full bg-surface-container-high border border-outline-variant/40 font-label-sm text-label-sm text-on-surface-variant">${item.specialty}</span>
+          </div>
+        `;
+        materialListEl.appendChild(row);
+      });
+
+      resultCounterEl.textContent = `Mostrando ${filtered.length} de 128 materiales`;
+
+      document.querySelectorAll(".material-checkbox").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const id = e.target.getAttribute("data-id");
+          const target = materialsData.find(m => m.id === id);
+          if (target) {
+            target.selected = e.target.checked;
+            renderAll();
+          }
+        });
+      });
+    }
+
+    function renderSelected() {
+      const selected = materialsData.filter(m => m.selected);
+      selectedHeadingEl.textContent = `Seleccionados (${selected.length})`;
+      selectedListEl.innerHTML = "";
+
+      if (selected.length === 0) {
+        selectedListEl.innerHTML = `<p class="font-body-sm text-body-sm text-on-surface-variant py-2">No hay materiales seleccionados.</p>`;
+      } else {
+        selected.forEach(item => {
+          const chip = document.createElement("div");
+          chip.className = "flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-surface-container-high/80 border border-outline-variant/40";
+          chip.innerHTML = `
+            <div class="flex flex-col min-w-0">
+              <span class="font-body-sm text-body-sm text-on-surface font-medium truncate">${item.name}</span>
+              <span class="font-mono-sm text-mono-sm text-secondary">${item.ref}</span>
+            </div>
+            <button type="button" data-remove-id="${item.id}" class="remove-selected-btn w-6 h-6 rounded-md hover:bg-surface-container-highest flex items-center justify-center text-on-surface-variant hover:text-error transition-colors shrink-0" aria-label="Quitar">
+              <span class="material-symbols-outlined text-[16px]">close</span>
+            </button>
+          `;
+          selectedListEl.appendChild(chip);
+        });
+      }
+
+      document.querySelectorAll(".remove-selected-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-remove-id");
+          const target = materialsData.find(m => m.id === id);
+          if (target) {
+            target.selected = false;
+            renderAll();
+          }
+        });
+      });
+
+      const hasUnapproved = selected.some(m => !m.approved);
+      unapprovedAlertEl.style.display = hasUnapproved ? "flex" : "none";
+    }
+
+    function renderAll() {
+      renderMaterials();
+      renderSelected();
+    }
+
+    document.getElementById("material-search").addEventListener("input", (e) => {
+      searchQuery = e.target.value;
+      renderMaterials();
+    });
+
+    document.getElementById("state-filter").addEventListener("change", (e) => {
+      activeState = e.target.value;
+      renderMaterials();
+    });
+
+    document.querySelectorAll(".specialty-chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".specialty-chip").forEach(c => {
+          c.classList.remove("bg-primary-container", "text-on-primary-container", "border-primary-container");
+          c.classList.add("bg-surface-container-low", "text-on-surface-variant", "border-outline-variant/40");
+        });
+        chip.classList.remove("bg-surface-container-low", "text-on-surface-variant", "border-outline-variant/40");
+        chip.classList.add("bg-primary-container", "text-on-primary-container", "border-primary-container");
+        activeSpecialty = chip.getAttribute("data-specialty");
+        renderMaterials();
+      });
+    });
+
+    document.getElementById("btn-mark-visible").addEventListener("click", () => {
+      getFilteredMaterials().forEach(m => { m.selected = true; });
+      renderAll();
+    });
+
+    document.getElementById("btn-unmark-visible").addEventListener("click", () => {
+      getFilteredMaterials().forEach(m => { m.selected = false; });
+      renderAll();
+    });
+
+    document.getElementById("btn-clear-all").addEventListener("click", () => {
+      materialsData.forEach(m => { m.selected = false; });
+      renderAll();
+    });
+
+    renderAll();
+  </script>
+</body></html>

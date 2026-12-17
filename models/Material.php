@@ -5,7 +5,7 @@ namespace Model;
 class Material extends ActiveRecord
 {
     protected static $tabla = 'materiales';
-    protected static $columnasDB = ['id', 'proyecto_id', 'referencia', 'nombre_base', 'marca', 'modelo', 'valor_extra', 'nombre', 'especialidad', 'link_web', 'imagen', 'ficha_tecnica', 'certificado_calidad', 'cantidad', 'stock_minimo', 'costo_unitario', 'unidad', 'compra', 'fecha_compra_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real'];
+    protected static $columnasDB = ['id', 'proyecto_id', 'referencia', 'nombre_base', 'marca', 'modelo', 'valor_extra', 'nombre', 'proveedor', 'especialidad', 'link_web', 'imagen', 'ficha_tecnica', 'certificado_calidad', 'cantidad', 'stock_minimo', 'costo_unitario', 'unidad', 'compra', 'fecha_compra_prog', 'fecha_compra_real', 'fecha_entrega_prog', 'fecha_entrega_real'];
     public const COMPRA = ['pendiente' => 'Pendiente', 'comprado' => 'Comprado'];
     private const FECHAS = ['fecha_compra_prog' => 'compra programada', 'fecha_compra_real' => 'compra real', 'fecha_entrega_prog' => 'entrega programada', 'fecha_entrega_real' => 'entrega real'];
 
@@ -17,6 +17,7 @@ class Material extends ActiveRecord
     public $modelo;
     public $valor_extra;
     public $nombre;
+    public $proveedor;
     public $especialidad;
     public $link_web;
     public $imagen;
@@ -42,6 +43,7 @@ class Material extends ActiveRecord
         $this->modelo = $args['modelo'] ?? '';
         $this->valor_extra = $args['valor_extra'] ?? '';
         $this->nombre = $args['nombre'] ?? '';
+        $this->proveedor = $args['proveedor'] ?? '';
         $this->especialidad = $args['especialidad'] ?? '';
         $this->link_web = $args['link_web'] ?? null;
         $this->imagen = $args['imagen'] ?? null;
@@ -131,13 +133,14 @@ class Material extends ActiveRecord
         return (bool)$this->fecha_entrega_real;
     }
 
-    /** Copia las fechas de compra y entrega a los renglones del MSR de este material */
+    /** Copia las fechas de compra/entrega y el proveedor a los renglones del MSR de este material */
     public function sincronizarMsr(): void
     {
         $sets = [];
         foreach (array_keys(self::FECHAS) as $c) {
             $sets[] = "$c = " . ($this->$c ? "'" . self::$db->escape_string($this->$c) . "'" : 'NULL');
         }
+        $sets[] = "proveedor = '" . self::$db->escape_string((string)$this->proveedor) . "'";
         self::$db->query("UPDATE msr_items SET " . implode(', ', $sets) . " WHERE material_id = " . (int)$this->id);
     }
 

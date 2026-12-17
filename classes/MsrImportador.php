@@ -155,7 +155,8 @@ class MsrImportador
             $material = Material::buscar($pid, $f['nombre'], $f['referencia']);
             if (!$material) {
                 $material = new Material(['proyecto_id' => $pid, 'nombre' => $f['nombre'], 'referencia' => $f['referencia'],
-                    'especialidad' => \Model\Especialidad::resolver($pid, $f['seccion'])]);
+                    'especialidad' => \Model\Especialidad::resolver($pid, $f['seccion']),
+                    'proveedor' => mb_substr(trim((string)$f['proveedor']), 0, 200)]);
                 self::fechasMaterial($material, $f);
                 if ($f['imagen'] && is_file("$dir/img/" . basename($f['imagen']))) {
                     $material->imagen = Imagenes::miniatura("$dir/img/" . basename($f['imagen']));
@@ -172,9 +173,15 @@ class MsrImportador
                     $material->especialidad = \Model\Especialidad::resolver($pid, $f['seccion']);
                     $cambio = true;
                 }
+                if (trim((string)$material->proveedor) === '' && trim((string)$f['proveedor']) !== '') {
+                    $material->proveedor = mb_substr(trim((string)$f['proveedor']), 0, 200);
+                    $cambio = true;
+                }
                 $cambio = self::fechasMaterial($material, $f) || $cambio;
                 if ($cambio) $material->guardar();
             }
+            // El proveedor del material manda en sus renglones del MSR (evita valores distintos al importar)
+            $f['proveedor'] = (string)$material->proveedor;
 
             if (!isset($paquetes[$f['submittal']])) {
                 $sub = Submittal::buscarPorNumero($pid, $f['submittal']);
