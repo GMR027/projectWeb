@@ -527,6 +527,26 @@ $ok('catálogo: todo campo trae grupo, etiqueta y tipo válidos', !array_filter(
 $lista = fn($p) => ($p['config']['modo'] ?? '') === 'lienzo' ? ($p['config']['elementos'] ?? []) : ($p['config']['etiquetas'] ?? []);
 $ok('plantillas: todas con contenido y campos del catálogo', !array_filter(Estampas::plantillas(), fn($p) => !$lista($p) || array_filter($lista($p), fn($e) => isset($e['campo']) && !isset(Estampas::CAMPOS[$e['campo']]))));
 $ok('semáforos por defecto apuntan a campos numéricos', !array_filter(array_keys(Estampas::SEMAFORO), fn($k) => !in_array(Estampas::CAMPOS[$k][2] ?? '', ['num', 'pct'], true)));
+$cfgAtr = ['atributos' => [
+    ['clave' => 'atr_1', 'nombre' => 'Contratista', 'tipo' => 'texto', 'valor' => 'Constructora X', 'formato' => ''],
+    ['clave' => 'atr_2', 'nombre' => 'Contrato', 'tipo' => 'numero', 'valor' => '4521', 'formato' => ''],
+    ['clave' => 'atr_3', 'nombre' => 'Entrega', 'tipo' => 'fecha', 'valor' => '2026-12-31', 'formato' => 'largo'],
+]];
+$valAtr = Estampas::valoresAtributos($cfgAtr);
+$ok('atributos editables: texto, número y fecha', $valAtr['atr_1']['valor'] === 'Constructora X' && $valAtr['atr_2']['valor'] === '4521' && $valAtr['atr_3']['valor'] === '2026-12-31');
+$ovAtr = Estampas::limpiarOverridesAtributos($cfgAtr, ['atr_1' => 'Otra', 'atr_2' => 'no-es-numero', 'atr_3' => '2027-01-15', 'revision' => 'x']);
+$ok('overrides de bloque: solo válidos, distintos y con la clave del atributo', $ovAtr === ['atr_1' => 'Otra', 'atr_3' => '2027-01-15']);
+$ctxAtr = new \Classes\EstampaContexto(new \Model\Proyecto(), null, Estampas::opcionesAtributos($cfgAtr, ['atr_1' => 'Otra', 'atr_3' => '2027-01-15']));
+$ok('texto resuelve atributos editables y su formato de fecha', Estampas::texto('{atr_1} · {atr_2} · {atr_3}', $ctxAtr) === 'Otra · 4521 · 15 de enero de 2027');
+$cfgLegacy = ['datos' => ['revision' => 'Rev. 02', 'escala' => '1:100']];
+$legacyAtr = Estampas::atributosConfig($cfgLegacy);
+$optsLegacy = Estampas::opcionesAtributos($cfgLegacy);
+$ok('formatos antiguos: revision y escala siguen como atributos y en {revision}/{escala}', isset($legacyAtr['revision'], $legacyAtr['escala']) && $optsLegacy['revision'] === 'Rev. 02' && $optsLegacy['escala'] === '1:100'
+    && Estampas::texto('{revision} / {escala}', new \Classes\EstampaContexto(new \Model\Proyecto(), null, $optsLegacy)) === 'Rev. 02 / 1:100');
+$ok('las claves de atributo con números se resuelven en los textos', Estampas::reemplazar('{atr_1} {fecha:corto}', fn($k, $f) => $k === 'atr_1' ? 'sí' : null) === 'sí {fecha:corto}');
+$edAtr = $asset('public/vendor/estampas-editor.js');
+$ok('editor de estampas: fichas visuales, atributos editables y sin texto de sintaxis por defecto', str_contains($edAtr, 'function compCaja') && str_contains($edAtr, 'data-atr-add') && str_contains($edAtr, 'est-ficha-atr') && !str_contains($edAtr, 'Texto libre. Puedes usar campos como') && !str_contains($edAtr, 'Valor fijo (admite {campos})'));
+$ok('Vplan: propiedades de estampa con atributos editables por bloque', str_contains($asset('public/vendor/vplan-diseno.js'), 'data-est-atr') && str_contains($asset('public/vendor/vplan-diseno.js'), 'estampa_atributos') && str_contains($asset('controllers/VplanController.php'), 'limpiarOverridesAtributos'));
 
 echo "Pdf y ShellTools\n";
 $pdfA = \Classes\Pdf::generar('<html><body><p>Hola mundo</p></body></html>', 'letter', 'portrait');

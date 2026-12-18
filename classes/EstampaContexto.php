@@ -251,6 +251,10 @@ class EstampaContexto
     {
         $p = $this->proyecto;
         $corte = $this->corte();
+        if (str_starts_with($k, 'atr_')) {
+            $a = $this->opts['atributos_resueltos'][$k] ?? null;
+            return is_array($a) ? ($a['valor'] ?? '') : null;
+        }
         if (str_starts_with($k, 'act_')) {
             $a = $this->actividad($actId ?: (int)($this->opts['actividad'] ?? 0));
             if (!$a) return null;

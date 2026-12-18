@@ -83,6 +83,9 @@ class Estampas
 
     public const FORMATOS_FECHA = ['' => '15/10/2026', 'corto' => '15 oct', 'largo' => '15 de octubre de 2026', 'completo' => 'jueves 15 de octubre de 2026', 'mes' => 'octubre 2026', 'iso' => '2026-10-15', 'texto' => 'jueves, octubre 15, 2026'];
 
+    /** Tipos de los atributos editables propios de una estampa (los escribe el usuario) */
+    public const TIPOS_ATRIBUTO = ['texto' => 'Texto', 'numero' => 'Número', 'fecha' => 'Fecha'];
+
     // ------------------------------------------------------------------ piezas puras
 
     private const MESES = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -123,17 +126,121 @@ class Estampas
     /** Reemplaza {campo} y {campo:formato} con lo que devuelva $valor(clave) (null = se deja el texto tal cual). Sin DB: se prueba aparte. */
     public static function reemplazar(string $texto, callable $valor): string
     {
-        return preg_replace_callback('/\{([a-z_]+)(?::([a-z0-9]+))?\}/', function ($m) use ($valor) {
+        return preg_replace_callback('/\{([a-z][a-z0-9_]*)(?::([a-z0-9]+))?\}/', function ($m) use ($valor) {
             $r = $valor($m[1], $m[2] ?? '');
             return $r === null ? $m[0] : $r;
         }, $texto);
+    }
+
+    /**
+     * Atributos editables de una estampa: clave => [clave, nombre, tipo, valor, formato].
+     * Los formatos antiguos sin «atributos» siguen funcionando: «revision» y «escala» de «datos» se exponen como atributos de texto.
+     */
+    public static function atributosConfig(array $cfg): array
+    {
+        $lista = $cfg['atributos'] ?? null;
+        if (!is_array($lista)) {
+            $datos = is_array($cfg['datos'] ?? null) ? $cfg['datos'] : [];
+            $lista = [
+                ['clave' => 'revision', 'nombre' => 'Revisión', 'tipo' => 'texto', 'valor' => (string)($datos['revision'] ?? ''), 'formato' => ''],
+                ['clave' => 'escala', 'nombre' => 'Escala', 'tipo' => 'texto', 'valor' => (string)($datos['escala'] ?? ''), 'formato' => ''],
+            ];
+        }
+        $out = [];
+        foreach ($lista as $a) {
+            if (!is_array($a)) continue;
+            $k = strtolower(trim((string)($a['clave'] ?? '')));
+            if ($k === '' || !preg_match('/^(atr_[a-z0-9_]{1,30}|revision|escala)$/', $k) || isset($out[$k])) continue;
+            $tipo = in_array($a['tipo'] ?? '', ['texto', 'numero', 'fecha'], true) ? $a['tipo'] : 'texto';
+            $out[$k] = [
+                'clave' => $k,
+                'nombre' => (string)($a['nombre'] ?? $k),
+                'tipo' => $tipo,
+                'valor' => (string)($a['valor'] ?? ''),
+                'formato' => (string)($a['formato'] ?? ''),
+            ];
+        }
+        return $out;
+    }
+
+    /**
+     * Valores efectivos de los atributos: el valor por defecto de la estampa, reemplazado por el override del bloque si viene con valor.
+     * Los overrides vacíos o inválidos vuelven al valor por defecto.
+     */
+    public static function valoresAtributos(array $cfg, array $overrides = []): array
+    {
+        $out = [];
+        foreach (self::atributosConfig($cfg) as $k => $a) {
+            $v = $a['valor'];
+            if (array_key_exists($k, $overrides)) {
+                $raw = is_scalar($overrides[$k]) ? trim((string)$overrides[$k]) : '';
+                if ($raw !== '') {
+                    if ($a['tipo'] === 'fecha') {
+                        $f = self::fechaOk($raw);
+                        if ($f !== '') $v = $f;
+                    } elseif ($a['tipo'] === 'numero') {
+                        if (is_numeric($raw)) $v = (string)(0 + $raw);
+                    } else {
+                        $v = mb_substr(str_replace("\r", '', $raw), 0, 300);
+                    }
+                }
+            }
+            if ($a['tipo'] === 'fecha') $v = self::fechaOk($v) ?: '';
+            elseif ($a['tipo'] === 'numero') $v = is_numeric($v) ? (string)(0 + $v) : '';
+            else $v = mb_substr(str_replace("\r", '', (string)$v), 0, 300);
+            $out[$k] = $a;
+            $out[$k]['valor'] = $v;
+        }
+        return $out;
+    }
+
+    /** Deja solo los overrides válidos de los atributos que existen en la estampa; vacío = usar el valor por defecto */
+    public static function limpiarOverridesAtributos(array $cfg, array $raw): array
+    {
+        $out = [];
+        foreach (self::atributosConfig($cfg) as $k => $a) {
+            if (!array_key_exists($k, $raw)) continue;
+            $v = is_scalar($raw[$k]) ? trim((string)$raw[$k]) : '';
+            if ($v === '') continue;
+            if ($a['tipo'] === 'fecha') {
+                $v = self::fechaOk($v);
+                if ($v === '') continue;
+            } elseif ($a['tipo'] === 'numero') {
+                if (!is_numeric($v)) continue;
+                $v = (string)(0 + $v);
+            } else {
+                $v = mb_substr(str_replace("\r", '', $v), 0, 300);
+            }
+            if ($v === $a['valor']) continue;
+            $out[$k] = $v;
+        }
+        return $out;
+    }
+
+    /** Opciones de contexto listas para renderizar: atributos resueltos y compatibilidad con {revision}/{escala} */
+    public static function opcionesAtributos(array $cfg, array $overrides = []): array
+    {
+        $resueltos = self::valoresAtributos($cfg, $overrides);
+        $datos = is_array($cfg['datos'] ?? null) ? $cfg['datos'] : [];
+        return [
+            'atributos_resueltos' => $resueltos,
+            'revision' => $resueltos['revision']['valor'] ?? (string)($datos['revision'] ?? ''),
+            'escala' => $resueltos['escala']['valor'] ?? (string)($datos['escala'] ?? ''),
+        ];
     }
 
     /** Texto con variables resueltas desde el contexto. $soloNuevas = true deja sin tocar las variables antiguas (las resuelve el Editor en el navegador) */
     public static function texto(string $texto, EstampaContexto $ctx, bool $soloNuevas = false): string
     {
         $viejas = ['proyecto', 'titulo', 'fecha', 'autor', 'lamina', 'total', 'escala'];
-        return self::reemplazar($texto, function ($k, $f) use ($ctx, $soloNuevas, $viejas) {
+        $resueltos = is_array($ctx->opts['atributos_resueltos'] ?? null) ? $ctx->opts['atributos_resueltos'] : [];
+        return self::reemplazar($texto, function ($k, $f) use ($ctx, $soloNuevas, $viejas, $resueltos) {
+            if (isset($resueltos[$k])) {
+                $a = $resueltos[$k];
+                $tipo = $a['tipo'] === 'fecha' ? 'fecha' : ($a['tipo'] === 'numero' ? 'num' : 'texto');
+                $formato = $f !== '' ? $f : (string)($a['formato'] ?? '');
+                return self::formatear($a['valor'] ?? '', $tipo, $formato);
+            }
             if (!isset(self::CAMPOS[$k])) return null;
             if ($soloNuevas && $f === '' && in_array($k, $viejas, true)) return null;   // «{fecha}» lo llena el Editor; «{fecha:corto}» ya no
             return self::formatear($ctx->campo($k), self::CAMPOS[$k][2], $f);
@@ -201,12 +308,45 @@ class Estampas
             if ($o = $limpiaEt($e)) $etiquetas[] = $o;
         }
         $elementos = self::limpiarElementos((array)($c['elementos'] ?? []), $limpiaEt, $partidas, $txt, $num);
+        $atributos = [];
+        $vistos = [];
+        $rawAtrs = $c['atributos'] ?? null;
+        if (!is_array($rawAtrs)) {
+            $datosLegacy = is_array($c['datos'] ?? null) ? $c['datos'] : [];
+            $rawAtrs = [
+                ['clave' => 'revision', 'nombre' => 'Revisión', 'tipo' => 'texto', 'valor' => $datosLegacy['revision'] ?? '', 'formato' => ''],
+                ['clave' => 'escala', 'nombre' => 'Escala', 'tipo' => 'texto', 'valor' => $datosLegacy['escala'] ?? '', 'formato' => ''],
+            ];
+        }
+        foreach (array_slice($rawAtrs, 0, 20) as $a) {
+            if (!is_array($a)) continue;
+            $tipo = in_array($a['tipo'] ?? '', ['texto', 'numero', 'fecha'], true) ? $a['tipo'] : 'texto';
+            $clave = strtolower(trim((string)($a['clave'] ?? '')));
+            if (!preg_match('/^(atr_[a-z0-9_]{1,30}|revision|escala)$/', $clave) || isset($vistos[$clave])) {
+                $n = 1;
+                do { $clave = 'atr_' . $n++; } while (isset($vistos[$clave]));
+            }
+            $vistos[$clave] = true;
+            $nombre = $txt($a['nombre'] ?? '', 60);
+            if ($nombre === '') $nombre = ucfirst(str_replace('_', ' ', preg_replace('/^atr_/', '', $clave)));
+            $valor = $a['valor'] ?? '';
+            if ($tipo === 'fecha') $valor = self::fechaOk($valor);
+            elseif ($tipo === 'numero') $valor = is_numeric($valor) ? (string)(0 + $valor) : '';
+            else $valor = $txt($valor, 300);
+            $formato = '';
+            $fmt = (string)($a['formato'] ?? '');
+            if ($tipo === 'fecha' && isset(self::FORMATOS_FECHA[$fmt])) $formato = $fmt;
+            elseif ($tipo === 'numero' && preg_match('/^[0-3]$/', $fmt)) $formato = $fmt;
+            $atributos[] = ['clave' => $clave, 'nombre' => $nombre, 'tipo' => $tipo, 'valor' => $valor, 'formato' => $formato];
+        }
+        $datos = ['revision' => '', 'escala' => ''];
+        foreach ($atributos as $a) if ($a['clave'] === 'revision' || $a['clave'] === 'escala') $datos[$a['clave']] = $a['valor'];
         return [
             'modo' => ($c['modo'] ?? '') === 'lienzo' ? 'lienzo' : 'etiquetas', 'elementos' => $elementos, 'lp' => !empty($c['lp']),
             'disposicion' => in_array($c['disposicion'] ?? '', ['lineas', 'tabla', 'banda'], true) ? $c['disposicion'] : 'lineas',
             'tamano' => $num($c['tamano'] ?? 9, 3, 40, 9), 'borde_grosor' => $num($c['borde_grosor'] ?? 1.4, 0.2, 10, 1.4), 'fondo' => self::hex($c['fondo'] ?? ''), 'borde' => self::hex($c['borde'] ?? ''),
             'titulo' => $txt($c['titulo'] ?? '', 200), 'titulo_fondo' => self::hex($c['titulo_fondo'] ?? '') ?: '#5b82b4', 'titulo_color' => self::hex($c['titulo_color'] ?? '') ?: '#ffffff',
-            'datos' => ['revision' => $txt($c['datos']['revision'] ?? '', 40), 'escala' => $txt($c['datos']['escala'] ?? '', 40)],
+            'datos' => $datos, 'atributos' => $atributos,
             'w' => $num($c['w'] ?? 26, 5, 100, 26), 'h' => $num($c['h'] ?? 16, 3, 100, 16),
             'etiquetas' => $etiquetas,
         ];
@@ -593,7 +733,10 @@ class Estampas
     {
         static $contextos = [];   // un contexto por (proyecto, lámina, opciones): varios bloques de una lámina no repiten consultas
         $cfg = $est->config();
-        $o = $opts + ['revision' => $cfg['datos']['revision'] ?? '', 'escala' => $cfg['datos']['escala'] ?? ''];
+        $overrides = is_array($opts['atributos'] ?? null) ? $opts['atributos'] : [];
+        $o = $opts;
+        unset($o['atributos']);
+        $o = $o + self::opcionesAtributos($cfg, $overrides);
         $k = md5(json_encode([(int)$proyecto->id, $lamina ? (int)$lamina->id : 0, $o]));
         $ctx = $contextos[$k] ??= new EstampaContexto($proyecto, $lamina, $o);
         return self::render($cfg, $ctx, self::unidad($modo, $K));

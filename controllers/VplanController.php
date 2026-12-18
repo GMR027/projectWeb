@@ -758,13 +758,15 @@ class VplanController
                 $cid = (int)($c['cajetin_id'] ?? 0);
                 $ok = $cid === 0 || (($cj = \Model\Cajetin::find($cid)) && (int)$cj->proyecto_id === (int)$proyecto->id);
                 return ['cajetin_id' => $ok ? $cid : 0, 'tamano' => (float)($c['tamano'] ?? 0) > 0 ? $num('tamano', 3, 60, 0) : 0];
-            case 'estampa':   // estampa inteligente: cuál, fecha fija (o la de hoy) y actividad de las etiquetas «de la actividad del bloque»
+            case 'estampa':   // estampa inteligente: cuál, fecha fija (o la de hoy), actividad y valores de sus atributos editables para este bloque
                 $eid = (int)($c['estampa_id'] ?? 0);
                 $ok = $eid > 0 && \Model\Estampa::disponible() && ($es = \Model\Estampa::find($eid)) && (int)$es->proyecto_id === (int)$proyecto->id;
                 $f = (string)($c['fecha'] ?? '');
                 $act = (int)($c['actividad_id'] ?? 0);
+                $atrs = $ok ? \Classes\Estampas::limpiarOverridesAtributos($es->config(), is_array($c['estampa_atributos'] ?? null) ? $c['estampa_atributos'] : []) : [];
                 return ['estampa_id' => $ok ? $eid : 0, 'fecha_modo' => ($c['fecha_modo'] ?? '') === 'fija' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? 'fija' : 'hoy',
-                    'fecha' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : '', 'actividad_id' => $act > 0 && Partida::consultarSQL("SELECT p.* FROM partidas p JOIN actividades a ON a.partida_id = p.id WHERE a.id = $act AND p.proyecto_id = " . (int)$proyecto->id) ? $act : 0];
+                    'fecha' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : '', 'actividad_id' => $act > 0 && Partida::consultarSQL("SELECT p.* FROM partidas p JOIN actividades a ON a.partida_id = p.id WHERE a.id = $act AND p.proyecto_id = " . (int)$proyecto->id) ? $act : 0,
+                    'estampa_atributos' => $atrs];
             default:   // plano, simbologia, schedule
                 return $alinear ? ['alinear' => $alinear] : [];
         }

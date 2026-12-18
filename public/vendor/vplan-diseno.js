@@ -762,6 +762,22 @@
             h += campo('vp-c-efm', 'Fecha de las etiquetas de fecha', '<select id="vp-c-efm">' + opciones([['hoy', 'La de hoy (se actualiza sola)'], ['fija', 'Una fecha fija']], c.fecha_modo || 'hoy') + '</select>');
             if (c.fecha_modo === 'fija') h += campo('vp-c-efecha', 'Fecha', '<input type="date" id="vp-c-efecha" value="' + esc(c.fecha || '') + '">');
             h += campo('vp-c-eact', 'Actividad (para las etiquetas «de la actividad»)', '<select id="vp-c-eact">' + opciones(acts, String(c.actividad_id || 0)) + '</select>');
+            const est = ests.find(x => +x.id === +(c.estampa_id || 0));
+            const atrs = (est && Array.isArray(est.atributos)) ? est.atributos : [];
+            if (atrs.length) {
+                h += '<div class="vp-est-atrs"><p class="text-sm text-muted">Atributos editables (vacío = valor por defecto de la estampa):</p>';
+                atrs.forEach(a => {
+                    const tipo = a.tipo === 'numero' ? 'number' : (a.tipo === 'fecha' ? 'date' : 'text');
+                    const valor = (c.estampa_atributos && c.estampa_atributos[a.clave] != null) ? c.estampa_atributos[a.clave] : '';
+                    const etqTipo = a.tipo === 'numero' ? 'Número' : (a.tipo === 'fecha' ? 'Fecha' : 'Texto');
+                    const ph = a.valor !== '' && a.valor != null ? 'Por defecto: ' + a.valor : 'Valor para este bloque…';
+                    h += campo('vp-c-eatr-' + esc(a.clave), esc(a.nombre || a.clave) + ' <small class="text-muted">(' + etqTipo + ')</small>',
+                        '<input type="' + tipo + '" id="vp-c-eatr-' + esc(a.clave) + '" data-est-atr="' + esc(a.clave) + '"' + (tipo === 'number' ? ' step="any"' : '') + ' value="' + esc(valor) + '" placeholder="' + esc(ph) + '">');
+                });
+                h += '</div>';
+            } else if (est) {
+                h += '<p class="text-sm text-muted">Esta estampa no tiene atributos editables propios. Puedes crearlos en <a href="/simbolos?proyecto=' + D.proyecto + '&editar=' + (c.estampa_id || 0) + '#estampas" target="_blank" rel="noopener">Símbolos › Estampas inteligentes</a>.</p>';
+            }
             h += '<p class="text-sm text-muted">El contenido se llena solo con los datos del proyecto y se actualiza cada vez que abres la lámina. Cambia las etiquetas en <a href="/simbolos?proyecto=' + D.proyecto + '&editar=' + (c.estampa_id || 0) + '#estampas" target="_blank" rel="noopener">Símbolos › Estampas inteligentes</a>.</p>';
         } else if (b.tipo === 'plano') {
             h += '<p class="text-sm text-muted">La imagen se ajusta al bloque sin deformarse. La imagen se cambia en «Editar lámina»; las marcas, en «Editar marcas».</p>';
@@ -805,10 +821,22 @@
         ligar('vp-c-negrita', 'change', i => c.negrita = i.checked);
         ligar('vp-c-cual', 'change', i => { c.cual = i.value; });
         ligar('vp-c-cajetin', 'change', i => { c.cajetin_id = +i.value || 0; });
-        ligar('vp-c-estampa', 'change', i => { c.estampa_id = +i.value || 0; cargarEstampa(b); });
+        ligar('vp-c-estampa', 'change', i => { c.estampa_id = +i.value || 0; delete c.estampa_atributos; cargarEstampa(b); pintarCampos(b); });
         ligar('vp-c-efm', 'change', i => { c.fecha_modo = i.value; if (i.value !== 'fija') c.fecha = ''; cargarEstampa(b); pintarCampos(b); });
         ligar('vp-c-efecha', 'change', i => { c.fecha = i.value; cargarEstampa(b); });
         ligar('vp-c-eact', 'change', i => { c.actividad_id = +i.value || 0; cargarEstampa(b); });
+        panel.querySelectorAll('[data-est-atr]').forEach(inp => {
+            const ev = inp.type === 'date' || inp.tagName === 'SELECT' ? 'change' : 'input';
+            inp.addEventListener(ev, () => {
+                const k = inp.dataset.estAtr, v = inp.value.trim();
+                if (v === '') {
+                    if (c.estampa_atributos) { delete c.estampa_atributos[k]; if (!Object.keys(c.estampa_atributos).length) delete c.estampa_atributos; }
+                } else {
+                    (c.estampa_atributos = c.estampa_atributos || {})[k] = inp.type === 'number' ? inp.value : v;
+                }
+                marcarSucio(); cargarEstampa(b);
+            });
+        });
         ligar('vp-c-titulo', 'input', i => c.titulo = i.value);
         ligar('vp-c-seq', 'change', i => c.seq = i.value);
         ligar('vp-c-sub', 'change', i => c.subactividades = i.checked);
@@ -935,7 +963,7 @@
         const c = b.config;
         if (!c.estampa_id) { el.querySelectorAll(':scope > :not(.vp-ov)').forEach(x => x.remove()); el.insertAdjacentHTML('afterbegin', '<p class="vp-vacio-blk">Elige una estampa</p>'); return; }
         try {
-            const d = await post('/api/estampas/vista', { proyecto: D.proyecto, id: c.estampa_id, lamina: D.lamina, modo: 'cq', actividad: c.actividad_id || 0, corte: c.fecha_modo === 'fija' ? (c.fecha || '') : '' });
+            const d = await post('/api/estampas/vista', { proyecto: D.proyecto, id: c.estampa_id, lamina: D.lamina, modo: 'cq', actividad: c.actividad_id || 0, corte: c.fecha_modo === 'fija' ? (c.fecha || '') : '', atributos: JSON.stringify(c.estampa_atributos || {}) });
             el.querySelectorAll(':scope > :not(.vp-ov)').forEach(x => x.remove());
             el.insertAdjacentHTML('afterbegin', d.success ? d.html : '<p class="vp-vacio-blk">' + esc(d.error || 'Estampa no disponible') + '</p>');
         } catch (e) { /* sin conexión: se verá al guardar */ }

@@ -356,7 +356,8 @@ class Vplan
     public static function opcionesEstampa(array $cfg, ?string $fecha = null): array
     {
         $corte = ($cfg['fecha_modo'] ?? '') === 'fija' ? (string)($cfg['fecha'] ?? '') : (string)($fecha ?? '');
-        return ['corte' => $corte, 'fecha' => (string)($fecha ?? ''), 'actividad' => (int)($cfg['actividad_id'] ?? 0)];
+        return ['corte' => $corte, 'fecha' => (string)($fecha ?? ''), 'actividad' => (int)($cfg['actividad_id'] ?? 0),
+            'atributos' => is_array($cfg['estampa_atributos'] ?? null) ? $cfg['estampa_atributos'] : []];
     }
 
     /** Textos que se calculan solos si el bloque no trae uno propio */

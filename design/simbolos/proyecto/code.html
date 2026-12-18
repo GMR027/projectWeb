@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ProjectWeb — Símbolos | Planos y láminas</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed": "#001e2f",
+            "primary-fixed": "#ffdbca",
+            "outline": "#a78b7d",
+            "on-secondary-fixed-variant": "#004395",
+            "on-secondary": "#002e6a",
+            "on-primary-fixed": "#331200",
+            "on-tertiary": "#00344e",
+            "surface-container-highest": "#2e3542",
+            "secondary-fixed": "#d8e2ff",
+            "on-surface-variant": "#e0c0b1",
+            "surface-container": "#19202c",
+            "surface-dim": "#0d1320",
+            "on-tertiary-fixed-variant": "#004c6e",
+            "error": "#ffb4ab",
+            "on-surface": "#dce2f4",
+            "tertiary-fixed-dim": "#8aceff",
+            "primary": "#ffb68e",
+            "on-primary": "#542200",
+            "on-primary-container": "#5e2700",
+            "secondary": "#adc6ff",
+            "outline-variant": "#584236",
+            "secondary-fixed-dim": "#adc6ff",
+            "inverse-on-surface": "#2a313e",
+            "on-tertiary-container": "#003b57",
+            "on-error": "#690005",
+            "tertiary-container": "#00aaf2",
+            "error-container": "#93000a",
+            "tertiary-fixed": "#c9e6ff",
+            "tertiary": "#8aceff",
+            "on-error-container": "#ffdad6",
+            "inverse-primary": "#9c4500",
+            "on-secondary-container": "#e6ecff",
+            "surface-container-low": "#151c28",
+            "primary-fixed-dim": "#ffb68e",
+            "surface": "#0d1320",
+            "surface-bright": "#333947",
+            "background": "#0d1320",
+            "surface-container-high": "#232a37",
+            "surface-variant": "#2e3542",
+            "on-background": "#dce2f4",
+            "primary-container": "#ff7a1a",
+            "surface-tint": "#ffb68e",
+            "surface-container-lowest": "#070e1a",
+            "secondary-container": "#0566d9",
+            "inverse-surface": "#dce2f4",
+            "on-primary-fixed-variant": "#773300",
+            "on-secondary-fixed": "#001a42"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem"
+          },
+          "fontFamily": {
+            "title-lg": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-md": ["Inter"],
+            "label-sm": ["JetBrains Mono"],
+            "body-lg": ["Inter"],
+            "label-lg": ["JetBrains Mono"],
+            "label-md": ["JetBrains Mono"],
+            "headline-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "title-md": ["Inter"]
+          },
+          "fontSize": {
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-sm": ["10px", { "lineHeight": "14px", "letterSpacing": "0.08em", "fontWeight": "500" }],
+            "body-lg": ["16px", { "lineHeight": "24px", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "label-md": ["11px", { "lineHeight": "16px", "letterSpacing": "0.06em", "fontWeight": "500" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "title-md": ["16px", { "lineHeight": "22px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      vertical-align: middle;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md min-h-screen antialiased selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-40 w-full bg-surface-container dark:bg-surface-container border-b border-outline-variant dark:border-outline-variant">
+<div class="flex justify-between items-center w-full px-6 h-16">
+<!-- Left cluster: Brand + Search + Nav -->
+<div class="flex items-center gap-6">
+<a class="flex items-center gap-2.5 shrink-0" href="#">
+<div class="w-8 h-8 rounded-lg bg-primary-container flex items-center justify-center text-on-primary-fixed">
+<span class="material-symbols-outlined text-[20px]">engineering</span>
+</div>
+<span class="text-title-lg font-title-lg font-bold text-on-surface dark:text-on-surface tracking-tight">ProjectWeb</span>
+</a>
+<!-- Search bar on left -->
+<div class="hidden xl:flex items-center relative w-64">
+<span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-[18px]">search</span>
+<input class="w-full pl-9 pr-3 py-1.5 bg-surface-container-lowest border border-outline-variant/60 rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" placeholder="Buscar en ProjectWeb…" type="text"/>
+</div>
+<!-- Navigation Links -->
+<nav class="hidden md:flex items-center gap-6 ml-2">
+<a class="text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pb-1 hover:text-on-surface dark:hover:text-on-surface transition-colors" href="#">Proyectos</a>
+<a class="text-body-md font-body-md text-primary dark:text-primary border-b-2 border-primary dark:border-primary pb-1 font-semibold" href="#">Planos y láminas</a>
+<a class="text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pb-1 hover:text-on-surface dark:hover:text-on-surface transition-colors" href="#">Cronograma</a>
+<a class="text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pb-1 hover:text-on-surface dark:hover:text-on-surface transition-colors" href="#">Presupuesto</a>
+<a class="text-body-md font-body-md text-on-surface-variant dark:text-on-surface-variant pb-1 hover:text-on-surface dark:hover:text-on-surface transition-colors" href="#">RFIs</a>
+</nav>
+</div>
+<!-- Right cluster: Primary Action + Icons + Profile -->
+<div class="flex items-center gap-3">
+<button class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>Nuevo Proyecto</span>
+</button>
+<div class="flex items-center gap-1 border-l border-outline-variant/40 pl-3">
+<button aria-label="Notificaciones" class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors relative" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary-container"></span>
+</button>
+<button aria-label="Ayuda" class="p-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">help</span>
+</button>
+</div>
+<button class="flex items-center gap-2 pl-1 rounded-full hover:bg-surface-container-high transition-colors" type="button">
+<img alt="Avatar de usuario ingeniero civil" class="w-8 h-8 rounded-full object-cover border border-outline-variant" data-alt="Portrait of a civil engineer wearing a sleek dark technical jacket and subtle safety glasses in a modern architectural office with cool slate-blue ambient lighting and warm orange rim highlights, sharp corporate minimalism aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbRMTTksa_N84ZEd0jewHvCB6EJQipnVJW_v9GOK7LT5VoQrAhpmz4j5mHc_TXgxNFWmM_r6IJZ9TqyfBo0oICCQP4bk6jrTKs3f_UrXcSqKBCCoXfSs1FOuKUVaD2iF_PTsEroxi53FpVcq3hQIaHf9L7cE_SK_oNBh9diSrfYC9JDkipFLfPDaeWEZeIl_xmwntd6VLvhJWmU_8Ul88Ey1bJEZoQ-ROdEd6W2swLI7Z_JuTjycyhQnZsOWG5cho"/>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content -->
+<main class="w-full max-w-[1440px] mx-auto px-6 py-6 space-y-6">
+<!-- 1. Cabecera -->
+<section class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+<div class="space-y-1.5">
+<p class="font-label-sm text-label-sm text-primary-container uppercase tracking-widest">PLANOS Y LÁMINAS</p>
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container border border-outline-variant/60 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[24px]">architecture</span>
+</div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Símbolos</h1>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">PAINT SHOP · biblioteca para insertar en el Vplan y en el Editor</p>
+</div>
+<div class="flex flex-wrap items-center gap-2.5">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container border border-outline-variant/70 text-on-surface font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">arrow_back</span>
+<span>Editor</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container border border-outline-variant/70 text-on-surface font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">menu_book</span>
+<span>Guía rápida</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container border border-outline-variant/70 text-on-surface font-body-sm text-body-sm font-medium hover:bg-surface-container-high transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">download</span>
+<span>Exportar biblioteca</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">upload</span>
+<span>Importar símbolos</span>
+</button>
+</div>
+</section>
+<!-- 2. Cuatro KPIs -->
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter">
+<!-- KPI 1 -->
+<div class="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex items-center gap-4">
+<div class="w-11 h-11 rounded-lg bg-primary-container/15 border border-primary-container/30 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[22px]">folder_special</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Símbolos propios</p>
+<div class="flex items-baseline gap-2 mt-0.5">
+<span class="font-headline-md text-headline-md text-on-surface">2</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Del proyecto</span>
+</div>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex items-center gap-4">
+<div class="w-11 h-11 rounded-lg bg-secondary-container/20 border border-secondary/30 flex items-center justify-center text-secondary shrink-0">
+<span class="material-symbols-outlined text-[22px]">texture</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Materiales</p>
+<div class="flex items-baseline gap-2 mt-0.5">
+<span class="font-headline-md text-headline-md text-on-surface">71</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">imágenes del catálogo</span>
+</div>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex items-center gap-4">
+<div class="w-11 h-11 rounded-lg bg-tertiary-container/20 border border-tertiary/30 flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[22px]">library_books</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Predeterminados</p>
+<div class="flex items-baseline gap-2 mt-0.5">
+<span class="font-headline-md text-headline-md text-on-surface">19</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">incluidos en la app</span>
+</div>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex items-center gap-4">
+<div class="w-11 h-11 rounded-lg bg-surface-container-high border border-outline-variant/60 flex items-center justify-center text-primary-fixed-dim shrink-0">
+<span class="material-symbols-outlined text-[22px]">bolt</span>
+</div>
+<div class="min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Estampas</p>
+<div class="flex items-baseline gap-2 mt-0.5">
+<span class="font-headline-md text-headline-md text-on-surface">10</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">bloques dinámicos</span>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Pestañas en píldoras -->
+<section class="flex flex-wrap items-center gap-2 p-1.5 bg-surface-container-lowest border border-outline-variant/60 rounded-full w-full">
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary-container/15 border border-primary-container text-primary font-body-sm text-body-sm font-semibold transition-all" type="button">
+<span>Del proyecto</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-primary-container text-on-primary-fixed">2</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-body-sm text-body-sm font-medium transition-all" type="button">
+<span>Materiales</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">71</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-body-sm text-body-sm font-medium transition-all" type="button">
+<span>Predeterminados</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">19</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-body-sm text-body-sm font-medium transition-all" type="button">
+<span>Simbologías</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">2</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-body-sm text-body-sm font-medium transition-all" type="button">
+<span>Cajetines</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">0</span>
+</button>
+<button class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high font-body-sm text-body-sm font-medium transition-all" type="button">
+<span>Estampas inteligentes</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant">10</span>
+</button>
+</section>
+<!-- 4. Contenido de la pestaña "Del proyecto" -->
+<section class="space-y-4">
+<!-- Barra de herramientas -->
+<div class="w-full bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+<div class="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+<!-- Buscador -->
+<div class="relative w-full sm:w-72">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant/70 rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="symbolSearch" placeholder="Buscar símbolo…" type="text"/>
+</div>
+<!-- Chips de categoría -->
+<div class="flex flex-wrap items-center gap-2" id="categoryFilters">
+<button class="filter-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary-container/15 border border-primary-container text-primary font-body-sm text-body-sm font-semibold transition-all" data-category="all" type="button">
+<span>Todas</span>
+</button>
+<button class="filter-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface hover:border-outline font-body-sm text-body-sm font-medium transition-all" data-category="Seguridad" type="button">
+<span>Seguridad</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/80">4</span>
+</button>
+<button class="filter-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface hover:border-outline font-body-sm text-body-sm font-medium transition-all" data-category="Señalética" type="button">
+<span>Señalética</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/80">6</span>
+</button>
+<button class="filter-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-container-lowest border border-outline-variant/60 text-on-surface-variant hover:text-on-surface hover:border-outline font-body-sm text-body-sm font-medium transition-all" data-category="Eléctrico" type="button">
+<span>Eléctrico</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/80">8</span>
+</button>
+</div>
+</div>
+<button class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all duration-150 active:scale-[0.98] shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+<span>Nuevo símbolo</span>
+</button>
+</div>
+<!-- Panel compacto "Nuevo símbolo" -->
+<div class="w-full bg-surface-container-low border border-outline-variant/60 rounded-xl p-4">
+<div class="flex items-center gap-2 mb-3">
+<span class="material-symbols-outlined text-[18px] text-primary">add_box</span>
+<h2 class="font-title-md text-title-md text-on-surface">Nuevo símbolo</h2>
+</div>
+<form class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+<div class="md:col-span-4 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-on-surface-variant uppercase" for="newSymbolName">Nombre</label>
+<input class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant/70 rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="newSymbolName" placeholder="Ej. Válvula de corte" type="text"/>
+</div>
+<div class="md:col-span-3 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-on-surface-variant uppercase" for="newSymbolCategory">Categoría</label>
+<select class="w-full px-3 py-2 bg-surface-container-lowest border border-outline-variant/70 rounded-lg font-body-sm text-body-sm text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="newSymbolCategory">
+<option value="Seguridad">Seguridad</option>
+<option value="Señalética">Señalética</option>
+<option value="Eléctrico">Eléctrico</option>
+</select>
+</div>
+<div class="md:col-span-3 space-y-1.5">
+<label class="block font-label-sm text-label-sm text-on-surface-variant uppercase" for="newSymbolFile">Archivo de imagen</label>
+<label class="flex items-center justify-between px-3 py-2 bg-surface-container-lowest border border-dashed border-outline-variant rounded-lg cursor-pointer hover:border-secondary transition-colors" for="newSymbolFile">
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">SVG, PNG o DXF (máx. 2 MB)</span>
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0 ml-2">upload_file</span>
+<input accept=".svg,.png,.jpg,.dxf" class="sr-only" id="newSymbolFile" type="file"/>
+</label>
+</div>
+<div class="md:col-span-2 flex justify-end">
+<button class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all duration-150 active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[18px]">check</span>
+<span>Agregar símbolo</span>
+</button>
+</div>
+</form>
+</div>
+<!-- Cuadrícula de 4 columnas con 8 tarjetas -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter" id="symbolsGrid">
+<!-- 1. Cámara tipo bala -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Seguridad" data-name="cámara tipo bala">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">3 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">videocam</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Cámara tipo bala</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Seguridad</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 2. Extintor PQS -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Seguridad" data-name="extintor pqs">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">5 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">fire_extinguisher</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Extintor PQS</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Seguridad</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 3. Salida de emergencia -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Señalética" data-name="salida de emergencia">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">4 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">exit_to_app</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Salida de emergencia</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Señalética</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 4. Tablero eléctrico -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Eléctrico" data-name="tablero eléctrico">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">6 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">electrical_services</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Tablero eléctrico</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Eléctrico</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 5. Botiquín -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Seguridad" data-name="botiquín">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">2 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">medical_services</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Botiquín</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Seguridad</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 6. Hidrante -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Seguridad" data-name="hidrante">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">3 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">fire_hydrant</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Hidrante</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Seguridad</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 7. Contacto doble -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Eléctrico" data-name="contacto doble">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">8 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">outlet</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Contacto doble</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Eléctrico</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+<!-- 8. Luminaria LED -->
+<article class="symbol-card bg-surface-container-low border border-outline-variant/60 rounded-xl p-4 flex flex-col justify-between hover:border-outline transition-colors" data-category="Eléctrico" data-name="luminaria led">
+<div>
+<div class="relative aspect-square w-full rounded-lg bg-inverse-surface flex items-center justify-center p-6 mb-3 overflow-hidden">
+<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface font-label-sm text-label-sm border border-outline-variant/40">7 láminas</span>
+<span class="material-symbols-outlined text-[64px] text-inverse-on-surface">lightbulb</span>
+</div>
+<h3 class="font-title-md text-title-md text-on-surface truncate">Luminaria LED</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Eléctrico</p>
+</div>
+<div class="flex items-center gap-2 mt-4 pt-3 border-t border-outline-variant/40">
+<button class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-container text-on-primary-fixed font-body-sm text-body-sm font-semibold hover:bg-primary transition-all active:scale-[0.98]" type="button">
+<span class="material-symbols-outlined text-[16px]">edit</span>
+<span>Editar</span>
+</button>
+<button class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-error hover:bg-error-container/30 font-body-sm text-body-sm font-medium transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">delete</span>
+<span>Eliminar</span>
+</button>
+</div>
+</article>
+</div>
+<!-- Pie discreto -->
+<footer class="pt-4 pb-2 flex items-center justify-center gap-2 text-on-surface-variant/80 font-body-sm text-body-sm">
+<span class="material-symbols-outlined text-[16px] text-secondary">info</span>
+<span>Los símbolos guardados se insertan con un clic directamente en el Vplan y en el Editor de láminas.</span>
+</footer>
+</section>
+</main>
+<script>
+    (function () {
+      const searchInput = document.getElementById('symbolSearch');
+      const filterChips = document.querySelectorAll('.filter-chip');
+      const cards = document.querySelectorAll('.symbol-card');
+      let activeCategory = 'all';
+
+      function filterCards() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        cards.forEach(card => {
+          const name = card.getAttribute('data-name') || '';
+          const category = card.getAttribute('data-category') || '';
+          const matchesCategory = activeCategory === 'all' || category === activeCategory;
+          const matchesQuery = !query || name.includes(query) || category.toLowerCase().includes(query);
+          card.style.display = (matchesCategory && matchesQuery) ? '' : 'none';
+        });
+      }
+
+      searchInput.addEventListener('input', filterCards);
+
+      filterChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          activeCategory = chip.getAttribute('data-category');
+          filterChips.forEach(c => {
+            c.classList.remove('bg-primary-container/15', 'border-primary-container', 'text-primary', 'font-semibold');
+            c.classList.add('bg-surface-container-lowest', 'border-outline-variant/60', 'text-on-surface-variant', 'font-medium');
+          });
+          chip.classList.remove('bg-surface-container-lowest', 'border-outline-variant/60', 'text-on-surface-variant', 'font-medium');
+          chip.classList.add('bg-primary-container/15', 'border-primary-container', 'text-primary', 'font-semibold');
+          filterCards();
+        });
+      });
+    })();
+  </script>
+</body></html>

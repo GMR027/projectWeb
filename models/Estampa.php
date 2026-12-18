@@ -60,7 +60,8 @@ class Estampa extends ActiveRecord
     {
         return array_map(function ($e) {
             $c = $e->config();
-            return ['id' => (int)$e->id, 'nombre' => $e->nombre, 'w' => (float)($c['w'] ?? 26), 'h' => (float)($c['h'] ?? 16), 'disposicion' => (string)($c['disposicion'] ?? 'lineas')];
+            return ['id' => (int)$e->id, 'nombre' => $e->nombre, 'w' => (float)($c['w'] ?? 26), 'h' => (float)($c['h'] ?? 16), 'disposicion' => (string)($c['disposicion'] ?? 'lineas'),
+                'atributos' => array_values(\Classes\Estampas::atributosConfig($c))];
         }, self::deProyecto($proyectoId));
     }
 

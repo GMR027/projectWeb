@@ -20,10 +20,259 @@
     const campoDe = k => D.campos.find(c => c[0] === k);
     const ALIN = [['', 'Auto'], ['izquierda', 'Izquierda'], ['centro', 'Centro'], ['derecha', 'Derecha']];
 
+    // ============================================================ Compositor visual (fichas, sin sintaxis {…})
+    const RE_TOKEN = /\{([a-z][a-z0-9_]*)(?::([a-z0-9]+))?\}/g;
+    let ultimoComp = null, ultimoRango = null;
+
+    function attrDe(cfg, clave) {
+        const list = (cfg && Array.isArray(cfg.atributos)) ? cfg.atributos : [];
+        return list.find(a => a && a.clave === clave) || null;
+    }
+
+    /** Cómo se muestra un {token} en una ficha: nombre amigable y tipo */
+    function etiquetaToken(clave, formato, cfg) {
+        const a = attrDe(cfg, clave);
+        if (a) {
+            return { texto: (a.nombre || clave) + (formato ? ' · ' + formato : ''), tipo: 'atr', titulo: 'Atributo editable: ' + (a.nombre || clave) + (formato ? ' (' + formato + ')' : '') };
+        }
+        const c = campoDe(clave);
+        if (c) {
+            let fmt = '';
+            if (formato) {
+                if (c[3] === 'fecha') { const f = (D.formatosFecha || []).find(x => x[0] === formato); fmt = f ? f[1] : formato; }
+                else fmt = formato + ' decimal(es)';
+            }
+            const nombre = c[2].replace(/ \(.*/, '');
+            return { texto: nombre + (formato ? ' · ' + fmt : ''), tipo: 'dato', titulo: 'Dato del proyecto: ' + c[2] + (formato ? ' (' + fmt + ')' : '') };
+        }
+        return { texto: '{' + clave + (formato ? ':' + formato : '') + '}', tipo: 'desconocido', titulo: 'Variable no reconocida' };
+    }
+
+    /** Convierte un texto con {campos}/{atributos} en HTML con fichas visuales */
+    function compHtml(valor, cfg) {
+        valor = String(valor == null ? '' : valor);
+        let out = '', last = 0, m;
+        RE_TOKEN.lastIndex = 0;
+        while ((m = RE_TOKEN.exec(valor))) {
+            if (m.index > last) out += esc(valor.slice(last, m.index)).replace(/\n/g, '<br>');
+            const info = etiquetaToken(m[1], m[2] || '', cfg);
+            out += '<span class="est-ficha est-ficha-' + info.tipo + '" contenteditable="false" data-token="' + esc(m[0]) + '" title="' + esc(info.titulo) + '">' + esc(info.texto) + '</span>';
+            last = m.index + m[0].length;
+        }
+        if (last < valor.length) out += esc(valor.slice(last)).replace(/\n/g, '<br>');
+        return out;
+    }
+
+    /** Devuelve el texto interno {campos} a partir del compositor visual */
+    function compSerializar(el) {
+        let out = '';
+        const walk = n => {
+            if (n.nodeType === 3) { out += n.nodeValue.replace(/\u00a0/g, ' '); return; }
+            if (n.nodeType !== 1) return;
+            if (n.classList.contains('est-ficha')) { out += n.dataset.token || ''; return; }
+            if (n.tagName === 'BR') { out += '\n'; return; }
+            if (n.tagName === 'DIV' || n.tagName === 'P') {
+                if (out !== '' && !out.endsWith('\n')) out += '\n';
+                n.childNodes.forEach(walk);
+                return;
+            }
+            n.childNodes.forEach(walk);
+        };
+        el.childNodes.forEach(walk);
+        return out.replace(/\u00a0/g, ' ').slice(0, +(el.dataset.max || 500));
+    }
+
+    function compOpcionesDatos() {
+        return Object.keys(D.grupos).map(g => {
+            const cs = D.campos.filter(c => c[1] === g && !c[0].startsWith('act_'));
+            return cs.length ? '<optgroup label="' + esc(D.grupos[g]) + '">' + cs.map(c => '<option value="' + esc(c[0]) + '">' + esc(c[2].replace(/ \(.*/, '')) + '</option>').join('') + '</optgroup>' : '';
+        }).join('');
+    }
+
+    function compOpcionesAtr(cfg) {
+        const list = (cfg && Array.isArray(cfg.atributos)) ? cfg.atributos : [];
+        if (!list.length) return '<option value="">Sin atributos editables…</option>';
+        return list.map(a => '<option value="' + esc(a.clave) + '">' + esc(a.nombre || a.clave) + ' (' + esc(a.tipo === 'numero' ? 'Número' : (a.tipo === 'fecha' ? 'Fecha' : 'Texto')) + ')</option>').join('');
+    }
+
+    /** Caja de texto visual con botones para insertar datos del proyecto y atributos editables */
+    function compCaja(valor, cfg, opts) {
+        opts = opts || {};
+        const max = opts.max || 500;
+        const extra = (opts.comp ? ' data-comp="' + esc(opts.comp) + '"' : '') + (opts.i != null ? ' data-i="' + (+opts.i) + '"' : '') + (opts.field ? ' data-field="' + esc(opts.field) + '"' : '');
+        const selAtr = opts.atributos === false ? '' : '<select class="est-comp-sel" data-comp-ins="atr" aria-label="Insertar atributo editable"><option value="">+ Atributo editable…</option>' + compOpcionesAtr(cfg) + '</select>';
+        return '<div class="est-comp-caja" data-comp-caja data-multilinea="' + (opts.multilinea ? '1' : '0') + '">' +
+            '<div class="est-comp' + (opts.multilinea ? ' est-comp-multi' : '') + '" contenteditable="true" role="textbox" aria-multiline="' + (opts.multilinea ? 'true' : 'false') + '" data-placeholder="' + esc(opts.placeholder || 'Escribe el texto…') + '" data-max="' + max + '"' + extra + '>' + compHtml(valor, cfg) + '</div>' +
+            '<div class="est-comp-barra">' +
+                '<select class="est-comp-sel" data-comp-ins="dato" aria-label="Insertar dato del proyecto"><option value="">+ Dato del proyecto…</option>' + compOpcionesDatos() + '</select>' + selAtr +
+            '</div></div>';
+    }
+
+    function compGuardarRango() {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount) return;
+        const r = sel.getRangeAt(0);
+        const nodo = r.startContainer;
+        const el = nodo.nodeType === 1 ? nodo : nodo.parentElement;
+        const comp = el && el.closest ? el.closest('.est-comp') : null;
+        if (comp) { ultimoComp = comp; ultimoRango = r.cloneRange(); }
+    }
+    document.addEventListener('selectionchange', compGuardarRango);
+
+    function compInsertarToken(comp, token, cfg) {
+        const m = /^\{([a-z][a-z0-9_]*)(?::([a-z0-9]+))?\}$/.exec(token);
+        if (!m || !comp) return;
+        const info = etiquetaToken(m[1], m[2] || '', cfg);
+        const span = document.createElement('span');
+        span.className = 'est-ficha est-ficha-' + info.tipo;
+        span.contentEditable = 'false';
+        span.dataset.token = token;
+        span.title = info.titulo;
+        span.textContent = info.texto;
+        let range = null;
+        if (ultimoComp === comp && ultimoRango && comp.contains(ultimoRango.startContainer)) range = ultimoRango;
+        if (!range) { range = document.createRange(); range.selectNodeContents(comp); range.collapse(false); }
+        range.deleteContents();
+        range.insertNode(span);
+        const sp = document.createTextNode(' ');
+        span.after(sp);
+        const r2 = document.createRange();
+        r2.setStartAfter(sp); r2.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(r2);
+        ultimoComp = comp; ultimoRango = r2.cloneRange();
+        comp.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    document.addEventListener('change', ev => {
+        const sel = ev.target && ev.target.closest ? ev.target.closest('select[data-comp-ins]') : null;
+        if (!sel || !sel.value) return;
+        const cont = sel.closest('[data-comp-caja]') || sel.closest('.cj-fila');
+        const comp = cont && cont.querySelector('.est-comp');
+        if (!comp) return;
+        const token = '{' + sel.value + '}';
+        sel.value = '';
+        const cfgActual = window.EstampasEditor && window.EstampasEditor.cfg ? window.EstampasEditor.cfg() : null;
+        compInsertarToken(comp, token, cfgActual);
+    });
+
+    document.addEventListener('keydown', ev => {
+        const comp = ev.target && ev.target.closest ? ev.target.closest('.est-comp') : null;
+        if (!comp || ev.key !== 'Enter') return;
+        ev.preventDefault();
+        if (comp.closest('[data-comp-caja]') && comp.closest('[data-comp-caja]').dataset.multilinea !== '1') return;
+        document.execCommand('insertLineBreak');
+    });
+
+    document.addEventListener('paste', ev => {
+        const comp = ev.target && ev.target.closest ? ev.target.closest('.est-comp') : null;
+        if (!comp) return;
+        ev.preventDefault();
+        const txt = ((ev.clipboardData || window.clipboardData).getData('text/plain') || '').replace(/\r/g, '');
+        const multi = comp.closest('[data-comp-caja]') && comp.closest('[data-comp-caja]').dataset.multilinea === '1';
+        const limpio = multi ? txt : txt.replace(/\n+/g, ' ');
+        if (!limpio) return;
+        const sel = window.getSelection();
+        if (!sel.rangeCount) return;
+        const r = sel.getRangeAt(0);
+        r.deleteContents();
+        const tn = document.createTextNode(limpio);
+        r.insertNode(tn);
+        r.setStartAfter(tn); r.collapse(true);
+        sel.removeAllRanges(); sel.addRange(r);
+        comp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    /** Limpia el compositor si quedó vacío para que se vea el placeholder */
+    function compLimpiarVacio(el) {
+        if (el && el.textContent === '' && !el.querySelector('.est-ficha')) el.innerHTML = '';
+    }
+
     // ============================================================ Editor de estampas
     const caja = $('#est-editor');
     if (caja) {
         let cfg = null, id = 0, nombre = '', sucio = false;
+
+        function sincronizarDatos(c) {
+            if (!c) return;
+            if (!c.datos || typeof c.datos !== 'object') c.datos = { revision: '', escala: '' };
+            const rev = (c.atributos || []).find(a => a.clave === 'revision');
+            const esc = (c.atributos || []).find(a => a.clave === 'escala');
+            c.datos.revision = rev ? String(rev.valor || '') : '';
+            c.datos.escala = esc ? String(esc.valor || '') : '';
+        }
+
+        function normalizarAtributos(c) {
+            if (!c) return c;
+            if (!Array.isArray(c.atributos)) {
+                const d = c.datos || {};
+                c.atributos = [
+                    { clave: 'revision', nombre: 'Revisión', tipo: 'texto', valor: d.revision || '', formato: '' },
+                    { clave: 'escala', nombre: 'Escala', tipo: 'texto', valor: d.escala || '', formato: '' },
+                ];
+            }
+            c.atributos = c.atributos.filter(a => a && a.clave).map(a => ({
+                clave: String(a.clave),
+                nombre: String(a.nombre == null ? a.clave : a.nombre),
+                tipo: ['texto', 'numero', 'fecha'].includes(a.tipo) ? a.tipo : 'texto',
+                valor: a.valor == null ? '' : String(a.valor),
+                formato: a.formato ? String(a.formato) : '',
+            }));
+            sincronizarDatos(c);
+            return c;
+        }
+
+        function bloqueAtributos() {
+            const atrs = Array.isArray(cfg.atributos) ? cfg.atributos : [];
+            const filas = atrs.map((a, i) => {
+                let valor = '';
+                if (a.tipo === 'fecha') {
+                    valor = '<input type="date" data-atr-campo="valor" value="' + esc(a.valor || '') + '" aria-label="Valor por defecto">' +
+                        '<select data-atr-campo="formato" aria-label="Formato de fecha">' + opciones([['', '15/10/2026'], ['corto', '15 oct'], ['largo', '15 de octubre de 2026'], ['completo', 'jueves 15 de octubre de 2026'], ['mes', 'octubre 2026'], ['iso', '2026-10-15'], ['texto', 'jueves, octubre 15, 2026']], a.formato || '') + '</select>';
+                } else if (a.tipo === 'numero') {
+                    valor = '<input type="number" step="any" data-atr-campo="valor" value="' + esc(a.valor || '') + '" placeholder="Valor por defecto" aria-label="Valor por defecto">';
+                } else {
+                    valor = '<input type="text" maxlength="300" data-atr-campo="valor" value="' + esc(a.valor || '') + '" placeholder="Valor por defecto" aria-label="Valor por defecto">';
+                }
+                return '<div class="est-atr" data-atr-i="' + i + '">' +
+                    '<input type="text" class="est-atr-nom" data-atr-campo="nombre" maxlength="60" value="' + esc(a.nombre) + '" placeholder="Nombre (ej. Contratista)" aria-label="Nombre del atributo">' +
+                    '<select class="est-atr-tipo" data-atr-campo="tipo" aria-label="Tipo de atributo">' + opciones([['texto', 'Texto'], ['numero', 'Número'], ['fecha', 'Fecha']], a.tipo) + '</select>' +
+                    '<div class="est-atr-val">' + valor + '</div>' +
+                    '<button type="button" class="btn-icono" data-atr-del="' + i + '" title="Quitar atributo" aria-label="Quitar atributo"><i class="fa-solid fa-trash-can"></i></button>' +
+                    '</div>';
+            }).join('');
+            return '<div class="est-atributos" data-atributos>' +
+                '<div class="est-atributos-cab"><div><h5 class="est-h5">Atributos editables <small>Datos que tú escribes: texto, número o fecha</small></h5>' +
+                '<p class="text-sm text-muted">Créalos aquí y luego insértalos en los textos como fichas. Al colocar la estampa en una lámina podrás cambiar su valor solo para ese bloque.</p></div>' +
+                '<div class="est-atributos-add"><button type="button" class="btn btn-sm btn-ghost" data-atr-add="texto"><i class="fa-solid fa-font"></i> + Texto</button>' +
+                '<button type="button" class="btn btn-sm btn-ghost" data-atr-add="numero"><i class="fa-solid fa-hashtag"></i> + Número</button>' +
+                '<button type="button" class="btn btn-sm btn-ghost" data-atr-add="fecha"><i class="fa-regular fa-calendar"></i> + Fecha</button></div></div>' +
+                '<div class="est-atributos-lista">' + (filas || '<p class="text-sm text-muted est-atr-vacio">Aún no hay atributos editables. Crea uno con los botones de arriba.</p>') + '</div>' +
+                '<p class="text-sm est-atr-error" hidden></p></div>';
+        }
+
+        function errorAtributos() {
+            const vistos = new Set();
+            for (const a of (cfg.atributos || [])) {
+                const nom = String(a.nombre || '').trim();
+                if (!nom) return 'Cada atributo editable necesita un nombre.';
+                const k = nom.toLowerCase();
+                if (vistos.has(k)) return 'Hay dos atributos editables con el mismo nombre: «' + nom + '».';
+                vistos.add(k);
+            }
+            return '';
+        }
+
+        function mostrarErrorAtr() {
+            const p = $('.est-atr-error', caja);
+            const e = errorAtributos();
+            if (p) { p.textContent = e; p.hidden = !e; }
+            caja.querySelectorAll('[data-atr-campo="nombre"]').forEach(inp => {
+                const n = inp.value.trim().toLowerCase();
+                const dup = !!n && (cfg.atributos || []).filter(a => String(a.nombre || '').trim().toLowerCase() === n).length > 1;
+                inp.classList.toggle('invalido', !n || dup);
+            });
+        }
 
         // Deshacer / rehacer (Ctrl+Z, Ctrl+Y o Ctrl+Mayús+Z): foto de la configuración tras cada cambio
         const hist = window.KitEdicion.historial({
@@ -36,7 +285,7 @@
         const actividadesOpc = () => [['0', '— La actividad del bloque —']].concat(D.actividades.map(a => [String(a.id), (a.codigo ? a.codigo + ' · ' : '') + a.nombre]));
         const valoresNuevos = {
             campo: () => ({ t: 'campo', campo: 'proyecto', prefijo: '', sufijo: '', formato: '', actividad_id: 0, tamano: 0, negrita: false, color: '', alinear: '' }),
-            texto: () => ({ t: 'texto', texto: 'Texto libre. Puedes usar campos como {proyecto} o {corte:largo}', tamano: 0, negrita: false, color: '', alinear: '' }),
+            texto: () => ({ t: 'texto', texto: '', tamano: 0, negrita: false, color: '', alinear: '' }),
             semaforo: () => ({ t: 'semaforo', campo: 'spi', prefijo: 'SPI', sufijo: '', formato: '', actividad_id: 0, modo: 'mayor', verde: 0.95, rojo: 0.85, tamano: 0, negrita: false, color: '', alinear: '' }),
             actividades: () => ({ t: 'actividades', fecha_modo: 'corte', fecha: '', partidas: [], responsable: 0, max: 8, columnas: 2, campos: ['responsable', 'avance', 'dias', 'restriccion'], solo_pendientes: false, color_por: 'partida', tamano: 0, negrita: false, color: '', alinear: '' }),
         };
@@ -69,8 +318,7 @@
                         '<p class="text-sm text-muted">Entre los dos umbrales sale amarillo. Se actualiza solo con los datos del proyecto.</p>';
                 }
             } else if (e.t === 'texto') {
-                h += '<label class="est-f est-f-ancho"><span>Texto (admite campos, ej. {proyecto} {corte:largo})</span><textarea data-k="texto" rows="2" maxlength="500">' + esc(e.texto) + '</textarea></label>' +
-                    '<div class="est-fila"><label class="est-f"><span>Insertar campo</span><select data-ins="texto"><option value="">Elegir…</option>' + opcionesCampos('', c => !c[0].startsWith('act_')) + '</select></label></div>';
+                h += '<div class="est-f est-f-ancho"><span>Texto</span>' + compCaja(e.texto || '', cfg, { comp: 'et', i: i, multilinea: true, max: 500, placeholder: 'Escribe el texto o inserta datos y atributos' }) + '</div>';
             } else if (e.t === 'actividades') {
                 h += '<p class="text-sm text-muted">Una tarjeta (post-it) por cada actividad que cae en la fecha. Cambia sola cada día, sin editar nada.</p>' +
                     '<div class="est-fila"><label class="est-f"><span>Fecha</span><select data-k="fecha_modo">' + opciones([['corte', 'La de hoy (o la del bloque)'], ['fija', 'Una fecha fija']], e.fecha_modo) + '</select></label>' +
@@ -103,10 +351,9 @@
                 '<label class="est-f"><span>Alto en la hoja (%)</span><input type="number" min="3" max="100" data-g="h" value="' + esc(cfg.h) + '"></label></div>' +
                 '<div class="est-fila"><label class="est-f"><span>Fondo</span><input type="color" data-g="fondo" value="' + esc(cfg.fondo || '#ffffff') + '"> <label class="text-sm"><input type="checkbox" data-gsin="fondo"' + (cfg.fondo ? '' : ' checked') + '> sin fondo</label></label>' +
                 '<label class="est-f"><span>Borde</span><input type="color" data-g="borde" value="' + esc(cfg.borde || '#444444') + '"> <label class="text-sm"><input type="checkbox" data-gsin="borde"' + (cfg.borde ? '' : ' checked') + '> sin borde</label></label>' +
-                '<label class="est-f est-f-ancho"><span>Título de la estampa (opcional, admite campos)</span><input type="text" data-g="titulo" maxlength="200" value="' + esc(cfg.titulo) + '" placeholder="Ej. {proyecto}"></label>' +
+                '<div class="est-f est-f-ancho"><span>Título de la estampa (opcional)</span>' + compCaja(cfg.titulo || '', cfg, { comp: 'titulo', multilinea: false, max: 200, placeholder: 'Ej. NEXO DATA CAMPUS' }) + '</div>' +
                 '<label class="est-f"><span>Color del título</span><input type="color" data-g="titulo_fondo" value="' + esc(cfg.titulo_fondo || '#5b82b4') + '"> <input type="color" data-g="titulo_color" value="' + esc(cfg.titulo_color || '#ffffff') + '" title="Texto"></label></div>' +
-                '<div class="est-fila"><label class="est-f"><span>Revisión (para {revision})</span><input type="text" data-d="revision" maxlength="40" value="' + esc(cfg.datos.revision) + '" placeholder="Rev. 00"></label>' +
-                '<label class="est-f"><span>Escala (para {escala})</span><input type="text" data-d="escala" maxlength="40" value="' + esc(cfg.datos.escala) + '" placeholder="1:100"></label></div>' +
+                bloqueAtributos() +
                 '<h5 class="est-h5">Etiquetas <small>(cada una = prefijo + dato + sufijo)</small></h5><div id="est-lista">' + cfg.etiquetas.map(tarjetaEtiqueta).join('') + '</div>' +
                 '<div class="est-add"><button type="button" class="btn btn-sm btn-ghost" data-add="campo"><i class="fa-solid fa-tag"></i> + Campo</button><button type="button" class="btn btn-sm btn-ghost" data-add="texto"><i class="fa-solid fa-font"></i> + Texto</button>' +
                 '<button type="button" class="btn btn-sm btn-ghost" data-add="semaforo"><i class="fa-solid fa-traffic-light"></i> + Semáforo</button><button type="button" class="btn btn-sm btn-ghost" data-add="actividades"><i class="fa-solid fa-note-sticky"></i> + Actividades del día</button></div>' +
@@ -132,7 +379,7 @@
         // ============================================================ Lienzo (mini editor gráfico)
         const TIPOS_L = {
             linea: ['Línea', 'fa-minus'], rect: ['Rectángulo', 'fa-square'], elipse: ['Elipse', 'fa-circle'], rombo: ['Rombo', 'fa-diamond'],
-            texto: ['Texto fijo (prefijo + valor)', 'fa-font'], campo: ['Campo inteligente', 'fa-tag'], semaforo: ['Semáforo', 'fa-traffic-light'],
+            texto: ['Texto o dato', 'fa-font'], campo: ['Campo inteligente', 'fa-tag'], semaforo: ['Semáforo', 'fa-traffic-light'],
             partida_dia: ['Partida del día', 'fa-layer-group'], actividades_dia: ['Actividades del día', 'fa-list-check'], logo: ['Logo / imagen', 'fa-image'],
         };
         const GRAF = ['linea', 'rect', 'elipse', 'rombo'];
@@ -171,6 +418,7 @@
                 '<label class="est-f"><span>Fondo</span><input type="color" data-g="fondo" value="' + esc(cfg.fondo || '#ffffff') + '"> <label class="text-sm"><input type="checkbox" data-gsin="fondo"' + (cfg.fondo ? '' : ' checked') + '> sin fondo</label></label>' +
                 '<label class="est-f"><span>Borde</span><input type="color" data-g="borde" value="' + esc(cfg.borde || '#000000') + '"> <label class="text-sm"><input type="checkbox" data-gsin="borde"' + (cfg.borde ? '' : ' checked') + '> sin borde</label></label></div>' +
                 '<div class="est-fila"><span class="text-sm text-muted">Tamaños rápidos (lámina de 432 × 279 mm):</span><button type="button" class="btn btn-sm btn-ghost" data-tam="16.43,25.45">Post-it 7 × 7 cm</button><button type="button" class="btn btn-sm btn-ghost" data-tam="100,12">Encabezado ancho</button><button type="button" class="btn btn-sm btn-ghost" data-tam="30,20">Cajetín</button></div>' +
+                bloqueAtributos() +
                 '<div class="est-lz-barra">' + tb.map(([k, t, ic]) => '<button type="button" class="btn btn-sm ' + (herr === k ? 'btn-primary' : 'btn-ghost') + '" data-herr="' + k + '" title="' + esc(t) + '"><i class="fa-solid ' + ic + '"></i> ' + esc(t.replace(/ \(.*/, '')) + '</button>').join('') + '</div>' +
                 '<p class="text-sm text-muted">' + (herr === 'sel' ? 'Haz clic en un elemento para editarlo; arrástralo para moverlo y usa la esquina para cambiar su tamaño.' : 'Arrastra sobre el lienzo para dibujar «' + esc(TIPOS_L[herr][0]) + '». Las figuras y líneas quedan siempre detrás de los datos inteligentes.') + '</p>' +
                 '<div class="est-lz-grid"><div class="est-lz-col"><div class="est-lz-zoom"><button type="button" class="btn btn-sm btn-ghost" data-hist="deshacer" title="Deshacer (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i></button><button type="button" class="btn btn-sm btn-ghost" data-hist="rehacer" title="Rehacer (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i></button><span class="est-sep"></span><button type="button" class="btn btn-sm btn-ghost" data-zoom="-" title="Alejar"><i class="fa-solid fa-magnifying-glass-minus"></i></button><span id="est-zoom-txt" class="est-zoom-txt">100%</span><button type="button" class="btn btn-sm btn-ghost" data-zoom="+" title="Acercar"><i class="fa-solid fa-magnifying-glass-plus"></i></button><button type="button" class="btn btn-sm btn-ghost" data-zoom="1" title="Tamaño real">100%</button><button type="button" class="btn btn-sm btn-ghost" data-zoom="ajustar" title="Ajustar a la ventana"><i class="fa-solid fa-expand"></i> Ajustar</button><span class="text-sm text-muted est-zoom-ayuda">Ctrl + rueda = zoom · botón central o espacio + arrastrar = mover</span></div><div class="est-lz-marco" id="est-lz-marco"><div id="est-lz" class="est-lz"><div id="est-lz-bg" class="est-lz-bg"></div><div id="est-lz-ov" class="est-lz-ov"></div></div></div></div>' +
@@ -277,7 +525,8 @@
             if (e.tipo === 'linea') h += '<div class="est-fila">' + campoP(e, 'color', 'Color', 'color') + campoP(e, 'grosor', 'Grosor', 'num') + campoP(e, 'estilo', 'Trazo', 'sel', [['solida', 'Continuo'], ['guiones', 'Guiones'], ['puntos', 'Puntos']]) + campoP(e, 'inv', 'Diagonal ascendente', 'chk') + '</div>';
             else if (g) h += '<div class="est-fila">' + campoP(e, 'relleno', 'Relleno', 'color') + '<label class="est-f est-chk"><input type="checkbox" data-sinrel="1"' + (e.relleno ? '' : ' checked') + '> sin relleno</label>' + campoP(e, 'degradado', 'Sombreado', 'sel', [['', 'Liso'], ['v', 'Degradado vertical'], ['h', 'Degradado horizontal'], ['d', 'Degradado diagonal']]) + campoP(e, 'relleno2', 'Color final', 'color') + '</div>' +
                 '<div class="est-fila">' + campoP(e, 'borde', 'Borde', 'color') + '<label class="est-f est-chk"><input type="checkbox" data-sinbor="1"' + (e.borde ? '' : ' checked') + '> sin borde</label>' + campoP(e, 'grosor', 'Grosor', 'num') + (e.tipo === 'rect' ? campoP(e, 'radio', 'Esquinas redondas', 'num', 1) : '') + campoP(e, 'sombra', 'Sombra', 'chk') + '</div>';
-            else if (e.tipo === 'texto') h += '<div class="est-fila">' + campoP(e, 'prefijo', 'Prefijo fijo') + campoP(e, 'valor', 'Valor fijo (admite {campos})') + '</div>';
+            else if (e.tipo === 'texto') h += '<div class="est-fila"><label class="est-f est-f-ancho"><span>Prefijo (opcional)</span><input type="text" data-ek="prefijo" maxlength="120" value="' + esc(e.prefijo || '') + '" placeholder="Ej. Fecha:"></label></div>' +
+                '<div class="est-f est-f-ancho"><span>Texto o dato</span>' + compCaja(e.valor || '', cfg, { comp: 'elem', field: 'valor', multilinea: true, max: 300, placeholder: 'Escribe el texto o inserta datos y atributos' }) + '</div>';
             else if (e.tipo === 'campo' || e.tipo === 'semaforo') {
                 h += '<div class="est-fila">' + campoP(e, 'campo', e.tipo === 'semaforo' ? 'Dato que mide' : 'Dato que se llena solo', 'campo') + '</div><div class="est-fila">' + campoP(e, 'prefijo', 'Prefijo') + campoP(e, 'sufijo', 'Sufijo') + campoP(e, 'formato', 'Formato', 'sel', formatosDe(e.campo)) + '</div>';
                 if ((e.campo || '').startsWith('act_')) h += '<div class="est-fila">' + campoP(e, 'actividad_id', '¿De qué actividad?', 'sel', actividadesOpc()) + '</div>';
@@ -341,6 +590,13 @@
 
         caja.addEventListener('input', ev => {
             const t = ev.target; if (!cfg || cfg.modo !== 'lienzo') return;
+            if (t.classList && t.classList.contains('est-comp')) {
+                compLimpiarVacio(t);
+                if (t.dataset.comp === 'elem') {
+                    const e = cfg.elementos[sel]; if (e) { e[t.dataset.field || 'valor'] = compSerializar(t); lzCambio(); }
+                }
+                return;
+            }
             if (t.dataset.ek) {
                 const e = cfg.elementos[sel]; if (!e) return; const k = t.dataset.ek;
                 if (k === 'partida1') e.partidas = +t.value ? [+t.value] : [];
@@ -438,16 +694,27 @@
             const base = { disposicion: 'lineas', tamano: 9, fondo: '#ffffff', borde: '#444444', titulo: '', titulo_fondo: '#5b82b4', titulo_color: '#ffffff', datos: { revision: '', escala: '' }, w: 26, h: 16, etiquetas: [], elementos: [], modo: 'etiquetas' };
             cfg = Object.assign(base, JSON.parse(JSON.stringify(e ? e.config : {})));
             cfg.datos = Object.assign({ revision: '', escala: '' }, cfg.datos || {});
+            normalizarAtributos(cfg);
             if (!e) cfg.etiquetas = [valoresNuevos.campo()];
             if (modo === 'lienzo') { zoomMan = null; cfg.modo = 'lienzo'; cfg.elementos = cfg.elementos || []; if (!e) { cfg.w = 16.43; cfg.h = 25.45; cfg.etiquetas = []; } sel = -1; herr = 'sel'; }
             else cfg.modo = 'etiquetas';
             caja.hidden = false; (cfg.modo === 'lienzo' ? pintarLienzo : pintar)(); hist.reinicia(); caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-        window.EstampasEditor = { abrir };
+        window.EstampasEditor = { abrir, cfg: () => cfg };
 
         // Cambios en el formulario
         caja.addEventListener('input', ev => {
             const t = ev.target;
+            if (t.classList && t.classList.contains('est-comp')) {
+                compLimpiarVacio(t);
+                if (t.dataset.comp === 'et') {
+                    const tar = t.closest('.est-et');
+                    if (tar && cfg) { cfg.etiquetas[+tar.dataset.i].texto = compSerializar(t); previsualizar(); }
+                } else if (t.dataset.comp === 'titulo' && cfg) {
+                    cfg.titulo = compSerializar(t); previsualizar();
+                }
+                return;
+            }
             if (t.id === 'est-nombre') { nombre = t.value; return; }
             if (t.id === 'est-p-act' || t.id === 'est-p-corte') { previsualizar(); return; }
             if (t.dataset.mm !== undefined) {   // ancho/alto en mm, cm o pulgadas
@@ -497,6 +764,25 @@
         caja.addEventListener('click', async ev => {
             const b = ev.target.closest('button'); if (!b) return;
             if (b.id === 'est-cerrar') { caja.hidden = true; return; }
+            if (b.dataset.atrAdd) {
+                const tipo = ['texto', 'numero', 'fecha'].includes(b.dataset.atrAdd) ? b.dataset.atrAdd : 'texto';
+                if (!Array.isArray(cfg.atributos)) cfg.atributos = [];
+                if (cfg.atributos.length >= 20) { const est = $('#est-estado'); if (est) est.textContent = 'Máximo 20 atributos editables por estampa'; return; }
+                const usadas = new Set(cfg.atributos.map(a => a.clave).concat(D.campos.map(c => c[0])));
+                let n = 1, clave; do { clave = 'atr_' + n++; } while (usadas.has(clave));
+                cfg.atributos.push({ clave, nombre: '', tipo, valor: '', formato: '' });
+                sincronizarDatos(cfg);
+                (cfg.modo === 'lienzo' ? pintarLienzo : pintar)();
+                const inp = caja.querySelector('.est-atr[data-atr-i="' + (cfg.atributos.length - 1) + '"] [data-atr-campo="nombre"]');
+                if (inp) inp.focus();
+                return;
+            }
+            if (b.dataset.atrDel !== undefined) {
+                cfg.atributos.splice(+b.dataset.atrDel, 1);
+                sincronizarDatos(cfg);
+                (cfg.modo === 'lienzo' ? pintarLienzo : pintar)();
+                return;
+            }
             if (b.dataset.add) { cfg.etiquetas.push(valoresNuevos[b.dataset.add]()); pintar(); return; }
             const tar = b.closest('.est-et');
             if (tar && b.dataset.acc) {
@@ -508,6 +794,9 @@
                 pintar(); return;
             }
             if (b.id === 'est-guardar') {
+                const errAtr = errorAtributos();
+                if (errAtr) { const est = $('#est-estado'); if (est) est.textContent = errAtr; mostrarErrorAtr(); return; }
+                sincronizarDatos(cfg);
                 const est = $('#est-estado'); est.textContent = 'Guardando…'; b.disabled = true;
                 try {
                     const d = await post('/simbolos/estampa', { proyecto: D.proyecto, id: id || '', nombre, config: JSON.stringify(cfg) });
@@ -515,6 +804,49 @@
                     location.href = '/simbolos?proyecto=' + D.proyecto + '&ok=' + encodeURIComponent('Estampa guardada') + '#estampas';
                 } catch (e) { est.textContent = 'No se pudo guardar'; b.disabled = false; }
             }
+        });
+
+        function actualizarFichasAtr(a) {
+            const token = '{' + a.clave + '}';
+            caja.querySelectorAll('.est-ficha-atr').forEach(f => {
+                if (f.dataset.token === token) {
+                    f.textContent = a.nombre || a.clave;
+                    f.title = 'Atributo editable: ' + (a.nombre || a.clave);
+                }
+            });
+            const etq = a.tipo === 'numero' ? 'Número' : (a.tipo === 'fecha' ? 'Fecha' : 'Texto');
+            caja.querySelectorAll('select[data-comp-ins="atr"] option').forEach(op => {
+                if (op.value === a.clave) op.textContent = (a.nombre || a.clave) + ' (' + etq + ')';
+            });
+        }
+
+        // Atributos editables: nombre, tipo y valor por defecto
+        caja.addEventListener('input', ev => {
+            const t = ev.target;
+            if (!cfg || !t.dataset || !t.dataset.atrCampo) return;
+            const row = t.closest('.est-atr'); if (!row) return;
+            const a = cfg.atributos[+row.dataset.atrI]; if (!a) return;
+            const campo = t.dataset.atrCampo;
+            if (campo === 'valor') a.valor = t.value;
+            else if (campo === 'nombre') { a.nombre = t.value; mostrarErrorAtr(); }
+            sincronizarDatos(cfg);
+            if (cfg.modo === 'lienzo') previsualizarL(); else previsualizar();
+        });
+        caja.addEventListener('change', ev => {
+            const t = ev.target;
+            if (!cfg || !t.dataset || !t.dataset.atrCampo) return;
+            const row = t.closest('.est-atr'); const a = row && cfg.atributos[+row.dataset.atrI]; if (!a) return;
+            const campo = t.dataset.atrCampo;
+            if (campo === 'tipo') {
+                a.tipo = ['texto', 'numero', 'fecha'].includes(t.value) ? t.value : 'texto';
+                a.valor = ''; a.formato = '';
+                sincronizarDatos(cfg);
+                (cfg.modo === 'lienzo' ? pintarLienzo : pintar)();
+                return;
+            }
+            if (campo === 'formato') { a.formato = t.value; sincronizarDatos(cfg); if (cfg.modo === 'lienzo') previsualizarL(); else previsualizar(); return; }
+            if (campo === 'nombre') { a.nombre = t.value; mostrarErrorAtr(); sincronizarDatos(cfg); actualizarFichasAtr(a); return; }
+            if (campo === 'valor') { a.valor = t.value; sincronizarDatos(cfg); if (cfg.modo === 'lienzo') previsualizarL(); else previsualizar(); }
         });
 
         // Lista de estampas y plantillas
@@ -571,8 +903,8 @@
             cont.innerHTML = '<p class="text-sm text-muted">Cada renglón tiene un <strong>título</strong> (a la izquierda) y un <strong>dato</strong> (a la derecha). El dato puede ser un texto fijo o un <strong>campo</strong> que se llena solo, como el nombre del proyecto, la fecha o el avance.</p>' +
                 '<div class="cj-plant"><label class="text-sm">Empezar con una plantilla <select class="cj-pl"><option value="">Elegir…</option>' + Object.keys(PLANTILLAS_CAJETIN).map(k => '<option value="' + k + '">' + esc(PLANTILLAS_CAJETIN[k][0]) + '</option>').join('') + '</select></label></div>' +
                 '<div class="cj-filas">' + filas.map((f, i) => '<div class="cj-fila" data-i="' + i + '"><input type="text" class="cj-e" maxlength="60" value="' + esc(f[0]) + '" placeholder="Título (ej. Proyecto)" aria-label="Título">' +
-                    '<input type="text" class="cj-v" maxlength="120" value="' + esc(f[1]) + '" placeholder="Dato (ej. {proyecto} o un texto)" aria-label="Dato">' +
-                    '<select class="cj-campo" aria-label="Insertar campo"><option value="">＋ Campo…</option>' + opcionesCampos('', c => !c[0].startsWith('act_')) + '</select>' +
+                    '<div class="est-comp cj-v" contenteditable="true" role="textbox" data-comp="cj" data-i="' + i + '" data-placeholder="Dato o texto" data-max="120">' + compHtml(f[1], null) + '</div>' +
+                    '<select class="cj-campo" data-comp-ins="dato" aria-label="Insertar dato del proyecto"><option value="">＋ Dato del proyecto…</option>' + compOpcionesDatos() + '</select>' +
                     '<button type="button" class="btn-icono" data-a="sube" aria-label="Subir"><i class="fa-solid fa-arrow-up"></i></button><button type="button" class="btn-icono" data-a="baja" aria-label="Bajar"><i class="fa-solid fa-arrow-down"></i></button>' +
                     '<button type="button" class="btn-icono" data-a="quita" aria-label="Quitar renglón"><i class="fa-solid fa-trash-can"></i></button></div>').join('') + '</div>' +
                 '<button type="button" class="btn btn-sm btn-ghost cj-mas"><i class="fa-solid fa-plus"></i> Añadir renglón</button>' +
@@ -582,16 +914,15 @@
         cont.addEventListener('input', ev => {
             const fila = ev.target.closest('.cj-fila'); if (!fila) return;
             const f = filas[+fila.dataset.i];
-            if (ev.target.classList.contains('cj-e')) f[0] = ev.target.value; else if (ev.target.classList.contains('cj-v')) f[1] = ev.target.value;
+            if (ev.target.classList && ev.target.classList.contains('est-comp')) {
+                compLimpiarVacio(ev.target);
+                f[1] = compSerializar(ev.target);
+            } else if (ev.target.classList.contains('cj-e')) f[0] = ev.target.value;
             sync(); vista();
         });
         cont.addEventListener('change', ev => {
             const t = ev.target;
             if (t.classList.contains('cj-pl')) { const p = PLANTILLAS_CAJETIN[t.value]; if (p) { filas = p[1].map(f => f.slice()); pintar(); } return; }
-            if (t.classList.contains('cj-campo') && t.value) {
-                const fila = t.closest('.cj-fila'), inp = $('.cj-v', fila), f = filas[+fila.dataset.i], pos = inp.selectionStart == null ? f[1].length : inp.selectionStart;
-                f[1] = f[1].slice(0, pos) + '{' + t.value + '}' + f[1].slice(pos); pintar();
-            }
         });
         cont.addEventListener('click', ev => {
             if (ev.target.closest('.cj-mas')) { if (filas.length < 20) filas.push(['', '']); pintar(); return; }

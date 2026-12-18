@@ -88,21 +88,31 @@ class EstampaController
         return [$lamina, $opts + ($extra ?? [])];
     }
 
+    /** Overrides de atributos editables enviados por el Vplan (JSON o arreglo) */
+    private static function overridesAtributos(): array
+    {
+        $raw = $_POST['atributos'] ?? '';
+        if (is_string($raw)) $raw = json_decode($raw, true);
+        return is_array($raw) ? $raw : [];
+    }
+
     /** HTML de una estampa guardada (id) o aún sin guardar (config) con datos reales. modo: cq (hoja), px (vista previa) */
     public static function vista()
     {
         $proyecto = proyecto_de_peticion();
         [$lamina, $opts] = self::contexto($proyecto);
         $modo = ($_POST['modo'] ?? '') === 'px' ? 'px' : 'cq';
+        $overrides = self::overridesAtributos();
         if (!empty($_POST['config'])) {
             $cfg = json_decode((string)$_POST['config'], true);
             if (!is_array($cfg)) json_respuesta(['success' => false, 'error' => 'Configuración no válida'], 422);
             $cfg = Estampas::limpiarConfig($cfg, (int)$proyecto->id);
-            $ctx = new EstampaContexto($proyecto, $lamina, $opts + ['revision' => $cfg['datos']['revision'], 'escala' => $cfg['datos']['escala']]);
+            $ctx = new EstampaContexto($proyecto, $lamina, $opts + Estampas::opcionesAtributos($cfg, $overrides));
             json_respuesta(['success' => true, 'html' => Estampas::render($cfg, $ctx, Estampas::unidad($modo, 1.3))]);
         }
         $e = Estampa::disponible() ? self::propia((int)$proyecto->id) : null;
         if (!$e) json_respuesta(['success' => false, 'error' => 'Estampa no encontrada'], 404);
+        if ($overrides) $opts['atributos'] = $overrides;
         json_respuesta(['success' => true, 'html' => Estampas::renderGuardada($e, $proyecto, $lamina, $opts, $modo, 1.3)]);
     }
 
