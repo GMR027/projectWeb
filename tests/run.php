@@ -827,6 +827,56 @@ $ok('sin filtros todo coincide', CPz::coincide([], [], $campos));
 $ok('claves cp_ del programa', Classes\ProgramaColumnas::esCp('cp_12') && !Classes\ProgramaColumnas::esCp('cp_x') && !Classes\ProgramaColumnas::esCp('nombre'));
 $ok('colores de la marca: solo #rrggbb', Classes\Marca::colorValido('#0B6FC0') === '#0b6fc0' && Classes\Marca::colorValido('rojo') === null && Classes\Marca::colorValido('#fff') === null);
 $ok('el texto de la marca contrasta con el fondo', Classes\Marca::contraste('#ffffff') === '#111111' && Classes\Marca::contraste('#0b132b') === '#ffffff');
+$ok('la marca tiene catálogo de formatos y herramientas sin claves repetidas', (function () {
+    $cat = Classes\Marca::catalogo();
+    $keys = [];
+    foreach ($cat as $g) foreach ($g['herramientas'] as $k => $h) $keys[] = $k;
+    return count($keys) === count(array_unique($keys)) && count($keys) === count(Classes\Marca::HERRAMIENTAS)
+        && !array_diff(Classes\Marca::HERRAMIENTAS_DEFECTO, array_keys(Classes\Marca::HERRAMIENTAS))
+        && isset(Classes\Marca::FORMATOS['pdf'], Classes\Marca::FORMATOS['hoja'])
+        && isset(Classes\Marca::HERRAMIENTAS['vplan'], Classes\Marca::HERRAMIENTAS['graficos'], Classes\Marca::HERRAMIENTAS['sheetflow'], Classes\Marca::HERRAMIENTAS['redactor']);
+})());
+$ok('el alcance de la marca se limpia contra el catálogo', Classes\Marca::limpiarAlcance(['pdf', 'hoja', 'malo'], ['programa', 'vplan', 'nope']) === ['formatos' => ['pdf', 'hoja'], 'herramientas' => ['programa', 'vplan']]);
+$ok('la marca respeta formatos y herramientas seleccionados', (function () {
+    $scope = json_encode(['formatos' => ['pdf'], 'herramientas' => ['programa']]);
+    $p = new \Model\Proyecto(['id' => 1, 'nombre' => 'Obra', 'marca_activa' => 1, 'marca_nombre' => 'ACME', 'marca_logo' => '', 'marca_color' => '#ff5a1f', 'marca_color2' => '#1f2a44', 'marca_alcance_json' => $scope]);
+    $html = '<html><head></head><body><p>x</p></body></html>';
+    $con = Classes\Marca::aplicar($html, $p, 'programa', 'pdf');
+    $sinHerramienta = Classes\Marca::aplicar($html, $p, 'msr', 'pdf');
+    $sinFormato = Classes\Marca::aplicar($html, $p, 'programa', 'hoja');
+    $sello = Classes\Marca::aplicarSello($html, $p, 'programa');
+    return Classes\Marca::permitida($p, 'programa', 'pdf') && !Classes\Marca::permitida($p, 'msr', 'pdf')
+        && str_contains($con, 'border-bottom:3pt solid #ff5a1f') && str_contains($con, 'italic') === false
+        && $sinHerramienta === $html && $sinFormato === $html && str_contains($sello, 'position:fixed') && str_contains($sello, 'ACME');
+})());
+$ok('la marca pinta encabezado y pestaña en hojas sin tocar los datos', (function () {
+    $libro = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $hoja = $libro->getActiveSheet();
+    $hoja->setCellValue('A1', 'Dato original');
+    $p = new \Model\Proyecto(['id' => 1, 'nombre' => 'Obra']);
+    Classes\Marca::marcarLibro($libro, $p, ['nombre' => 'ACME', 'logo' => '', 'color' => '#ff5a1f', 'color2' => '#1f2a44']);
+    return $hoja->getCell('A1')->getValue() === 'Dato original'
+        && $hoja->getTabColor()->getRGB() === 'ff5a1f'
+        && str_contains($hoja->getHeaderFooter()->getOddHeader(), 'ACME')
+        && str_contains($hoja->getHeaderFooter()->getOddFooter(), 'ACME');
+})());
+$ok('el alcance de la marca está en esquema, migración, controlador, vista y PDF', (function () {
+    $r = fn($p) => (string)@file_get_contents(__DIR__ . '/../' . $p);
+    return str_contains($r('database/schema.sql'), 'marca_alcance_json') && is_file(__DIR__ . '/../database/migracion_marca_alcance.sql')
+        && str_contains($r('controllers/MarcaController.php'), "isset(\$_POST['alcance'])")
+        && str_contains($r('views/marca/index.php'), 'name="alcance"') && str_contains($r('views/marca/index.php'), 'name="herramientas[]"')
+        && str_contains($r('classes/Pdf.php'), 'marca_herramienta') && str_contains($r('classes/Exportadores/MsrSheetExporter.php'), 'Marca::aplicarHoja')
+        && str_contains($r('classes/Exportadores/VplanPdfExporter.php'), "'marca_estilo' => 'sello'");
+})());
+$ok('la navegación horizontal se puede arrastrar y deslizar con la rueda', (function () use ($asset) {
+    $js = $asset('src/js/menu-proyecto.js');
+    $css = $asset('src/scss/layout/_navegacion.scss');
+    return str_contains($js, 'hacerDeslizable') && str_contains($js, 'pointerdown') && str_contains($js, 'caja.scrollLeft += e.deltaY')
+        && str_contains($js, "$$('[data-nav-dock], .nav-panel-chips').forEach(hacerDeslizable)")
+        && str_contains($css, '.nav-dock') && str_contains($css, 'touch-action: pan-x') && str_contains($css, '.nav-panel-chips') && str_contains($css, 'con-desborde')
+        && str_contains($asset('public/build/js/bundle.min.js'), 'deslizable')
+        && str_contains($asset('public/build/css/app-base.css'), 'con-desborde');
+})());
 $ok('inicio: solo bloques conocidos y sin repetir', array_keys(Classes\InicioUsuario::BLOQUES) === ['resumen', 'atencion', 'proyectos', 'herramientas', 'novedades', 'atajos'] && array_diff(Classes\InicioUsuario::DEFECTO, array_keys(Classes\InicioUsuario::BLOQUES)) === []);
 $ok('inicio: anchos válidos y valores por defecto', Classes\InicioUsuario::ancho('herramientas', 6) === 6 && Classes\InicioUsuario::ancho('herramientas', 99) === 4 && Classes\InicioUsuario::ancho('resumen', null) === 12);
 $ok('el inicio usa la rejilla de widgets y carga su hoja y su JS',
@@ -1452,6 +1502,31 @@ $ok('las miniaturas SVG de tabla escapan el texto y los tipos se detectan', (fun
         && !str_contains($svg, '<script') && !str_contains($svg, '<b>')
         && str_contains((string)\Classes\MiniaturasArchivo::url($pdf), '/archivos/miniatura?proyecto=3&id=7&v=')
         && \Classes\MiniaturasArchivo::url($zip) === null;
+})());
+$ok('los PDF pesados (>100 KB) usan miniatura base estable y tienen botón para actualizarla', (function () use ($asset) {
+    $pesado = new \Model\Archivo(['id' => 9, 'proyecto_id' => 3, 'archivo_original' => 'plano.pdf', 'archivo_guardado' => 'x.pdf', 'tamano' => \Classes\MiniaturasArchivo::PDF_BASE_BYTES + 1]);
+    $ligero = new \Model\Archivo(['id' => 10, 'proyecto_id' => 3, 'archivo_original' => 'plano.pdf', 'archivo_guardado' => 'y.pdf', 'tamano' => \Classes\MiniaturasArchivo::PDF_BASE_BYTES]);
+    $docx = new \Model\Archivo(['id' => 11, 'proyecto_id' => 3, 'archivo_original' => 'doc.docx', 'archivo_guardado' => 'z.docx', 'tamano' => 500000]);
+    $c = $asset('classes/MiniaturasArchivo.php');
+    $ctrl = $asset('controllers/ArchivoController.php');
+    $desde = strpos($ctrl, 'function miniaturaActualizar(');
+    $metodo = $desde === false ? '' : substr($ctrl, $desde);
+    return \Classes\MiniaturasArchivo::PDF_BASE_BYTES === 102400
+        && \Classes\MiniaturasArchivo::esPdfBase($pesado) && !\Classes\MiniaturasArchivo::esPdfBase($ligero)
+        && !\Classes\MiniaturasArchivo::esPdfBase($docx)
+        && str_contains((string)\Classes\MiniaturasArchivo::url($pesado), '/archivos/miniatura?proyecto=3&id=9&v=')
+        && str_contains($c, 'function generarBasePdf(') && str_contains($c, 'function promoverVersionada(')
+        && str_contains($c, "base-' . (int)\$a->id") && str_contains($c, "glob(\$dir . '/base-' . \$id . '.*')")
+        && str_contains($c, 'function refrescar(')
+        && str_contains($asset('public/index.php'), "'/archivos/miniatura/actualizar'")
+        && $metodo !== '' && str_contains($metodo, 'proyecto_api') && str_contains($metodo, 'puede_descargar()')
+        && str_contains($metodo, 'MiniaturasArchivo::refrescar')
+        && str_contains($asset('views/archivos/_lista.php'), 'data-miniatura-base=')
+        && str_contains($asset('views/archivos/_detalle.php'), 'archivo-detalle-miniatura')
+        && str_contains($asset('public/vendor/archivos.js'), 'miniatura/actualizar')
+        && str_contains($asset('public/vendor/archivos.js'), 'miniaturaBase')
+        && str_contains($asset('public/vendor/archivos.js'), "#archivo-detalle-miniatura")
+        && str_contains($asset('public/vendor/archivos.js'), 'Actualizando');
 })());
 $ok('Archivo incluye la pestaña de envíos y la herramienta los reconoce', str_contains((string)@file_get_contents(__DIR__ . '/../models/Usuario.php'), "'/transmittals'")
     && str_contains((string)@file_get_contents(__DIR__ . '/../views/templates/herramientas-proyecto.php'), "'/transmittals'"));

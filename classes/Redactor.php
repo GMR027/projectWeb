@@ -657,9 +657,11 @@ class Redactor
             // Cajas de texto y palabras largas: el texto baja en vez de salirse por el margen derecho
             . 'p,div,td,th{word-wrap:break-word;overflow-wrap:break-word}.rd-caja{box-sizing:border-box;padding:8pt;margin:4pt 0}';
         $marca = $d->marca_agua !== '' ? '<div style="position:fixed;left:0;right:0;top:40%;text-align:center;font-size:96pt;font-weight:bold;color:#cccccc;opacity:0.35;transform:rotate(-45deg);z-index:-1">' . htmlspecialchars($d->marca_agua) . '</div>' : '';
+        $proyectoMarca = \Model\Proyecto::find((int)$d->proyecto_id);
+        $opcionesDompdf = ['isRemoteEnabled' => false, 'chroot' => realpath(__DIR__ . '/../public/uploads') ?: Imagenes::CARPETA_VPLAN, 'defaultFont' => 'serif'];
+        if ($proyectoMarca) $opcionesDompdf += ['marca' => $proyectoMarca, 'marca_herramienta' => 'redactor', 'marca_estilo' => 'sello'];
         $dompdf = Pdf::preparar('<html><head><meta charset="utf-8"><title>' . htmlspecialchars($d->nombre) . '</title><style>' . $css . '</style></head><body>' . $marca . $html . '</body></html>',
-            [0, 0, $w / 2.54 * 72, $h / 2.54 * 72], 'portrait',
-            ['isRemoteEnabled' => false, 'chroot' => realpath(__DIR__ . '/../public/uploads') ?: Imagenes::CARPETA_VPLAN, 'defaultFont' => 'serif']);
+            [0, 0, $w / 2.54 * 72, $h / 2.54 * 72], 'portrait', $opcionesDompdf);
         $dompdf->render();
         $canvas = $dompdf->getCanvas();
         $fuente = $dompdf->getFontMetrics()->getFont('helvetica');

@@ -174,6 +174,7 @@ class Auditoria
         $h->getStyle('A1:H1')->getFont()->setBold(true);
         foreach (range('A', 'H') as $c) $h->getColumnDimension($c)->setAutoSize(true);
         $h->freezePane('A2');
+        \Classes\Marca::aplicarHoja($libro, $p, 'centro-ia');
         $tmp = tempnam(sys_get_temp_dir(), 'aud');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($libro))->save($tmp);
         $bin = (string)file_get_contents($tmp);
@@ -186,6 +187,6 @@ class Auditoria
         $e = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         $html = '<html><head><meta charset="utf-8"><style>body{font-family:DejaVu Sans;font-size:8px;color:#111}h1{font-size:14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:2px 4px;text-align:left;vertical-align:top}th{background:#e8ecf1}</style></head><body><h1>Auditoría de la IA · ' . $e($p->nombre) . '</h1><p>Generado el ' . date('d/m/Y H:i') . '</p><table>';
         foreach (self::tabla((int)$p->id, $f) as $i => $fila) $html .= '<tr>' . implode('', array_map(fn($c) => ($i === 0 ? '<th>' : '<td>') . $e($c) . ($i === 0 ? '</th>' : '</td>'), $fila)) . '</tr>';
-        return Pdf::generar($html . '</table></body></html>', 'letter', 'landscape');
+        return Pdf::generar($html . '</table></body></html>', 'letter', 'landscape', ['marca' => $p, 'marca_herramienta' => 'centro-ia']);
     }
 }

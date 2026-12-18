@@ -44,6 +44,13 @@ detalles sin salir de la página.
   (fuera de `public/`, del respaldo y de la cuota) y se invalidan solas cuando cambia el
   contenido. La ruta exige acceso al proyecto y permiso de descarga; si no hay herramienta
   del servidor o la conversión falla, se conserva el icono de respaldo.
+- **Miniatura base de PDFs pesados:** los PDF de más de 100 KB (102,400 bytes) guardan la
+  primera miniatura como base estable (`base-{id}.jpg`) y la sirven sin volver a leer ni
+  rasterizar el PDF, aunque un ensamble vivo se regenere. La base se renueva al reemplazar o
+  eliminar el archivo y con el botón **Actualizar miniatura** del panel de detalles
+  (`POST /archivos/miniatura/actualizar`); si la nueva conversión falla, se conserva la
+  anterior. Si ya había una miniatura versionada se promueve a base sin volver a convertir.
+  Los PDF ligeros y los demás tipos mantienen la caché ligada al contenido.
 - **Sin cambios de rutas, permisos, esquema ni APIs.** Se conservan las rutas de subida, lote,
   categorías, carpetas, mover, descargar, visor, editar y eliminar.
 

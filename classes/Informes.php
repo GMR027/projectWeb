@@ -188,6 +188,6 @@ class Informes
         $html = '<html><head><meta charset="utf-8"><style>' . $css . '</style></head><body><h1>' . $e($inf['titulo']) . '</h1><h2>' . $e($p->nombre) . ' · generado el ' . date('d/m/Y H:i', strtotime($inf['creado'])) . '</h2>'
             . self::html($inf['contenido']) . '</body></html>';
         $orientacion = (($inf['contenido']['orientacion'] ?? '') === 'landscape') ? 'landscape' : 'portrait';
-        return Pdf::generar($html, 'letter', $orientacion, ['marca' => $p]);
+        return Pdf::generar($html, 'letter', $orientacion, ['marca' => $p, 'marca_herramienta' => 'informes']);
     }
 }

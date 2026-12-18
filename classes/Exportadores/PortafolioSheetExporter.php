@@ -87,6 +87,7 @@ class PortafolioSheetExporter extends BaseExporter
 
         $ext = $this->formato;
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $ext);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'portafolio');
         IOFactory::createWriter($libro, $ext === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

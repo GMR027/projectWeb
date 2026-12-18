@@ -37,7 +37,7 @@ class PresupuestoPdfExporter extends BaseExporter
         include __DIR__ . '/../../views/exportar/pdf-presupuesto.php';
         $html = ob_get_clean();
 
-        $pdf = Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto]);
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto, 'marca_herramienta' => 'conceptos']);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
         file_put_contents($ruta, $pdf);

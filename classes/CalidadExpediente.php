@@ -61,7 +61,7 @@ class CalidadExpediente
         ob_start();
         include __DIR__ . '/../views/calidad/expediente-pdf.php';
         $html = ob_get_clean();
-        return Pdf::generar($html, 'letter', 'portrait', ['marca' => $proyecto]);
+        return Pdf::generar($html, 'letter', 'portrait', ['marca' => $proyecto, 'marca_herramienta' => 'calidad']);
     }
 
     /** Cierra el expediente: genera el PDF y lo deja congelado en storage/calidad/<proyecto>/ */

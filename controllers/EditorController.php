@@ -205,7 +205,7 @@ class EditorController
             self::enviar('application/zip', $base . '.zip', $datos);
         }
         if ($formato === 'pdf') {
-            self::enviar('application/pdf', $base . '.pdf', self::pdfDe(array_map(fn($l) => $l['bin'], $lams), (int)$g->ancho, (int)$g->alto, array_map(fn($l) => $l['enlaces'], $lams)));
+            self::enviar('application/pdf', $base . '.pdf', self::pdfDe(array_map(fn($l) => $l['bin'], $lams), (int)$g->ancho, (int)$g->alto, array_map(fn($l) => $l['enlaces'], $lams), $proyecto));
         }
         self::enviar('application/vnd.oasis.opendocument.presentation', $base . '.odp', OdpExporter::generar(
             array_map(fn($l) => ['png' => $l['bin'], 'nombre' => $l['nombre']], $lams), (int)$g->ancho, (int)$g->alto, $g->nombre
@@ -581,7 +581,7 @@ class EditorController
 
     /** PDF con una página por imagen, del tamaño exacto de la imagen (px a 96 dpi → puntos). $pngs: binarios PNG */
     /** $enlaces: por página, lista de {x,y,w,h,url} en píxeles de la imagen (solo externos); se vuelven áreas clicables del PDF */
-    private static function pdfDe(array $pngs, int $w, int $h, array $enlaces = []): string
+    private static function pdfDe(array $pngs, int $w, int $h, array $enlaces = [], ?Proyecto $proyectoMarca = null): string
     {
         $wpt = round($w * 0.75, 2);
         $hpt = round($h * 0.75, 2);
@@ -596,7 +596,9 @@ class EditorController
             }
             $html .= '</div>';
         }
-        return \Classes\Pdf::generar($html . '</body></html>', [0, 0, $wpt, $hpt], 'portrait', ['isRemoteEnabled' => false, 'defaultFont' => 'serif']);
+        $opciones = ['isRemoteEnabled' => false, 'defaultFont' => 'serif'];
+        if ($proyectoMarca) $opciones += ['marca' => $proyectoMarca, 'marca_herramienta' => 'graficos', 'marca_estilo' => 'sello'];
+        return \Classes\Pdf::generar($html . '</body></html>', [0, 0, $wpt, $hpt], 'portrait', $opciones);
     }
 
     /** Medidas y PNG (data URI) enviados por el navegador para PDF/ODP de la lámina actual */
@@ -618,7 +620,8 @@ class EditorController
         [$g] = self::graficoApi(true);
         [$w, $h, $bin] = self::imagenDeNavegador();
         $enlaces = json_decode((string)($_POST['enlaces'] ?? '[]'), true);
-        self::enviar('application/pdf', date('Y_m_d') . '_' . slug_archivo($g->nombre) . '.pdf', self::pdfDe([$bin], $w, $h, [is_array($enlaces) ? array_slice($enlaces, 0, 200) : []]));
+        $proyectoMarca = Proyecto::find((int)$g->proyecto_id);
+        self::enviar('application/pdf', date('Y_m_d') . '_' . slug_archivo($g->nombre) . '.pdf', self::pdfDe([$bin], $w, $h, [is_array($enlaces) ? array_slice($enlaces, 0, 200) : []], $proyectoMarca));
     }
 
     public static function odp()

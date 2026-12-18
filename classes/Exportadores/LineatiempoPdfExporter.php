@@ -76,7 +76,7 @@ class LineatiempoPdfExporter extends BaseExporter
         // +52 de holgura a la derecha: los chips de estado/restricción van detrás de cada barra
         $anchoPx = $etq + $nDias * $ppd + 52;
         $altoPx = $cab + $canvasAlto + 24;
-        $marcaAlto = Marca::de($this->proyecto) ? 58 : 0;   // la banda de marca se suma al papel
+        $marcaAlto = Marca::para($this->proyecto, 'lineatiempo', 'pdf') ? 58 : 0;   // la banda de marca se suma al papel
         $proyecto = $this->proyecto;
         // La vista se incluye en el ámbito del método: hay que exponerlas como variables locales
         $filtros = $this->filtros;
@@ -90,7 +90,7 @@ class LineatiempoPdfExporter extends BaseExporter
         // la banda de marca) se agranda un poco y se vuelve a renderizar.
         $anchoPt = $anchoPx * 0.75;
         $altoPt = ($altoPx + $marcaAlto) * 0.75;
-        $opciones = ['isHtml5ParserEnabled' => true, 'marca' => $this->proyecto,
+        $opciones = ['isHtml5ParserEnabled' => true, 'marca' => $this->proyecto, 'marca_herramienta' => 'lineatiempo',
             'chroot' => realpath(__DIR__ . '/../../public')];
         $pdf = null;
         for ($intento = 0; $intento < 3; $intento++) {

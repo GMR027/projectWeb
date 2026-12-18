@@ -35,7 +35,7 @@ class MaterialesPdfExporter extends BaseExporter
         include __DIR__ . '/../../views/exportar/pdf-materiales.php';
         $html = ob_get_clean();
 
-        $pdf = Pdf::generar($html, 'a4', 'landscape', ['isRemoteEnabled' => false, 'isPhpEnabled' => false]);
+        $pdf = Pdf::generar($html, 'a4', 'landscape', ['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'marca' => $proyecto, 'marca_herramienta' => 'materiales']);
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
         file_put_contents($ruta, $pdf);
         return $ruta;

@@ -113,7 +113,7 @@ class VplanPdfExporter extends BaseExporter
     private function nuevoDompdf(string $html, float $anchoMm, float $altoMm): Dompdf
     {
         // Helvetica: mismas medidas que Arial (la vista), así el PDF y la lámina se ven igual
-        return Pdf::preparar($html, [0, 0, $anchoMm * 72 / 25.4, $altoMm * 72 / 25.4], 'portrait', ['isHtml5ParserEnabled' => true, 'defaultFont' => 'Helvetica']);
+        return Pdf::preparar($html, [0, 0, $anchoMm * 72 / 25.4, $altoMm * 72 / 25.4], 'portrait', ['isHtml5ParserEnabled' => true, 'defaultFont' => 'Helvetica', 'marca' => $this->proyecto, 'marca_herramienta' => 'vplan', 'marca_estilo' => 'sello']);
     }
 
     /**

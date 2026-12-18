@@ -508,6 +508,7 @@ window.ANT_CONFIG = {
     admin: <?php echo is_admin() ? 'true' : 'false'; ?>,
     abrir: <?php echo json_encode($abrir, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>,
     historial: <?php echo (int)$historial; ?>,
+    marca: <?php $__marcaAnt = \Classes\Marca::para($proyecto, 'anotador', 'pdf'); echo $__marcaAnt ? json_encode(['nombre' => $__marcaAnt['nombre'], 'color' => $__marcaAnt['color'], 'color2' => $__marcaAnt['color2'], 'proyecto' => (string)$proyecto->nombre], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) : 'null'; ?>,
     urls: {
         fuente: '/anotador/fuente', guardar: '/anotador/guardar', imagen: '/anotador/imagen', firmas: '/anotador/firmas', firma: '/anotador/firma', firmar: '/anotador/firmar', reabrir: '/anotador/reabrir', versiones: '/anotador/versiones', restaurar: '/anotador/restaurar', estampas: '/anotador/estampas', estampa: '/anotador/estampa'
     }

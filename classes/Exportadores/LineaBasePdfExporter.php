@@ -46,7 +46,7 @@ class LineaBasePdfExporter extends BaseExporter
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-linea-base.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'landscape', ['isHtml5ParserEnabled' => true, 'isPhpEnabled' => true, 'marca' => $proyecto]);
+        $pdf = Pdf::generar($html, 'letter', 'landscape', ['isHtml5ParserEnabled' => true, 'isPhpEnabled' => true, 'marca' => $proyecto, 'marca_herramienta' => 'cambios']);
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
         file_put_contents($ruta, $pdf);
         return $ruta;

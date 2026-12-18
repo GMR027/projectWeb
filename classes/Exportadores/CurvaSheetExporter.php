@@ -81,6 +81,7 @@ class CurvaSheetExporter extends BaseExporter
         $h->getPageSetup()->setFitToPage(true);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $this->formato);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'curvas');
         IOFactory::createWriter($libro, $this->formato === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

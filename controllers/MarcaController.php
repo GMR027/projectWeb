@@ -27,8 +27,10 @@ class MarcaController
             header('Location: /marca?proyecto=' . $p->id . '&error=' . urlencode('El logo debe ser una imagen JPG, PNG, WEBP o GIF.'));
             exit;
         }
-        $ok = Marca::guardar((int)$p->id, !empty($_POST['activa']), texto_param($_POST['nombre'] ?? ''), texto_param($_POST['color'] ?? ''), texto_param($_POST['color2'] ?? ''), $logo);
-        header('Location: /marca?proyecto=' . $p->id . ($ok ? '&ok=1' : '&error=' . urlencode('No se pudo guardar (¿falta aplicar la migración de personalización?)')));
+        $ok = Marca::guardar((int)$p->id, !empty($_POST['activa']), texto_param($_POST['nombre'] ?? ''), texto_param($_POST['color'] ?? ''), texto_param($_POST['color2'] ?? ''), $logo,
+            isset($_POST['alcance']) ? (array)($_POST['formatos'] ?? []) : null,
+            isset($_POST['alcance']) ? (array)($_POST['herramientas'] ?? []) : null);
+        header('Location: /marca?proyecto=' . $p->id . ($ok ? '&ok=1' : '&error=' . urlencode('No se pudo guardar (¿falta aplicar la migración de marca?)')));
         exit;
     }
 }

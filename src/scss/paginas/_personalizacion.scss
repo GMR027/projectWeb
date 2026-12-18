@@ -7,6 +7,80 @@
   &.cp-nuevo { padding-top: .8rem; border-top: 1px dashed rgba(148, 163, 184, .4); }
 }
 .mc-previa { background: #fff; color: #111; padding: 1.6rem; border-radius: 1rem; max-width: 70rem; }
+
+.mc-alcance {
+  display: grid;
+  gap: 1rem;
+  margin-top: .6rem;
+}
+
+.mc-alcance-bloque {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: .8rem;
+  background: var(--bg-tertiary);
+
+  legend {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+    padding: 0 .4rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+}
+
+.mc-todos-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  font-weight: 500;
+}
+
+.mc-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .9rem;
+
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    font-size: 1.1rem;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  input { accent-color: var(--primary); }
+}
+
+.mc-grupos {
+  display: grid;
+  gap: .85rem;
+}
+
+.mc-grupo > strong {
+  display: block;
+  margin-bottom: .35rem;
+  color: var(--text-muted);
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.mc-fmt {
+  padding: .1rem .4rem;
+  border: 1px solid var(--border);
+  border-radius: 99rem;
+  color: var(--text-dim);
+  font-family: 'Fira Code', ui-monospace, monospace;
+  font-size: .82rem;
+  white-space: nowrap;
+}
 .mc-banda { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .6rem; strong { font-size: 1.6rem; } small { color: #555; } }
 .mc-logo img { max-height: 4.4rem; max-width: 16rem; }
 .mc-linea2 { height: .3rem; margin: .2rem 0 1.2rem; }

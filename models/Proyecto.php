@@ -32,6 +32,13 @@ class Proyecto extends ActiveRecord
     public $programa_nombre;
     public $programa_columnas_json;
     public $programa_indicador_json;
+    // Marca del cliente (Classes\Marca): se guarda con SQL propio en /marca
+    public $marca_activa;
+    public $marca_nombre;
+    public $marca_logo;
+    public $marca_color;
+    public $marca_color2;
+    public $marca_alcance_json;
     public $tema_paleta;
     // Colores de avance y salud del proyecto (Ajustes → Apariencia; migración database/migracion_colores_estado.sql)
     public $tema_estados_json;
@@ -85,6 +92,12 @@ class Proyecto extends ActiveRecord
         $this->tema_halo_expansion = $args['tema_halo_expansion'] ?? 100;
         $this->organizacion_id = $args['organizacion_id'] ?? null;
         $this->archivado = $args['archivado'] ?? 0;
+        $this->marca_activa = (int)($args['marca_activa'] ?? 0);
+        $this->marca_nombre = $args['marca_nombre'] ?? '';
+        $this->marca_logo = $args['marca_logo'] ?? '';
+        $this->marca_color = $args['marca_color'] ?? '';
+        $this->marca_color2 = $args['marca_color2'] ?? '';
+        $this->marca_alcance_json = $args['marca_alcance_json'] ?? null;
     }
 
     public function validar(): array

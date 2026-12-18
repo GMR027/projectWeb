@@ -191,7 +191,10 @@
     const detalle = $('#archivo-detalle');
     const fondo = $('#archivo-detalle-fondo');
     const btnCerrarDetalle = $('#archivo-detalle-cerrar');
+    const btnMiniatura = $('#archivo-detalle-miniatura');
+    const btnMiniaturaHtml = btnMiniatura ? btnMiniatura.innerHTML : '';
     let focoDetalle = null;
+    let tarjetaDetalle = null;
     const detalleAbierto = () => !!(detalle && detalle.classList.contains('abierto'));
 
     const setTexto = (sel, texto) => {
@@ -225,6 +228,7 @@
         if (!detalle || !card) return;
         const d = card.dataset;
         focoDetalle = document.activeElement;
+        tarjetaDetalle = card;
         setTexto('#archivo-detalle-nombre', d.nombre);
         setTexto('#archivo-detalle-categoria', d.categoria);
         setTexto('#archivo-detalle-carpeta', d.carpeta || 'Sin carpeta');
@@ -290,6 +294,11 @@
         setEnlace('#archivo-detalle-editar', d.editar);
         const btnEliminar = $('#archivo-detalle-eliminar');
         if (btnEliminar) btnEliminar.hidden = d.eliminar !== '1';
+        if (btnMiniatura) {
+            btnMiniatura.hidden = d.miniaturaBase !== '1' || !d.miniatura;
+            btnMiniatura.disabled = false;
+            btnMiniatura.innerHTML = btnMiniaturaHtml;
+        }
 
         const idMover = $('#archivo-detalle-id');
         if (idMover) idMover.value = d.id || '';
@@ -345,6 +354,56 @@
             const boton = form.querySelector('button[type="submit"]');
             if (boton) boton.click();
             else form.requestSubmit();
+        });
+    }
+    if (btnMiniatura) {
+        btnMiniatura.addEventListener('click', async () => {
+            const card = tarjetaDetalle;
+            if (!card || btnMiniatura.disabled) return;
+            btnMiniatura.disabled = true;
+            btnMiniatura.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Actualizando…';
+            try {
+                const fd = new FormData();
+                fd.append('proyecto', cfg.proyecto || '');
+                fd.append('id', card.dataset.id || '');
+                const r = await fetch('/archivos/miniatura/actualizar', {
+                    method: 'POST', body: fd, credentials: 'same-origin', headers: { Accept: 'application/json' },
+                });
+                const j = await r.json().catch(() => ({}));
+                if (!r.ok || !j.success || !j.url) throw new Error(j.error || 'No se pudo actualizar la miniatura');
+                const nueva = j.url + (j.url.includes('?') ? '&' : '?') + 't=' + Date.now();
+                card.dataset.miniatura = j.url;
+                const mini = card.querySelector('.archivo-mini-img');
+                if (mini) {
+                    const caja = mini.closest('.archivo-tipo');
+                    if (caja) caja.classList.remove('mini-cargada', 'mini-fallo');
+                    mini.addEventListener('load', () => marcarMiniatura(mini, true), { once: true });
+                    mini.addEventListener('error', () => marcarMiniatura(mini, false), { once: true });
+                    mini.src = nueva;
+                }
+                const preview = $('#archivo-detalle-preview');
+                if (preview) {
+                    let img = preview.querySelector('img');
+                    if (!img) {
+                        preview.innerHTML = '';
+                        img = document.createElement('img');
+                        img.alt = card.dataset.nombre || '';
+                        img.className = 'archivo-detalle-mini';
+                        preview.appendChild(img);
+                    }
+                    img.src = nueva;
+                }
+                if (window.avisoToast) window.avisoToast('Miniatura actualizada.', 'ok');
+                btnMiniatura.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i> Miniatura actualizada';
+                setTimeout(() => { if (btnMiniatura && !btnMiniatura.disabled) btnMiniatura.innerHTML = btnMiniaturaHtml; }, 1800);
+            } catch (err) {
+                const msg = (err && err.message) || 'Inténtalo de nuevo.';
+                if (window.avisoModal) window.avisoModal('No se pudo actualizar la miniatura', msg);
+                else alert(msg);
+                btnMiniatura.innerHTML = btnMiniaturaHtml;
+            } finally {
+                btnMiniatura.disabled = false;
+            }
         });
     }
 

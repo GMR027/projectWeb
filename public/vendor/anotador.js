@@ -1334,6 +1334,17 @@
         if (!doc) doc = new jsPDF({ unit: 'mm', format: [pw, ph], orientation: orient, compress: true });
         else doc.addPage([pw, ph], orient);
         doc.addImage(p.canvas.toDataURL('image/jpeg', .92), 'JPEG', 0, 0, pw, ph);
+        const marcaAnt = window.ANT_CONFIG && window.ANT_CONFIG.marca;
+        if (marcaAnt) {
+          const mx = pw - Math.min(58, pw * 0.55), my = ph - 9;
+          doc.setFillColor(255, 255, 255); doc.rect(mx, my, pw - mx, 7, 'F');
+          doc.setFillColor(parseInt(marcaAnt.color.slice(1, 3), 16), parseInt(marcaAnt.color.slice(3, 5), 16), parseInt(marcaAnt.color.slice(5, 7), 16));
+          doc.rect(mx, my, 1.2, 7, 'F');
+          doc.setTextColor(51, 65, 85); doc.setFont('helvetica', 'bold'); doc.setFontSize(6);
+          doc.text(String(marcaAnt.nombre || '').slice(0, 36), mx + 2.4, my + 4.5);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(5);
+          doc.text(String(marcaAnt.proyecto || '').slice(0, 42), mx + 2.4, my + 6.8);
+        }
       }
       // Leyenda de medidas y firma
       const med = ant.shapes.filter(esMedida);

@@ -90,6 +90,7 @@ class HallazgosSheetExporter extends BaseExporter
         $h2->getPageSetup()->setFitToPage(true);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'ods');
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'hallazgos');
         IOFactory::createWriter($libro, 'Ods')->save($ruta);
         return $ruta;
     }

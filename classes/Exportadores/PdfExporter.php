@@ -78,7 +78,7 @@ class PdfExporter extends BaseExporter
 
         // isRemoteEnabled en false: el HTML no puede provocar peticiones salientes (SSRF); las imágenes
         // se leen del disco con chroot en public/.
-        $pdf = Pdf::generar($html, 'tabloid', 'landscape', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto, 'isRemoteEnabled' => false, 'chroot' => realpath(__DIR__ . '/../../public')]);
+        $pdf = Pdf::generar($html, 'tabloid', 'landscape', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto, 'marca_herramienta' => 'programa', 'isRemoteEnabled' => false, 'chroot' => realpath(__DIR__ . '/../../public')]);
 
         $nombreArchivo = $this->nombreFinal($nombreBase, 'pdf');
         $ruta = $this->carpetaSalida . '/' . $nombreArchivo;

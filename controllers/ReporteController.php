@@ -176,7 +176,7 @@ class ReporteController
         ob_start();
         include __DIR__ . '/../views/exportar/pdf-parte.php';
         $html = ob_get_clean();
-        $pdf = \Classes\Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto]);
+        $pdf = \Classes\Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto, 'marca_herramienta' => 'reportes']);
         enviar_descarga($pdf, 'application/pdf', 'parte-diario-' . $parte['reporte']->fecha . '.pdf', true);
     }
 

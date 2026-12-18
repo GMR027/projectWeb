@@ -21,6 +21,8 @@ class MiniaturasArchivo
     private const MAX_SHEETFLOW = 25 * 1024 * 1024;
     private const MAX_CSV = 5 * 1024 * 1024;
     private const FALLO_SEGUNDOS = 3600;
+    /** PDFs que superan este tamaño usan una miniatura base estable (se renueva con el botón o al reemplazar) */
+    public const PDF_BASE_BYTES = 100 * 1024;
 
     /** ¿La extensión tiene miniatura? La ofimática solo si hay LibreOffice para convertirla. */
     public static function soporta(string $ext): bool
@@ -37,20 +39,34 @@ class MiniaturasArchivo
         return $ext !== '' && !in_array($ext, self::IMAGENES, true);
     }
 
+    /** ¿Es un PDF pesado (> 100 KB) con miniatura base estable? */
+    public static function esPdfBase(Archivo $a): bool
+    {
+        return strtolower((string)$a->extension()) === 'pdf' && (int)$a->tamano > self::PDF_BASE_BYTES;
+    }
+
     /** URL del endpoint protegido (solo debe pintarse si el usuario puede descargar). Null si no hay miniatura. */
     public static function url(Archivo $a): ?string
     {
         $ext = strtolower((string)$a->extension());
         if (!self::soporta($ext)) return null;
-        $v = substr(sha1(self::VERSION . '|' . (string)$a->archivo_guardado . '|' . (int)$a->tamano . '|' . $ext), 0, 12);
+        if (self::esPdfBase($a)) {
+            $base = self::rutaBase($a);
+            $v = is_file($base)
+                ? substr(sha1('b|' . (int)@fileinode($base) . '|' . (int)@filemtime($base) . '|' . (int)@filesize($base)), 0, 12)
+                : substr(sha1('n|' . (string)$a->archivo_guardado . '|' . (int)$a->tamano), 0, 12);
+        } else {
+            $v = substr(sha1(self::VERSION . '|' . (string)$a->archivo_guardado . '|' . (int)$a->tamano . '|' . $ext), 0, 12);
+        }
         return '/archivos/miniatura?proyecto=' . (int)$a->proyecto_id . '&id=' . (int)$a->id . '&v=' . $v;
     }
 
     /** Devuelve la ruta de la miniatura cacheada; la genera si todavía no existe. Null si no se pudo. */
-    public static function generar(Archivo $a): ?string
+    public static function generar(Archivo $a, bool $forzar = false): ?string
     {
         $ext = strtolower((string)$a->extension());
         if (!self::soporta($ext)) return null;
+        if (self::esPdfBase($a)) return self::generarBasePdf($a, $forzar);
         $ruta = $a->ruta();   // en ensambles vivos, refresca el PDF antes de sacarle la miniatura
         if (!$ruta || !is_file($ruta)) return null;
         $cache = self::datosCache($a, $ext, $ruta);
@@ -102,11 +118,100 @@ class MiniaturasArchivo
         }
     }
 
+    /** Regenera la miniatura: en PDF pesado rehace la base (conservándola si falla); en el resto limpia la caché */
+    public static function refrescar(Archivo $a): ?string
+    {
+        $ext = strtolower((string)$a->extension());
+        if (!self::soporta($ext)) return null;
+        if (self::esPdfBase($a)) return self::generar($a, true);
+        self::olvidar((int)$a->id, (int)$a->proyecto_id);
+        return self::generar($a);
+    }
+
+    /** Miniatura base de un PDF pesado: una sola conversión; se conserva aunque el PDF se regenere solo */
+    private static function generarBasePdf(Archivo $a, bool $forzar): ?string
+    {
+        $dir = self::carpeta((int)$a->proyecto_id);
+        $base = self::rutaBase($a);
+        if (!$forzar && is_file($base) && filesize($base) > 0) return $base;
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) return null;
+        if (!is_writable($dir)) return null;
+
+        $lock = @fopen($base . '.lock', 'c');
+        if (!$lock) return null;
+        if (!flock($lock, LOCK_EX)) { fclose($lock); return null; }
+        @set_time_limit(120);
+        try {
+            if (!$forzar && is_file($base) && filesize($base) > 0) return $base;
+            $fallo = $base . '.fallo';
+            if (!$forzar && is_file($fallo) && (time() - (int)@filemtime($fallo)) < self::FALLO_SEGUNDOS) return null;
+
+            // Migración sin costo: la primera miniatura versionada existente pasa a ser la base
+            if (!$forzar && self::promoverVersionada($dir, (int)$a->id, $base)) {
+                @unlink($fallo);
+                return $base;
+            }
+
+            $ruta = $a->ruta();   // ensambles vivos: refresca el PDF solo cuando de verdad hay que generar la base
+            if (!$ruta || !is_file($ruta)) { @touch($fallo); return null; }
+            $tmp = $base . '.tmp' . bin2hex(random_bytes(4));
+            $ok = self::jpegDePdf($ruta, $tmp);
+            if (!$ok || !is_file($tmp) || filesize($tmp) === 0) {
+                @unlink($tmp);
+                @touch($fallo);
+                return null;
+            }
+            if (!@rename($tmp, $base)) {
+                @unlink($tmp);
+                @touch($fallo);
+                return null;
+            }
+            @unlink($fallo);
+            self::limpiarVersionadas($dir, (int)$a->id);
+            return $base;
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** Si ya hay una miniatura versionada (id-hash.jpg) del PDF pesado, se promueve a base sin volver a convertir */
+    private static function promoverVersionada(string $dir, int $id, string $base): bool
+    {
+        if ($id <= 0) return false;
+        $candidatos = array_values(array_filter(
+            glob($dir . '/' . $id . '-*.jpg') ?: [],
+            fn($f) => is_file($f) && filesize($f) > 0
+        ));
+        if (!$candidatos) return false;
+        usort($candidatos, fn($a, $b) => (int)@filemtime($b) <=> (int)@filemtime($a));
+        foreach ($candidatos as $f) {
+            if (@rename($f, $base) || (@copy($f, $base) && @unlink($f))) {
+                self::limpiarVersionadas($dir, $id);
+                return is_file($base) && filesize($base) > 0;
+            }
+        }
+        return false;
+    }
+
+    private static function limpiarVersionadas(string $dir, int $id): void
+    {
+        if ($id <= 0) return;
+        foreach (glob($dir . '/' . $id . '-*') ?: [] as $f) {
+            if (is_file($f)) @unlink($f);
+        }
+    }
+
     /** Borra las miniaturas (y bloqueos/fallos) de un archivo al eliminarlo o reemplazarlo */
     public static function olvidar(int $id, int $proyectoId): void
     {
         if ($id <= 0 || $proyectoId <= 0) return;
-        foreach (glob(self::carpeta($proyectoId) . '/' . $id . '-*') ?: [] as $f) {
+        $dir = self::carpeta($proyectoId);
+        $archivos = array_merge(
+            glob($dir . '/' . $id . '-*') ?: [],
+            glob($dir . '/base-' . $id . '.*') ?: []
+        );
+        foreach ($archivos as $f) {
             if (is_file($f)) @unlink($f);
         }
     }
@@ -125,6 +230,12 @@ class MiniaturasArchivo
     private static function carpeta(int $proyectoId): string
     {
         return __DIR__ . '/../storage/miniaturas/archivos/' . $proyectoId;
+    }
+
+    /** Archivo de la miniatura base estable de un PDF pesado */
+    private static function rutaBase(Archivo $a): string
+    {
+        return self::carpeta((int)$a->proyecto_id) . '/base-' . (int)$a->id . '.jpg';
     }
 
     /** [carpeta, base del nombre, ruta final, extensión de salida] */

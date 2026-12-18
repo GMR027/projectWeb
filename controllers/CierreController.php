@@ -75,7 +75,7 @@ class CierreController
         ob_start();
         include __DIR__ . '/../views/cierre/pdf.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'portrait');
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p, 'marca_herramienta' => 'cierre']);
         $nombre = 'Acta-entrega-' . slug_archivo($p->nombre) . '.pdf';
         header('Content-Type: application/pdf');
         header('Content-Disposition: attachment; filename="' . $nombre . '"');

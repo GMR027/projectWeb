@@ -235,6 +235,7 @@ class MsrSheetExporter extends BaseExporter
         $h->getPageMargins()->setTop(0.3)->setBottom(0.3)->setLeft(0.25)->setRight(0.25);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $this->formato);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'msr');
         IOFactory::createWriter($libro, $this->formato === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

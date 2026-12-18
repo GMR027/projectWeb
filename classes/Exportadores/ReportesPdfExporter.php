@@ -118,7 +118,8 @@ class ReportesPdfExporter extends BaseExporter
         include __DIR__ . '/../../views/exportar/pdf-reportes.php';
         $html = ob_get_clean();
 
-        $pdf = Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto]);
+        $herramientaMarca = ['reporte' => 'reportes', 'bitacora' => 'bitacora', 'minutas' => 'minutas', 'submittals' => 'submittals', 'materiales' => 'materiales', 'evidencias' => 'evidencias'][$this->tipo] ?? 'reportes';
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['isHtml5ParserEnabled' => true, 'marca' => $proyecto, 'marca_herramienta' => $herramientaMarca]);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
         file_put_contents($ruta, $pdf);

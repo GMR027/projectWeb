@@ -214,6 +214,7 @@ class LookaheadSheetExporter extends BaseExporter
         $ps->setPrintArea('A1:' . $L($ultima) . $fin);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $this->formato);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'lookahead');
         IOFactory::createWriter($libro, $this->formato === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

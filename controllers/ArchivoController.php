@@ -457,6 +457,19 @@ class ArchivoController
         exit;
     }
 
+    /** Regenera la miniatura (botón «Actualizar miniatura» de los PDFs pesados con base estable) */
+    public static function miniaturaActualizar()
+    {
+        $proyecto = proyecto_api('ver');
+        if (!puede_descargar()) json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        $a = Archivo::find(self::idPeticion());
+        if (!$a || (int)$a->proyecto_id !== (int)$proyecto->id) json_respuesta(['success' => false, 'error' => 'Archivo no encontrado'], 404);
+        if (!\Classes\MiniaturasArchivo::soporta((string)$a->extension())) json_respuesta(['success' => false, 'error' => 'Este archivo no tiene miniatura'], 422);
+        $ruta = \Classes\MiniaturasArchivo::refrescar($a);
+        if (!$ruta) json_respuesta(['success' => false, 'error' => 'No se pudo generar la miniatura; se conserva la anterior si existía.'], 422);
+        json_respuesta(['success' => true, 'url' => \Classes\MiniaturasArchivo::url($a)]);
+    }
+
     // ========================= ARCHIVERO (CARPETAS) =========================
 
     private static function volverAlArchivero(int $proyectoId, string $extra = '')

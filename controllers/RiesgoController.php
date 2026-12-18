@@ -81,7 +81,7 @@ class RiesgoController
         ob_start();
         include __DIR__ . '/../views/riesgos/pdf.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'landscape', ['marca' => $p]);
+        $pdf = Pdf::generar($html, 'letter', 'landscape', ['marca' => $p, 'marca_herramienta' => 'riesgos']);
         enviar_descarga($pdf, 'application/pdf', 'Riesgos-' . slug_archivo($p->nombre) . '-' . date('Y-m-d') . '.pdf');
     }
 

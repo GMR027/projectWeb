@@ -54,6 +54,7 @@
         <?php endif; ?>
 
         <div class="archivo-detalle-pie">
+            <button type="button" class="btn btn-sm btn-ghost" id="archivo-detalle-miniatura" hidden><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Actualizar miniatura</button>
             <a class="btn btn-sm btn-ghost" id="archivo-detalle-editar" href="#" hidden><i class="fa-solid fa-pen" aria-hidden="true"></i> Editar metadatos</a>
             <button type="button" class="btn btn-sm btn-danger" id="archivo-detalle-eliminar" hidden><i class="fa-solid fa-trash" aria-hidden="true"></i> Eliminar</button>
         </div>

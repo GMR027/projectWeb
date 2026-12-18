@@ -43,7 +43,7 @@ class EstimacionesController
         ob_start();
         include __DIR__ . '/../views/estimaciones/pdf.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p]);
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p, 'marca_herramienta' => 'estimaciones']);
         enviar_descarga($pdf, 'application/pdf', 'Estimacion-' . slug_archivo((string)$estimacion['numero']) . '-' . date('Y-m-d') . '.pdf');
     }
 

@@ -15,6 +15,69 @@
     };
     const guardarJSON = (clave, valor) => { try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (_) { /* sin almacenamiento */ } };
 
+    // Deslizamiento horizontal para barras y listas de chips: arrastre con ratón, rueda vertical y foco de teclado.
+    const hacerDeslizable = (caja) => {
+        if (!caja || caja.dataset.deslizable === '1') return caja?._actualizarDesliz;
+        caja.dataset.deslizable = '1';
+        let arrastrando = false, movido = false, inicioX = 0, inicioScroll = 0, ultimoArrastre = 0;
+        caja.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'touch' || e.button !== 0) return;
+            arrastrando = true;
+            movido = false;
+            inicioX = e.clientX;
+            inicioScroll = caja.scrollLeft;
+            try { caja.setPointerCapture(e.pointerId); } catch (_) { /* sin captura */ }
+        });
+        caja.addEventListener('pointermove', (e) => {
+            if (!arrastrando) return;
+            const dx = e.clientX - inicioX;
+            if (!movido && Math.abs(dx) < 4) return;
+            movido = true;
+            caja.classList.add('arrastrando');
+            e.preventDefault();
+            caja.scrollLeft = inicioScroll - dx;
+        });
+        const soltar = () => {
+            if (!arrastrando) return;
+            arrastrando = false;
+            caja.classList.remove('arrastrando');
+            if (movido) ultimoArrastre = Date.now();
+            movido = false;
+        };
+        caja.addEventListener('pointerup', soltar);
+        caja.addEventListener('pointercancel', soltar);
+        caja.addEventListener('pointerleave', (e) => { if (!caja.hasPointerCapture?.(e.pointerId)) soltar(); });
+        caja.addEventListener('click', (e) => {
+            if (Date.now() - ultimoArrastre < 220) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+        caja.addEventListener('dragstart', (e) => e.preventDefault());
+        caja.addEventListener('wheel', (e) => {
+            if (caja.scrollWidth <= caja.clientWidth + 2) return;
+            if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;   // gesto horizontal natural (trackpad o shift+rueda)
+            e.preventDefault();
+            caja.scrollLeft += e.deltaY;
+        }, { passive: false });
+        const actualizar = () => {
+            const hay = caja.scrollWidth > caja.clientWidth + 2;
+            caja.classList.toggle('con-desborde', hay);
+            caja.classList.toggle('en-fin', !hay || caja.scrollLeft + caja.clientWidth >= caja.scrollWidth - 2);
+        };
+        caja.addEventListener('scroll', actualizar, { passive: true });
+        window.addEventListener('resize', actualizar);
+        caja.addEventListener('focusin', (e) => {
+            const el = e.target.closest('a, button, input');
+            if (!el) return;
+            const r = el.getBoundingClientRect(), c = caja.getBoundingClientRect();
+            if (r.left < c.left) caja.scrollLeft -= c.left - r.left + 16;
+            else if (r.right > c.right) caja.scrollLeft += r.right - c.right + 16;
+        });
+        caja._actualizarDesliz = actualizar;
+        requestAnimationFrame(actualizar);
+        actualizar();
+        return actualizar;
+    };
+    $$('[data-nav-dock], .nav-panel-chips').forEach(hacerDeslizable);
+
     const dialog = document.getElementById('nav-panel');
     const datos = Array.isArray(window.PW_NAV) ? window.PW_NAV : [];
     const mapaDatos = new Map(datos.map((t) => [t.key, t]));
@@ -157,6 +220,10 @@
             dialog.setAttribute('open', '');
             dialog.style.display = 'block';
         }
+        requestAnimationFrame(() => {
+            const chips = $('.nav-panel-chips', dialog);
+            if (chips) chips._actualizarDesliz?.();
+        });
         setTimeout(() => { if (q) q.focus(); }, 30);
     };
 
@@ -212,6 +279,7 @@
         const mas = $('.nav-mas', nav || document);
         if (!dock || !mas) return;
         mas.style.display = dock.scrollWidth > dock.clientWidth + 2 ? 'inline-flex' : 'none';
+        dock._actualizarDesliz?.();
     };
 
     if (nav) {

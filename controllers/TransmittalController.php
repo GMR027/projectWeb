@@ -52,7 +52,7 @@ class TransmittalController
         ob_start();
         include __DIR__ . '/../views/transmittals/pdf.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p]);
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p, 'marca_herramienta' => 'transmittals']);
         enviar_descarga($pdf, 'application/pdf', 'Envio-' . slug_archivo((string)$t['numero']) . '-' . date('Y-m-d') . '.pdf');
     }
 

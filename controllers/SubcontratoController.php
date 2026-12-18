@@ -67,7 +67,7 @@ class SubcontratoController
         ob_start();
         include __DIR__ . '/../views/subcontratos/pdf.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p]);
+        $pdf = Pdf::generar($html, 'letter', 'portrait', ['marca' => $p, 'marca_herramienta' => 'subcontratos']);
         enviar_descarga($pdf, 'application/pdf', 'Subcontrato-' . slug_archivo((string)($s['codigo'] ?: $s['id'])) . '-' . date('Y-m-d') . '.pdf');
     }
 

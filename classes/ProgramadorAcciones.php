@@ -324,6 +324,7 @@ class ProgramadorAcciones
             $h->freezePane('A2');
         }
         $libro->setActiveSheetIndex(0);
+        \Classes\Marca::aplicarHoja($libro, $p, 'programador');
         $tmp = tempnam(sys_get_temp_dir(), 'prg');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($libro))->save($tmp);
         $bin = (string)file_get_contents($tmp);
@@ -346,6 +347,6 @@ class ProgramadorAcciones
             foreach ($filas as $i => $f) $html .= '<tr>' . implode('', array_map(fn($c) => ($i === 0 ? '<th>' : '<td>') . $h($c) . ($i === 0 ? '</th>' : '</td>'), $f)) . '</tr>';
             $html .= '</table>';
         }
-        return Pdf::generar($html . '</body></html>', 'letter', 'landscape');
+        return Pdf::generar($html . '</body></html>', 'letter', 'landscape', ['marca' => $p, 'marca_herramienta' => 'programador']);
     }
 }

@@ -14,9 +14,14 @@ class Pdf
      */
     public static function preparar(string $html, string|array $papel = 'letter', string $orientacion = 'portrait', array $opciones = []): Dompdf
     {
-        if (isset($opciones['marca'])) {   // 'marca' => Proyecto: banda y colores del cliente (Classes\Marca)
-            if ($opciones['marca'] instanceof \Model\Proyecto) $html = Marca::aplicar($html, $opciones['marca']);
-            unset($opciones['marca']);
+        if (isset($opciones['marca'])) {   // 'marca' => Proyecto: banda y colores (o sello) según el alcance de /marca
+            $marca = $opciones['marca'];
+            $herramienta = (string)($opciones['marca_herramienta'] ?? '');
+            $estilo = (string)($opciones['marca_estilo'] ?? '');
+            unset($opciones['marca'], $opciones['marca_herramienta'], $opciones['marca_estilo']);
+            if ($marca instanceof \Model\Proyecto && $herramienta !== '') {
+                $html = $estilo === 'sello' ? Marca::aplicarSello($html, $marca, $herramienta) : Marca::aplicar($html, $marca, $herramienta, 'pdf');
+            }
         }
         $o = new Options();
         foreach (['defaultFont' => 'DejaVu Sans'] + $opciones as $clave => $valor) $o->set($clave, $valor);

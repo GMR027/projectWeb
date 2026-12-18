@@ -26,7 +26,7 @@ class HallazgosPdfExporter extends BaseExporter
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-hallazgos.php';
         $html = ob_get_clean();
-        $pdf = Pdf::generar($html, 'a4', 'landscape', ['isHtml5ParserEnabled' => true, 'marca' => $this->proyecto]);
+        $pdf = Pdf::generar($html, 'a4', 'landscape', ['isHtml5ParserEnabled' => true, 'marca' => $this->proyecto, 'marca_herramienta' => 'hallazgos']);
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
         file_put_contents($ruta, $pdf);
         return $ruta;

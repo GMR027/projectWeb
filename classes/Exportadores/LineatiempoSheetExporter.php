@@ -207,6 +207,7 @@ class LineatiempoSheetExporter extends BaseExporter
         $ps->setPrintArea('A1:' . $L($ultima) . $finTabla);
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $this->formato);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'lineatiempo');
         IOFactory::createWriter($libro, $this->formato === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

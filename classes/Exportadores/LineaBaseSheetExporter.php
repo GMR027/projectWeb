@@ -283,6 +283,7 @@ class LineaBaseSheetExporter extends BaseExporter
 
         $libro->setActiveSheetIndex(0);
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, $this->formato);
+        \Classes\Marca::aplicarHoja($libro, $this->proyecto, 'cambios');
         IOFactory::createWriter($libro, $this->formato === 'ods' ? 'Ods' : 'Xlsx')->save($ruta);
         return $ruta;
     }

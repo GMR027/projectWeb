@@ -727,6 +727,8 @@ class Sheetflow
         $fc = (int)($vista['cols'] ?? 0);
         if ($fr || $fc) $hoja->freezePane($Coord::stringFromColumnIndex(min($nc, $fc + 1)) . (min(count($m['filas']), $fr) + 2));
         else $hoja->freezePane('A2');
+        $proyectoMarca = \Model\Proyecto::find((int)$h->proyecto_id);
+        if ($proyectoMarca) \Classes\Marca::aplicarHoja($libro, $proyectoMarca, 'sheetflow');
         $tmp = tempnam(sys_get_temp_dir(), 'sf');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($libro))->save($tmp);
         $datos = (string)file_get_contents($tmp);
@@ -966,7 +968,10 @@ class Sheetflow
         $css = '@page{margin:1.6cm}body{font-family:DejaVu Sans,Helvetica,sans-serif;font-size:' . ($ancha ? 8 : 10) . 'pt;color:#000}h1{font-size:15pt;margin:0 0 2pt}p.sub{margin:0 0 10pt;color:#555;font-size:9pt}tr{page-break-inside:avoid}thead{display:table-header-group}';
         $sub = formatear_fecha($h->fecha, 'd/m/Y') . ($h->departamento !== '' ? ' · ' . $h->departamento : '');
         $html = '<html><head><meta charset="utf-8"><title>' . $esc($h->nombre) . '</title><style>' . $css . '</style></head><body><h1>' . $esc($h->nombre) . '</h1><p class="sub">' . $esc($sub) . '</p>' . self::html($h, 'sf-tabla', true) . '</body></html>';
-        $dompdf = Pdf::preparar($html, 'letter', $ancha ? 'landscape' : 'portrait', ['isRemoteEnabled' => false, 'chroot' => realpath(Imagenes::CARPETA_VPLAN) ?: Imagenes::CARPETA_VPLAN, 'defaultFont' => 'serif']);
+        $proyecto = \Model\Proyecto::find((int)$h->proyecto_id);
+        $opciones = ['isRemoteEnabled' => false, 'chroot' => realpath(Imagenes::CARPETA_VPLAN) ?: Imagenes::CARPETA_VPLAN, 'defaultFont' => 'serif'];
+        if ($proyecto) $opciones += ['marca' => $proyecto, 'marca_herramienta' => 'sheetflow', 'marca_estilo' => 'sello'];
+        $dompdf = Pdf::preparar($html, 'letter', $ancha ? 'landscape' : 'portrait', $opciones);
         $dompdf->render();
         $canvas = $dompdf->getCanvas();
         $canvas->page_text($canvas->get_width() / 2 - 30, $canvas->get_height() - 22, 'Página {PAGE_NUM} de {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('helvetica'), 8, [0.4, 0.4, 0.4]);

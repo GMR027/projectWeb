@@ -69,7 +69,7 @@ class PortafolioPdfExporter extends BaseExporter
             . $filas . '</tbody></table></body></html>';
 
         $ruta = $this->carpetaSalida . '/' . $this->nombreFinal($nombreBase, 'pdf');
-        file_put_contents($ruta, Pdf::generar($html, 'letter', 'landscape'));
+        file_put_contents($ruta, Pdf::generar($html, 'letter', 'landscape', ['isHtml5ParserEnabled' => true, 'marca' => $this->proyecto, 'marca_herramienta' => 'portafolio']));
         return $ruta;
     }
 }

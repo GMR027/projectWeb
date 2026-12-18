@@ -432,11 +432,17 @@ html {
   gap: 0.3rem;
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   scrollbar-width: none;
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 96%, transparent 100%);
   mask-image: linear-gradient(90deg, #000 0, #000 96%, transparent 100%);
 
   &::-webkit-scrollbar { display: none; }
+  &.en-fin { -webkit-mask-image: none; mask-image: none; }
+  &.con-desborde { cursor: grab; user-select: none; }
+  &.arrastrando { cursor: grabbing; }
+  &.arrastrando .nav-herramienta { pointer-events: none; }
 }
 
 .nav-dock-grupo {
@@ -885,11 +891,18 @@ html.herr-con-nombres .nav-herramienta {
 .nav-panel-chips {
   display: flex;
   gap: 0.4rem;
+  min-width: 0;
   padding: 0 1.6rem 1rem;
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x;
   scrollbar-width: none;
 
   &::-webkit-scrollbar { display: none; }
+  &.con-desborde { cursor: grab; user-select: none; }
+  &.arrastrando { cursor: grabbing; }
+  &.arrastrando .nav-panel-chip { pointer-events: none; }
 }
 
 .nav-panel-chip {

@@ -212,6 +212,7 @@ CREATE TABLE proyectos (
     marca_logo VARCHAR(100) NULL,
     marca_color VARCHAR(7) NULL,
     marca_color2 VARCHAR(7) NULL,
+    marca_alcance_json TEXT NULL,   -- formatos y herramientas donde se aplica la marca (/marca)
     limite_almacenamiento_mb INT NULL,   -- MB asignados por el admin a este proyecto (NULL = hereda del cliente o 300 MB)
     organizacion_id INT NULL,             -- organización dueña del proyecto
     archivado TINYINT(1) NOT NULL DEFAULT 0,   -- archivar libera cupo de obras activas, no almacenamiento

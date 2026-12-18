@@ -56,6 +56,7 @@ $carpetaSubida = $carpetaActual ? '&carpeta=' . (int)$carpetaActual->id : '';
                 $eliminar = $borra && $puedeFila;
                 $miniatura = $desc ? \Classes\MiniaturasArchivo::url($a) : null;
                 $miniaturaDoc = $miniatura && \Classes\MiniaturasArchivo::esDocumento($ext);
+                $miniaturaBase = $miniatura && \Classes\MiniaturasArchivo::esPdfBase($a);
                 $buscar = mb_strtolower(implode(' ', array_filter([
                     (string)$a->nombre, (string)$a->archivo_original, $catNombre, $ext,
                     (string)($a->subido_por_nombre ?? ''), $carpetaNombre, (string)($a->numero_revision ?? ''),
@@ -82,6 +83,7 @@ $carpetaSubida = $carpetaActual ? '&carpeta=' . (int)$carpetaActual->id : '';
                      data-ext="<?php echo s($ext); ?>"
                      data-ver="<?php echo s($verVisor); ?>"
                      data-miniatura="<?php echo s((string)$miniatura); ?>"
+                     data-miniatura-base="<?php echo $miniaturaBase ? '1' : '0'; ?>"
                      data-descargar="<?php echo s($descUrl); ?>"
                      data-editar="<?php echo s($editUrl); ?>"
                      data-eliminar="<?php echo $eliminar ? '1' : '0'; ?>"

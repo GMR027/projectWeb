@@ -121,7 +121,7 @@ class HistorialCambiosController
                     . $e(HistorialCambios::EVENTOS[$x['evento']] ?? $x['evento']) . '</td><td>'
                     . $e(HistorialCambios::ESTADOS[$x['estado']] ?? $x['estado']) . '</td><td>' . $e(CambiosLegibles::elemento($x['entidad_tipo'], (int)$x['entidad_id'], $x['entidad_nombre'], $pid) ?: '—') . '</td><td>' . $e($x['resumen']) . '</td></tr>';
             }
-            enviar_descarga(\Classes\Pdf::generar($html . '</table></body></html>', 'letter', 'landscape'),
+            enviar_descarga(\Classes\Pdf::generar($html . '</table></body></html>', 'letter', 'landscape', ['marca' => $p, 'marca_herramienta' => 'historial']),
                 'application/pdf', 'historial-cambios-' . $p->codigo . '-' . date('Y-m-d') . '.pdf');
         }
 
@@ -138,6 +138,7 @@ class HistorialCambiosController
         foreach (range('A', 'G') as $c) $hoja->getColumnDimension($c)->setAutoSize(true);
         $hoja->freezePane('A2');
         $tmp = tempnam(sys_get_temp_dir(), 'hist');
+        \Classes\Marca::aplicarHoja($libro, $p, 'historial');
         (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($libro))->save($tmp);
         $bin = (string)file_get_contents($tmp);
         @unlink($tmp);
