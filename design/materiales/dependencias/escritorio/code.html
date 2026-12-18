@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dependencias de materiales — Project Web</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#783200",
+            "on-tertiary-fixed": "#002113",
+            "inverse-surface": "#dde2f8",
+            "surface-bright": "#33394a",
+            "on-primary-fixed": "#341100",
+            "on-secondary": "#00354a",
+            "secondary-fixed": "#c4e7ff",
+            "surface-container-highest": "#2f3445",
+            "tertiary-fixed": "#6ffbbe",
+            "surface-container-high": "#242a3a",
+            "tertiary-container": "#00b07a",
+            "tertiary-fixed-dim": "#4edea3",
+            "on-tertiary-fixed-variant": "#005236",
+            "tertiary": "#4edea3",
+            "outline": "#a78b7d",
+            "on-tertiary-container": "#003b26",
+            "primary-fixed-dim": "#ffb690",
+            "secondary": "#7bd0ff",
+            "on-surface": "#dde2f8",
+            "surface-container-low": "#151b2b",
+            "error-container": "#93000a",
+            "on-primary-container": "#582200",
+            "on-background": "#dde2f8",
+            "on-secondary-container": "#00374d",
+            "on-error-container": "#ffdad6",
+            "error": "#ffb4ab",
+            "inverse-on-surface": "#2a3040",
+            "secondary-fixed-dim": "#7bd0ff",
+            "on-secondary-fixed": "#001e2c",
+            "surface-container": "#191f2f",
+            "primary": "#ffb690",
+            "on-primary": "#552100",
+            "on-surface-variant": "#e0c0b1",
+            "primary-container": "#f97316",
+            "primary-fixed": "#ffdbca",
+            "surface-tint": "#ffb690",
+            "on-error": "#690005",
+            "outline-variant": "#584237",
+            "inverse-primary": "#9d4300",
+            "surface-dim": "#0d1322",
+            "surface": "#0d1322",
+            "on-tertiary": "#003824",
+            "surface-variant": "#2f3445",
+            "secondary-container": "#00a6e0",
+            "surface-container-lowest": "#080e1d",
+            "background": "#0d1322",
+            "on-secondary-fixed-variant": "#004c69"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-md": "1rem",
+            "gutter": "1rem",
+            "space-lg": "1.25rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "title-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "label-md": ["Inter"],
+            "title-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-sm": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "mono-sm": ["Fira Code"]
+          },
+          "fontSize": {
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+    .glass-panel {
+      background: rgba(25, 31, 47, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .glass-card-selected {
+      background: rgba(25, 31, 47, 0.92);
+      box-shadow: 0 0 0 1px #f97316, 0 10px 28px -8px rgba(249, 115, 22, 0.25);
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080e1d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f3445;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #584237;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-container selection:text-on-primary-fixed min-h-screen flex flex-col">
+<!-- TopNavBar (Shared Component) -->
+<header class="bg-surface-container dark:bg-surface-container backdrop-blur-md shadow-sm flex justify-between items-center w-full px-6 h-16 sticky top-0 z-50">
+<div class="flex items-center gap-8">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-lg bg-primary-container/20 border border-primary-container/40 flex items-center justify-center text-primary-container">
+<span class="material-symbols-outlined text-[20px]">architecture</span>
+</div>
+<span class="text-title-lg font-title-lg font-bold tracking-tight text-on-surface dark:text-on-surface">Project Web</span>
+</div>
+<nav class="hidden md:flex items-center gap-6">
+<a class="text-primary dark:text-primary font-semibold border-b-2 border-primary dark:border-primary pb-1 text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Obras</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Licitaciones</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Proveedores</a>
+<a class="text-on-surface-variant dark:text-on-surface-variant text-label-md font-label-md hover:text-secondary dark:hover:text-secondary transition-colors duration-150" href="#">Documentos</a>
+</nav>
+</div>
+<div class="flex items-center gap-3">
+<div class="hidden lg:flex items-center bg-surface-container-lowest border border-outline-variant/40 rounded-lg px-3 py-1.5 w-64 focus-within:border-secondary transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] mr-2">search</span>
+<input class="bg-transparent border-0 p-0 text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 w-full" placeholder="Buscar en Project Web..." type="text"/>
+</div>
+<button class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/50 text-label-md font-label-md text-on-surface hover:bg-surface-bright transition-colors">
+<span class="material-symbols-outlined text-[16px] text-secondary">apartment</span>
+<span>Selector de Proyecto</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+</button>
+<button aria-label="notifications" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors relative">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary-container"></span>
+</button>
+<button aria-label="help" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined text-[20px]">help</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-surface-container-highest border border-outline-variant/60 overflow-hidden flex items-center justify-center shrink-0">
+<img alt="Avatar de usuario" class="w-full h-full object-cover" data-alt="Professional portrait of a civil engineering project director in a modern dark-lit office, wearing smart technical attire, subtle cyan and warm orange rim lighting, clean corporate Vanguard CivilTech aesthetic, high-contrast sharp focus." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtCaUdaCiGIZ0_7np4IbQdZCtp6DnJLPcGeiod_BUubZq-2CgTFfuAl7iF72HIwf1nPcFvXkoLxO7Pzup9-KhngXxB82BfIC2qEDew4rM1LzBxsviN9ICmXFcNDHrNr4yg9kZ1yyferxtcGo7LdxqxkHEbxcbkm4YnvXX7gR3Nm64XbaCyuszxvcmxSooqNVv3ntad69rHov9WN0KBqABuLvRkVAGA9_7vwxwwiLPCVA9Mh0LLsE257QD1LEPuHBM"/>
+</div>
+</div>
+</header>
+<!-- Main Workspace (1440px optimized, no SideNavBar) -->
+<main class="flex-1 w-full max-w-[1440px] mx-auto px-6 py-5 flex flex-col gap-4">
+<!-- 1. Cabecera compacta -->
+<section class="flex flex-wrap items-center justify-between gap-4">
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-3 flex-wrap">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Dependencias de materiales</h1>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline-variant/50 text-label-sm font-label-sm text-on-surface">24 materiales</span>
+<span class="px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline-variant/50 text-label-sm font-label-sm text-secondary">8 relaciones</span>
+<span class="px-2.5 py-0.5 rounded-full bg-error-container/40 border border-error/50 text-label-sm font-label-sm text-error flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+              3 bloqueados
+            </span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[15px] text-secondary">domain</span>
+<span>Torre Corporativa · Centro de datos</span>
+</p>
+</div>
+<div class="flex items-center gap-2.5 flex-wrap">
+<button class="px-3 py-2 rounded-lg bg-surface-container-high/70 border border-outline-variant/50 text-label-md font-label-md text-on-surface hover:bg-surface-bright transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-on-surface-variant">inventory_2</span>
+<span>Catálogo</span>
+</button>
+<button class="px-3 py-2 rounded-lg bg-surface-container-high/70 border border-outline-variant/50 text-label-md font-label-md text-on-surface hover:bg-surface-bright transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px] text-secondary">auto_awesome</span>
+<span>Sugerir actividades</span>
+</button>
+<button class="px-3 py-2 rounded-lg bg-error-container/30 border border-error/40 text-label-md font-label-md text-error hover:bg-error-container/50 transition-colors flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[17px]">event_busy</span>
+<span>Revisar y reprogramar (3)</span>
+</button>
+<button class="px-4 py-2 rounded-lg bg-primary-container text-on-primary-fixed font-label-md text-label-md font-bold hover:brightness-110 transition-all shadow-sm flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[18px]">hub</span>
+<span>Conectar materiales</span>
+</button>
+</div>
+</section>
+<!-- 2. Control segmentado compacto de modo -->
+<section class="glass-panel border border-outline-variant/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-3 flex-wrap">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Motor de cálculo</span>
+<div class="inline-flex p-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40" id="mode-segmented">
+<button class="mode-btn px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-mode="apagado">Apagado</button>
+<button class="mode-btn px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-mode="informativo">Informativo</button>
+<button class="mode-btn px-3 py-1 rounded-md font-label-md text-label-md bg-primary-container text-on-primary-fixed font-bold shadow-sm transition-colors" data-mode="automatico">Automático</button>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1.5" id="mode-helper">
+<span class="material-symbols-outlined text-[16px] text-tertiary">bolt</span>
+<span>Modo automático: recalcula fechas y bloqueos en tiempo real según entregas y dependencias.</span>
+</p>
+</section>
+<!-- 3. Franja de KPIs compacta (5 tarjetas en una fila) -->
+<section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+<div class="glass-panel border border-outline-variant/40 rounded-xl px-4 py-3 flex items-center justify-between">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Relaciones</p>
+<p class="font-mono-md text-headline-sm text-on-surface mt-0.5">8</p>
+</div>
+<div class="w-9 h-9 rounded-lg bg-secondary/10 border border-secondary/30 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[20px]">share</span>
+</div>
+</div>
+<div class="glass-panel border border-error/30 rounded-xl px-4 py-3 flex items-center justify-between">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Materiales bloqueados</p>
+<p class="font-mono-md text-headline-sm text-error mt-0.5">3</p>
+</div>
+<div class="w-9 h-9 rounded-lg bg-error-container/30 border border-error/40 flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-[20px]">lock</span>
+</div>
+</div>
+<div class="glass-panel border border-primary-container/30 rounded-xl px-4 py-3 flex items-center justify-between">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Actividades bloqueadas</p>
+<p class="font-mono-md text-headline-sm text-primary mt-0.5">2</p>
+</div>
+<div class="w-9 h-9 rounded-lg bg-primary-container/15 border border-primary-container/40 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">block</span>
+</div>
+</div>
+<div class="glass-panel border border-primary-container/30 rounded-xl px-4 py-3 flex items-center justify-between">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Actividades atrasadas</p>
+<p class="font-mono-md text-headline-sm text-primary mt-0.5">3</p>
+</div>
+<div class="w-9 h-9 rounded-lg bg-primary-container/15 border border-primary-container/40 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">schedule</span>
+</div>
+</div>
+<div class="glass-panel border border-error/30 rounded-xl px-4 py-3 flex items-center justify-between col-span-2 sm:col-span-1">
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant">Días de atraso</p>
+<p class="font-mono-md text-headline-sm text-error mt-0.5">7</p>
+</div>
+<div class="w-9 h-9 rounded-lg bg-error-container/30 border border-error/40 flex items-center justify-center text-error">
+<span class="material-symbols-outlined text-[20px]">trending_down</span>
+</div>
+</div>
+</section>
+<!-- 4. Barra de filtros -->
+<section class="glass-panel border border-outline-variant/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-3 flex-1">
+<div class="flex items-center bg-surface-container-lowest border border-outline-variant/50 rounded-lg px-3 py-1.5 w-full sm:w-72 focus-within:border-secondary transition-colors">
+<span class="material-symbols-outlined text-on-surface-variant text-[18px] mr-2">search</span>
+<input class="bg-transparent border-0 p-0 text-body-sm font-body-sm text-on-surface placeholder:text-on-surface-variant/60 focus:ring-0 w-full" placeholder="Buscar material, referencia o especialidad..." type="text"/>
+</div>
+<select class="bg-surface-container-lowest border border-outline-variant/50 rounded-lg px-3 py-1.5 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:ring-0">
+<option>Especialidad: Todas</option>
+<option>Eléctrica &amp; CCTV</option>
+<option>Estructura &amp; Obra gris</option>
+<option>Acabados</option>
+</select>
+<select class="bg-surface-container-lowest border border-outline-variant/50 rounded-lg px-3 py-1.5 text-body-sm font-body-sm text-on-surface focus:border-secondary focus:ring-0">
+<option>Estado: Todos</option>
+<option>Bloqueado</option>
+<option>Llega justo</option>
+<option>Disponible</option>
+</select>
+<label class="inline-flex items-center gap-2 cursor-pointer select-none">
+<input checked="" class="w-4 h-4 rounded border-outline-variant bg-surface-container-lowest text-primary-container focus:ring-0 focus:ring-offset-0" type="checkbox"/>
+<span class="font-body-sm text-body-sm text-on-surface">Solo con relaciones</span>
+</label>
+</div>
+<div class="inline-flex p-0.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40">
+<button class="px-3 py-1 rounded-md font-label-md text-label-md bg-surface-container-high text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px] text-secondary">account_tree</span>
+<span>Cadenas</span>
+</button>
+<button class="px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface flex items-center gap-1.5">
+<span class="material-symbols-outlined text-[16px]">view_list</span>
+<span>Lista</span>
+</button>
+</div>
+</section>
+<!-- 5. Cuerpo principal (2 columnas: ~70% tablero izquierda, ~30% panel pegajoso derecha) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+<!-- Columna izquierda (~70% -> 8 de 12 cols en lg/xl) -->
+<div class="lg:col-span-8 flex flex-col gap-4">
+<!-- Tablero: Mapa de cadenas -->
+<section class="glass-panel border border-outline-variant/40 rounded-xl p-4 flex flex-col gap-4">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[20px] text-secondary">schema</span>
+<h2 class="font-title-md text-title-md text-on-surface">Mapa de cadenas</h2>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Haz clic en un material para inspeccionar su ruta</span>
+</div>
+<!-- CARRIL 1: Cadena 1 (Resaltada) -->
+<div class="rounded-xl bg-surface-container-low/90 border border-primary-container/40 p-4 flex flex-col gap-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-primary-container/20 border border-primary-container/50 font-label-sm text-label-sm text-primary">Cadena 1</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Seguridad &amp; CCTV · Nivel 4</span>
+</div>
+<span class="font-label-sm text-label-sm text-error flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+                1 bloqueo activo
+              </span>
+</div>
+<!-- Horizontal Flow Canvas for Cadena 1 -->
+<div class="relative flex items-center justify-between gap-2 overflow-x-auto py-2">
+<!-- Nivel 1 (Izquierda): Caja + Base apilados -->
+<div class="flex flex-col gap-3 shrink-0 w-[240px]">
+<!-- Tarjeta: Caja -->
+<div class="rounded-xl bg-surface-container border border-tertiary/40 p-3 hover:border-tertiary transition-colors cursor-pointer">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[18px]">inventory_2</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface leading-tight">Caja</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-008</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary shrink-0 mt-1" title="Disponible"></span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary font-medium">Disp. 12/03</span>
+<span class="px-2 py-0.5 rounded-full bg-tertiary/15 border border-tertiary/30 text-tertiary font-label-sm text-label-sm">Instalado</span>
+</div>
+<div class="mt-2 pt-2 border-t border-outline-variant/30 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Necesita 0</span>
+<span>Lo necesitan 1</span>
+</div>
+</div>
+<!-- Tarjeta: Base -->
+<div class="rounded-xl bg-surface-container border border-tertiary/40 p-3 hover:border-tertiary transition-colors cursor-pointer">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-tertiary shrink-0">
+<span class="material-symbols-outlined text-[18px]">foundation</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface leading-tight">Base</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-011</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary shrink-0 mt-1" title="Disponible"></span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary font-medium">Disp. 14/03</span>
+<span class="px-2 py-0.5 rounded-full bg-tertiary/15 border border-tertiary/30 text-tertiary font-label-sm text-label-sm">Entregado</span>
+</div>
+<div class="mt-2 pt-2 border-t border-outline-variant/30 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Necesita 0</span>
+<span>Lo necesitan 1</span>
+</div>
+</div>
+</div>
+<!-- Conectores SVG curvos con flecha y etiquetas -->
+<div class="relative shrink-0 w-[130px] h-[210px] flex items-center justify-center">
+<svg class="w-full h-full overflow-visible" fill="none" viewbox="0 0 130 210">
+<defs>
+<marker id="arrow-orange" markerheight="7" markerwidth="7" orient="auto" refx="6" refy="3.5">
+<path d="M0,0 L7,3.5 L0,7 Z" fill="#f97316"></path>
+</marker>
+</defs>
+<!-- Curva superior (Caja -> Cámara bullet) -->
+<path d="M 0 50 C 55 50, 75 105, 124 105" marker-end="url(#arrow-orange)" stroke="#4edea3" stroke-opacity="0.75" stroke-width="2"></path>
+<!-- Curva inferior (Base -> Cámara bullet) -->
+<path d="M 0 160 C 55 160, 75 105, 124 105" marker-end="url(#arrow-orange)" stroke="#f97316" stroke-dasharray="4 3" stroke-width="2"></path>
+</svg>
+<!-- Etiqueta superior -->
+<span class="absolute top-[42px] left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-surface-container-highest border border-tertiary/40 font-label-sm text-label-sm text-tertiary whitespace-nowrap shadow-sm">
+                  Instalado
+                </span>
+<!-- Etiqueta inferior -->
+<span class="absolute bottom-[42px] left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-surface-container-highest border border-primary-container/60 font-label-sm text-label-sm text-primary whitespace-nowrap shadow-sm">
+                  Entregado +2 d
+                </span>
+</div>
+<!-- Nivel 2 (Derecha): Cámara bullet (SELECCIONADO) -->
+<div class="shrink-0 w-[265px]">
+<div class="glass-card-selected rounded-xl p-3.5 cursor-pointer relative">
+<div class="flex items-start justify-between gap-2">
+<div class="flex items-center gap-2.5">
+<div class="w-9 h-9 rounded-lg bg-primary-container/20 border border-primary-container/50 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[20px]">videocam</span>
+</div>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface leading-tight">Cámara bullet</h3>
+<span class="font-mono-sm text-mono-sm text-primary">MAT-EL-014</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-error shrink-0 mt-1 animate-pulse" title="Bloqueado"></span>
+</div>
+<div class="mt-2.5 flex items-center justify-between gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-full bg-error-container/50 border border-error/60 text-error font-label-sm text-label-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                      Bloqueado
+                    </span>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 border border-primary-container/50 text-primary font-label-sm text-label-sm">
+                      llega tarde
+                    </span>
+</div>
+<div class="mt-2.5 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-error font-medium">Disp. 18/03</span>
+<span class="px-2 py-0.5 rounded-full bg-surface-container-high border border-outline-variant/40 text-on-surface-variant font-label-sm text-label-sm">En tránsito</span>
+</div>
+<div class="mt-2.5 pt-2 border-t border-outline-variant/40 flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant">
+<span>Necesita 2</span>
+<span>Lo necesitan 0</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- CARRIL 2: Cadena 2 (Atenuada) -->
+<div class="rounded-xl bg-surface-container-low/50 border border-outline-variant/30 p-4 flex flex-col gap-3 opacity-55 hover:opacity-95 transition-opacity">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 font-label-sm text-label-sm text-on-surface-variant">Cadena 2</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Canalización eléctrica · Sotano 1</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary">1 entrega justa</span>
+</div>
+<div class="flex items-center gap-3 overflow-x-auto py-1">
+<!-- Soportería -->
+<div class="rounded-xl bg-surface-container border border-outline-variant/40 p-3 w-[210px] shrink-0">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary">construction</span>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface">Soportería</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-021</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary mt-1"></span>
+</div>
+<div class="mt-2 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary">Disp. 10/03</span>
+<span class="text-on-surface-variant">Necesita 0 · Lo nec. 1</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant shrink-0">arrow_forward</span>
+<!-- Cable -->
+<div class="rounded-xl bg-surface-container border border-primary-container/50 p-3 w-[210px] shrink-0">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">cable</span>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface">Cable</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-024</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container mt-1" title="Llega justo"></span>
+</div>
+<div class="mt-2 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-primary">Llega justo · 15/03</span>
+<span class="text-on-surface-variant">Nec. 1 · Lo nec. 1</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant shrink-0">arrow_forward</span>
+<!-- Canalización -->
+<div class="rounded-xl bg-surface-container border border-outline-variant/40 p-3 w-[210px] shrink-0">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">linear_scale</span>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface">Canalización</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-029</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary mt-1"></span>
+</div>
+<div class="mt-2 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary">Disp. 16/03</span>
+<span class="text-on-surface-variant">Nec. 1 · Lo nec. 0</span>
+</div>
+</div>
+</div>
+</div>
+<!-- CARRIL 3: Cadena 3 (Atenuada) -->
+<div class="rounded-xl bg-surface-container-low/50 border border-outline-variant/30 p-4 flex flex-col gap-3 opacity-55 hover:opacity-95 transition-opacity">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/50 font-label-sm text-label-sm text-on-surface-variant">Cadena 3</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Acabados interiores · Nivel 2</span>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">A tiempo</span>
+</div>
+<div class="flex items-center gap-3 overflow-x-auto py-1">
+<!-- Muro -->
+<div class="rounded-xl bg-surface-container border border-outline-variant/40 p-3 w-[210px] shrink-0">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary">wall_art</span>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface">Muro</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-AC-003</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary mt-1"></span>
+</div>
+<div class="mt-2 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary">Disp. 08/03</span>
+<span class="text-on-surface-variant">Nec. 0 · Lo nec. 1</span>
+</div>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant shrink-0">arrow_forward</span>
+<!-- Pintura -->
+<div class="rounded-xl bg-surface-container border border-outline-variant/40 p-3 w-[210px] shrink-0">
+<div class="flex items-start justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary">format_paint</span>
+<div>
+<h3 class="font-title-md text-title-md text-on-surface">Pintura</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-AC-007</span>
+</div>
+</div>
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary mt-1"></span>
+</div>
+<div class="mt-2 flex items-center justify-between text-body-sm font-body-sm">
+<span class="text-tertiary">Disp. 11/03</span>
+<span class="text-on-surface-variant">Nec. 1 · Lo nec. 0</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Leyenda compacta de colores -->
+<div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-outline-variant/30 text-body-sm font-body-sm text-on-surface-variant">
+<div class="flex flex-wrap items-center gap-5">
+<span class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary"></span>
+<span>Verde: Disponible / A tiempo</span>
+</span>
+<span class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-primary-container"></span>
+<span>Ámbar: Llega justo</span>
+</span>
+<span class="flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-full bg-error"></span>
+<span>Rojo: Bloqueado / Llega tarde</span>
+</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">3 cadenas activas</span>
+</div>
+</section>
+<!-- Bloque plegable: Sin conexiones (12) -->
+<section class="glass-panel border border-outline-variant/40 rounded-xl overflow-hidden">
+<button class="w-full px-4 py-3 flex items-center justify-between hover:bg-surface-container-high/40 transition-colors" id="toggle-unconnected">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform" id="unconnected-chevron">expand_more</span>
+<span class="font-title-md text-title-md text-on-surface">Sin conexiones (12)</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Materiales independientes sin dependencias asignadas</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary">Mostrar / Ocultar</span>
+</button>
+<div class="px-4 pb-4 pt-1 grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="unconnected-grid">
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5 flex items-center justify-between">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Luminaria LED</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-041</p>
+</div>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0"></span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5 flex items-center justify-between">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Tablero 24P</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-EL-044</p>
+</div>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0"></span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5 flex items-center justify-between">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Rack 42U</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-IT-002</p>
+</div>
+<span class="w-2 h-2 rounded-full bg-primary-container shrink-0"></span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5 flex items-center justify-between">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Piso técnico</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">MAT-AC-019</p>
+</div>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0"></span>
+</div>
+</div>
+</section>
+</div>
+<!-- Columna derecha (~30% -> 4 de 12 cols): Panel lateral pegajoso 'Ruta del material' -->
+<aside class="lg:col-span-4 lg:sticky lg:top-20 glass-panel border border-outline-variant/50 rounded-xl p-4 flex flex-col gap-4">
+<div class="flex items-center justify-between border-b border-outline-variant/30 pb-3">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Ruta del material</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">Cadena 1</span>
+</div>
+<!-- Cabecera del panel -->
+<div class="flex items-start justify-between gap-3">
+<div class="flex items-center gap-3">
+<div class="w-11 h-11 rounded-xl bg-primary-container/20 border border-primary-container/50 flex items-center justify-center text-primary shrink-0">
+<span class="material-symbols-outlined text-[24px]">videocam</span>
+</div>
+<div>
+<h2 class="font-title-lg text-title-lg text-on-surface leading-tight">Cámara bullet</h2>
+<span class="font-mono-md text-mono-md text-primary">MAT-EL-014</span>
+</div>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-error-container/50 border border-error/60 text-error font-label-sm text-label-sm flex items-center gap-1 shrink-0">
+<span class="material-symbols-outlined text-[14px]">lock</span>
+            Bloqueado
+          </span>
+</div>
+<!-- Bloque visual de flujo: Antes -> Este material -> Después -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 p-3 flex flex-col gap-2.5">
+<div class="grid grid-cols-3 gap-2 text-center">
+<div class="flex flex-col gap-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Antes</span>
+<div class="flex flex-col gap-1">
+<button class="px-2 py-1 rounded-md bg-surface-container-high border border-tertiary/40 text-tertiary font-label-sm text-label-sm hover:bg-surface-bright transition-colors truncate">Caja</button>
+<button class="px-2 py-1 rounded-md bg-surface-container-high border border-tertiary/40 text-tertiary font-label-sm text-label-sm hover:bg-surface-bright transition-colors truncate">Base</button>
+</div>
+</div>
+<div class="flex flex-col gap-1.5 border-x border-outline-variant/30 px-1.5">
+<span class="font-label-sm text-label-sm text-primary">Este material</span>
+<button class="px-2 py-1.5 rounded-md bg-primary-container/20 border border-primary-container text-primary font-label-sm text-label-sm font-bold truncate my-auto">Cámara bullet</button>
+</div>
+<div class="flex flex-col gap-1.5">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Después</span>
+<span class="px-2 py-1.5 rounded-md bg-surface-container border border-outline-variant/30 text-on-surface-variant/70 font-label-sm text-label-sm my-auto">Ninguna</span>
+</div>
+</div>
+</div>
+<!-- Fechas clave -->
+<div class="grid grid-cols-3 gap-2">
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Disponible desde</p>
+<p class="font-mono-md text-mono-md text-error mt-0.5">18/03/2025</p>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Se necesita el</p>
+<p class="font-mono-md text-mono-md text-on-surface mt-0.5">15/03/2025</p>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/30 p-2.5">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Instalado</p>
+<p class="font-mono-md text-mono-md text-primary mt-0.5">Pendiente</p>
+</div>
+</div>
+<!-- Alerta de bloqueo destacada -->
+<div class="rounded-xl bg-error-container/30 border border-error/50 p-3 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5">error</span>
+<div class="flex flex-col gap-0.5">
+<p class="font-label-md text-label-md text-error">Bloqueo por entrega tardía (+3 días)</p>
+<p class="font-body-sm text-body-sm text-on-error-container/90">El suministro llega el 18/03, 3 días después de la fecha requerida en obra (15/03).</p>
+</div>
+</div>
+<!-- Botones de acción del panel -->
+<div class="grid grid-cols-2 gap-2.5">
+<button class="px-3 py-2 rounded-lg bg-primary-container/20 border border-primary-container/50 text-primary font-label-md text-label-md hover:bg-primary-container/30 transition-colors flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[17px]">add_link</span>
+<span>Agregar prerrequisito</span>
+</button>
+<button class="px-3 py-2 rounded-lg bg-surface-container-high border border-outline-variant/50 text-on-surface font-label-md text-label-md hover:bg-surface-bright transition-colors flex items-center justify-center gap-1.5">
+<span class="material-symbols-outlined text-[17px]">edit</span>
+<span>Editar material</span>
+</button>
+</div>
+<!-- Sección: Necesita antes (prerrequisitos) -->
+<div class="flex flex-col gap-2 pt-1 border-t border-outline-variant/30">
+<div class="flex items-center justify-between">
+<h3 class="font-label-md text-label-md text-on-surface">Necesita antes (prerrequisitos)</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">2</span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 p-2.5 flex items-center justify-between gap-2">
+<p class="font-body-sm text-body-sm text-on-surface">
+<span class="font-semibold text-tertiary">Base</span> debe estar instalado <span class="font-mono-sm text-primary">+2 d</span> antes de <span class="font-semibold">Cámara bullet</span>
+</p>
+<button class="p-1 rounded hover:bg-error-container/40 text-on-surface-variant hover:text-error transition-colors shrink-0" title="Quitar prerrequisito">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 p-2.5 flex items-center justify-between gap-2">
+<p class="font-body-sm text-body-sm text-on-surface">
+<span class="font-semibold text-tertiary">Caja</span> debe estar instalado antes de <span class="font-semibold">Cámara bullet</span>
+</p>
+<button class="p-1 rounded hover:bg-error-container/40 text-on-surface-variant hover:text-error transition-colors shrink-0" title="Quitar prerrequisito">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+</div>
+<!-- Sección: Lo necesitan después -->
+<div class="flex flex-col gap-1.5 pt-1 border-t border-outline-variant/30">
+<div class="flex items-center justify-between">
+<h3 class="font-label-md text-label-md text-on-surface">Lo necesitan después</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">0</span>
+</div>
+<div class="rounded-lg border border-dashed border-outline-variant/40 py-3 px-3 text-center">
+<p class="font-body-sm text-body-sm text-on-surface-variant">Ningún material depende de Cámara bullet.</p>
+</div>
+</div>
+<!-- Sección: Actividades que lo usan -->
+<div class="flex flex-col gap-2 pt-1 border-t border-outline-variant/30">
+<div class="flex items-center justify-between">
+<h3 class="font-label-md text-label-md text-on-surface">Actividades que lo usan</h3>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">2</span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 p-2.5 flex items-center justify-between gap-2">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Instalación CCTV Nivel 4</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">ACT-402 · Inicio 15/03</p>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-error-container/40 border border-error/50 text-error font-label-sm text-label-sm shrink-0">Bloqueada</span>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 p-2.5 flex items-center justify-between gap-2">
+<div class="min-w-0">
+<p class="font-label-md text-label-md text-on-surface truncate">Pruebas de enlace IP</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">ACT-405 · Inicio 19/03</p>
+</div>
+<span class="px-2 py-0.5 rounded-full bg-primary-container/20 border border-primary-container/40 text-primary font-label-sm text-label-sm shrink-0">En riesgo</span>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<script>
+    // Segmented mode control interaction
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const modeHelper = document.getElementById('mode-helper');
+    const modeTexts = {
+      apagado: 'Modo apagado: las dependencias se muestran solo como referencia visual sin recalcular fechas.',
+      informativo: 'Modo informativo: detecta y alerta bloqueos sin modificar automáticamente el cronograma.',
+      automatico: 'Modo automático: recalcula fechas y bloqueos en tiempo real según entregas y dependencias.'
+    };
+
+    modeBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        modeBtns.forEach(b => {
+          b.classList.remove('bg-primary-container', 'text-on-primary-fixed', 'font-bold', 'shadow-sm');
+          b.classList.add('text-on-surface-variant');
+        });
+        btn.classList.add('bg-primary-container', 'text-on-primary-fixed', 'font-bold', 'shadow-sm');
+        btn.classList.remove('text-on-surface-variant');
+        const mode = btn.getAttribute('data-mode');
+        if (modeHelper && modeTexts[mode]) {
+          modeHelper.querySelector('span:last-child').textContent = modeTexts[mode];
+        }
+      });
+    });
+
+    // Collapsible 'Sin conexiones (12)'
+    const toggleUnconnected = document.getElementById('toggle-unconnected');
+    const unconnectedGrid = document.getElementById('unconnected-grid');
+    const unconnectedChevron = document.getElementById('unconnected-chevron');
+
+    if (toggleUnconnected && unconnectedGrid) {
+      toggleUnconnected.addEventListener('click', () => {
+        const isHidden = unconnectedGrid.classList.toggle('hidden');
+        if (unconnectedChevron) {
+          unconnectedChevron.style.transform = isHidden ? 'rotate(-90deg)' : 'rotate(0deg)';
+        }
+      });
+    }
+  </script>
+</body></html>

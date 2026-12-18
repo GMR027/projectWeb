@@ -2,8 +2,10 @@
 
 namespace Classes;
 
+use Model\Curva;
 use Model\Personal;
 use Model\Proyecto;
+use Model\ReporteCurva;
 use Model\ReporteDiario;
 use Model\ReporteEquipo;
 use Model\ReporteFoto;
@@ -141,6 +143,7 @@ class ParteDiario
             'personal' => $personal,
             'equipo' => ReporteEquipo::deReporte($id),
             'materiales' => ReporteMaterial::deReporte($id),
+            'curvas' => ReporteCurva::deReporte($id),
             'tiempos' => ReporteTiempo::deReporte($id),
             'seguridad' => ReporteSeguridad::deReporte($id),
             'fotos' => $fotos,
@@ -185,12 +188,19 @@ class ParteDiario
             'clima_tmin' => $cat['clima']['tmin'], 'offline_uuid' => '',
         ];
         $personal = $equipo = $materiales = $tiempos = $fotos = [];
+        $curvasPost = null;
+        $curvasGuardadas = [];
         $seguridad = ['charla_tema' => '', 'asistentes' => 0, 'epp_ok' => 0, 'incidente_descripcion' => '', 'incidente_tipo' => 'incidente', 'incidente_severidad' => 'media', 'incidente_actividad' => 0];
 
         if ($post !== null) {
             foreach ($base as $k => $v) if (array_key_exists($k, $post)) $base[$k] = $post[$k];
             $valoresCp = \Classes\CamposPersonalizados::desdePost($camposCp, $post['cp'] ?? [])['leidos'];
             $actsSel = array_map('intval', (array)($post['actividades'] ?? []));
+            $curvasPost = [];
+            foreach ((array)($post['curva_cantidad'] ?? []) as $cidC => $valC) {
+                $cidC = (int)$cidC;
+                if ($cidC > 0 && is_scalar($valC)) $curvasPost[$cidC] = $valC;
+            }
             foreach ((array)($post['personal_id'] ?? []) as $i => $pidP) {
                 if (!(int)$pidP) continue;
                 $personal[] = [
@@ -245,6 +255,30 @@ class ParteDiario
             }
         }
 
+        // Curvas de productividad: todas las del proyecto (el JS filtra por la fecha del parte);
+        // las activas para la fecha o ya guardadas en este parte se muestran capturadas.
+        if ($id > 0) {
+            foreach (ReporteCurva::deReporte($id) as $rc) $curvasGuardadas[(int)$rc->curva_id] = (float)$rc->cantidad;
+        }
+        $valoresCurvas = $curvasPost ?? $curvasGuardadas;
+        $fechaParte = (string)$base['fecha'];
+        $curvas = [];
+        foreach (Curva::deProyecto((int)$proyecto->id) as $cv) {
+            $cid = (int)$cv->id;
+            $activa = $fechaParte !== '' && $cv->fecha_inicio <= $fechaParte && $cv->fecha_fin >= $fechaParte;
+            $curvas[] = [
+                'id' => $cid,
+                'nombre' => (string)$cv->nombre,
+                'unidad' => (string)$cv->unidad,
+                'cantidad' => (int)$cv->cantidad,
+                'fecha_inicio' => (string)$cv->fecha_inicio,
+                'fecha_fin' => (string)$cv->fecha_fin,
+                'activa' => $activa,
+                'guardada' => array_key_exists($cid, $curvasGuardadas),
+                'valor' => array_key_exists($cid, $valoresCurvas) ? $valoresCurvas[$cid] : '',
+            ];
+        }
+
         // Precios de catálogo para la vista previa del costo del día
         $tarifasP = array_column($cat['personal'], 'tarifa_hora', 'id');
         $tarifasE = array_column($cat['equipo'], 'tarifa_hora', 'id');
@@ -266,7 +300,7 @@ class ParteDiario
 
         return [
             'base' => $base, 'actividades' => $acts, 'personal' => $personal, 'equipo' => $equipo,
-            'materiales' => $materiales, 'tiempos' => $tiempos, 'seguridad' => $seguridad,
+            'materiales' => $materiales, 'curvas' => $curvas, 'tiempos' => $tiempos, 'seguridad' => $seguridad,
             'fotos' => $fotos, 'costos' => $costo, 'catalogos' => $cat,
             'campos' => $camposCp, 'valores_campos' => $valoresCp,
         ];
@@ -438,6 +472,22 @@ class ParteDiario
                 '" . self::esc(mb_substr(trim((string)($matProv[$i] ?? '')), 0, 150)) . "', '" . self::esc(mb_substr(trim((string)($matRem[$i] ?? '')), 0, 80)) . "')");
             if ($tipo === 'recibido') $db->query("UPDATE materiales SET fecha_entrega_real = '$fecha' WHERE id = $mid AND proyecto_id = $pid AND (fecha_entrega_real IS NULL OR fecha_entrega_real < '$fecha')");
         }
+        }
+
+        // ---------- curvas de productividad ----------
+        // Solo se reemplazan si el formulario trae la sección (la app Android u otros clientes que no la envían no borran lo capturado).
+        if (ReporteCurva::disponible() && (array_key_exists('curva_present', $post) || array_key_exists('curva_cantidad', $post))) {
+            $permitidas = [];
+            foreach (ReporteCurva::deReporte($rid) as $rc) $permitidas[(int)$rc->curva_id] = true;
+            foreach (Curva::activasEnFecha($pid, (string)$r->fecha) as $cv) $permitidas[(int)$cv->id] = true;
+            $db->query("DELETE FROM reporte_curvas WHERE reporte_id = $rid");
+            foreach ((array)($post['curva_cantidad'] ?? []) as $cidC => $valC) {
+                $cidC = (int)$cidC;
+                if ($cidC <= 0 || !isset($permitidas[$cidC]) || !is_scalar($valC) || !is_numeric($valC)) continue;
+                $cantC = round((float)$valC, 3);
+                if ($cantC <= 0 || $cantC > 1e9) continue;
+                $db->query("INSERT INTO reporte_curvas (reporte_id, curva_id, cantidad) VALUES ($rid, $cidC, $cantC)");
+            }
         }
 
         // ---------- tiempos muertos ----------

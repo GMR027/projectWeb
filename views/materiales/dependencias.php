@@ -22,20 +22,21 @@ $modos = [
         <a href="/materiales?proyecto=<?php echo (int)$proyecto->id; ?>" class="btn btn-ghost"><i class="fa-solid fa-cubes"></i> Catálogo</a>
         <?php if ($puedeEditar): ?>
             <button type="button" class="btn btn-ghost" id="md-sugerir"><i class="fa-solid fa-wand-magic-sparkles"></i> Sugerir actividades</button>
-            <button type="button" class="btn btn-primary" id="md-reprogramar" hidden><i class="fa-solid fa-calendar-check"></i> Revisar y reprogramar</button>
             <button type="button" class="btn btn-ghost" id="md-deshacer" hidden><i class="fa-solid fa-rotate-left"></i> Deshacer</button>
+            <button type="button" class="btn btn-ghost md-btn-alerta" id="md-reprogramar" hidden><i class="fa-solid fa-calendar-check"></i> <span>Revisar y reprogramar</span></button>
         <?php endif; ?>
     </div>
 </div>
 
-<div class="md-modos" role="radiogroup" aria-label="Modo de dependencias de materiales">
-    <?php foreach ($modos as $k => [$ic, $nom, $desc]): ?>
-        <button type="button" class="md-modo" data-modo="<?php echo $k; ?>" role="radio" aria-checked="false"<?php echo $puedeEditar ? '' : ' disabled'; ?>>
-            <span class="md-modo-ic"><i class="fa-solid <?php echo $ic; ?>"></i></span>
-            <strong><?php echo s($nom); ?></strong>
-            <span><?php echo s($desc); ?></span>
-        </button>
-    <?php endforeach; ?>
+<div class="md-modos">
+    <div class="md-modos-seg" role="radiogroup" aria-label="Modo de dependencias de materiales">
+        <?php foreach ($modos as $k => [$ic, $nom, $desc]): ?>
+            <button type="button" class="md-modo" data-modo="<?php echo $k; ?>" data-desc="<?php echo s($desc); ?>" role="radio" aria-checked="false" title="<?php echo s($desc); ?>"<?php echo $puedeEditar ? '' : ' disabled'; ?>>
+                <i class="fa-solid <?php echo $ic; ?>"></i><strong><?php echo s($nom); ?></strong>
+            </button>
+        <?php endforeach; ?>
+    </div>
+    <p class="md-modo-desc" id="md-modo-desc"><i class="fa-solid fa-circle-info"></i><span></span></p>
 </div>
 
 <div id="md-aviso" class="md-aviso" hidden aria-live="polite"></div>
@@ -49,51 +50,83 @@ $modos = [
             <option value="">Todos los estados</option>
             <option value="bloqueado">Bloqueados</option>
             <option value="listo">Disponibles</option>
+            <option value="justo">Llegan tarde</option>
             <option value="sinrequisitos">Sin requisitos</option>
         </select>
         <label class="campo-check md-solo"><input type="checkbox" id="md-solo"> Solo con relaciones</label>
+        <button type="button" class="btn btn-ghost btn-sm md-limpiar" id="md-limpiar" hidden><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar</button>
     </div>
-    <div class="md-barra-vistas" role="group" aria-label="Vista">
-        <button type="button" class="md-vista activa" data-vista="cadenas" title="Tablero de cadenas" aria-pressed="true"><i class="fa-solid fa-diagram-project"></i><span>Cadenas</span></button>
-        <button type="button" class="md-vista" data-vista="lista" title="Lista de materiales" aria-pressed="false"><i class="fa-solid fa-list"></i><span>Lista</span></button>
+    <div class="md-barra-derecha">
+        <div class="md-barra-vistas" role="group" aria-label="Vista">
+            <button type="button" class="md-vista activa" data-vista="cadenas" title="Mapa de cadenas" aria-pressed="true"><i class="fa-solid fa-diagram-project"></i><span>Cadenas</span></button>
+            <button type="button" class="md-vista" data-vista="lista" title="Lista de materiales" aria-pressed="false"><i class="fa-solid fa-list"></i><span>Lista</span></button>
+        </div>
+        <?php if ($puedeEditar): ?>
+            <button type="button" class="btn btn-sm btn-primary" id="md-conectar"><i class="fa-solid fa-link"></i> Conectar materiales</button>
+        <?php endif; ?>
     </div>
-    <?php if ($puedeEditar): ?>
-        <button type="button" class="btn btn-sm btn-primary" id="md-conectar"><i class="fa-solid fa-link"></i> Conectar materiales</button>
-    <?php endif; ?>
 </div>
 
 <div class="md-layout">
     <div class="md-main">
         <div class="suite-panel md-tablero" id="md-tablero">
             <div class="md-tablero-cab">
-                <span class="md-leyenda"><i class="md-dot listo"></i> Disponible</span>
-                <span class="md-leyenda"><i class="md-dot justo"></i> Llega justo</span>
-                <span class="md-leyenda"><i class="md-dot bloqueado"></i> Bloqueado o sin fecha</span>
-                <span class="md-leyenda"><i class="md-dot sinreq"></i> Sin requisitos</span>
-                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Pulsa un material para ver y conectar sus requisitos.</span>
+                <div class="md-tablero-tit">
+                    <strong><i class="fa-solid fa-diagram-project"></i> Mapa de cadenas</strong>
+                    <span class="text-muted" id="md-tablero-sub"></span>
+                </div>
+                <div class="md-leyenda-grupo" aria-label="Leyenda de estados">
+                    <span class="md-leyenda"><i class="md-dot listo"></i> Disponible</span>
+                    <span class="md-leyenda"><i class="md-dot justo"></i> Llega justo</span>
+                    <span class="md-leyenda"><i class="md-dot bloqueado"></i> Bloqueado o sin fecha</span>
+                    <span class="md-leyenda"><i class="md-dot sinreq"></i> Sin requisitos</span>
+                </div>
+                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Pasa el cursor por un material para resaltar su cadena; pulsa para ver su ruta.</span>
             </div>
+            <div class="md-foco" id="md-foco" hidden></div>
+            <div class="md-conectar-banner" id="md-conectar-banner" hidden></div>
             <div class="md-scroll" id="md-scroll">
-                <div class="md-cols" id="md-cols"></div>
-                <svg class="md-lineas" id="md-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+                <div class="md-lienzo" id="md-lienzo">
+                    <div class="md-carriles" id="md-carriles"></div>
+                    <svg class="md-lineas" id="md-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
+                    <div class="md-etiquetas" id="md-etiquetas" aria-label="Relaciones del mapa"></div>
+                </div>
+                <div class="md-movil" id="md-movil" hidden></div>
+            </div>
+            <div class="md-sinconex" id="md-sinconex" hidden>
+                <button type="button" class="md-sinconex-cab" id="md-sinconex-toggle" aria-expanded="false" aria-controls="md-sinconex-grid">
+                    <span class="md-sinconex-tit"><i class="fa-solid fa-link-slash"></i> Sin conexiones <b id="md-sinconex-n">0</b></span>
+                    <small class="text-muted">Materiales que aún no necesitan a otros ni son necesarios para otro material.</small>
+                    <i class="fa-solid fa-chevron-down md-sinconex-chevron"></i>
+                </button>
+                <div class="md-sinconex-grid" id="md-sinconex-grid" hidden></div>
             </div>
             <div class="md-vacio" id="md-vacio" hidden>
-                <i class="fa-solid fa-diagram-project"></i>
+                <span class="md-vacio-ico"><i class="fa-solid fa-diagram-project"></i></span>
                 <h3>Conecta tus materiales</h3>
                 <p>Empieza con el material que debe estar primero (por ejemplo, <strong>soportería</strong> o <strong>muro</strong>) y conéctalo con el que lo necesita (<strong>cable</strong> o <strong>pintura</strong>).</p>
-                <?php if ($puedeEditar): ?><button type="button" class="btn btn-primary" id="md-vacio-conectar"><i class="fa-solid fa-link"></i> Conectar el primero</button><?php endif; ?>
+                <div class="md-vacio-acc">
+                    <?php if ($puedeEditar): ?><button type="button" class="btn btn-primary" id="md-vacio-conectar"><i class="fa-solid fa-link"></i> Conectar el primero</button><?php endif; ?>
+                    <button type="button" class="btn btn-ghost" id="md-vacio-limpiar" hidden><i class="fa-solid fa-filter-circle-xmark"></i> Limpiar filtros</button>
+                </div>
             </div>
         </div>
         <div class="suite-panel md-lista" id="md-lista" hidden>
             <div class="tabla-wrapper">
                 <table class="tabla tabla-md">
-                    <thead><tr><th>Material</th><th class="hide-m">Especialidad</th><th>Compra</th><th class="hide-m">Entrega</th><th class="num">Requiere</th><th class="num hide-m">Requerido por</th><th>Disponible</th><th class="hide-m">Se necesita</th><th>Estado</th></tr></thead>
+                    <thead><tr><th>Material</th><th class="hide-m">Especialidad</th><th class="hide-m">Compra</th><th class="hide-m">Entrega</th><th>Necesita antes</th><th>Lo necesitan después</th><th>Disponible</th><th class="hide-m">Se necesita</th><th>Estado</th></tr></thead>
                     <tbody id="md-lista-cuerpo"></tbody>
                 </table>
             </div>
         </div>
     </div>
-    <aside class="suite-panel md-panel" id="md-panel" aria-live="polite">
-        <p class="text-muted">Elige un material para ver qué requiere, quién lo requiere y qué actividades lo usan.</p>
+    <div class="md-panel-velo" id="md-panel-velo" hidden></div>
+    <aside class="suite-panel md-panel vacio" id="md-panel" aria-live="polite">
+        <div class="md-panel-vacio">
+            <span class="md-panel-vacio-ico"><i class="fa-solid fa-route"></i></span>
+            <h3>Ruta del material</h3>
+            <p class="text-muted">Elige un material en el mapa para ver qué necesita antes, qué materiales dependen de él y qué actividades lo usan.</p>
+        </div>
     </aside>
 </div>
 
@@ -101,11 +134,11 @@ $modos = [
 <div class="modal-overlay" id="md-modal-conectar" aria-hidden="true">
     <div class="modal-card md-modal md-modal-conectar" role="dialog" aria-modal="true" aria-labelledby="md-mc-t">
         <div class="md-modal-cab">
-            <div><h3 id="md-mc-t">Conectar materiales</h3><p class="text-muted text-sm">Elige qué materiales deben estar disponibles antes. Puedes marcar varios.</p></div>
+            <div><h3 id="md-mc-t">Conectar materiales</h3><p class="text-muted text-sm">Elige qué materiales deben estar disponibles antes. Puedes marcar varios y ajustar el requisito de cada uno.</p></div>
             <button type="button" class="btn btn-ghost btn-sm" data-cerrar="md-modal-conectar" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
         </div>
         <div class="md-mc-suc" id="md-mc-suc"></div>
-        <label class="md-busca md-mc-busca"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="md-mc-buscar" placeholder="Buscar materiales que debe requerir…" autocomplete="off"></label>
+        <label class="md-busca md-mc-busca"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="md-mc-buscar" placeholder="Buscar el material que debe estar antes…" aria-label="Buscar materiales prerrequisito" autocomplete="off"></label>
         <div class="md-mc-lista" id="md-mc-lista"></div>
         <div class="md-mc-sel" id="md-mc-sel"></div>
         <div class="modal-acciones">

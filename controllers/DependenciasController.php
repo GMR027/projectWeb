@@ -49,7 +49,9 @@ class DependenciasController
     public static function modo()
     {
         $p = proyecto_api('gestionar');
-        if (!Dependencias::cambiarModo($p, texto_param($_POST['modo'] ?? ''))) json_respuesta(['success' => false, 'error' => 'Modo no válido'], 422);
+        $modo = texto_param($_POST['modo'] ?? '');
+        if (!isset(Dependencias::MODOS[$modo])) json_respuesta(['success' => false, 'error' => 'Modo no válido'], 422);
+        if (!Dependencias::cambiarModo($p, $modo)) json_respuesta(['success' => false, 'error' => 'No se pudo guardar el modo de dependencias. Revisa la conexión e inténtalo de nuevo.'], 500);
         json_respuesta(['success' => true, 'datos' => Dependencias::datos($p)]);
     }
 

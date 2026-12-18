@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Conectar materiales — Project Web</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-fixed-variant": "#005236",
+            "secondary-fixed-dim": "#7bd0ff",
+            "tertiary": "#4edea3",
+            "on-tertiary-fixed": "#002113",
+            "primary": "#ffb690",
+            "surface-bright": "#33394a",
+            "surface-variant": "#2f3445",
+            "surface-container": "#191f2f",
+            "surface": "#0d1322",
+            "on-primary": "#552100",
+            "on-secondary-container": "#00374d",
+            "on-error": "#690005",
+            "on-surface": "#dde2f8",
+            "on-error-container": "#ffdad6",
+            "inverse-primary": "#9d4300",
+            "inverse-surface": "#dde2f8",
+            "surface-container-lowest": "#080e1d",
+            "on-secondary-fixed-variant": "#004c69",
+            "surface-container-highest": "#2f3445",
+            "inverse-on-surface": "#2a3040",
+            "primary-fixed": "#ffdbca",
+            "tertiary-container": "#00b07a",
+            "background": "#0d1322",
+            "on-surface-variant": "#e0c0b1",
+            "error-container": "#93000a",
+            "error": "#ffb4ab",
+            "on-primary-fixed-variant": "#783200",
+            "surface-dim": "#0d1322",
+            "surface-tint": "#ffb690",
+            "on-background": "#dde2f8",
+            "outline": "#a78b7d",
+            "on-secondary": "#00354a",
+            "primary-fixed-dim": "#ffb690",
+            "secondary": "#7bd0ff",
+            "on-secondary-fixed": "#001e2c",
+            "on-tertiary-container": "#003b26",
+            "secondary-fixed": "#c4e7ff",
+            "on-primary-fixed": "#341100",
+            "primary-container": "#f97316",
+            "tertiary-fixed": "#6ffbbe",
+            "tertiary-fixed-dim": "#4edea3",
+            "secondary-container": "#00a6e0",
+            "surface-container-low": "#151b2b",
+            "on-primary-container": "#582200",
+            "on-tertiary": "#003824",
+            "surface-container-high": "#242a3a",
+            "outline-variant": "#584237"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xl": "1.5rem",
+            "space-md": "1rem",
+            "space-lg": "1.25rem",
+            "margin": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "label-md": ["Inter"],
+            "title-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-lg": ["Inter"],
+            "mono-md": ["Fira Code"],
+            "headline-lg-mobile": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "title-md": ["Inter"],
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "mono-sm": ["Fira Code"]
+          },
+          "fontSize": {
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    /* Custom subtle scrollbar for high-density engineering panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080e1d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f3445;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #584237;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex items-center justify-center p-space-xl relative overflow-x-hidden">
+<!-- Backdrop Overlay -->
+<div aria-hidden="true" class="fixed inset-0 bg-surface-container-lowest/80 backdrop-blur-md z-0"></div>
+<!-- Modal Container (1100px width) -->
+<div aria-labelledby="modal-title" aria-modal="true" class="relative z-10 w-full max-w-[1100px] bg-surface-container/90 backdrop-blur-xl border border-outline-variant/40 rounded-xl shadow-2xl flex flex-col max-h-[942px] overflow-hidden" role="dialog">
+<!-- 1. Cabecera -->
+<header class="flex items-start justify-between px-space-xl py-space-lg border-b border-outline-variant/30 bg-surface-container-low/60 shrink-0">
+<div class="flex flex-col gap-space-xs">
+<h1 class="font-headline-sm text-headline-sm text-on-surface tracking-tight" id="modal-title">Conectar materiales</h1>
+<p class="font-body-md text-body-md text-on-surface-variant">Elige qué materiales deben estar disponibles antes. Puedes marcar varios.</p>
+</div>
+<button aria-label="Cerrar modal" class="p-2 rounded-lg text-on-surface-variant hover:text-secondary hover:bg-surface-container-high transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[22px]">close</span>
+</button>
+</header>
+<!-- Scrollable Modal Body -->
+<div class="flex-1 overflow-y-auto px-space-xl py-space-lg flex flex-col gap-space-lg">
+<!-- 2. Tarjeta destacada superior (con borde naranja) -->
+<section class="rounded-xl border-2 border-primary-container bg-primary-container/10 p-space-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-16 h-16 rounded-lg overflow-hidden border border-primary-container/40 bg-surface-container-lowest shrink-0">
+<img class="w-full h-full object-cover" data-alt="A high-precision industrial bullet security camera with a sleek matte dark slate metallic housing and subtle safety orange accent ring, photographed in a clean studio setting with cool technical rim lighting, dark background, Vanguard CivilTech engineering aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuASeyMntWcy53XixsaVd3fvEPYhQqijmS23v55bHXhwB504t0WFE_Ibewae184Qn9ul7yF_GVlJ8Dj-ORx8eWst8bIMi-eIeVomY2k-mmHE5tpquxca6mX75HiXclyaNekBY-ugnrvy_RXd-CGOhSBmauZRWS63DT92KHUqu2M8cp2xeMBfp8nReyl46HgMlPcaV4rI5s1jxoOzJ9UIrnoKcQYXeg6IliUIJj5wQUpGtN9NuX1HqDFX6tmQIUQXCLI"/>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center gap-space-sm flex-wrap">
+<span class="font-title-lg text-title-lg text-on-surface">Cámara bullet</span>
+<span class="font-mono-md text-mono-md px-2 py-0.5 rounded bg-surface-container-lowest border border-outline-variant/50 text-primary">REF-VV-014</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant">Este material necesita que estén disponibles antes:</p>
+</div>
+</div>
+</section>
+<!-- 3. Buscador y rejilla de selección -->
+<section class="flex flex-col gap-space-md">
+<!-- Buscador grande -->
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">search</span>
+<input class="w-full pl-11 pr-4 py-3 bg-surface-container-lowest border border-outline-variant/60 rounded-lg font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-colors" id="material-search" placeholder="Buscar materiales que debe requerir..." type="text"/>
+</div>
+<!-- Rejilla de tarjetas de materiales seleccionables -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter" id="materials-grid">
+<!-- Card 1: Caja (Seleccionada) -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-high/80 border border-primary-container transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Caja" data-selected="true">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A rugged waterproof industrial electrical junction box in dark grey polycarbonate with sealed cable glands, studio product photography on a deep slate background with crisp technical lighting, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDf999fcwNhSyQ5OERFM_EG4EEuyAYARUimGx-XKmgvygokItR03gWp5aizsuNWWDJQ44U-7C6WX8CrNjP425OUHNwQnrgZ8UjXhYaasmMFElTg0lEwTZAEO5094IW3AVolnY9ayZ0OrUlueJm_MujjKJ8L0zXxPOK2DD-TZ4v8xBWZI_kNEDi53XJeYUGup0xa5u5p8fglW3vAEquDjXkPfjN8oO9niGD7p-6dA-NvA6qGiw2s-E7blfk2tA-sO9c"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Caja</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Eléctrica</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Seleccionado" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-container text-surface-container-lowest font-label-md text-label-md transition-transform active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">check</span>
+</button>
+</div>
+</div>
+<!-- Card 2: Base (Seleccionada) -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-high/80 border border-primary-container transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Base" data-selected="true">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A heavy-duty anodized aluminum wall mounting base bracket for security cameras with precision-drilled bolt holes, dark slate industrial studio lighting, Vanguard CivilTech engineering aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCkhNDk6Tu_EiY9mJOcTddTJpf2P9DQPxMbQEGlZwVQCLjDMA4yOm7ul3Se4zPbj4HAIBniYmAX0ryTj9aWJkmD3Ur2Tusgei_tqGFIUC-SpehkAytHg_TiXNoLhAcozmlP0ZA3c0dDS16mPiB46CNS5ieQk2YDncUW8v57r0L5iObf6lle0SH8ReILC8sHQqI3kFO4dOKnfU05A9Xqm6mU9F-Zl5yKOsnTDcW5nynoINE640GHA3feB5uB9XCN_N4"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Base</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Seguridad</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Seleccionado" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-primary-container text-surface-container-lowest font-label-md text-label-md transition-transform active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">check</span>
+</button>
+</div>
+</div>
+<!-- Card 3: Cable UTP Cat6 -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Cable UTP Cat6" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A coiled spool of shielded industrial Cat6 ethernet network cable with dark slate jacket and copper connectors, photographed under cool technical lighting on a dark background, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAgnnxftoQ36G860EKVDzabqOq5kS24JZb9vMqfAJlrpbY43SoaNyPppb58l6hQyKvRCrLl6_OfnTJH96mITMdK14PvaK2VANviekfXGEJBaP1_O5jbKzOsSrHM41K4yuqHkNSpykNyhCpN1Jq5ZjlgV09xAbPMb2DCAnR1dMJVdWpTBL99122mlMQhox6viSejSqE3o-vs0w2gAFfDiqQfbvlH1F-BLaEIBU4DDR8fWVOTR4leluSdFJYJW2OyF8A"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Cable UTP Cat6</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Seguridad</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Cable UTP Cat6" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Card 4: Tubería PVC 32mm -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Tubería PVC 32mm" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="Rigid dark grey industrial PVC electrical conduit pipes 32mm diameter stacked neatly, clean studio lighting on a deep slate background, Vanguard CivilTech civil engineering aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMSju1iIpQpxqJROY92BU9fxEw_4xsmxWre4UgPCofv2aG3EBbssdYaNsLzxb0F6IpL7VfsbQ12cTLIlqXdCbc0AEG63nZaVvkoc0zu2M4y6li8yupMIirbQHKidQvV3Figf6jrQYIDlaP06E0t12gkUTr1-hLBzYknnLJzYTipEXOgdVM3RD-T3E16HVg14YhUyENwt5Q22NxnkJci_TsRaTO-MYuSVvehDfN4tJJMGcTtdM-ya8uFHtme-0RQwc"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Tubería PVC 32mm</h3>
+<span class="w-2 h-2 rounded-full bg-primary-container shrink-0" title="En tránsito"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Obra Civil</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Tubería PVC 32mm" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Card 5: Fuente 12V DC -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Fuente 12V DC" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A compact DIN-rail industrial 12V DC power supply unit in a perforated dark metal enclosure with screw terminals, crisp technical lighting on a dark slate background, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAkW-Jke0XHoWDt_dyyssz_PQE7z2lXl4Q08KPB41Ujdco_aFM7IKhJqYwzkYUiqx4ivO-6g6kBCrxCR5dgZjJPTSFFPRcuePIFhHWXyjCSdVWDmoqa_ZSj5avCthy4EAM8DWEhn1b6cIsK5ejckVhEjtWbikAEHMUqGx0emqRByZaLjeoOVzJySNCdVCL3dWNbF9sDUSz0eIJLyh93vO_E-yMzm1mP1r-GOzGn3TjuMreGPPq8XieDwfoQa5IWYTY"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Fuente 12V DC</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Eléctrica</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Fuente 12V DC" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Card 6: Anclaje químico M10 -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Anclaje químico M10" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="Stainless steel M10 chemical anchor bolts and threaded rods for concrete fastening, arranged on a dark slate surface with sharp studio lighting, Vanguard CivilTech engineering aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCHIGrY6EpWWJOPcETY62BDLLqJp8IEAGikgvrQH2VPE-Onmo0KlJe9mo4NfAYyaw6057lvMzcy-F6FCOKM1ldd4xtpnatWX8g_WQbnvz7amz2bgDjtIzaVzT-EyPnI0ouCHR_8as84mttcgx8zGsdP76uGHyLvAWTaiTRfBW7-a-VQ1rPzMkkpHem6JQCeRKU5oK0Ctfb8LNn_nEPVNrLn2Bo2ZmbBc_WfTmAq2uVJic1hd2wHR63vBbrjKlQA8uo"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Anclaje químico M10</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Obra Civil</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Anclaje químico M10" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Card 7: Poste metálico 4m -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Poste metálico 4m" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A galvanized steel cylindrical CCTV mounting pole with flange base plate, photographed in a dark industrial studio with subtle blue rim lighting, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA9_888wKVVe6dIfN6UzNaKyd42tUIVw-JLVCbJopd84HxWiuCvjg4jlgiWYmVwvpo5x-P-XKrRlWBoe8Qd7WALWsCEF4HiM_7JgnxBVq5tg59Mc_yzs_sfXWjBSXmm4Al0VC1U_g3Vfj_opPTwI8htvAbpnQaAkOu_QLRA-VfmCEfzsXR12TUSqSjo1-7itAl8I_RBdWhf_uBlduyR5XfgeVoK5nyxvPR0fwE-9q-HpiBCyUweaGrLYZGaXWtexjc"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Poste metálico 4m</h3>
+<span class="w-2 h-2 rounded-full bg-error shrink-0" title="Retrasado"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Obra Civil</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Poste metálico 4m" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+<!-- Card 8: Canaleta galvanizada -->
+<div class="material-card group relative rounded-xl p-space-md bg-surface-container-low/80 border border-outline-variant/40 hover:border-secondary/60 transition-all duration-150 flex flex-col justify-between gap-space-sm" data-name="Canaleta galvanizada" data-selected="false">
+<div class="flex items-start gap-3">
+<div class="w-12 h-12 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="Perforated galvanized steel cable tray channel for industrial wiring, photographed at an angle on a deep dark slate background with crisp metallic reflections, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBR_MEd6cQY8B6IM51TJ-bnntJSGUwl3jjXmt28tgGuOqIp1Pum3uOBNpffXpFUzYa2kz39Vbf71sFwPH_GlNKdC8Bk15XT6mdlkJFfKqbGuRtnnsaWsl23wEeQqfisq82BOV7BF6hCT5C-DioqQld7fc1rDfkK9DYDXW1cMZMakhCssZRYQeIwQwNdQy0q7n24nr533IKdPbKsWzkCumwra-aL8drCNrIhluwbh85QnIEL0c0W-TFU4tefs3EL7e0"/>
+</div>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-1">
+<h3 class="font-title-md text-title-md text-on-surface truncate">Canaleta galvanizada</h3>
+<span class="w-2 h-2 rounded-full bg-tertiary shrink-0" title="Disponible"></span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Eléctrica</p>
+</div>
+</div>
+<div class="flex justify-end pt-1">
+<button aria-label="Añadir Canaleta galvanizada" class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-container-highest hover:bg-secondary/20 text-on-surface hover:text-secondary border border-outline-variant/50 transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+</button>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Panel inferior 'Seleccionados (2)' -->
+<section class="rounded-xl bg-surface-container-low border border-outline-variant/40 p-space-md flex flex-col gap-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Seleccionados (2)</h2>
+</div>
+<div class="flex flex-col gap-space-sm">
+<!-- Fila 1: Caja -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md p-3 rounded-lg bg-surface-container border border-outline-variant/30">
+<div class="flex items-center gap-3 min-w-[160px]">
+<div class="w-10 h-10 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A rugged waterproof industrial electrical junction box in dark grey polycarbonate with sealed cable glands, studio product photography on a deep slate background with crisp technical lighting, Vanguard CivilTech aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKOlsDcN0yMjQ6oLV1SIHOLvn1gBssrZNB5Q7nCnPurqMPZX6KtFCF3vT_zKkGcxu_U5ItyCRzAkf7iTp0agKw-lHcX3oAC0UjUIEKE10PZ5mSZJCFa05cRx_6tivVuEzhAkM11j48T0L-DcpOVTxChH_ug8_HaBFdhMsSX9ccaCBK_DlyJ_cP-LbZWLUvzZsnZtZz5lnEYtlWS599DKN14HiCQANLsUEXRroX2IJa7s5SRnLYWgJLpGECyQQohFs"/>
+</div>
+<span class="font-title-md text-title-md text-on-surface">Caja</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-md flex-1 md:justify-end">
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant whitespace-nowrap" for="req-caja">Requisito:</label>
+<select class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-body-md text-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="req-caja">
+<option selected="" value="Entregado en obra">Entregado en obra</option>
+<option value="Instalado">Instalado</option>
+</select>
+</div>
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant whitespace-nowrap" for="days-caja">Días de retraso</label>
+<input class="w-20 text-right bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-mono-md text-mono-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="days-caja" min="0" type="number" value="0"/>
+</div>
+<button aria-label="Quitar Caja" class="p-2 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors" title="Quitar" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+</div>
+<!-- Fila 2: Base -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md p-3 rounded-lg bg-surface-container border border-outline-variant/30">
+<div class="flex items-center gap-3 min-w-[160px]">
+<div class="w-10 h-10 rounded-lg overflow-hidden bg-surface-container-lowest border border-outline-variant/40 shrink-0">
+<img class="w-full h-full object-cover" data-alt="A heavy-duty anodized aluminum wall mounting base bracket for security cameras with precision-drilled bolt holes, dark slate industrial studio lighting, Vanguard CivilTech engineering aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDQVeBdsj-BmuBD4aqVBvpklskYgTnNRlv9_JrG-N2h7KzaKF1iqBhICxGlbrXPeXXmL66xGRhYeR4oxpmGw4CgvhMo9gFxigaMpMt13OcfNPKjR-Ah9ljDH2Z5mTgg0v-kv_akQ1N6iF8yWY7tDMao2V8ax0sMZK9pD7tCUBoNOu5ai9zo_Q8DwCtov3N4U_yzTzmRlCQOLwPGy4HZR88SQEcGb7euReHVJ39T8d6i2plV-IrssglnXUmOJrOv0AQ"/>
+</div>
+<span class="font-title-md text-title-md text-on-surface">Base</span>
+</div>
+<div class="flex flex-wrap items-center gap-space-md flex-1 md:justify-end">
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant whitespace-nowrap" for="req-base">Requisito:</label>
+<select class="bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-body-md text-body-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="req-base">
+<option value="Entregado en obra">Entregado en obra</option>
+<option selected="" value="Instalado">Instalado</option>
+</select>
+</div>
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant whitespace-nowrap" for="days-base">Días de retraso</label>
+<input class="w-20 text-right bg-surface-container-lowest border border-outline-variant/60 rounded-lg px-3 py-1.5 font-mono-md text-mono-md text-on-surface focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" id="days-base" min="0" type="number" value="2"/>
+</div>
+<button aria-label="Quitar Base" class="p-2 rounded-lg text-on-surface-variant hover:text-error hover:bg-error-container/20 transition-colors" title="Quitar" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+</div>
+</div>
+<!-- Vista previa legible de la relación -->
+<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 text-on-surface-variant">
+<span class="material-symbols-outlined text-[18px] text-secondary shrink-0">info</span>
+<p class="font-body-md text-body-md text-on-surface" id="relation-preview">
+            Base debe estar instalado y sumar 2 días antes de usar Cámara bullet
+          </p>
+</div>
+</section>
+</div>
+<!-- 5. Pie fijo del modal -->
+<footer class="flex items-center justify-end gap-space-md px-space-xl py-space-md border-t border-outline-variant/30 bg-surface-container-low/80 shrink-0">
+<button class="px-5 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-bright border border-outline-variant/50 font-label-md text-label-md text-on-surface transition-colors duration-150" type="button">
+        Cancelar
+      </button>
+<button class="px-6 py-2.5 rounded-lg bg-primary-container hover:bg-primary-container/90 font-label-md text-label-md text-surface-container-lowest shadow-lg shadow-primary-container/20 transition-all duration-150 active:scale-95" type="button">
+        Conectar
+      </button>
+</footer>
+</div>
+<script>
+    // Lightweight search filter for the material selection grid
+    const searchInput = document.getElementById('material-search');
+    const cards = document.querySelectorAll('.material-card');
+
+    searchInput.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase().trim();
+      cards.forEach((card) => {
+        const name = card.getAttribute('data-name').toLowerCase();
+        card.style.display = name.includes(query) ? 'flex' : 'none';
+      });
+    });
+
+    // Live update for Base relation preview
+    const reqBase = document.getElementById('req-base');
+    const daysBase = document.getElementById('days-base');
+    const preview = document.getElementById('relation-preview');
+
+    function updatePreview() {
+      const statusText = reqBase.value === 'Instalado' ? 'instalado' : 'entregado en obra';
+      const days = parseInt(daysBase.value, 10) || 0;
+      const dayLabel = days === 1 ? 'día' : 'días';
+      preview.textContent = `Base debe estar ${statusText} y sumar ${days} ${dayLabel} antes de usar Cámara bullet`;
+    }
+
+    reqBase.addEventListener('change', updatePreview);
+    daysBase.addEventListener('input', updatePreview);
+  </script>
+</body></html>

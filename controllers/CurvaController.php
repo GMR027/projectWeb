@@ -59,6 +59,10 @@ class CurvaController
     private static function formulario(Router $router, $proyecto, Curva $curva)
     {
         $alertas = [];
+        $materiales = Material::deProyecto((int)$proyecto->id);
+        $permitidos = [];
+        foreach ($materiales as $m) $permitidos[(int)$m->id] = true;
+        $seleccion = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $curva->nombre = trim($_POST['nombre'] ?? '');
             $curva->cantidad = (int)($_POST['cantidad'] ?? 0);
@@ -67,21 +71,31 @@ class CurvaController
             $curva->fecha_inicio = $_POST['fecha_inicio'] ?? '';
             $curva->fecha_fin = $_POST['fecha_fin'] ?? '';
             $curva->proyecto_id = $proyecto->id;
-            // El material debe pertenecer al mismo proyecto
-            $mid = filter_var($_POST['material_id'] ?? null, FILTER_VALIDATE_INT);
-            $m = $mid ? Material::find($mid) : null;
-            $curva->material_id = $m && (int)$m->proyecto_id === (int)$proyecto->id ? $m->id : null;
+            // Varios materiales a medir, todos del mismo proyecto
+            $raw = (array)($_POST['materiales'] ?? []);
+            if (!$raw && isset($_POST['material_id'])) $raw = [$_POST['material_id']];
+            $ids = array_values(array_unique(array_filter(
+                array_map(fn($v) => is_scalar($v) ? (int)$v : 0, $raw),
+                fn($n) => $n > 0
+            )));
+            $seleccion = array_values(array_filter($ids, fn($mid) => isset($permitidos[$mid])));
+            $curva->material_id = $seleccion[0] ?? null;
             $alertas = $curva->validar();
             if (!$alertas) {
                 $r = $curva->guardar();
                 if (is_array($r)) $curva->id = $r['id'];
+                $curva->guardarMateriales((int)$proyecto->id, $seleccion);
                 header('Location: /curvas/ver?proyecto=' . $proyecto->id . '&id=' . $curva->id);
                 exit;
             }
+        } elseif ($curva->id) {
+            $seleccion = array_map(fn($m) => (int)$m->id, $curva->materiales());
+        } elseif ($curva->material_id) {
+            $seleccion = [(int)$curva->material_id];
         }
         $router->render('curvas/formulario', [
             'titulo' => $curva->id ? 'Editar curva' : 'Nueva curva', 'proyecto' => $proyecto, 'curva' => $curva,
-            'alertas' => $alertas, 'materiales' => Material::deProyecto((int)$proyecto->id),
+            'alertas' => $alertas, 'materiales' => $materiales, 'seleccion' => $seleccion,
         ]);
     }
 
@@ -101,10 +115,10 @@ class CurvaController
             header('Location: /curvas?proyecto=' . $proyecto->id);
             exit;
         }
-        $material = $curva->material_id ? Material::find($curva->material_id) : null;
+        $materiales = $curva->materiales();
         $router->render('curvas/ver', [
             'titulo' => 'Curva - ' . $curva->nombre, 'proyecto' => $proyecto, 'curva' => $curva,
-            'material' => $material, 'serie' => CurvaProductividad::series($curva),
+            'materiales' => $materiales, 'serie' => CurvaProductividad::series($curva),
             'puedeEditar' => puede_gestionar_proyecto($proyecto),
         ]);
     }
@@ -165,7 +179,15 @@ class CurvaController
             exit;
         }
         $curva->guardarReal($periodo, $txt === '' ? null : (float)$txt);
-        echo json_encode(['success' => true]);
+        $manual = $curva->reales();
+        $partes = $curva->realesPartes();
+        $efectivos = CurvaProductividad::combinarReales($manual, $partes);
+        echo json_encode([
+            'success' => true,
+            'manual' => array_key_exists($periodo, $manual) && $manual[$periodo] !== null,
+            'valor' => array_key_exists($periodo, $efectivos) ? (float)$efectivos[$periodo] : null,
+            'partes' => array_key_exists($periodo, $partes) ? (float)$partes[$periodo] : null,
+        ]);
         exit;
     }
 }

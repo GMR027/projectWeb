@@ -181,9 +181,193 @@ td.msr-atraso, b.msr-atraso { background: rgba(220, 38, 38, .35); color: #fff; p
   th, td { border: 2px solid var(--text); padding: .5rem .8rem; text-align: center; white-space: nowrap; }
   thead th:first-child, tbody th { text-align: left; font-weight: 700; }
   thead th { background: var(--bg-tertiary); }
-  .curva-real { width: 8rem; text-align: center; background: transparent; color: inherit; border: 1px solid var(--border); font: inherit; padding: .3rem; }
+  .curva-real { width: 8rem; text-align: center; background: transparent; color: inherit; border: 1px solid var(--border); font: inherit; padding: .3rem;
+    &.curva-real-auto { border-style: dashed; opacity: .85; }
+  }
 }
+.curva-nota { margin: 1rem 1.6rem 1.2rem; }
 .curva-grafica { padding: 1.6rem; canvas { max-width: 100%; } }
+// Selector de materiales de la curva (alta/edición)
+.formulario .curva-mat-selector {
+  margin-top: .4rem;
+
+  .curva-mat-barra {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .7rem .9rem;
+    margin: 0 0 .8rem;
+  }
+
+  .curva-mat-busca {
+    position: relative;
+    flex: 1 1 24rem;
+    max-width: 52rem;
+    min-width: 0;
+
+    > i {
+      position: absolute;
+      left: 1.2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 1.25rem;
+      color: var(--text-dim);
+      pointer-events: none;
+    }
+
+    input { width: 100%; padding-left: 3.5rem; }
+  }
+
+  .curva-mat-contador {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding: .35rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 99rem;
+    background: var(--bg-secondary);
+    color: var(--text-muted);
+    font-family: $font-mono;
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: .02em;
+    white-space: nowrap;
+
+    &.is-activa {
+      border-color: var(--primary-line);
+      background: var(--primary-soft);
+      color: var(--primary-ink);
+    }
+  }
+
+  .curva-mat-limpiar {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    gap: .45rem;
+  }
+
+  .curva-mat-lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 44rem), 1fr));
+    align-content: start;
+    gap: .7rem;
+    max-height: 28rem;
+    margin-top: 0;
+    padding: .8rem;
+    border: 1px solid var(--border);
+    border-radius: .9rem;
+    background: color-mix(in srgb, var(--bg-secondary) 70%, var(--surface));
+    scrollbar-gutter: stable;
+    overscroll-behavior: contain;
+  }
+
+  .curva-mat-item {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    min-width: 0;
+    margin: 0;
+    padding: .55rem .7rem;
+    border: 1px solid var(--border);
+    border-radius: .7rem;
+    background: var(--surface);
+    color: var(--text);
+    font-family: $font-body;
+    font-size: 1.3rem;
+    font-weight: 400;
+    line-height: 1.3;
+    letter-spacing: 0;
+    text-transform: none;
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+
+    &:hover {
+      border-color: var(--border-accent);
+      background: var(--surface-hover);
+    }
+
+    &.is-sel {
+      border-color: var(--primary-line);
+      background: var(--primary-soft);
+      box-shadow: inset 3px 0 0 var(--primary);
+    }
+
+    input[type="checkbox"] {
+      flex: none;
+      width: 1.9rem;
+      height: 1.9rem;
+      margin: 0;
+      padding: 0;
+      accent-color: var(--primary);
+    }
+
+    .curva-mat-thumb {
+      flex: none;
+      width: 4rem;
+      height: 4rem;
+      border: 1px solid var(--border);
+      border-radius: .55rem;
+    }
+
+    img.curva-mat-thumb {
+      display: block;
+      object-fit: contain;
+      background: #fff;
+    }
+
+    .curva-mat-txt {
+      display: flex;
+      flex-direction: column;
+      gap: .15rem;
+      min-width: 0;
+
+      strong {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        font-family: $font-body;
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.3;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--text);
+        overflow-wrap: anywhere;
+      }
+
+      small {
+        display: block;
+        margin: 0;
+        overflow: hidden;
+        font-family: $font-body;
+        font-size: 1.1rem;
+        line-height: 1.3;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--text-dim);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+    }
+
+    &.is-sel .curva-mat-txt strong { color: var(--primary-ink); }
+  }
+
+  .curva-mat-vacio {
+    grid-column: 1 / -1;
+    margin: .2rem .4rem;
+  }
+}
+.curva-mat-thumb { width: 4.4rem; height: 4.4rem; flex: none; object-fit: contain; background: #fff; border-radius: .5rem; }
+.curva-mat-thumb-sm { width: 2.8rem; height: 2.8rem; border-radius: .4rem; }
+.mat-thumb-vacio.curva-mat-thumb, .mat-thumb-vacio.curva-mat-thumb-sm { display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); color: #7b8794; }
+.curva-mats { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; }
+.curva-mats-ver { margin-top: .4rem; }
+.curva-mat-chip { display: inline-flex; align-items: center; gap: .5rem; font-size: 1.2rem; min-width: 0; }
+.curva-mat-chip-nombre { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.curva-mat-mas { font-size: 1.15rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
 
 // ============================================================
 // Last Planner (post-it 7 x 7 cm)

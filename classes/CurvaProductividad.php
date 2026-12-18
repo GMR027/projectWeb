@@ -90,17 +90,53 @@ class CurvaProductividad
     }
 
     /**
+     * Periodo semanal al que pertenece una fecha (semanas de 7 días desde el inicio),
+     * o null si la fecha queda fuera de los n periodos.
+     */
+    public static function periodoDeFecha(string $inicio, int $n, string $fecha): ?int
+    {
+        $d = \DateTime::createFromFormat('Y-m-d', $fecha);
+        $i = \DateTime::createFromFormat('Y-m-d', $inicio);
+        if (!$d || $d->format('Y-m-d') !== $fecha || !$i || $i->format('Y-m-d') !== $inicio || $n < 1) return null;
+        $dias = (int)$i->diff($d)->format('%r%a');
+        if ($dias < 0) return null;
+        $k = intdiv($dias, 7);
+        return $k < $n ? $k : null;
+    }
+
+    /**
+     * Combina los reales manuales con la suma de los partes diarios por periodo.
+     * El valor manual reemplaza a la suma de partes del mismo periodo; si no hay manual, se usa la suma.
+     * @param array<int,float|null> $manual [periodo => valor]
+     * @param array<int,float|null> $partes [periodo => suma]
+     * @return array<int,float> [periodo => valor efectivo]
+     */
+    public static function combinarReales(array $manual, array $partes): array
+    {
+        $out = [];
+        foreach ($partes as $k => $v) if ($v !== null) $out[(int)$k] = (float)$v;
+        foreach ($manual as $k => $v) if ($v !== null) $out[(int)$k] = (float)$v;
+        return $out;
+    }
+
+    /**
      * Series completas de una curva.
      * actual[i] es null mientras no haya captura; el acumulado real se detiene en el último dato capturado.
+     * El real de cada semana combina la captura manual de la curva y la suma de los partes diarios.
      */
     public static function series(Curva $c, ?string $hoy = null): array
     {
         $n = self::numPeriodos($c->fecha_inicio, $c->fecha_fin);
         $planeado = self::planeado((int)$c->cantidad, $c->tipo_curva, $n);
-        $reales = $c->reales();
-        $actual = [];
+        $manual = $c->reales();
+        $partes = $c->realesPartes();
+        $reales = self::combinarReales($manual, $partes);
+        $actual = $origen = $actualPartes = [];
         for ($i = 0; $i < $n; $i++) {
-            $actual[] = array_key_exists($i, $reales) && $reales[$i] !== null ? (float)$reales[$i] : null;
+            $actual[] = array_key_exists($i, $reales) ? (float)$reales[$i] : null;
+            $esManual = array_key_exists($i, $manual) && $manual[$i] !== null;
+            $origen[] = $esManual ? 'manual' : (array_key_exists($i, $partes) ? 'partes' : null);
+            $actualPartes[] = array_key_exists($i, $partes) ? (float)$partes[$i] : null;
         }
         $ultimo = -1;
         foreach ($actual as $i => $v) if ($v !== null) $ultimo = $i;
@@ -115,6 +151,8 @@ class CurvaProductividad
             'fechas' => self::fechasPeriodos($c->fecha_inicio, $n),
             'planeado' => $planeado,
             'actual' => $actual,
+            'actual_origen' => $origen,
+            'actual_partes' => $actualPartes,
             'planeado_acum' => self::acumular($planeado),
             'actual_acum' => $actualAcum,
             // posición de hoy sobre el eje (0 = centro del 1er periodo); null si está fuera de la curva

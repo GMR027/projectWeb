@@ -108,6 +108,25 @@ $nomAct = function (int $idA) use ($parte): string {
             <?php endif; ?>
         </div>
 
+        <?php $curvasParte = $parte['curvas'] ?? []; ?>
+        <?php if ($curvasParte): ?>
+        <div class="card">
+            <h3><i class="fa-solid fa-chart-line"></i> Curvas de productividad (<?php echo count($curvasParte); ?>)</h3>
+            <div class="tabla-wrapper"><table class="tabla">
+                <thead><tr><th>Curva</th><th>Cantidad instalada</th><th>Total de la curva</th></tr></thead>
+                <tbody>
+                <?php foreach ($curvasParte as $x): ?>
+                    <tr>
+                        <td><a href="/curvas/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo (int)$x->curva_id; ?>"><?php echo s($x->curva_nombre); ?></a></td>
+                        <td><?php echo s($x->cantidad); ?> <?php echo s($x->curva_unidad); ?></td>
+                        <td><?php echo number_format((int)$x->curva_cantidad); ?> <?php echo s($x->curva_unidad); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table></div>
+        </div>
+        <?php endif; ?>
+
         <div class="card">
             <h3><i class="fa-solid fa-hourglass-half"></i> Tiempos muertos (<?php echo count($parte['tiempos']); ?>)</h3>
             <?php if (!$parte['tiempos']): ?><p class="text-muted">Sin tiempos muertos.</p><?php else: ?>

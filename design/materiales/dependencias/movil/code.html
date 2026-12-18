@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="es"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Dependencias de materiales — ProjectWeb</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-surface": "#dde2f8",
+            "on-error-container": "#ffdad6",
+            "on-tertiary-fixed": "#002113",
+            "tertiary-fixed-dim": "#4edea3",
+            "surface-variant": "#2f3445",
+            "on-background": "#dde2f8",
+            "on-primary": "#552100",
+            "outline-variant": "#584237",
+            "on-tertiary": "#003824",
+            "inverse-primary": "#9d4300",
+            "on-error": "#690005",
+            "tertiary-fixed": "#6ffbbe",
+            "surface-container-highest": "#2f3445",
+            "outline": "#a78b7d",
+            "surface-container-low": "#151b2b",
+            "on-tertiary-container": "#003b26",
+            "primary-container": "#f97316",
+            "secondary-fixed-dim": "#7bd0ff",
+            "secondary-container": "#00a6e0",
+            "on-primary-fixed-variant": "#783200",
+            "error-container": "#93000a",
+            "surface-container-high": "#242a3a",
+            "surface-container": "#191f2f",
+            "tertiary-container": "#00b07a",
+            "error": "#ffb4ab",
+            "primary": "#ffb690",
+            "surface-tint": "#ffb690",
+            "on-secondary": "#00354a",
+            "surface": "#0d1322",
+            "on-tertiary-fixed-variant": "#005236",
+            "primary-fixed": "#ffdbca",
+            "on-secondary-fixed": "#001e2c",
+            "inverse-surface": "#dde2f8",
+            "on-surface-variant": "#e0c0b1",
+            "secondary-fixed": "#c4e7ff",
+            "surface-dim": "#0d1322",
+            "secondary": "#7bd0ff",
+            "on-primary-container": "#582200",
+            "primary-fixed-dim": "#ffb690",
+            "background": "#0d1322",
+            "inverse-on-surface": "#2a3040",
+            "on-primary-fixed": "#341100",
+            "tertiary": "#4edea3",
+            "on-secondary-fixed-variant": "#004c69",
+            "on-secondary-container": "#00374d",
+            "surface-container-lowest": "#080e1d",
+            "surface-bright": "#33394a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.25rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-md": "1rem",
+            "margin": "1.5rem",
+            "space-sm": "0.5rem",
+            "gutter": "1rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "mono-sm": ["Fira Code"],
+            "mono-md": ["Fira Code"],
+            "title-md": ["Inter"],
+            "title-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "headline-lg-mobile": ["Inter"],
+            "body-md": ["Inter"],
+            "body-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "500" }],
+            "title-md": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "34px", "letterSpacing": "-0.02em", "fontWeight": "700" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+    .glass-panel {
+      background: rgba(21, 27, 43, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .glass-sheet {
+      background: rgba(25, 31, 47, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex justify-center overflow-x-hidden">
+<!-- Mobile Viewport Container (390px) -->
+<div class="w-full max-w-[390px] min-h-screen bg-surface relative flex flex-col overflow-x-hidden">
+<!-- 1. Cabecera compacta -->
+<header class="sticky top-0 z-30 glass-panel border-b border-outline-variant/40 px-4 pt-4 pb-3 space-y-3">
+<!-- Top bar with back & title -->
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2 min-w-0">
+<button aria-label="Volver" class="w-9 h-9 rounded-lg bg-surface-container-high/70 border border-outline-variant/40 flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">arrow_back</span>
+</button>
+<div class="min-w-0">
+<h1 class="font-headline-sm text-headline-sm text-on-surface truncate">Dependencias de materiales</h1>
+<p class="font-label-sm text-label-sm text-on-surface-variant truncate">ProjectWeb • Obra Norte</p>
+</div>
+</div>
+<button aria-label="Opciones" class="w-9 h-9 rounded-lg bg-surface-container-high/70 border border-outline-variant/40 flex items-center justify-center text-on-surface-variant hover:text-secondary transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined text-[20px]">tune</span>
+</button>
+</div>
+<!-- Selector de modo segmentado -->
+<div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container-lowest border border-outline-variant/40" role="tablist">
+<button aria-selected="true" class="mode-tab py-2 px-2 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md text-center transition-all" role="tab" type="button">
+          Cadenas
+        </button>
+<button aria-selected="false" class="mode-tab py-2 px-2 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md text-center transition-all" role="tab" type="button">
+          Lista
+        </button>
+<button aria-selected="false" class="mode-tab py-2 px-2 rounded-lg text-on-surface-variant hover:text-on-surface font-label-md text-label-md text-center transition-all" role="tab" type="button">
+          Bloqueos
+        </button>
+</div>
+<!-- KPIs resumidos en dos columnas -->
+<div class="grid grid-cols-2 gap-2.5">
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 px-3 py-2 flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Relaciones:</span>
+<span class="font-mono-md text-mono-md text-secondary font-semibold">8</span>
+</div>
+<div class="rounded-xl bg-error-container/25 border border-error/40 px-3 py-2 flex items-center justify-between">
+<span class="font-label-md text-label-md text-error">Bloqueados:</span>
+<span class="font-mono-md text-mono-md text-error font-semibold">3</span>
+</div>
+</div>
+<!-- Buscador compacto -->
+<div class="relative">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-10 pl-9 pr-3 rounded-lg bg-surface-container-lowest border border-outline-variant/50 text-on-surface placeholder:text-on-surface-variant/60 font-body-sm text-body-sm focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary" placeholder="Buscar material o referencia..." type="search"/>
+</div>
+</header>
+<!-- 2. Vista 'Cadenas' en formato vertical apilado -->
+<main class="flex-1 px-4 py-4 space-y-4 pb-24">
+<!-- Primera tarjeta: Cadena 1 -->
+<section class="glass-panel rounded-xl border border-outline-variant/40 p-4 space-y-1">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">account_tree</span>
+<h2 class="font-title-md text-title-md text-on-surface">Cadena 1</h2>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">3 nodos</span>
+</div>
+<!-- Paso 1: Caja -->
+<div class="rounded-xl bg-surface-container-low/90 border border-outline-variant/40 p-3 flex items-center gap-3">
+<img class="w-11 h-11 rounded-lg object-cover border border-outline-variant/50 shrink-0" data-alt="Industrial weatherproof electrical junction box mounted on a concrete wall in a modern civil engineering facility, dark slate ambient lighting with subtle cyan and safety orange technical reflections, crisp architectural photography style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAON4daDZYazZSY7VdWze_NJldBpNKtOTtCS48wJkDGM4OcupTCPUAgV-BUvOI985acnw4dF5XTpS1k7MpJ0a6oRWls_jJmisNQYxnnaJG9lV5d_xEsT_DrjojU-RgRwvsjDu3Rqv3Jv9Y48nm-DTf5iiD8gotmSiCj9G75A8Ss3Y6unmFCzhwMVoVHgk87wNhwHZiIsvchwiTyNpeo0t8Q7izNYR83WWC0AmFc7-FaTQyZrymGA-iVTBuP1nhzRE8"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Caja</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-container/20 border border-tertiary/40 text-tertiary font-label-sm text-label-sm shrink-0">
+                Disponible
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-CAJ-014</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant shrink-0">12/03</span>
+</div>
+</div>
+</div>
+<!-- Conector vertical 1 -->
+<div class="flex items-center gap-2 pl-5 py-1">
+<div class="flex flex-col items-center">
+<div class="w-px h-3 bg-tertiary/60"></div>
+<span class="material-symbols-outlined text-[16px] text-tertiary leading-none">arrow_downward</span>
+</div>
+<span class="px-2 py-0.5 rounded-md bg-surface-container-high border border-outline-variant/40 font-label-sm text-label-sm text-tertiary">
+            Entregado
+          </span>
+</div>
+<!-- Paso 2: Base -->
+<div class="rounded-xl bg-surface-container-low/90 border border-outline-variant/40 p-3 flex items-center gap-3">
+<img class="w-11 h-11 rounded-lg object-cover border border-outline-variant/50 shrink-0" data-alt="Heavy-duty anodized aluminum mounting base plate for security hardware on a dark slate workbench, precision civil engineering aesthetic, subtle cool blue rim lighting and technical blueprint atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhTpsfvUl-N3GdtCS3qKZyj7JD09bu6VcZt0jnHSNAFIKHKWCblV5zTJgi9RAyNWM6bZALc1r1-V-r0SS_np09weLUJmT8xr-Z30Rwt8x_1QxNLxEbr4lHiuzXH4cJSf8lutkjdfOEZX16Kths6LpFiIZ3snWwkmXoyKqSavsETCrv1S_otQuhfXxJC46JeahioawEXPPskyMKHll8h7p_g1QXNTyveq4DQRvdDFvNRC1kxvUTpuOPzMok8yRS15k"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Base</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-container/20 border border-tertiary/40 text-tertiary font-label-sm text-label-sm shrink-0">
+                Disponible
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-BAS-028</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant shrink-0">14/03</span>
+</div>
+</div>
+</div>
+<!-- Conector vertical 2 -->
+<div class="flex items-center gap-2 pl-5 py-1">
+<div class="flex flex-col items-center">
+<div class="w-px h-3 bg-secondary/60"></div>
+<span class="material-symbols-outlined text-[16px] text-secondary leading-none">arrow_downward</span>
+</div>
+<span class="px-2 py-0.5 rounded-md bg-surface-container-high border border-outline-variant/40 font-label-sm text-label-sm text-secondary">
+            Instalado +2 d
+          </span>
+</div>
+<!-- Nodo final destacado: Cámara bullet -->
+<button class="w-full text-left rounded-xl bg-error-container/20 border border-error/60 p-3 flex items-center gap-3 hover:bg-error-container/30 transition-colors" id="open-sheet-btn" type="button">
+<img class="w-11 h-11 rounded-lg object-cover border border-error/50 shrink-0" data-alt="Modern industrial bullet surveillance camera with matte dark metallic housing and infrared lens ring, mounted in a civil infrastructure site, dramatic dark slate background with safety orange and cyan highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDYFX-tLNU_ykf0mQXI7xx6Rza4TFD7GXgB7jw-Ou3UdGQTlRX1gxUmiVlx0KVaT9DK_3-RHk1kCH6uF7VnBEftb69NEMLA9TuX3y7h3GjX7snt45AvrX3byF2q3Tsz7B4_PGE9CzyVLO_WcO59o_Zuiyk65fJKLHrG2fy6RF4EMk5zTGzCh5YOXC8TfDhvO_0s7fLCPahXdLxwltDzKEaIboO2Uks6Nol9mOLGFhETV-GTBviclElPPCwUoBMF4fM"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Cámara bullet</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-error-container/60 border border-error/60 text-error font-label-sm text-label-sm shrink-0">
+                Bloqueado
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-CAM-109</span>
+<span class="font-mono-sm text-mono-sm text-error shrink-0">16/03</span>
+</div>
+</div>
+</button>
+</section>
+<!-- Segunda tarjeta: Cadena 2 -->
+<section class="glass-panel rounded-xl border border-outline-variant/40 p-4 space-y-1">
+<div class="flex items-center justify-between mb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">account_tree</span>
+<h2 class="font-title-md text-title-md text-on-surface">Cadena 2</h2>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">3 nodos</span>
+</div>
+<!-- Paso 1: Soportería -->
+<div class="rounded-xl bg-surface-container-low/90 border border-outline-variant/40 p-3 flex items-center gap-3">
+<img class="w-11 h-11 rounded-lg object-cover border border-outline-variant/50 shrink-0" data-alt="Galvanized steel structural support brackets and mounting rails for civil engineering cable trays, photographed in a dark modern warehouse with cool slate and subtle cyan lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBc2TKHZ5xtcf37Hdyyy2LgXrhiTKeafzIfcvC56NEN0ORDkpIjpKmKRvu2DUlJhu2rm7vYKHCjLSgV8VCi0rgzIR223k0DYUozXsV-ol8LCz_KnJppeEL0ruTLtEt0TYYR6pAL0U0oAfZV2RaEY0tASScf5SK51CA5BBJAWJ-NDGWK6T8maeEEc61Zmag9zRUDLuCdJ858DfEfLJdcI7vpfWKm5__qp8jVcZ2jQ9TwPVsbKxFCEh7AMgtokOOnW0A"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Soportería</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-container/20 border border-tertiary/40 text-tertiary font-label-sm text-label-sm shrink-0">
+                Disponible
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-SOP-042</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant shrink-0">11/03</span>
+</div>
+</div>
+</div>
+<!-- Conector vertical -->
+<div class="flex items-center gap-2 pl-5 py-1">
+<div class="flex flex-col items-center">
+<div class="w-px h-3 bg-tertiary/60"></div>
+<span class="material-symbols-outlined text-[16px] text-tertiary leading-none">arrow_downward</span>
+</div>
+<span class="px-2 py-0.5 rounded-md bg-surface-container-high border border-outline-variant/40 font-label-sm text-label-sm text-tertiary">
+            Entregado
+          </span>
+</div>
+<!-- Paso 2: Cable (ámbar, Llega justo) -->
+<div class="rounded-xl bg-surface-container-low/90 border border-primary/40 p-3 flex items-center gap-3">
+<img class="w-11 h-11 rounded-lg object-cover border border-primary/50 shrink-0" data-alt="Spool of shielded industrial Cat6A Ethernet and power cable with matte black jacket, resting on a dark slate construction site floor, accented by warm safety orange and cool blue technical lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB6jaIJDQMZ_ry0aill7Pqg4jFhOF0TDIheH4zw2_00zLLXgGwtD-U9WKKgEapZokWE0WHcxE-uQDbgC7ZcM2CgXPHvWxBaeKE5bztAY-0Py9Mimmbbr-eWu4X7GgmOc7ah2__GdJzpM-BXP3PHmndG9uoMy-oZxeshuYjdp9PdKklFGAOwf4-t-ylNLgR7SudXXqhnPSH0-gyr14tmMzsOyB_jdNFN37V6kTKemNRPhMNYbTouAIF-Iu_paYtkuGI"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Cable</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-container/20 border border-primary/50 text-primary font-label-sm text-label-sm shrink-0">
+                Llega justo
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-CAB-215</span>
+<span class="font-mono-sm text-mono-sm text-primary shrink-0">15/03</span>
+</div>
+</div>
+</div>
+<!-- Conector vertical -->
+<div class="flex items-center gap-2 pl-5 py-1">
+<div class="flex flex-col items-center">
+<div class="w-px h-3 bg-primary/60"></div>
+<span class="material-symbols-outlined text-[16px] text-primary leading-none">arrow_downward</span>
+</div>
+<span class="px-2 py-0.5 rounded-md bg-surface-container-high border border-outline-variant/40 font-label-sm text-label-sm text-primary">
+            En tránsito
+          </span>
+</div>
+<!-- Paso 3: Canalización -->
+<div class="rounded-xl bg-surface-container-low/90 border border-outline-variant/40 p-3 flex items-center gap-3">
+<img class="w-11 h-11 rounded-lg object-cover border border-outline-variant/50 shrink-0" data-alt="Heavy-duty metallic electrical conduit and protective piping arranged neatly along a concrete ceiling in an infrastructure project, dark slate aesthetic with crisp cyan highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuABbPvw9FVVIMVSy_QJTH7wlYZPMgeqqLedIDO8NK1sDWBtDa2Sc9V7NPdQNutPIoeuYYm42UtuIrAyaP4N_cnJsWQjHxUDhCRORXmelPrAFF5_gs05cGQ0qdlJGbMLWjHufxLK1Q6Qc_TrIZ9m132ziknKopTbtZ4vgDBwyu0kW4IQ2-uviHWXS5irwTSlaUqsKw32IIMU79XzlAHYffxPNCoVDVCtv-4bHN5S8J5x1xfTLX7jh4PEjUu9Lw_K9EI"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center justify-between gap-2">
+<p class="font-title-md text-title-md text-on-surface truncate">Canalización</p>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container/20 border border-secondary/40 text-secondary font-label-sm text-label-sm shrink-0">
+                Programado
+              </span>
+</div>
+<div class="flex items-center justify-between gap-2 mt-1">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant truncate">REF-CAN-088</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant shrink-0">18/03</span>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- 3. Hoja inferior (Bottom Sheet) abierta sobre la pantalla al tocar 'Cámara bullet' -->
+<div class="fixed inset-0 z-40 bg-surface-container-lowest/70 backdrop-blur-sm flex justify-center items-end transition-opacity" id="sheet-backdrop">
+<div class="w-full max-w-[390px] glass-sheet rounded-t-2xl border-t border-x border-outline-variant/50 px-4 pt-2.5 pb-6 space-y-4 shadow-2xl max-h-[751px] overflow-y-auto" id="bottom-sheet">
+<!-- Asa superior (drag handle) -->
+<div class="flex justify-center">
+<button aria-label="Cerrar panel" class="w-12 h-1.5 rounded-full bg-outline/50 hover:bg-outline transition-colors" id="close-sheet-btn" type="button"></button>
+</div>
+<!-- Título y badge de estado rojo 'Bloqueado' -->
+<div class="flex items-start justify-between gap-3">
+<div class="min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Cámara bullet</h3>
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-error-container/60 border border-error/60 text-error font-label-sm text-label-sm">
+                Bloqueado
+              </span>
+</div>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant mt-0.5">REF-CAM-109 • Sector B2</p>
+</div>
+<button aria-label="Cerrar" class="w-8 h-8 rounded-lg bg-surface-container-high border border-outline-variant/40 flex items-center justify-center text-on-surface-variant hover:text-on-surface shrink-0" id="close-sheet-icon" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+<!-- Flujo visual: Antes (Caja, Base) → Este material → Después -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/40 p-3">
+<p class="font-label-sm text-label-sm text-on-surface-variant mb-2">Flujo de dependencia</p>
+<div class="flex items-center justify-between gap-1.5 text-center">
+<div class="flex-1 rounded-lg bg-surface-container-high/80 border border-tertiary/40 px-2 py-1.5 min-w-0">
+<p class="font-label-sm text-label-sm text-tertiary truncate">Antes</p>
+<p class="font-body-sm text-body-sm text-on-surface truncate">Caja, Base</p>
+</div>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0">arrow_forward</span>
+<div class="flex-1 rounded-lg bg-error-container/30 border border-error/60 px-2 py-1.5 min-w-0">
+<p class="font-label-sm text-label-sm text-error truncate">Este material</p>
+<p class="font-body-sm text-body-sm text-on-surface truncate">Cámara</p>
+</div>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant shrink-0">arrow_forward</span>
+<div class="flex-1 rounded-lg bg-surface-container-high/50 border border-outline-variant/40 px-2 py-1.5 min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant truncate">Después</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Sin asignar</p>
+</div>
+</div>
+</div>
+<!-- Fechas clave y alerta de bloqueo -->
+<div class="space-y-2.5">
+<div class="grid grid-cols-2 gap-2.5">
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 px-3 py-2">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Entrega prevista</p>
+<p class="font-mono-md text-mono-md text-on-surface mt-0.5">16/03/2025</p>
+</div>
+<div class="rounded-lg bg-surface-container-low border border-outline-variant/40 px-3 py-2">
+<p class="font-label-sm text-label-sm text-on-surface-variant">Instalación</p>
+<p class="font-mono-md text-mono-md text-error mt-0.5">Retraso +3 d</p>
+</div>
+</div>
+<div class="rounded-xl bg-error-container/25 border border-error/50 p-3 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5">warning</span>
+<p class="font-body-sm text-body-sm text-on-error-container">
+              Bloqueo activo: falta confirmación de despacho del proveedor para liberar la instalación en Sector B2.
+            </p>
+</div>
+</div>
+<!-- Dos botones táctiles grandes -->
+<div class="grid grid-cols-2 gap-2.5">
+<button class="h-12 px-3 rounded-xl bg-surface-container-high border border-outline-variant/60 text-on-surface font-label-md text-label-md flex items-center justify-center gap-1.5 hover:border-secondary transition-colors active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px] text-secondary">add_link</span>
+<span>Agregar prerrequisito</span>
+</button>
+<button class="h-12 px-3 rounded-xl bg-primary-container text-on-primary font-label-md text-label-md flex items-center justify-center gap-1.5 hover:opacity-95 transition-all active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">edit</span>
+<span>Editar material</span>
+</button>
+</div>
+<!-- Lista de actividades recientes -->
+<div class="space-y-2 pt-1">
+<h4 class="font-label-md text-label-md text-on-surface-variant">Actividades recientes</h4>
+<div class="space-y-2">
+<div class="flex items-start gap-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/30 p-2.5">
+<span class="material-symbols-outlined text-[16px] text-error mt-0.5 shrink-0">block</span>
+<div class="min-w-0 flex-1">
+<p class="font-body-sm text-body-sm text-on-surface">Estado cambiado a Bloqueado</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">Hoy, 09:42 • Ing. M. Vargas</p>
+</div>
+</div>
+<div class="flex items-start gap-2.5 rounded-lg bg-surface-container-low/70 border border-outline-variant/30 p-2.5">
+<span class="material-symbols-outlined text-[16px] text-tertiary mt-0.5 shrink-0">check_circle</span>
+<div class="min-w-0 flex-1">
+<p class="font-body-sm text-body-sm text-on-surface">Prerrequisito Base completado</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">14/03, 17:15 • Sistema</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+    const backdrop = document.getElementById('sheet-backdrop');
+    const openBtn = document.getElementById('open-sheet-btn');
+    const closeBtn = document.getElementById('close-sheet-btn');
+    const closeIcon = document.getElementById('close-sheet-icon');
+
+    function closeSheet() {
+      backdrop.classList.add('hidden');
+    }
+
+    function openSheet() {
+      backdrop.classList.remove('hidden');
+    }
+
+    openBtn.addEventListener('click', openSheet);
+    closeBtn.addEventListener('click', closeSheet);
+    closeIcon.addEventListener('click', closeSheet);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeSheet();
+    });
+
+    const modeTabs = document.querySelectorAll('.mode-tab');
+    modeTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        modeTabs.forEach((t) => {
+          t.classList.remove('bg-primary-container', 'text-on-primary');
+          t.classList.add('text-on-surface-variant');
+          t.setAttribute('aria-selected', 'false');
+        });
+        tab.classList.add('bg-primary-container', 'text-on-primary');
+        tab.classList.remove('text-on-surface-variant');
+        tab.setAttribute('aria-selected', 'true');
+      });
+    });
+  </script>
+</body></html>

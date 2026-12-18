@@ -481,6 +481,17 @@ $ok('el piso de una actividad bloqueada no inventa fecha', Classes\DependenciasM
 [$e, $d] = Classes\CruceMateriales::evaluar('2026-10-25', ['compra' => 'comprado', 'fecha_entrega_prog' => '2026-10-20'], '2026-10-18', '2026-10-28');
 $ok('cruce: el material llega por un prerrequisito después de la necesidad', $e === 'bloqueado_requisito' && $d === 3);
 
+echo "Dependencias de obra\n";
+$depJs = $asset('public/vendor/dependencias.js');
+$depCls = $asset('classes/Dependencias.php');
+$depCtl = $asset('controllers/DependenciasController.php');
+$ok('las instrucciones y errores de Dependencias no los borra el repintado',
+    str_contains($depJs, 'if (avisoManual) return;') && str_contains($depJs, 'function limpiarAviso()') && str_contains($depJs, 'avisoManual = !!txt;'));
+$ok('Dependencias avisa si la base no guardó la relación o el modo',
+    str_contains($depCls, "if (!\$ok) return [false, 'No se pudo guardar la relación") && str_contains($depCls, 'UPDATE proyectos SET modo_dependencias = ? WHERE id = ?') && str_contains($depCtl, 'No se pudo guardar el modo de dependencias'));
+$ok('Agregar en Dependencias pide elegir la actividad',
+    str_contains($depJs, 'Elige la actividad predecesora') && str_contains($depJs, 'Elige la actividad sucesora'));
+
 echo "Renglones de órdenes de cambio\n";
 $ok('lo temporal se cierra al retirarlo', Model\CambioPartida::estadosDe('instalacion_temporal', true) === ['pendiente', 'ejecutado', 'retirado', 'cancelado']);
 $ok('lo demás se cierra al verificarlo', Model\CambioPartida::estadosDe('reubicacion', false) === ['pendiente', 'ejecutado', 'verificado', 'cancelado']);
@@ -970,6 +981,51 @@ $ok('las citas de normativa abren el visor en la página de la cláusula', str_c
 $ok('el visor de normativa entrega PDF convertido desde Word con control de admin', str_contains($asset('controllers/NormativaController.php'), 'VistaArchivo::pdfDe') && str_contains($asset('controllers/NormativaController.php'), 'soloAdmin()') && str_contains($asset('views/normativa/documento.php'), 'normativa-visor.js'));
 $ok('el máximo se llama «Máximo de materiales por corrida»', str_contains($asset('classes/Herramientas/NormativaAplicar.php'), 'Máximo de materiales por corrida'));
 $ok('los atributos del material tienen tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS material_atributos') && is_file(__DIR__ . '/../database/migracion_material_atributos.sql') && is_file(__DIR__ . '/../models/MaterialAtributo.php'));
+$ok('las curvas vinculan varios materiales con su tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS curva_materiales') && str_contains($asset('database/migracion_curva_materiales.sql'), 'INSERT IGNORE INTO curva_materiales') && str_contains($asset('models/Curva.php'), 'function guardarMateriales') && str_contains($asset('views/curvas/formulario.php'), 'name="materiales[]"'));
+$ok('los partes capturan cantidades de curvas con tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS reporte_curvas')
+    && str_contains($asset('database/migracion_reporte_curvas.sql'), 'CREATE TABLE IF NOT EXISTS reporte_curvas')
+    && is_file(__DIR__ . '/../models/ReporteCurva.php')
+    && str_contains($asset('views/reportes/parte.php'), 'name="curva_cantidad[')
+    && str_contains($asset('classes/ParteDiario.php'), "curva_present"));
+$ok('el periodo de una fecha se calcula por semanas desde el inicio de la curva',
+    \Classes\CurvaProductividad::periodoDeFecha('2026-11-02', 6, '2026-11-02') === 0
+    && \Classes\CurvaProductividad::periodoDeFecha('2026-11-02', 6, '2026-11-08') === 0
+    && \Classes\CurvaProductividad::periodoDeFecha('2026-11-02', 6, '2026-11-09') === 1
+    && \Classes\CurvaProductividad::periodoDeFecha('2026-11-02', 6, '2026-11-01') === null
+    && \Classes\CurvaProductividad::periodoDeFecha('2026-11-02', 1, '2026-11-10') === null);
+$ok('los reales combinan partes y manual con prioridad al manual', (function () {
+    $m = \Classes\CurvaProductividad::combinarReales([1 => 20.0], [0 => 5.0, 1 => 8.0]);
+    return $m[0] === 5.0 && $m[1] === 20.0 && \Classes\CurvaProductividad::combinarReales([], []) === [];
+})());
+$ok('las líneas base tienen comparador entre fotos y línea base activa',
+    str_contains($asset('database/schema.sql'), 'activa TINYINT(1) NOT NULL DEFAULT 0')
+    && str_contains($asset('database/migracion_linea_base_activa.sql'), "column_name = 'activa'")
+    && str_contains($asset('classes/LineasBase.php'), '?LineaBase $contra = null')
+    && str_contains($asset('classes/LineasBase.php'), 'function materialesEntre')
+    && str_contains($asset('views/lineas-base/comparar.php'), 'Programa actual (hoy)')
+    && str_contains($asset('controllers/LineaBaseController.php'), 'function activar()')
+    && str_contains($asset('public/index.php'), "/lineas-base/activar'"));
+$ok('la comparación de líneas base se exporta desde la vista y el Centro de Exportación',
+    str_contains($asset('public/index.php'), "/lineas-base/exportar'")
+    && str_contains($asset('controllers/LineaBaseController.php'), 'function exportar()')
+    && str_contains($asset('views/lineas-base/comparar.php'), 'Exportar comparación')
+    && str_contains($asset('controllers/AjustesController.php'), "case 'lineasbase':")
+    && str_contains($asset('controllers/AjustesController.php'), "'lineasbase' => 'cambios'")
+    && str_contains($asset('views/exportar/index.php'), 'value="lineasbase"')
+    && str_contains($asset('views/exportar/index.php'), 'Líneas base · comparación')
+    && is_file(__DIR__ . '/../classes/Exportadores/LineaBasePdfExporter.php')
+    && is_file(__DIR__ . '/../classes/Exportadores/LineaBaseSheetExporter.php')
+    && str_contains($asset('controllers/AjustesController.php'), "['xlsx', 'ods']"));
+$ok('el reporte de comparación segmenta sus secciones en PDF, Excel y vista web',
+    str_contains($asset('views/exportar/pdf-linea-base.php'), 'Contenido del reporte')
+    && str_contains($asset('views/exportar/pdf-linea-base.php'), 'seccion-nueva')
+    && str_contains($asset('views/exportar/pdf-linea-base.php'), 'page_text')
+    && str_contains($asset('classes/Exportadores/LineaBaseSheetExporter.php'), "setTitle('Contrato')")
+    && str_contains($asset('classes/Exportadores/LineaBaseSheetExporter.php'), "setTitle('Ruta crítica')")
+    && str_contains($asset('classes/Exportadores/LineaBaseSheetExporter.php'), "setTitle('Actividades')")
+    && str_contains($asset('views/lineas-base/comparar.php'), 'lb-indice')
+    && str_contains($asset('views/lineas-base/comparar.php'), 'id="sec-detalle"')
+    && str_contains($asset('controllers/LineaBaseController.php'), 'LineaBasePdfExporter'));
 
 echo "Plantillas de proyecto desde un proceso\n";
 $tpl = \Classes\PlantillaProyecto::desdeTipoObra('videovigilancia');

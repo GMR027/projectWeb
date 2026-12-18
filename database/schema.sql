@@ -616,6 +616,14 @@ CREATE TABLE curva_reales (
     FOREIGN KEY (curva_id) REFERENCES curvas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS curva_materiales (
+    curva_id INT NOT NULL,
+    material_id INT NOT NULL,
+    PRIMARY KEY (curva_id, material_id),
+    FOREIGN KEY (curva_id) REFERENCES curvas(id) ON DELETE CASCADE,
+    FOREIGN KEY (material_id) REFERENCES materiales(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- ============================================================
 -- VPLAN (láminas de plan visual y tablas adicionales)
 -- ============================================================
@@ -1979,9 +1987,11 @@ CREATE TABLE lineas_base (
     total_actividades INT NOT NULL DEFAULT 0,
     total_subactividades INT NOT NULL DEFAULT 0,
     criticas_json TEXT NULL,                       -- ids de actividades en ruta crítica al capturar
+    activa TINYINT(1) NOT NULL DEFAULT 0,          -- línea base vigente del proyecto (una sola)
     creado_por VARCHAR(150) NOT NULL DEFAULT '',
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_lb_proyecto (proyecto_id),
+    KEY idx_lb_activa (proyecto_id, activa),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -2791,6 +2801,17 @@ CREATE TABLE IF NOT EXISTS reporte_fotos (
     KEY idx_rf_reporte (reporte_id),
     FOREIGN KEY (reporte_id) REFERENCES reportes_diarios(id) ON DELETE CASCADE,
     FOREIGN KEY (actividad_id) REFERENCES actividades(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS reporte_curvas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    reporte_id INT NOT NULL,
+    curva_id INT NOT NULL,
+    cantidad DECIMAL(14,3) NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_reporte_curva (reporte_id, curva_id),
+    KEY idx_rc_curva (curva_id),
+    FOREIGN KEY (reporte_id) REFERENCES reportes_diarios(id) ON DELETE CASCADE,
+    FOREIGN KEY (curva_id) REFERENCES curvas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS riesgos (

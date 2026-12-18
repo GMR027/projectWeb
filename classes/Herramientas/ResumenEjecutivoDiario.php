@@ -93,7 +93,7 @@ class ResumenEjecutivoDiario extends Base
         $lineas = LineaBase::deProyecto($pid);
         $lb = null;
         foreach ($lineas as $l) if ((int)$params['linea'] === (int)$l->id) $lb = $l;
-        $lb ??= $lineas[0] ?? null;
+        $lb ??= LineasBase::referencia($pid);
         $cmp = $lb ? LineasBase::comparar($p, $lb) : null;
         $cruce = CruceMateriales::cruzar($p);
         $retiros = Cambios::retirosPendientes($pid);

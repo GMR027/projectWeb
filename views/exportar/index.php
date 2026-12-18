@@ -235,6 +235,50 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
             </form>
         </div>
 
+        <?php
+        $lbLista = $lineasBase ?? [];
+        $lbInicial = $lbLista ? end($lbLista) : null;
+        $lbActiva = null;
+        foreach ($lbLista as $l) if (!empty($l->activa)) { $lbActiva = $l; break; }
+        $lbBDefecto = ($lbActiva && $lbInicial && (int)$lbActiva->id !== (int)$lbInicial->id) ? (int)$lbActiva->id : 'hoy';
+        ?>
+        <div class="exportador-card"<?php echo herramienta_permitida('cambios') ? '' : ' hidden'; ?>>
+            <div class="exportador-icono pdf">📐</div>
+            <h4>Líneas base · comparación</h4>
+            <p class="text-sm text-muted">Compara un programa guardado (por defecto el primero) contra el programa actual o contra otra línea base: fechas, actividades, ruta crítica, contrato y materiales. PDF o .xlsx/.ods.</p>
+            <?php if (!$lbLista): ?>
+                <p class="text-sm text-muted">Aún no hay líneas base guardadas.</p>
+                <button type="button" class="btn btn-primary btn-block" disabled><i class="fa-solid fa-file-export"></i> Exportar comparación</button>
+            <?php else: ?>
+            <form method="POST" action="/exportar/generar">
+                <input type="hidden" name="proyecto_id" value="<?php echo s($proyecto->id); ?>">
+                <input type="hidden" name="formato" value="lineasbase">
+                <label class="text-sm text-muted" for="lb_a">Desde (A)</label>
+                <select id="lb_a" name="a">
+                    <?php foreach (array_reverse($lbLista) as $l): ?>
+                        <option value="<?php echo (int)$l->id; ?>"<?php echo $lbInicial && (int)$l->id === (int)$lbInicial->id ? ' selected' : ''; ?>><?php echo s($l->nombre); ?><?php echo !empty($l->activa) ? ' · activa' : ''; ?><?php echo $l === $lbInicial ? ' · inicial' : ''; ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <label class="text-sm text-muted" for="lb_b">Hasta (B)</label>
+                <select id="lb_b" name="b">
+                    <option value="hoy"<?php echo $lbBDefecto === 'hoy' ? ' selected' : ''; ?>>Programa actual (hoy)</option>
+                    <?php foreach ($lbLista as $l): ?>
+                        <option value="<?php echo (int)$l->id; ?>"<?php echo is_int($lbBDefecto) && (int)$l->id === $lbBDefecto ? ' selected' : ''; ?>><?php echo s($l->nombre); ?><?php echo !empty($l->activa) ? ' · activa' : ''; ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <label class="text-sm"><input type="checkbox" name="solo_cambios" value="1" checked> Solo actividades con cambios</label>
+                <label class="text-sm text-muted" for="salida-lineasbase">Formato de archivo</label>
+                <select id="salida-lineasbase" name="salida">
+                    <option value="pdf">PDF (.pdf)</option>
+                    <option value="xlsx">Excel (.xlsx)</option>
+                    <option value="ods">LibreOffice Calc (.ods)</option>
+                </select>
+                <input aria-label="Nombre del archivo a exportar" type="text" name="nombre_base" value="Comparacion-lineas-base" placeholder="Nombre base" required>
+                <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-file-export"></i> Exportar comparación</button>
+            </form>
+            <?php endif; ?>
+        </div>
+
         <div class="exportador-card"<?php echo herramienta_permitida('msr') ? '' : ' hidden'; ?>>
             <div class="exportador-icono pdf">🚚</div>
             <h4>MSR · Materiales</h4>

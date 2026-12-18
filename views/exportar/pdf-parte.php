@@ -81,6 +81,15 @@ $fmt = fn($f) => $f ? fecha_corta_es($f) : '—';
 </tr><?php endforeach; ?>
 </tbody></table><?php endif; ?>
 
+<?php $curvasP = $parte['curvas'] ?? []; ?>
+<h3>Curvas de productividad (<?php echo count($curvasP); ?>)</h3>
+<?php if (!$curvasP): ?><div class="peq">Sin cantidades de curvas registradas.</div><?php else: ?>
+<table class="t"><thead><tr><th>Curva</th><th style="width:18%">Cantidad instalada</th><th style="width:18%">Total de la curva</th></tr></thead><tbody>
+<?php foreach ($curvasP as $x): ?><tr>
+    <td><?php echo s($x->curva_nombre); ?></td><td><?php echo s($x->cantidad) . ' ' . s($x->curva_unidad); ?></td><td><?php echo s($x->curva_cantidad) . ' ' . s($x->curva_unidad); ?></td>
+</tr><?php endforeach; ?>
+</tbody></table><?php endif; ?>
+
 <h3>Tiempos muertos (<?php echo count($parte['tiempos']); ?>)</h3>
 <?php if (!$parte['tiempos']): ?><div class="peq">Sin tiempos muertos.</div><?php else: ?>
 <table class="t"><thead><tr><th style="width:24%">Actividad</th><th style="width:8%">Horas</th><th style="width:20%">Causa</th><th>Nota</th></tr></thead><tbody>

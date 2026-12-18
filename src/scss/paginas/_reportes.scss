@@ -87,6 +87,14 @@
   @media (max-width: 48rem) { grid-template-columns: 1fr 1fr; .pd-campo-g, .pd-campo-s { grid-column: span 2; } }
 }
 .pd-fila-material { grid-template-columns: minmax(16rem, 2.2fr) repeat(2, minmax(7rem, .7fr)) minmax(9rem, 1fr) minmax(12rem, 1.4fr) minmax(9rem, 1fr) minmax(7rem, .7fr) auto; }
+.pd-fila-curva { grid-template-columns: minmax(0, 1fr) minmax(10rem, 16rem) auto; align-items: center;
+  @media (max-width: 48rem) { grid-template-columns: 1fr 1fr; .pd-curva-info { grid-column: 1 / -1; } .pd-curva-cant { grid-column: span 2; } }
+}
+.pd-curva-info { display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+.pd-curva-nombre { font-weight: 600; font-size: 1.35rem; }
+.pd-curva-aviso { margin: 0; align-self: center; background: rgba(245,158,11,.15); color: var(--warning-ink); }
+.pd-curva-fuera { opacity: .85; }
+.pd-curvas-vacio { margin-top: .8rem; }
 .pd-quitar { align-self: center; width: 3.4rem; height: 3.4rem; border-radius: 50%; border: 1px solid $border; background: transparent; color: $text-muted; cursor: pointer;
   &:hover { border-color: var(--danger, #ef4444); color: var(--danger, #ef4444); }
 }

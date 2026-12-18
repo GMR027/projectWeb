@@ -53,6 +53,7 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
     <input type="hidden" name="personal_present" value="1">
     <input type="hidden" name="equipo_present" value="1">
     <input type="hidden" name="material_present" value="1">
+    <input type="hidden" name="curva_present" value="1">
     <input type="hidden" name="tiempo_present" value="1">
     <input type="hidden" name="seguridad_present" value="1">
 
@@ -173,9 +174,34 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         </template>
     </details>
 
-    <!-- 5. Actividades y avance -->
+    <!-- 5. Curvas de productividad -->
+    <details class="pd-seccion">
+        <summary><span class="pd-num">5</span> Curvas de productividad <span class="pd-contador" id="pd-c-curvas"><?php echo count(array_filter($vista['curvas'], fn($c) => $c['activa'] || $c['guardada'])); ?></span></summary>
+        <?php if (!$vista['curvas']): ?>
+            <p class="text-muted">El proyecto no tiene curvas de productividad. <a href="/curvas?proyecto=<?php echo $pid; ?>">Crear una curva</a>.</p>
+        <?php else: ?>
+            <p class="text-sm text-muted">Anota la cantidad instalada hoy en las curvas vigentes para la fecha del parte. Se suma a la semana que corresponda en <a href="/curvas?proyecto=<?php echo $pid; ?>">Curvas de productividad</a>.</p>
+            <div class="pd-filas" id="pd-curvas">
+                <?php foreach ($vista['curvas'] as $cv): $visible = $cv['activa'] || $cv['guardada']; $valorCv = $cv['valor'] === '' || $cv['valor'] === null ? '' : $cv['valor']; ?>
+                    <div class="pd-fila pd-fila-curva<?php echo $cv['activa'] ? '' : ' pd-curva-fuera'; ?>" data-curva data-inicio="<?php echo s($cv['fecha_inicio']); ?>" data-fin="<?php echo s($cv['fecha_fin']); ?>" data-guardada="<?php echo $cv['guardada'] ? '1' : '0'; ?>"<?php echo $visible ? '' : ' hidden'; ?>>
+                        <div class="pd-curva-info">
+                            <a class="pd-curva-nombre" href="/curvas/ver?proyecto=<?php echo $pid; ?>&id=<?php echo (int)$cv['id']; ?>" target="_blank" rel="noopener"><?php echo s($cv['nombre']); ?></a>
+                            <small class="text-muted">Total <?php echo number_format((int)$cv['cantidad']); ?> <?php echo s($cv['unidad']); ?> · <?php echo s(fecha_corta_es($cv['fecha_inicio']) . ' → ' . fecha_corta_es($cv['fecha_fin'])); ?></small>
+                        </div>
+                        <label class="pd-campo-xs pd-curva-cant"><span>Cantidad instalada (<?php echo s($cv['unidad']); ?>)</span>
+                            <input type="number" step="0.001" min="0" name="curva_cantidad[<?php echo (int)$cv['id']; ?>]" value="<?php echo $valorCv === '' ? '' : s(is_numeric($valorCv) ? (string)(0 + $valorCv) : $valorCv); ?>" placeholder="0"<?php echo $visible ? '' : ' disabled'; ?>>
+                        </label>
+                        <span class="pd-chip pd-curva-aviso" title="La fecha del parte está fuera de las fechas actuales de la curva; esta captura no suma hasta que la fecha vuelva a estar vigente."<?php echo ($cv['guardada'] && !$cv['activa']) ? '' : ' hidden'; ?>>Fuera de vigencia</span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <p class="text-muted pd-curvas-vacio" id="pd-curvas-vacio" hidden>No hay curvas de productividad vigentes para la fecha del parte. <a href="/curvas?proyecto=<?php echo $pid; ?>">Ver curvas</a>.</p>
+        <?php endif; ?>
+    </details>
+
+    <!-- 6. Actividades y avance -->
     <details class="pd-seccion" open>
-        <summary><span class="pd-num">5</span> Actividades trabajadas y avance <span class="pd-contador" id="pd-c-acts"><?php echo count($selActs); ?></span></summary>
+        <summary><span class="pd-num">6</span> Actividades trabajadas y avance <span class="pd-contador" id="pd-c-acts"><?php echo count($selActs); ?></span></summary>
         <div class="pd-busca"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="pd-busca-act" placeholder="Buscar actividad o partida…" autocomplete="off"></div>
         <div class="pd-acts" id="pd-acts">
             <?php foreach ($vista['actividades'] as $a): ?>
@@ -204,9 +230,9 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         <small class="text-muted">El avance se anota con la fecha del parte (Curva S real). Los hitos y las actividades con subactividades se calculan solos.</small>
     </details>
 
-    <!-- 6. Tiempos muertos -->
+    <!-- 7. Tiempos muertos -->
     <details class="pd-seccion">
-        <summary><span class="pd-num">6</span> Tiempos muertos <span class="pd-contador" id="pd-c-tiempos"><?php echo count($vista['tiempos']); ?></span></summary>
+        <summary><span class="pd-num">7</span> Tiempos muertos <span class="pd-contador" id="pd-c-tiempos"><?php echo count($vista['tiempos']); ?></span></summary>
         <div class="pd-filas" id="pd-tiempos">
             <?php foreach ($vista['tiempos'] as $x): ?>
                 <div class="pd-fila pd-fila-tiempo">
@@ -230,9 +256,9 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         </template>
     </details>
 
-    <!-- 7. Seguridad -->
+    <!-- 8. Seguridad -->
     <details class="pd-seccion">
-        <summary><span class="pd-num">7</span> Seguridad</summary>
+        <summary><span class="pd-num">8</span> Seguridad</summary>
         <div class="form-grid">
             <div class="campo"><label for="charla_tema">Charla de 5 minutos</label><input type="text" id="charla_tema" name="charla_tema" maxlength="255" value="<?php echo s($vista['seguridad']['charla_tema']); ?>" placeholder="Tema de la plática"></div>
             <div class="campo"><label for="charla_asistentes">Asistentes</label><input type="number" id="charla_asistentes" name="charla_asistentes" min="0" max="9999" value="<?php echo (int)$vista['seguridad']['asistentes']; ?>"></div>
@@ -249,9 +275,9 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         </details>
     </details>
 
-    <!-- 8. Fotos -->
+    <!-- 9. Fotos -->
     <details class="pd-seccion">
-        <summary><span class="pd-num">8</span> Fotos <span class="pd-contador" id="pd-c-fotos"><?php echo count($vista['fotos']); ?></span></summary>
+        <summary><span class="pd-num">9</span> Fotos <span class="pd-contador" id="pd-c-fotos"><?php echo count($vista['fotos']); ?></span></summary>
         <?php if ($vista['fotos']): ?>
             <p class="text-sm text-muted">Fotos del parte: marca las que quieras quitar.</p>
             <div class="pd-fotos">
@@ -272,9 +298,9 @@ $opcionesMaterial = function (int $sel = 0) use ($cat) {
         <div class="pd-previa" id="pd-previa"></div>
     </details>
 
-    <!-- 9. Firma -->
+    <!-- 10. Firma -->
     <details class="pd-seccion">
-        <summary><span class="pd-num">9</span> Firma del residente</summary>
+        <summary><span class="pd-num">10</span> Firma del residente</summary>
         <div class="form-grid">
             <div class="campo"><label for="firma_nombre">Nombre de quien firma</label><input type="text" id="firma_nombre" name="firma_nombre" maxlength="150" value="<?php echo s($b['firma_nombre']); ?>"></div>
         </div>

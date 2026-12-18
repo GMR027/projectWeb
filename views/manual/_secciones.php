@@ -498,6 +498,7 @@ HTML],
 <li>En <strong>Personal y horas</strong> agrega a cada persona con sus horas normales y extra, la actividad a la que se imputa y su cuadrilla.</li>
 <li>En <strong>Equipo</strong> registra las horas de cada máquina y su operador.</li>
 <li>En <strong>Materiales</strong> anota lo recibido, consumido o devuelto, con proveedor y remisión. Al marcar <em>Recibido</em> se actualiza la fecha de entrega real del material.</li>
+<li>En <strong>Curvas de productividad</strong> aparecen las curvas vigentes para la fecha del parte: escribe la <em>cantidad instalada</em> de cada una. Se suma a la semana que le corresponde en <a href="#curvas">Curvas de productividad</a>. Si cambias la fecha del parte, la lista se ajusta sola; una captura guardada fuera de vigencia se marca y no suma.</li>
 <li>En <strong>Actividades</strong> marca las que se trabajaron y ajusta su <em>% de avance</em>. Los hitos y las actividades con subactividades se calculan solos.</li>
 <li>En <strong>Tiempos muertos</strong> registra las horas perdidas y su causa (lluvia, falta de material, espera, falla de equipo…).</li>
 <li>En <strong>Seguridad</strong> anota la charla de 5 minutos, los asistentes y el EPP. Si hubo un incidente, ábrelo y descríbelo: queda ligado al parte.</li>
@@ -616,11 +617,11 @@ HTML],
 <h4>Crear una curva</h4>
 <ol>
 <li>Pulsa <strong>+ Nueva curva</strong>.</li>
-<li>Escribe el <strong>nombre*</strong>, el <strong>material a medir</strong> (opcional, del catálogo), la <strong>cantidad*</strong> total y la unidad.</li>
+<li>Escribe el <strong>nombre*</strong>, los <strong>materiales a medir</strong> (opcional; puedes marcar uno o varios del catálogo, con búsqueda e imagen), la <strong>cantidad*</strong> total y la unidad.</li>
 <li>Define <strong>fecha de inicio*</strong> y <strong>fin*</strong>. Por defecto se usan las del programa de obra; las semanas se recalculan solas si cambian.</li>
 <li>Elige el <strong>tipo de curva</strong> (cómo se reparte lo planeado en el tiempo). El planeado siempre suma la cantidad total.</li>
 </ol>
-<p>Al abrir una curva ves la tabla por semana con <em>Planned</em>, <em>Actual</em> y sus acumulados, junto a la gráfica. Si tienes permiso de edición, captura ahí el avance real de cada semana en la columna de <em>Actual</em>.</p>
+<p>Al abrir una curva ves la tabla por semana con <em>Planned</em>, <em>Actual</em> y sus acumulados, junto a la gráfica. Las cantidades capturadas en el <a href="#reportes">parte diario</a> se suman solas por semana (periodos de 7 días desde el inicio de la curva) y alimentan la columna <em>Actual</em>. Si tienes permiso de edición, puedes escribir un valor en una semana: ese valor manual reemplaza a la suma de partes; si lo dejas vacío, vuelve la suma de los partes. Las celdas con borde punteado son las que vienen de los partes.</p>
 <h4>Curva S del programa</h4>
 <p>Compara el avance acumulado <strong>programado</strong> contra el <strong>real</strong>, semana por semana, usando la duración de cada actividad como su peso. Puedes capturar el real a mano y pulsar <strong>Guardar capturas a mano</strong>. Necesita actividades con duración en el programa.</p>
 <h4>Gráfica maestra</h4>
@@ -698,7 +699,7 @@ HTML],
 <li>Entra a <strong>Materiales → Dependencias de materiales</strong> (o a la pestaña «Dependencias» del Catálogo).</li>
 <li>Pulsa <strong>Conectar materiales</strong> y haz clic primero en el material que debe estar disponible antes y luego en el que lo necesita. También puedes abrir un material y usar <strong>Agregar prerrequisito</strong>.</li>
 <li>Marca todos los materiales que hagan falta y elige para cada uno si debe estar <strong>entregado en obra</strong> o <strong>instalado</strong>, con los días hábiles de retraso que quieras sumar.</li>
-<li>Guarda. La cadena se dibuja en el tablero y el panel muestra «Requiere» y «Requerido por».</li>
+<li>Guarda. Cada cadena se dibuja en su propio carril del <strong>Mapa de cadenas</strong>, con una etiqueta sobre cada línea que dice si el material debe estar entregado o instalado y cuántos días de retraso suma. Pasa el cursor por un material para resaltar toda su cadena, pulsa <strong>Aislar cadena</strong> para ver solo esa y abre un material para ver su <strong>Ruta del material</strong> (Necesita antes → Este material → Lo necesitan después). Los materiales sin relaciones quedan en «Sin conexiones».</li>
 </ol>
 <h4>Qué calcula</h4>
 <ul>

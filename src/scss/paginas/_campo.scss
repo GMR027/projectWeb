@@ -217,11 +217,31 @@
 .lb-cap {
   margin-bottom: 1rem;
 
-  .lb-cap-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: .8rem; align-items: end; }
+  .lb-cap-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; gap: .8rem; align-items: end; }
   .lb-cap-form .campo { margin-bottom: 0; }
   .lb-cap-pie { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--border); }
   .lb-cap-nota { margin: 0; color: var(--text-muted); font-size: 1.05rem; }
 }
+
+.lb-comparador { margin-bottom: 1rem; }
+.lb-cmp-form {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; gap: .8rem; align-items: end;
+  .campo { margin-bottom: 0; }
+}
+.lb-activa-check { align-self: center; margin-bottom: .2rem; white-space: nowrap; }
+.lb-export { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.lb-indice { display: flex; flex-wrap: wrap; gap: .6rem; margin: 0 0 1.2rem;
+  a { display: inline-flex; align-items: center; gap: .5rem; padding: .4rem 1rem; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-muted); font-size: 1.15rem; text-decoration: none;
+    span { font-family: $font-mono; font-weight: 700; color: var(--primary-ink); }
+    &:hover { border-color: var(--primary-line); color: var(--text); background: var(--primary-soft); }
+  }
+}
+.lb-sec-num { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem; height: 2.2rem; padding: 0 .5rem; border-radius: 99rem; background: var(--primary-soft); color: var(--primary-ink); font-family: $font-mono; font-size: 1.1rem; font-weight: 700; margin-right: .3rem; }
+.lb-ruta-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6rem;
+  h4 { margin: 0 0 .6rem; font-size: 1.3rem; }
+  @media (max-width: 48rem) { grid-template-columns: 1fr; }
+}
+[id^="sec-"] { scroll-margin-top: 8rem; }
 
 .lb-lista {
   .lb-nombre {
@@ -249,7 +269,10 @@
 }
 
 @media (max-width: 80rem) {
-  .lb-cap .lb-cap-form { grid-template-columns: 1fr; }
+  .lb-cap .lb-cap-form, .lb-cmp-form { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 48rem) {
+  .lb-cap .lb-cap-form, .lb-cmp-form { grid-template-columns: 1fr; }
 }
 
 // Comparador de línea base

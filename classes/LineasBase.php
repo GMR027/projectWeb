@@ -12,7 +12,7 @@ class LineasBase
     use AccesoDb;
 
     /** Guarda la foto del programa de hoy. Devuelve el id de la línea base */
-    public static function capturar(Proyecto $p, string $nombre, string $notas = ''): int
+    public static function capturar(Proyecto $p, string $nombre, string $notas = '', bool $activa = false): int
     {
         $db = self::db();
         $pid = (int)$p->id;
@@ -27,6 +27,7 @@ class LineasBase
         }
         $criticas = array_values(array_unique($criticas));
         $fin = $acts ? max(array_column($acts, 'fecha_fin')) : null;
+        $previas = (int)(self::filas("SELECT COUNT(*) n FROM lineas_base WHERE proyecto_id = $pid")[0]['n'] ?? 0);
         $db->begin_transaction();
         try {
             $id = 0;
@@ -56,6 +57,8 @@ class LineasBase
             $db->rollback();
             throw $e;
         }
+        // La primera línea base queda activa automáticamente
+        if ($activa || $previas === 0) self::activar($pid, $id);
         return $id;
     }
 
@@ -65,6 +68,41 @@ class LineasBase
             fn() => self::db()->query("DELETE FROM lineas_base WHERE id = $id AND proyecto_id = $pid"));
     }
 
+    /** Marca una línea base como activa (solo una por proyecto) */
+    public static function activar(int $pid, int $id): bool
+    {
+        $l = LineaBase::find($id);
+        if (!$l || (int)$l->proyecto_id !== $pid) return false;
+        $db = self::db();
+        try {
+            $db->begin_transaction();
+            $db->query("UPDATE lineas_base SET activa = 0 WHERE proyecto_id = $pid AND activa <> 0");
+            $db->query("UPDATE lineas_base SET activa = 1 WHERE id = $id AND proyecto_id = $pid");
+            $db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            try { $db->rollback(); } catch (\Throwable $e2) {}
+            return false;
+        }
+    }
+
+    /** La línea base activa del proyecto (null si no hay o falta la migración) */
+    public static function activa(int $pid): ?LineaBase
+    {
+        try {
+            $r = self::filas("SELECT id FROM lineas_base WHERE proyecto_id = $pid AND activa = 1 ORDER BY id DESC LIMIT 1");
+            return $r ? LineaBase::find((int)$r[0]['id']) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Línea base de referencia para resúmenes: la activa o, si no hay, la más reciente */
+    public static function referencia(int $pid): ?LineaBase
+    {
+        return self::activa($pid) ?? (LineaBase::deProyecto($pid)[0] ?? null);
+    }
+
     /** Línea base contra la que se compara por defecto: la más antigua (el programa inicial) */
     public static function inicial(int $pid): ?LineaBase
     {
@@ -72,40 +110,148 @@ class LineasBase
         return $l ? end($l) : null;
     }
 
-    /**
-     * Compara una línea base con el programa de hoy.
-     * Estados por actividad: igual | movida (cambió inicio, fin o duración) | nueva | eliminada.
-     * Cada desviación se explica por una orden de cambio vigente, por un material en riesgo o queda «sin justificar».
-     */
-    public static function comparar(Proyecto $p, LineaBase $lb): array
+    /** Comparación completa (datos + materiales movidos) para vistas y exportadores */
+    public static function comparacion(Proyecto $p, LineaBase $izq, ?LineaBase $der = null): array
     {
-        $pid = (int)$p->id;
-        $lid = (int)$lb->id;
-        $cal = new RutaCritica(new Calendario($pid));
-        $actuales = Dependencias::actividades($pid);
-        $base = [];
-        foreach (self::filas("SELECT * FROM lineas_base_actividades WHERE linea_id = $lid ORDER BY fecha_inicio, codigo") as $b) $base[(int)$b['actividad_id']] = $b;
-        $oc = Cambios::justificantes($pid);
-        $matRiesgo = CruceMateriales::actividadesConMaterialEnRiesgo(CruceMateriales::cruzar($p));
-        $dep = Dependencias::datos($p);
-        $criticasAhora = [];
-        foreach ($dep['actividades'] as $a) {
+        $cmp = self::comparar($p, $izq, $der);
+        $materiales = $der
+            ? self::materialesEntre($izq, $der)
+            : self::materialesMovidos((int)$p->id, (int)$izq->id);
+        return ['cmp' => $cmp, 'materiales' => $materiales, 'izq' => $izq, 'der' => $der];
+    }
+
+    /** Actividades de una línea base con la misma forma que Dependencias::actividades() */
+    private static function fotoActividades(int $lid): array
+    {
+        $out = [];
+        foreach (self::filas("SELECT * FROM lineas_base_actividades WHERE linea_id = $lid ORDER BY fecha_inicio, codigo") as $b) {
+            $parte = (string)($b['partida'] ?? '');
+            $sep = mb_strpos($parte, ' · ');
+            $id = (int)$b['actividad_id'];
+            $out[$id] = [
+                'id' => $id,
+                'codigo' => (string)$b['codigo'],
+                'nombre' => (string)$b['nombre'],
+                'partida_codigo' => $sep !== false ? mb_substr($parte, 0, $sep) : '',
+                'partida' => $sep !== false ? mb_substr($parte, $sep + 3) : $parte,
+                'color' => null,
+                'fecha_inicio' => (string)$b['fecha_inicio'],
+                'fecha_fin' => (string)$b['fecha_fin'],
+                'duracion_dias' => (int)$b['duracion_dias'],
+                'progreso' => (int)$b['progreso'],
+                'hito' => (int)$b['hito'],
+            ];
+        }
+        return $out;
+    }
+
+    /** Subactividades de una línea base indexadas por id */
+    private static function fotoSubactividades(int $lid): array
+    {
+        $out = [];
+        try {
+            $rows = self::filas("SELECT * FROM lineas_base_subactividades WHERE linea_id = $lid ORDER BY fecha_inicio, codigo");
+        } catch (\Throwable $e) {   // migración pendiente
+            return [];
+        }
+        foreach ($rows as $b) {
+            $sid = (int)$b['subactividad_id'];
+            $out[$sid] = [
+                'id' => $sid,
+                'actividad_id' => (int)$b['actividad_id'],
+                'codigo' => (string)$b['codigo'],
+                'nombre' => (string)$b['nombre'],
+                'partida' => (string)$b['partida'],
+                'fecha_inicio' => (string)$b['fecha_inicio'],
+                'fecha_fin' => (string)$b['fecha_fin'],
+                'duracion_dias' => (int)$b['duracion_dias'],
+                'progreso' => (int)$b['progreso'],
+                'hito' => (int)$b['hito'],
+            ];
+        }
+        return $out;
+    }
+
+    /** Subactividades actuales normalizadas igual que las de una línea base */
+    private static function subsActuales(int $pid, array $acts): array
+    {
+        $out = [];
+        foreach (Subactividad::deProyecto($pid) as $aid => $lista) {
+            $a = $acts[$aid] ?? null;
+            if (!$a) continue;
+            foreach ($lista as $i => $s) {
+                $sid = (int)$s->id;
+                $out[$sid] = [
+                    'id' => $sid,
+                    'actividad_id' => (int)$aid,
+                    'codigo' => $a['codigo'] . '.' . ($i + 1),
+                    'nombre' => (string)$s->nombre,
+                    'partida' => $a['partida_codigo'] . ' · ' . $a['partida'],
+                    'fecha_inicio' => (string)$s->fecha_inicio,
+                    'fecha_fin' => (string)$s->fecha_fin,
+                    'duracion_dias' => (int)ceil($s->duracion()),
+                    'progreso' => (int)$s->progreso,
+                    'hito' => $s->esHito() ? 1 : 0,
+                ];
+            }
+        }
+        return $out;
+    }
+
+    /** Actividades en ruta crítica del programa actual (las subactividades cuentan para su padre) */
+    private static function criticasActuales(Proyecto $p): array
+    {
+        $out = [];
+        foreach (Dependencias::datos($p)['actividades'] as $a) {
             if (!$a['critica']) continue;
             $nid = (int)preg_replace('/^[as]/', '', (string)$a['id']);
             if (($a['tipo'] ?? '') === 'subactividad' && !empty($a['padre'])) $nid = (int)substr((string)$a['padre'], 1);
-            if ($nid > 0) $criticasAhora[$nid] = true;
+            if ($nid > 0) $out[$nid] = true;
+        }
+        return $out;
+    }
+
+    /**
+     * Compara una línea base contra el programa de hoy o contra otra línea base.
+     * Estados por actividad: igual | movida (cambió inicio, fin o duración) | nueva | eliminada.
+     * Contra el programa actual cada desviación se explica por una orden de cambio vigente, por un material
+     * en riesgo o queda «sin justificar»; entre dos líneas base no se calculan justificaciones.
+     */
+    public static function comparar(Proyecto $p, LineaBase $lb, ?LineaBase $contra = null): array
+    {
+        $pid = (int)$p->id;
+        $lid = (int)$lb->id;
+        $modo = $contra ? 'lineas' : 'actual';
+        $cal = new RutaCritica(new Calendario($pid));
+
+        $izqActs = self::fotoActividades($lid);
+        $izqSubs = self::fotoSubactividades($lid);
+        if ($contra) {
+            $derActs = self::fotoActividades((int)$contra->id);
+            $derSubs = self::fotoSubactividades((int)$contra->id);
+            $criticasAhora = array_flip($contra->criticas());
+        } else {
+            $derActs = Dependencias::actividades($pid);
+            $derSubs = self::subsActuales($pid, $derActs);
+            $criticasAhora = self::criticasActuales($p);
         }
         $criticasAntes = array_flip($lb->criticas());
 
-        $filas = [];
-        $causa = function (int $id) use ($oc, $matRiesgo): array {
+        $oc = $modo === 'actual' ? Cambios::justificantes($pid) : [];
+        $matRiesgo = $modo === 'actual' ? CruceMateriales::actividadesConMaterialEnRiesgo(CruceMateriales::cruzar($p)) : [];
+        $causa = function (int $id) use ($oc, $matRiesgo, $modo): array {
+            if ($modo !== 'actual') return [null, ''];
             if (!empty($oc[$id])) return ['oc', implode(', ', array_column($oc[$id], 'orden'))];
             if (isset($matRiesgo[$id])) return ['material', 'Material en riesgo'];
             return ['sin_justificar', ''];
         };
-        foreach ($actuales as $id => $a) {
-            $b = $base[$id] ?? null;
-            $fila = ['tipo' => 'actividad', 'padre_id' => null, 'actividad_id' => $id, 'codigo' => $a['codigo'], 'nombre' => $a['nombre'], 'partida' => $a['partida_codigo'] . ' · ' . $a['partida'], 'color' => $a['color'], 'progreso' => (int)$a['progreso'],
+
+        $filas = [];
+        foreach ($derActs as $id => $a) {
+            $id = (int)$id;
+            $b = $izqActs[$id] ?? null;
+            $partidaA = $a['partida_codigo'] !== '' ? $a['partida_codigo'] . ' · ' . $a['partida'] : $a['partida'];
+            $fila = ['tipo' => 'actividad', 'padre_id' => null, 'actividad_id' => $id, 'codigo' => $a['codigo'], 'nombre' => $a['nombre'], 'partida' => $partidaA, 'color' => $a['color'] ?? null, 'progreso' => (int)$a['progreso'],
                 'base_inicio' => $b['fecha_inicio'] ?? null, 'base_fin' => $b['fecha_fin'] ?? null, 'inicio' => $a['fecha_inicio'], 'fin' => $a['fecha_fin'], 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0,
                 'critica_antes' => isset($criticasAntes[$id]), 'critica_ahora' => isset($criticasAhora[$id]), 'causa' => null, 'detalle' => ''];
             if (!$b) {
@@ -120,52 +266,51 @@ class LineasBase
             }
             $filas[] = $fila;
         }
-        foreach ($base as $id => $b) {
-            if (isset($actuales[$id])) continue;
-            $filas[] = ['tipo' => 'actividad', 'padre_id' => null, 'actividad_id' => $id, 'codigo' => $b['codigo'], 'nombre' => $b['nombre'], 'partida' => $b['partida'], 'color' => null, 'progreso' => (int)$b['progreso'], 'base_inicio' => $b['fecha_inicio'], 'base_fin' => $b['fecha_fin'],
-                'inicio' => null, 'fin' => null, 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0, 'critica_antes' => isset($criticasAntes[$id]), 'critica_ahora' => false, 'estado' => 'eliminada', 'causa' => 'sin_justificar', 'detalle' => ''];
+        foreach ($izqActs as $id => $b) {
+            $id = (int)$id;
+            if (isset($derActs[$id])) continue;
+            $partidaB = $b['partida_codigo'] !== '' ? $b['partida_codigo'] . ' · ' . $b['partida'] : $b['partida'];
+            $filas[] = ['tipo' => 'actividad', 'padre_id' => null, 'actividad_id' => $id, 'codigo' => $b['codigo'], 'nombre' => $b['nombre'], 'partida' => $partidaB, 'color' => null, 'progreso' => (int)$b['progreso'],
+                'base_inicio' => $b['fecha_inicio'], 'base_fin' => $b['fecha_fin'], 'inicio' => null, 'fin' => null, 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0,
+                'critica_antes' => isset($criticasAntes[$id]), 'critica_ahora' => false, 'estado' => 'eliminada', 'causa' => $modo === 'actual' ? 'sin_justificar' : null, 'detalle' => ''];
         }
 
         // Subactividades: misma comparación, anidadas bajo su actividad
-        $baseSubs = [];
-        try {
-            foreach (self::filas("SELECT * FROM lineas_base_subactividades WHERE linea_id = $lid ORDER BY fecha_inicio, codigo") as $b) $baseSubs[(int)$b['subactividad_id']] = $b;
-        } catch (\Throwable $e) {   // migración pendiente
-        }
-        $subsActuales = Subactividad::deProyecto($pid);
-        $subIds = [];
-        foreach ($subsActuales as $aid => $lista) {
-            $a = $actuales[$aid] ?? null;
-            if (!$a) continue;
-            foreach ($lista as $i => $s) {
-                $subIds[(int)$s->id] = true;
-                $b = $baseSubs[(int)$s->id] ?? null;
-                $fila = ['tipo' => 'subactividad', 'padre_id' => $aid, 'subactividad_id' => (int)$s->id,
-                    'codigo' => $a['codigo'] . '.' . ($i + 1), 'nombre' => (string)$s->nombre, 'partida' => $a['partida_codigo'] . ' · ' . $a['partida'], 'color' => $a['color'], 'progreso' => (int)$s->progreso,
-                    'base_inicio' => $b['fecha_inicio'] ?? null, 'base_fin' => $b['fecha_fin'] ?? null, 'inicio' => $s->fecha_inicio, 'fin' => $s->fecha_fin, 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0,
-                    'critica_antes' => isset($criticasAntes[$aid]), 'critica_ahora' => isset($criticasAhora[$aid]), 'causa' => null, 'detalle' => ''];
-                if (!$b) {
-                    $fila['estado'] = 'nueva';
-                    [$fila['causa'], $fila['detalle']] = $causa((int)$aid);
-                } else {
-                    $fila['d_inicio'] = $cal->difHab($b['fecha_inicio'], $s->fecha_inicio);
-                    $fila['d_fin'] = $cal->difHab($b['fecha_fin'], $s->fecha_fin);
-                    $fila['d_dur'] = (int)ceil($s->duracion()) - (int)$b['duracion_dias'];
-                    $fila['estado'] = $fila['d_inicio'] || $fila['d_fin'] || $fila['d_dur'] ? 'movida' : 'igual';
-                    if ($fila['estado'] === 'movida') [$fila['causa'], $fila['detalle']] = $causa((int)$aid);
-                }
-                $filas[] = $fila;
+        foreach ($derSubs as $sid => $s) {
+            $sid = (int)$sid;
+            $aid = (int)$s['actividad_id'];
+            $b = $izqSubs[$sid] ?? null;
+            $a = $derActs[$aid] ?? $izqActs[$aid] ?? null;
+            $partidaS = $a ? ($a['partida_codigo'] !== '' ? $a['partida_codigo'] . ' · ' . $a['partida'] : $a['partida']) : (string)($s['partida'] ?? '');
+            $fila = ['tipo' => 'subactividad', 'padre_id' => $aid, 'subactividad_id' => $sid,
+                'codigo' => $s['codigo'], 'nombre' => $s['nombre'], 'partida' => $partidaS, 'color' => $a['color'] ?? null, 'progreso' => (int)$s['progreso'],
+                'base_inicio' => $b['fecha_inicio'] ?? null, 'base_fin' => $b['fecha_fin'] ?? null, 'inicio' => $s['fecha_inicio'], 'fin' => $s['fecha_fin'], 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0,
+                'critica_antes' => isset($criticasAntes[$aid]), 'critica_ahora' => isset($criticasAhora[$aid]), 'causa' => null, 'detalle' => ''];
+            if (!$b) {
+                $fila['estado'] = 'nueva';
+                [$fila['causa'], $fila['detalle']] = $causa($aid);
+            } else {
+                $fila['d_inicio'] = $cal->difHab($b['fecha_inicio'], $s['fecha_inicio']);
+                $fila['d_fin'] = $cal->difHab($b['fecha_fin'], $s['fecha_fin']);
+                $fila['d_dur'] = (int)$s['duracion_dias'] - (int)$b['duracion_dias'];
+                $fila['estado'] = $fila['d_inicio'] || $fila['d_fin'] || $fila['d_dur'] ? 'movida' : 'igual';
+                if ($fila['estado'] === 'movida') [$fila['causa'], $fila['detalle']] = $causa($aid);
             }
+            $filas[] = $fila;
         }
-        foreach ($baseSubs as $sid => $b) {
-            if (isset($subIds[$sid])) continue;
-            $filas[] = ['tipo' => 'subactividad', 'padre_id' => (int)$b['actividad_id'], 'subactividad_id' => $sid, 'codigo' => $b['codigo'], 'nombre' => $b['nombre'], 'partida' => $b['partida'], 'color' => null, 'progreso' => (int)$b['progreso'],
+        foreach ($izqSubs as $sid => $b) {
+            $sid = (int)$sid;
+            if (isset($derSubs[$sid])) continue;
+            $aid = (int)$b['actividad_id'];
+            $filas[] = ['tipo' => 'subactividad', 'padre_id' => $aid, 'subactividad_id' => $sid, 'codigo' => $b['codigo'], 'nombre' => $b['nombre'], 'partida' => $b['partida'], 'color' => null, 'progreso' => (int)$b['progreso'],
                 'base_inicio' => $b['fecha_inicio'], 'base_fin' => $b['fecha_fin'], 'inicio' => null, 'fin' => null, 'd_inicio' => 0, 'd_fin' => 0, 'd_dur' => 0,
-                'critica_antes' => isset($criticasAntes[(int)$b['actividad_id']]), 'critica_ahora' => false, 'estado' => 'eliminada', 'causa' => 'sin_justificar', 'detalle' => ''];
+                'critica_antes' => isset($criticasAntes[$aid]), 'critica_ahora' => false, 'estado' => 'eliminada', 'causa' => $modo === 'actual' ? 'sin_justificar' : null, 'detalle' => ''];
         }
         usort($filas, fn($x, $y) => strcmp($x['base_inicio'] ?? $x['inicio'] ?? '', $y['base_inicio'] ?? $y['inicio'] ?? ''));
 
-        $finActual = $actuales ? max(array_column($actuales, 'fecha_fin')) : null;
+        $finActual = $contra
+            ? ($contra->fin_programado ?: ($derActs ? max(array_column($derActs, 'fecha_fin')) : null))
+            : ($derActs ? max(array_column($derActs, 'fecha_fin')) : null);
         $r = ['igual' => 0, 'movida' => 0, 'nueva' => 0, 'eliminada' => 0, 'oc' => 0, 'material' => 0, 'sin_justificar' => 0];
         foreach ($filas as $f) {
             $r[$f['estado']]++;
@@ -178,7 +323,7 @@ class LineasBase
             'fin_base' => $lb->fin_programado, 'fin_actual' => $finActual, 'd_fin' => $lb->fin_programado && $finActual ? $cal->difHab($lb->fin_programado, $finActual) : 0,
             'criticas_entran' => $entran, 'criticas_salen' => $salen, 'hay_ruta_critica' => (bool)$criticasAhora || (bool)$criticasAntes,
         ];
-        return ['linea' => $lb, 'filas' => $filas, 'resumen' => $resumen, 'contrato' => self::contrato($pid, $lb, $base, $actuales)];
+        return ['modo' => $modo, 'linea' => $lb, 'contra' => $contra, 'filas' => $filas, 'resumen' => $resumen, 'contrato' => self::contrato($pid, $lb, $izqActs, $derActs)];
     }
 
     /**
@@ -225,5 +370,42 @@ class LineasBase
         return self::filas("SELECT b.nombre, b.fecha_entrega_prog base_entrega, m.fecha_entrega_prog entrega, b.fecha_compra_prog base_compra, m.fecha_compra_prog compra, b.cantidad base_cantidad, m.cantidad
             FROM lineas_base_materiales b JOIN materiales m ON m.id = b.material_id
             WHERE b.linea_id = $lid AND m.proyecto_id = $pid AND (NOT (b.fecha_entrega_prog <=> m.fecha_entrega_prog) OR NOT (b.fecha_compra_prog <=> m.fecha_compra_prog) OR NOT (b.cantidad <=> m.cantidad)) ORDER BY m.nombre");
+    }
+
+    /** Materiales de una línea base indexados por material_id */
+    private static function materialesDeLinea(int $lid): array
+    {
+        $out = [];
+        foreach (self::filas("SELECT * FROM lineas_base_materiales WHERE linea_id = $lid") as $r) $out[(int)$r['material_id']] = $r;
+        return $out;
+    }
+
+    /** Materiales cuyas fechas o cantidad cambiaron entre dos líneas base (incluye altas y bajas) */
+    public static function materialesEntre(LineaBase $izq, LineaBase $der): array
+    {
+        $a = self::materialesDeLinea((int)$izq->id);
+        $b = self::materialesDeLinea((int)$der->id);
+        $fecha = fn($v) => $v === null || $v === '' ? null : (string)$v;
+        $cant = fn($v) => $v === null ? null : (float)$v;
+        $out = [];
+        foreach (array_unique(array_merge(array_keys($a), array_keys($b))) as $mid) {
+            $x = $a[$mid] ?? null;
+            $y = $b[$mid] ?? null;
+            if ($x && $y
+                && $fecha($x['fecha_compra_prog']) === $fecha($y['fecha_compra_prog'])
+                && $fecha($x['fecha_entrega_prog']) === $fecha($y['fecha_entrega_prog'])
+                && $cant($x['cantidad']) === $cant($y['cantidad'])) continue;
+            $out[] = [
+                'nombre' => $y['nombre'] ?? $x['nombre'] ?? '',
+                'base_entrega' => $x['fecha_entrega_prog'] ?? null,
+                'entrega' => $y['fecha_entrega_prog'] ?? null,
+                'base_compra' => $x['fecha_compra_prog'] ?? null,
+                'compra' => $y['fecha_compra_prog'] ?? null,
+                'base_cantidad' => $x['cantidad'] ?? null,
+                'cantidad' => $y['cantidad'] ?? null,
+            ];
+        }
+        usort($out, fn($p, $q) => strcasecmp($p['nombre'], $q['nombre']));
+        return $out;
     }
 }

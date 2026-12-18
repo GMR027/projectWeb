@@ -498,6 +498,7 @@ class AjustesController
             'vplan' => 'vplan',
             'lastplanner' => 'lastplanner',
             'curva' => 'curvas',
+            'lineasbase' => 'cambios',
             'msr' => 'msr',
             'lineatiempo' => 'lineatiempo',
             'presupuesto' => 'conceptos',
@@ -544,6 +545,7 @@ class AjustesController
             'fechaExportacion' => $fecha,
             'corteVisible' => $corte,
             'curvas' => \Model\Curva::deProyecto((int)$proyecto->id),
+            'lineasBase' => \Model\LineaBase::deProyecto((int)$proyecto->id),
             'laminasVplan' => \Model\VplanLamina::deProyecto((int)$proyecto->id),
             'paquetesVplan' => \Model\VplanPaquete::deProyecto((int)$proyecto->id),
             'vplanElegido' => (int)($_GET['vplan'] ?? 0),
@@ -811,6 +813,29 @@ class AjustesController
                         $lista[] = [$expCurva, $nombreBase];
                     }
                     if (count($lista) > 1) $varios = $lista; else $exporter = $lista[0][0];
+                    break;
+                case 'lineasbase':
+                    if (!herramienta_permitida('cambios')) throw new \Exception('No tienes acceso a Líneas base');
+                    $lineasLb = \Model\LineaBase::deProyecto((int)$proyecto->id);
+                    if (!$lineasLb) throw new \Exception('El proyecto no tiene líneas base guardadas');
+                    $porIdLb = [];
+                    foreach ($lineasLb as $l) $porIdLb[(int)$l->id] = $l;
+                    $inicialLb = end($lineasLb);
+                    $aLb = filter_var($_POST['a'] ?? null, FILTER_VALIDATE_INT);
+                    $izqLb = ($aLb && isset($porIdLb[$aLb])) ? $porIdLb[$aLb] : $inicialLb;
+                    $bRawLb = texto_param($_POST['b'] ?? 'hoy');
+                    $derLb = null;
+                    if ($bRawLb !== '' && $bRawLb !== 'hoy') {
+                        $bLb = filter_var($bRawLb, FILTER_VALIDATE_INT);
+                        if (!$bLb || !isset($porIdLb[$bLb])) throw new \Exception('La línea base de destino no existe');
+                        $derLb = $porIdLb[$bLb];
+                    }
+                    if ($derLb && (int)$derLb->id === (int)$izqLb->id) throw new \Exception('Elige dos líneas base distintas para comparar');
+                    $salida = in_array($_POST['salida'] ?? 'pdf', ['xlsx', 'ods'], true) ? $_POST['salida'] : 'pdf';
+                    $soloLb = !empty($_POST['solo_cambios']);
+                    $exporter = $salida === 'pdf'
+                        ? (new \Classes\Exportadores\LineaBasePdfExporter($proyecto))->setLineas($izqLb, $derLb)->setSoloCambios($soloLb)
+                        : (new \Classes\Exportadores\LineaBaseSheetExporter($proyecto))->setLineas($izqLb, $derLb)->setSoloCambios($soloLb)->setFormato($salida);
                     break;
                 case 'msr':
                     $salida = $_POST['salida'] ?? 'pdf';

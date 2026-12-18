@@ -47,6 +47,7 @@ $ok('tabla material_dependencias', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE
 $ok('tabla material_dependencias_cambios', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE 'material_dependencias_cambios'")->fetch_row());
 $ok('columna rol en actividad_materiales', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM actividad_materiales LIKE 'rol'")->fetch_row());
 $ok('columna modo_dependencias_materiales en proyectos', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM proyectos LIKE 'modo_dependencias_materiales'")->fetch_row());
+$ok('tabla curva_materiales', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE 'curva_materiales'")->fetch_row());
 
 // ---------- planes y organizaciones ----------
 echo "Planes y organizaciones (esquema)\n";
@@ -249,6 +250,20 @@ $ok('la pasada exacta encuentra la cláusula que menciona la norma del material'
 $sims = Model\Simbolo::deMateriales((int)$proy->id);
 $ok('el material con imagen aparece como símbolo automático', count($sims) === 1 && $sims[0]['material_id'] === (int)$matPrueba->id && $sims[0]['categoria'] === 'Eléctrico');
 $ok('el selector del editor incluye el símbolo del material', count(array_filter(Model\Simbolo::paraEditor((int)$proy->id), fn($s) => ($s['origen'] ?? '') === 'material')) === 1);
+$matCurva2 = new Model\Material(['proyecto_id' => (int)$proy->id, 'nombre' => 'Material curva 2', 'referencia' => 'MC-2']);
+$rMat2 = $matCurva2->guardar(); $matCurva2->id = (int)($rMat2['id'] ?? 0);
+$curvaCi = new Model\Curva(['proyecto_id' => (int)$proy->id, 'nombre' => 'Curva CI', 'cantidad' => 100, 'unidad' => 'm', 'tipo_curva' => 'lineal', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31']);
+$rcCurva = $curvaCi->guardar(); $curvaCi->id = (int)($rcCurva['id'] ?? 0);
+$curvaCi->guardarMateriales((int)$proy->id, [(int)$matPrueba->id, (int)$matCurva2->id, (int)$matPrueba->id, 999999]);
+$curvaCargada = Model\Curva::find($curvaCi->id);
+$ok('una curva guarda varios materiales del proyecto', $curvaCargada && count($curvaCargada->materiales()) === 2 && (int)$curvaCargada->material_id === (int)$matPrueba->id);
+$listaCurvas = Model\Curva::deProyecto((int)$proy->id);
+$ok('la lista de curvas carga los materiales de cada curva', count($listaCurvas) === 1 && count($listaCurvas[0]->materiales) === 2);
+$curvaCi->guardarMateriales((int)$proy->id, [(int)$matCurva2->id]);
+$matsCurva = Model\Curva::find($curvaCi->id)->materiales();
+$ok('editar la curva reemplaza sus materiales', count($matsCurva) === 1 && (int)$matsCurva[0]->id === (int)$matCurva2->id);
+$matCurva2->eliminar();
+$ok('al eliminar un material se quita el vínculo de la curva', count(Model\Curva::find($curvaCi->id)->materiales()) === 0);
 $matPrueba->eliminar();
 @unlink(Classes\Imagenes::CARPETA . '/' . $imgMat);
 $ok('al eliminar el material desaparece de los símbolos', count(Model\Simbolo::deMateriales((int)$proy->id)) === 0);
@@ -1183,6 +1198,122 @@ if ($pidOrd > 0) {
     $db->query("DELETE FROM proyectos WHERE id = $pidOrd");
 } else {
     $ok('proyecto de prueba para orden', false);
+}
+$_SESSION = [];
+
+// ---------- Curvas de productividad conectadas al parte diario ----------
+echo "Curvas de productividad y partes diarios\n";
+$db = $GLOBALS['db'];
+$ok('la tabla reporte_curvas existe', (bool)$db->query("SHOW TABLES LIKE 'reporte_curvas'")->fetch_row());
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$proyCv = new Model\Proyecto(['codigo' => 'CI-CUR', 'nombre' => 'Curvas con partes', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-13', 'usuario_id' => (int)$u->id]);
+$proyCv->id = (int)($proyCv->guardar()['id'] ?? 0);
+$pidCv = (int)$proyCv->id;
+if ($pidCv > 0) {
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidCv, 'C1', 'Partida curva', 1)");
+    $partCv = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden) VALUES ($partCv, 'C1.1', 'Actividad curva', '2026-11-02', 1, '2026-11-02', 1)");
+    $actCv = (int)$db->insert_id;
+    $curvaCv = new Model\Curva(['proyecto_id' => $pidCv, 'nombre' => 'Cableado CI', 'cantidad' => 600, 'unidad' => 'm', 'tipo_curva' => 'lineal', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-13']);
+    $curvaCv->id = (int)($curvaCv->guardar()['id'] ?? 0);
+    $cvId = (int)$curvaCv->id;
+    $ok('crea la curva de prueba', $cvId > 0);
+    $baseParte = function (array $extra) use ($pidCv, $actCv): array {
+        return array_merge(['proyecto' => $pidCv, 'fecha' => '2026-11-10', 'turno' => 'dia', 'actividades' => [$actCv], 'curva_present' => 1], $extra);
+    };
+    $r1 = \Classes\ParteDiario::guardar($proyCv, $baseParte(['curva_cantidad' => [$cvId => 50]]));
+    $ok('guarda el parte con cantidad de curva', !empty($r1['ok']) && (int)$r1['id'] > 0);
+    $r2 = \Classes\ParteDiario::guardar($proyCv, $baseParte(['fecha' => '2026-11-12', 'curva_cantidad' => [$cvId => 25.5]]));
+    $ok('guarda un segundo parte en la misma semana', !empty($r2['ok']));
+    $sumPartes = $curvaCv->realesPartes();
+    $ok('los partes se suman por periodo semanal', count($sumPartes) === 1 && abs(($sumPartes[1] ?? 0) - 75.5) < 0.001);
+    $serieCv = \Classes\CurvaProductividad::series($curvaCv);
+    $ok('la serie de la curva toma la suma de los partes', abs(($serieCv['actual'][1] ?? 0) - 75.5) < 0.001 && ($serieCv['actual_origen'][1] ?? '') === 'partes');
+    $curvaCv->guardarReal(1, 100.0);
+    $serieCv = \Classes\CurvaProductividad::series($curvaCv);
+    $ok('el valor manual reemplaza a la suma de partes', abs(($serieCv['actual'][1] ?? 0) - 100.0) < 0.001 && ($serieCv['actual_origen'][1] ?? '') === 'manual' && abs(($serieCv['actual_partes'][1] ?? 0) - 75.5) < 0.001);
+    $curvaCv->guardarReal(1, null);
+    $serieCv = \Classes\CurvaProductividad::series($curvaCv);
+    $ok('al limpiar el manual vuelve la suma de partes', abs(($serieCv['actual'][1] ?? 0) - 75.5) < 0.001 && ($serieCv['actual_origen'][1] ?? '') === 'partes');
+    $curvaCv->fecha_fin = '2026-11-08';
+    $curvaCv->guardar();
+    $ok('un parte fuera de las fechas actuales de la curva no suma', $curvaCv->realesPartes() === []);
+    $curvaCv->fecha_fin = '2026-12-13';
+    $curvaCv->guardar();
+    $ok('al ampliar de nuevo las fechas la captura vuelve a sumar', abs(($curvaCv->realesPartes()[1] ?? 0) - 75.5) < 0.001);
+    $r3 = \Classes\ParteDiario::guardar($proyCv, ['id' => (int)$r1['id'], 'proyecto' => $pidCv, 'fecha' => '2026-11-10', 'turno' => 'dia', 'actividades' => [$actCv], 'comentarios' => 'Sin tocar curvas']);
+    $ok('guardar sin la sección de curvas conserva lo capturado', !empty($r3['ok']) && count(\Model\ReporteCurva::deReporte((int)$r1['id'])) === 1);
+    $r4 = \Classes\ParteDiario::guardar($proyCv, $baseParte(['fecha' => '2026-12-20', 'curva_cantidad' => [$cvId => 40]]));
+    $ok('no acepta capturas de curvas fuera de vigencia', !empty($r4['ok']) && count(\Model\ReporteCurva::deReporte((int)$r4['id'])) === 0);
+    $r5 = \Classes\ParteDiario::guardar($proyCv, $baseParte(['id' => (int)$r2['id'], 'fecha' => '2026-11-12', 'curva_cantidad' => [$cvId => '']]));
+    $ok('vaciar la cantidad elimina la captura', !empty($r5['ok']) && abs(($curvaCv->realesPartes()[1] ?? 0) - 50.0) < 0.001);
+    $db->query("DELETE FROM proyectos WHERE id = $pidCv");
+} else {
+    $ok('proyecto de prueba para curvas', false);
+}
+$_SESSION = [];
+
+// ---------- Comparador entre líneas base y línea base activa ----------
+echo "Líneas base: comparador A vs B y línea base activa\n";
+$db = $GLOBALS['db'];
+$ok('la columna activa existe en lineas_base', (bool)$db->query("SHOW COLUMNS FROM lineas_base LIKE 'activa'")->fetch_row());
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$proyLb = new Model\Proyecto(['codigo' => 'CI-LBC', 'nombre' => 'Líneas base comparador', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
+$proyLb->id = (int)($proyLb->guardar()['id'] ?? 0);
+$pidLb = (int)$proyLb->id;
+if ($pidLb > 0) {
+    $proyLb->inicializarJornadaDefault();
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidLb, 'LB1', 'Partida líneas base', 1)");
+    $partLb = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partLb, 'LB1.1', 'Actividad que se mueve', '2026-11-02', 5, '2026-11-06', 1, 0)");
+    $actLb1 = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partLb, 'LB1.2', 'Actividad que se elimina', '2026-11-09', 3, '2026-11-11', 2, 0)");
+    $actLb2 = (int)$db->insert_id;
+    $db->query("INSERT INTO materiales (proyecto_id, nombre, unidad, cantidad, fecha_compra_prog, fecha_entrega_prog) VALUES ($pidLb, 'Material LB A', 'pza', 10, '2026-11-02', '2026-11-05')");
+    $matLb1 = (int)$db->insert_id;
+
+    $lb1Id = \Classes\LineasBase::capturar($proyLb, 'Programa inicial', '');
+    $lb1 = Model\LineaBase::find($lb1Id);
+    $ok('la primera línea base queda activa automáticamente', $lb1 && (int)$lb1->activa === 1 && (int)\Classes\LineasBase::activa($pidLb)->id === (int)$lb1Id);
+
+    // Cambios después de la foto inicial: mover actividad, eliminar una, agregar otra y mover materiales
+    $db->query("UPDATE actividades SET fecha_inicio = '2026-11-09', fecha_fin = '2026-11-13', duracion_dias = 5 WHERE id = $actLb1");
+    $db->query("DELETE FROM actividades WHERE id = $actLb2");
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partLb, 'LB1.3', 'Actividad nueva', '2026-11-16', 2, '2026-11-17', 3, 0)");
+    $actLb3 = (int)$db->insert_id;
+    $db->query("UPDATE materiales SET fecha_entrega_prog = '2026-11-12' WHERE id = $matLb1");
+    $db->query("INSERT INTO materiales (proyecto_id, nombre, unidad, cantidad, fecha_compra_prog, fecha_entrega_prog) VALUES ($pidLb, 'Material LB B', 'pza', 4, '2026-11-10', '2026-11-14')");
+    $lb2Id = \Classes\LineasBase::capturar($proyLb, 'Línea base 2', '', true);
+    $lb2 = Model\LineaBase::find($lb2Id);
+    $ok('capturar con activa cambia la línea base activa', $lb2 && (int)$lb2->activa === 1 && (int)Model\LineaBase::find($lb1Id)->activa === 0);
+
+    $cmpLbs = \Classes\LineasBase::comparar($proyLb, $lb1, $lb2);
+    $ok('la comparación entre dos líneas base usa el modo de fotos', ($cmpLbs['modo'] ?? '') === 'lineas' && (int)($cmpLbs['contra']->id ?? 0) === (int)$lb2Id);
+    $porAct = [];
+    foreach ($cmpLbs['filas'] as $f) if (($f['tipo'] ?? '') === 'actividad') $porAct[(int)$f['actividad_id']] = $f;
+    $ok('detecta actividad movida con delta de días hábiles', ($porAct[$actLb1]['estado'] ?? '') === 'movida' && (int)$porAct[$actLb1]['d_inicio'] > 0 && (int)$porAct[$actLb1]['d_fin'] > 0);
+    $ok('detecta actividad nueva y eliminada', ($porAct[$actLb3]['estado'] ?? '') === 'nueva' && ($porAct[$actLb2]['estado'] ?? '') === 'eliminada');
+    $ok('entre líneas base no se calculan justificaciones OC/material', (int)$cmpLbs['resumen']['oc'] === 0 && (int)$cmpLbs['resumen']['material'] === 0 && (int)$cmpLbs['resumen']['sin_justificar'] === 0);
+    $cmpActual = \Classes\LineasBase::comparar($proyLb, $lb1);
+    $ok('la comparación contra el programa actual conserva el modo y las justificaciones', ($cmpActual['modo'] ?? '') === 'actual' && $cmpActual['contra'] === null && array_key_exists('sin_justificar', $cmpActual['resumen']));
+
+    $matsEntre = \Classes\LineasBase::materialesEntre($lb1, $lb2);
+    $nombresMat = array_column($matsEntre, 'nombre');
+    $ok('los materiales comparan fechas y altas entre dos líneas base', in_array('Material LB A', $nombresMat, true) && in_array('Material LB B', $nombresMat, true) && count($matsEntre) === 2);
+
+    $ok('activar valida que la línea base sea del proyecto', !\Classes\LineasBase::activar($pidLb, 999999));
+    $ok('activar deja solo una línea base activa', \Classes\LineasBase::activar($pidLb, $lb1Id) && (int)\Classes\LineasBase::activa($pidLb)->id === (int)$lb1Id && (int)Model\LineaBase::find($lb2Id)->activa === 0);
+    $ok('la referencia del resumen usa la línea base activa', (int)\Classes\LineasBase::referencia($pidLb)->id === (int)$lb1Id);
+    $expPdf = (new \Classes\Exportadores\LineaBasePdfExporter($proyLb))->setLineas($lb1, $lb2)->setSoloCambios(false)->generar('Comparacion-ci');
+    $ok('el PDF de comparación se genera segmentado y con páginas', is_file($expPdf) && filesize($expPdf) > 1000 && str_starts_with((string)file_get_contents($expPdf), '%PDF'));
+    @unlink($expPdf);
+    $expXlsx = (new \Classes\Exportadores\LineaBaseSheetExporter($proyLb))->setLineas($lb1, $lb2)->setSoloCambios(true)->setFormato('xlsx')->generar('Comparacion-ci');
+    $hojas = is_file($expXlsx) ? \PhpOffice\PhpSpreadsheet\IOFactory::load($expXlsx)->getSheetNames() : [];
+    $ok('el Excel de comparación separa secciones en hojas', in_array('Resumen', $hojas, true) && in_array('Actividades', $hojas, true) && in_array('Materiales', $hojas, true));
+    @unlink($expXlsx);
+    $db->query("DELETE FROM proyectos WHERE id = $pidLb");
+} else {
+    $ok('proyecto de prueba para líneas base', false);
 }
 $_SESSION = [];
 

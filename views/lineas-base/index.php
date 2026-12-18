@@ -2,6 +2,13 @@
 $pid = s($proyecto->id);
 $nLineas = count($lineas);
 $ultima = $lineas[0] ?? null;
+$activa = null;
+foreach ($lineas as $l) if (!empty($l->activa)) { $activa = $l; break; }
+$inicial = $lineas ? end($lineas) : null;
+$bDefecto = ($activa && $inicial && (int)$activa->id !== (int)$inicial->id) ? (int)$activa->id : 'hoy';
+$urlCmp = function (int $a, $b) use ($pid): string {
+    return '/lineas-base/comparar?proyecto=' . $pid . '&a=' . $a . '&b=' . (is_int($b) ? (string)$b : (string)$b);
+};
 ?>
 <div class="page-header">
     <div>
@@ -37,6 +44,40 @@ $ultima = $lineas[0] ?? null;
     </div>
 </div>
 
+<?php if ($lineas): ?>
+<div class="suite-panel lb-comparador">
+    <div class="suite-panel-cab">
+        <div>
+            <h3><i class="fa-solid fa-code-compare"></i> Comparador de líneas base</h3>
+            <p class="text-muted text-sm">Compara un programa guardado (por defecto el primero, «<?php echo s($inicial->nombre); ?>») contra el programa actual o contra otra línea base guardada.</p>
+        </div>
+    </div>
+    <div class="suite-panel-cuerpo">
+        <form method="GET" action="/lineas-base/comparar" class="lb-cap-form lb-cmp-form">
+            <input type="hidden" name="proyecto" value="<?php echo $pid; ?>">
+            <div class="campo">
+                <label for="cmp-a">Desde (A)</label>
+                <select id="cmp-a" name="a">
+                    <?php foreach (array_reverse($lineas) as $l): ?>
+                        <option value="<?php echo (int)$l->id; ?>"<?php echo $inicial && (int)$l->id === (int)$inicial->id ? ' selected' : ''; ?>><?php echo s($l->nombre); ?><?php echo !empty($l->activa) ? ' · activa' : ''; ?><?php echo $l === $inicial ? ' · inicial' : ''; ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="campo">
+                <label for="cmp-b">Hasta (B)</label>
+                <select id="cmp-b" name="b">
+                    <option value="hoy"<?php echo $bDefecto === 'hoy' ? ' selected' : ''; ?>>Programa actual (hoy)</option>
+                    <?php foreach ($lineas as $l): ?>
+                        <option value="<?php echo (int)$l->id; ?>"<?php echo is_int($bDefecto) && (int)$l->id === $bDefecto ? ' selected' : ''; ?>><?php echo s($l->nombre); ?><?php echo !empty($l->activa) ? ' · activa' : ''; ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-code-compare"></i> Comparar</button>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
 <?php if ($puede): ?>
 <div class="suite-panel lb-cap">
     <div class="suite-panel-cab">
@@ -52,6 +93,7 @@ $ultima = $lineas[0] ?? null;
             <div class="lb-cap-form">
                 <div class="campo"><label for="nombre">Nombre</label><input type="text" id="nombre" name="nombre" maxlength="150" placeholder="<?php echo $lineas ? 'Ej.: LB1 tras la orden de cambio 3' : 'Programa inicial'; ?>"></div>
                 <div class="campo"><label for="notas">Notas</label><input type="text" id="notas" name="notas" maxlength="500" placeholder="Qué cambió y por qué"></div>
+                <label class="pd-check lb-activa-check"><input type="checkbox" name="activa" value="1"<?php echo $activa ? '' : ' checked'; ?>> Marcar como activa</label>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-camera"></i> Guardar línea base de hoy</button>
             </div>
         </form>
@@ -76,16 +118,27 @@ $ultima = $lineas[0] ?? null;
                 <table class="tabla">
                     <thead><tr><th>Nombre</th><th>Guardada</th><th class="hide-m">Por</th><th class="num">Actividades</th><th>Fin programado</th><th>Acciones</th></tr></thead>
                     <tbody>
-                    <?php foreach ($lineas as $l): ?>
+                    <?php foreach ($lineas as $l): $esInicial = $inicial && (int)$l->id === (int)$inicial->id; $esActiva = !empty($l->activa); ?>
                         <tr>
-                            <td><div class="lb-nombre"><strong><a href="/lineas-base/comparar?proyecto=<?php echo $pid; ?>&id=<?php echo s($l->id); ?>"><?php echo s($l->nombre); ?></a></strong><?php echo $l->notas ? '<small class="text-muted">' . s($l->notas) . '</small>' : ''; ?></div></td>
+                            <td><div class="lb-nombre"><strong><a href="<?php echo s($urlCmp((int)$l->id, 'hoy')); ?>"><?php echo s($l->nombre); ?></a><?php if ($esActiva): ?> <span class="suite-chip is-primary"><i class="fa-solid fa-circle-check"></i> Activa</span><?php endif; ?><?php if ($esInicial): ?> <span class="suite-chip">Inicial</span><?php endif; ?></strong><?php echo $l->notas ? '<small class="text-muted">' . s($l->notas) . '</small>' : ''; ?></div></td>
                             <td class="mono"><?php echo formatear_fecha(substr((string)$l->creado, 0, 10)); ?></td>
                             <td class="hide-m"><?php echo s($l->creado_por); ?></td>
                             <td class="mono num"><?php echo (int)$l->total_actividades; ?></td>
                             <td class="mono lb-fin"><?php echo $l->fin_programado ? formatear_fecha($l->fin_programado) : '—'; ?></td>
                             <td>
                                 <div class="lb-acciones">
-                                    <a href="/lineas-base/comparar?proyecto=<?php echo $pid; ?>&id=<?php echo s($l->id); ?>" class="btn btn-sm btn-primary"><i class="fa-solid fa-code-compare"></i> Comparar</a>
+                                    <?php if ($esInicial): ?>
+                                        <a href="<?php echo s($urlCmp((int)$l->id, 'hoy')); ?>" class="btn btn-sm btn-primary"><i class="fa-solid fa-code-compare"></i> Comparar con hoy</a>
+                                    <?php else: ?>
+                                        <a href="<?php echo s($urlCmp((int)$inicial->id, (int)$l->id)); ?>" class="btn btn-sm btn-primary" title="Comparar <?php echo s($inicial->nombre); ?> contra esta línea base"><i class="fa-solid fa-code-compare"></i> vs inicial</a>
+                                        <a href="<?php echo s($urlCmp((int)$l->id, 'hoy')); ?>" class="btn btn-sm btn-ghost">vs hoy</a>
+                                    <?php endif; ?>
+                                    <?php if ($puede && !$esActiva): ?>
+                                    <form class="inline" method="POST" action="/lineas-base/activar">
+                                        <input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>">
+                                        <button type="submit" class="btn btn-sm btn-ghost" title="Marcar como línea base activa"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Activar</button>
+                                    </form>
+                                    <?php endif; ?>
                                     <?php if ($puede): ?>
                                     <form class="inline" method="POST" action="/lineas-base/eliminar" data-confirm="¿Eliminar la línea base?|Se pierde la foto del programa; no se puede recuperar.">
                                         <input type="hidden" name="proyecto" value="<?php echo $pid; ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>">

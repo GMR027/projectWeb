@@ -61,6 +61,30 @@
         $$('.pd-act').forEach(f => { f.hidden = !!q && !(f.dataset.texto || '').includes(q); });
     });
 
+    // ---------- curvas de productividad activas según la fecha del parte ----------
+    const fechaInput = $('#fecha');
+    const curvasCont = $('#pd-curvas');
+    const fechaInicial = fechaInput ? fechaInput.value : '';
+    function actualizarCurvas() {
+        if (!curvasCont || !fechaInput) return;
+        const fecha = fechaInput.value;
+        let visibles = 0;
+        $$('.pd-fila-curva', curvasCont).forEach(f => {
+            const vigente = !!fecha && fecha >= f.dataset.inicio && fecha <= f.dataset.fin;
+            // Una captura ya guardada en este parte se sigue mostrando si no se ha cambiado la fecha
+            const mostrar = vigente || (f.dataset.guardada === '1' && fecha === fechaInicial);
+            f.hidden = !mostrar;
+            const inp = f.querySelector('input[name^="curva_cantidad"]');
+            if (inp) inp.disabled = !mostrar;
+            const aviso = f.querySelector('.pd-curva-aviso');
+            if (aviso) aviso.hidden = vigente || !mostrar;
+            if (mostrar) visibles++;
+        });
+        const c = $('#pd-c-curvas'); if (c) c.textContent = visibles;
+        const vacio = $('#pd-curvas-vacio'); if (vacio) vacio.hidden = visibles > 0;
+    }
+    fechaInput?.addEventListener('change', actualizarCurvas);
+
     // ---------- costo del día ----------
     function calcular() {
         let personal = 0, equipo = 0, material = 0, horas = 0, muertas = 0;
@@ -236,6 +260,7 @@
 
     // ---------- arranque ----------
     actualizarContadores();
+    actualizarCurvas();
     calcular();
     pintarPrevia();
 })();

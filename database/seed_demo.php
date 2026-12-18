@@ -426,6 +426,9 @@ foreach ($curvas as [$nombre, $ref, $cant, $uni, $tipoC, $semIni, $semFin]) {
     $ini = $ymd((clone $inicioProy)->modify("+$semIni weeks"));
     $fin = $ymd((clone $inicioProy)->modify("+$semFin weeks")->modify('-1 day'));
     $cid = (int)$q("INSERT INTO curvas (proyecto_id, nombre, material_id, cantidad, unidad, tipo_curva, fecha_inicio, fecha_fin) VALUES ($pid, {$str($nombre)}, {$mid[$ref]}, $cant, {$str($uni)}, '$tipoC', '$ini', '$fin')");
+    if ($db->query("SHOW TABLES LIKE 'curva_materiales'")->num_rows) {
+        $q("INSERT IGNORE INTO curva_materiales (curva_id, material_id) VALUES ($cid, {$mid[$ref]})");
+    }
     $n = CurvaProductividad::numPeriodos($ini, $fin);
     $plan = CurvaProductividad::planeado($cant, $tipoC, $n);
     $pos = CurvaProductividad::posicionHoy($ini, $n);

@@ -33,17 +33,30 @@
     } catch (e) { aviso('Error de conexión', 'error'); return null; }
   }
   let tAviso = null;
+  let avisoManual = false;   // un mensaje de acción (instrucción, éxito o error) no lo pisa el repintado
+  function pintarAviso(txt, tipo) {
+    const el = $('dep-aviso');
+    if (!txt) { el.hidden = true; return; }
+    el.hidden = false; el.className = 'dep-aviso dep-aviso-' + tipo; el.innerHTML = txt;
+  }
   function aviso(txt, tipo = 'ok', fijo = false) {
-    const el = $('dep-aviso'); el.hidden = !txt; el.className = 'dep-aviso dep-aviso-' + tipo; el.innerHTML = txt;
-    clearTimeout(tAviso); if (txt && !fijo) tAviso = setTimeout(() => { el.hidden = true; pintarAvisoFijo(); }, 6000);
+    clearTimeout(tAviso);
+    avisoManual = !!txt;
+    pintarAviso(txt, tipo);
+    if (txt && !fijo) tAviso = setTimeout(() => { avisoManual = false; pintarAvisoFijo(); }, 6000);
+  }
+  function limpiarAviso() {
+    clearTimeout(tAviso);
+    avisoManual = false;
   }
   function pintarAvisoFijo() {
+    if (avisoManual) return;   // respeta el mensaje de la última acción
     const r = datos.resumen;
-    if (datos.ciclo) aviso('Hay un ciclo entre estas actividades: ' + datos.ciclo.map(id => esc((act(id) || {}).codigo)).join(', ') + '. Quita una de las relaciones para poder calcular.', 'error', true);
-    else if (datos.modo === 'automatico' && r.pendientes > 0) aviso('<strong>' + r.pendientes + '</strong> actividad(es) deben reprogramarse para respetar las relaciones. Usa «Revisar y reprogramar».', 'warn', true);
-    else if (datos.modo === 'informativo' && r.conflictos > 0) aviso('<strong>' + r.conflictos + '</strong> actividad(es) empiezan antes de lo que exigen sus predecesoras. En modo informativo no se mueven; puedes corregir sus fechas en el Programa.', 'warn', true);
-    else if (datos.modo === 'apagado' && r.relaciones > 0) aviso('El modo está apagado: tus relaciones se guardan pero no se calcula la ruta crítica. Activa «Informativo» para verla.', 'info', true);
-    else $('dep-aviso').hidden = true;
+    if (datos.ciclo) pintarAviso('Hay un ciclo entre estas actividades: ' + datos.ciclo.map(id => esc((act(id) || {}).codigo)).join(', ') + '. Quita una de las relaciones para poder calcular.', 'error');
+    else if (datos.modo === 'automatico' && r.pendientes > 0) pintarAviso('<strong>' + r.pendientes + '</strong> actividad(es) deben reprogramarse para respetar las relaciones. Usa «Revisar y reprogramar».', 'warn');
+    else if (datos.modo === 'informativo' && r.conflictos > 0) pintarAviso('<strong>' + r.conflictos + '</strong> actividad(es) empiezan antes de lo que exigen sus predecesoras. En modo informativo no se mueven; puedes corregir sus fechas en el Programa.', 'warn');
+    else if (datos.modo === 'apagado' && r.relaciones > 0) pintarAviso('El modo está apagado: tus relaciones se guardan pero no se calcula la ruta crítica. Activa «Informativo» para verla.', 'info');
+    else pintarAviso('', 'info');
   }
 
   // ---------- encabezado: modos y resumen ----------
@@ -183,10 +196,17 @@
   }
 
   // ---------- selección y enlace ----------
+  function avisoEnlazar() {
+    aviso('Modo enlazar: haz clic en la actividad predecesora y luego en la sucesora (Esc para salir).', 'info', true);
+  }
   function elegir(id) {
     if (S.enlazar && D.puedeEditar) {
-      if (S.origen == null) { S.origen = id; aviso('Predecesora: <strong>' + esc(act(id).codigo) + '</strong>. Ahora haz clic en la actividad sucesora (Esc cancela).', 'info', true); pintar(); return; }
-      if (S.origen === id) { S.origen = null; pintar(); return; }
+      if (S.origen == null) {
+        S.origen = id; pintar();
+        aviso('Predecesora: <strong>' + esc(act(id).codigo) + '</strong>. Ahora haz clic en la actividad sucesora (Esc cancela).', 'info', true);
+        return;
+      }
+      if (S.origen === id) { S.origen = null; pintar(); avisoEnlazar(); return; }
       const o = S.origen; S.origen = null; crear(o, id); return;
     }
     S.sel = id; S.selDep = null; pintar();
@@ -204,8 +224,9 @@
     S.enlazar = v === undefined ? !S.enlazar : v; S.origen = null;
     $('dep-enlazar') && $('dep-enlazar').classList.toggle('activo', S.enlazar);
     $('dep-scroll').classList.toggle('enlazando', S.enlazar);
-    if (S.enlazar) aviso('Modo enlazar: haz clic en la actividad predecesora y luego en la sucesora (Esc para salir).', 'info', true); else pintarAvisoFijo();
+    limpiarAviso();
     pintar();
+    if (S.enlazar) avisoEnlazar();
   }
 
   // ---------- panel de la actividad ----------
@@ -323,8 +344,16 @@
     p.addEventListener('click', async e => {
       const ir = e.target.closest('.dep-ir'); if (ir) { e.preventDefault(); S.sel = ir.dataset.id; S.selDep = null; pintar(); return; }
       const del = e.target.closest('.dep-del'); if (del) { const id = del.closest('.dep-rel').dataset.dep; if (await api('eliminar', { id })) { S.selDep = null; pintar(); pintarPartidas(); aviso('Relación eliminada.', 'ok'); } return; }
-      if (e.target.id === 'dep-add-pred-b') { const v = $('dep-add-pred').value; if (v) crear(v, S.sel); }
-      if (e.target.id === 'dep-add-suc-b') { const v = $('dep-add-suc').value; if (v) crear(S.sel, v); }
+      if (e.target.id === 'dep-add-pred-b') {
+        const v = $('dep-add-pred').value;
+        if (!v) { aviso('Elige la actividad predecesora en la lista antes de pulsar Agregar.', 'warn'); return; }
+        crear(v, S.sel);
+      }
+      if (e.target.id === 'dep-add-suc-b') {
+        const v = $('dep-add-suc').value;
+        if (!v) { aviso('Elige la actividad sucesora en la lista antes de pulsar Agregar.', 'warn'); return; }
+        crear(S.sel, v);
+      }
       const rel = e.target.closest('.dep-rel'); if (rel && !e.target.closest('select,input,button,a')) { S.selDep = rel.dataset.dep; pintar(); }
     });
     p.addEventListener('change', async e => {

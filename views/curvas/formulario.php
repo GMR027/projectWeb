@@ -1,4 +1,4 @@
-<?php use Classes\CurvaProductividad as CP; $esNueva = !$curva->id; ?>
+<?php use Classes\CurvaProductividad as CP; $esNueva = !$curva->id; $seleccion = array_map('intval', $seleccion ?? []); $selSet = array_flip($seleccion); ?>
 <div class="page-header">
     <h2><?php echo $esNueva ? 'Nueva curva de productividad' : 'Editar curva'; ?></h2>
     <a href="/curvas?proyecto=<?php echo s($proyecto->id); ?>" class="btn btn-ghost">← Volver</a>
@@ -9,14 +9,40 @@
         <?php if (!$esNueva): ?><input type="hidden" name="id" value="<?php echo s($curva->id); ?>"><?php endif; ?>
         <div class="form-grid">
             <div class="campo"><label for="nombre">Nombre de la curva *</label><input type="text" id="nombre" name="nombre" value="<?php echo s($curva->nombre); ?>" required placeholder="Ej: Instalación de tubería"></div>
-            <div class="campo">
-                <label for="material_id">Material a medir</label>
-                <select id="material_id" name="material_id">
-                    <option value="">— Sin material —</option>
-                    <?php foreach ($materiales as $m): ?>
-                        <option value="<?php echo s($m->id); ?>" <?php echo (int)$curva->material_id === (int)$m->id ? 'selected' : ''; ?>><?php echo s($m->nombre . ($m->especialidad ? ' · ' . $m->especialidad : '')); ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="campo campo-full">
+                <label for="curva-material-buscar">Material a medir</label>
+                <div class="curva-mat-selector">
+                    <div class="accesos-barra curva-mat-barra">
+                        <div class="curva-mat-busca">
+                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                            <input type="search" id="curva-material-buscar" class="accesos-buscar" placeholder="Buscar material por nombre, referencia o especialidad…" autocomplete="off"<?php echo empty($materiales) ? ' disabled' : ''; ?>>
+                        </div>
+                        <span class="curva-mat-contador" id="curva-material-contador" aria-live="polite"></span>
+                        <button type="button" class="btn btn-sm btn-ghost curva-mat-limpiar" id="curva-material-limpiar" hidden><i class="fa-solid fa-xmark" aria-hidden="true"></i> Quitar selección</button>
+                    </div>
+                    <?php if (empty($materiales)): ?>
+                        <p class="text-muted text-sm">El catálogo de materiales está vacío. <a href="/materiales?proyecto=<?php echo s($proyecto->id); ?>">Agrega materiales al catálogo</a> para poder vincularlos a la curva.</p>
+                    <?php else: ?>
+                        <div class="accesos-lista curva-mat-lista" id="curva-material-lista" role="group" aria-label="Materiales a medir">
+                            <?php foreach ($materiales as $m): $marcado = isset($selSet[(int)$m->id]); $sub = trim(implode(' · ', array_filter([$m->referencia, $m->especialidad]))); ?>
+                                <label class="acceso-item curva-mat-item<?php echo $marcado ? ' is-sel' : ''; ?>" data-texto="<?php echo s(mb_strtolower(trim($m->nombre . ' ' . $m->referencia . ' ' . $m->especialidad))); ?>">
+                                    <input type="checkbox" name="materiales[]" value="<?php echo (int)$m->id; ?>"<?php echo $marcado ? ' checked' : ''; ?>>
+                                    <?php if ($m->imagen): ?>
+                                        <img class="mat-thumb curva-mat-thumb" src="/uploads/materiales/<?php echo s($m->imagen); ?>" alt="" loading="lazy" decoding="async">
+                                    <?php else: ?>
+                                        <span class="mat-thumb mat-thumb-vacio curva-mat-thumb" aria-hidden="true"><i class="fa-regular fa-image"></i></span>
+                                    <?php endif; ?>
+                                    <span class="curva-mat-txt">
+                                        <strong title="<?php echo s($m->nombre); ?>"><?php echo s($m->nombre); ?></strong>
+                                        <?php if ($sub !== ''): ?><small class="text-muted" title="<?php echo s($sub); ?>"><?php echo s($sub); ?></small><?php endif; ?>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                            <p class="curva-mat-vacio text-muted text-sm" id="curva-material-vacio" hidden>Ningún material coincide con la búsqueda.</p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+                <small class="text-muted">Opcional. Puedes marcar uno o varios materiales del catálogo; se mostrarán con su imagen en la lista de curvas.</small>
             </div>
             <div class="campo"><label for="cantidad">Cantidad *</label><input type="number" id="cantidad" name="cantidad" min="1" step="1" value="<?php echo s($curva->cantidad ?: ''); ?>" required></div>
             <div class="campo"><label for="unidad">Unidad</label><input type="text" id="unidad" name="unidad" value="<?php echo s($curva->unidad); ?>" maxlength="20" placeholder="m, pza, kg…"></div>
@@ -43,5 +69,48 @@
         t.textContent = d < 1 ? 'La fecha fin es anterior al inicio.' : 'Semanas de cálculo: ' + Math.max(1, Math.min(90, Math.ceil(d / 7)));
     };
     i.addEventListener('change', calc); f.addEventListener('change', calc); calc();
+})();
+(function () {
+    const lista = document.getElementById('curva-material-lista');
+    if (!lista) return;
+    const buscar = document.getElementById('curva-material-buscar');
+    const contador = document.getElementById('curva-material-contador');
+    const limpiar = document.getElementById('curva-material-limpiar');
+    const vacio = document.getElementById('curva-material-vacio');
+    const items = [...lista.querySelectorAll('.curva-mat-item')];
+    const normalizar = txt => (txt || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const actualizar = () => {
+        let n = 0;
+        items.forEach(it => {
+            const cb = it.querySelector('input[type="checkbox"]');
+            it.classList.toggle('is-sel', cb.checked);
+            if (cb.checked) n++;
+        });
+        if (contador) {
+            contador.textContent = n + (n === 1 ? ' seleccionado' : ' seleccionados');
+            contador.classList.toggle('is-activa', n > 0);
+        }
+        if (limpiar) limpiar.hidden = n === 0;
+    };
+    const filtrar = () => {
+        const q = normalizar(buscar ? buscar.value.trim() : '');
+        let visibles = 0;
+        items.forEach(it => {
+            const coincide = !q || normalizar(it.dataset.texto).includes(q);
+            it.hidden = !coincide;
+            if (coincide) visibles++;
+        });
+        if (vacio) vacio.hidden = visibles > 0;
+    };
+    lista.addEventListener('change', e => {
+        if (e.target.matches('input[type="checkbox"]')) actualizar();
+    });
+    if (buscar) buscar.addEventListener('input', filtrar);
+    if (limpiar) limpiar.addEventListener('click', () => {
+        items.forEach(it => { it.querySelector('input[type="checkbox"]').checked = false; });
+        actualizar();
+        if (buscar) { buscar.value = ''; filtrar(); buscar.focus(); }
+    });
+    actualizar();
 })();
 </script>

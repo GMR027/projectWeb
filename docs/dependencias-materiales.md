@@ -59,13 +59,25 @@ disponibilidad(material, instalación) =
 
 ## Pantalla
 
-`/materiales/dependencias` (permiso heredado de `/materiales`, pestaña dentro del Catálogo):
+`/materiales/dependencias` (permiso heredado de `/materiales`, pestaña dentro del Catálogo). El
+rediseño con referencias de Stitch se detalla en `docs/rediseno-dependencias-materiales.md`.
 
-- Modos apagado/informativo/automático.
-- KPIs: relaciones, materiales bloqueados, actividades bloqueadas, actividades atrasadas y días.
-- Vista **Cadenas** (tablero por niveles con líneas SVG) y vista **Lista**.
-- Panel del material: requiere, requerido por, actividades que lo usan, disponible desde, se necesita el.
-- Modal de conexión con **selección múltiple** de prerrequisitos y requisito/retraso por cada uno.
+- Modos apagado/informativo/automático en un control segmentado con su descripción.
+- KPIs en franja: relaciones y materiales bloqueados filtran la vista; actividades bloqueadas y
+  atrasadas abren la vista previa de reprogramación (editores); días de atraso.
+- Vista **Cadenas**: un **carril por cadena** (componente conectado), niveles dentro del carril,
+  líneas SVG con flecha y etiqueta de requisito/retraso, tarjetas con los nombres de lo que
+  necesitan y de lo que los necesita, resaltado de la cadena completa al pasar el cursor y
+  **Aislar cadena**. Los materiales sin relaciones van en una sección plegable aparte. En móvil
+  las cadenas se muestran en pasos verticales.
+- Vista **Lista**: columnas «Necesita antes» y «Lo necesitan después» con chips clicables de nombres.
+- Panel **Ruta del material**: bloque Antes → Este material → Después con chips, fechas
+  (disponible desde, se necesita el con «N días tarde», instalado), secciones Necesita antes / Lo
+  necesitan después con la regla explicada, quitar requisito, actividades que lo usan. En móvil es
+  una hoja inferior.
+- Modal de conexión con **selección múltiple** de prerrequisitos, requisito/retraso por cada uno,
+  vista previa en frase y bloqueo de candidatos que crearían un ciclo. Modo conectar por pasos en
+  el tablero.
 - **Revisar y reprogramar** (vista previa, aplicar, deshacer).
 - **Sugerir actividades**: relaciones nuevas entre actividades existentes y actividades nuevas para
   materiales que participan en una cadena y todavía no tienen actividad. Las cadenas de materiales

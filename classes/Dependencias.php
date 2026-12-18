@@ -207,23 +207,29 @@ class Dependencias
         if (!$existe && self::alcanza($suc, $pred, $rels)) return [false, 'Esa relación crearía un ciclo (A depende de B y B de A, directa o indirectamente)'];
         $db = self::db();
         $ambosActividades = $pred[0] === 'a' && $suc[0] === 'a';
-        if ($ambosActividades) {
-            if ($existe) {
-                $idRel = (int)substr($existe['id'], 1);
-                HistorialCambios::escribir('actividad_dependencias', 'modificado', $idRel,
-                    fn() => $db->query("UPDATE actividad_dependencias SET tipo = '" . $db->real_escape_string($tipo) . "', retraso = $retraso WHERE id = $idRel"));
+        try {
+            if ($ambosActividades) {
+                if ($existe) {
+                    $idRel = (int)substr($existe['id'], 1);
+                    $ok = HistorialCambios::escribir('actividad_dependencias', 'modificado', $idRel,
+                        fn() => $db->query("UPDATE actividad_dependencias SET tipo = '" . $db->real_escape_string($tipo) . "', retraso = $retraso WHERE id = $idRel"));
+                } else {
+                    $ok = HistorialCambios::escribir('actividad_dependencias', 'creado', 0,
+                        fn() => $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($proyectoId, " . (int)substr($pred, 1) . ', ' . (int)substr($suc, 1) . ", '" . $db->real_escape_string($tipo) . "', $retraso)"));
+                }
             } else {
-                HistorialCambios::escribir('actividad_dependencias', 'creado', 0,
-                    fn() => $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($proyectoId, " . (int)substr($pred, 1) . ', ' . (int)substr($suc, 1) . ", '" . $db->real_escape_string($tipo) . "', $retraso)"));
+                [$pt, $pidN] = self::partir($pred);
+                [$st, $sidN] = self::partir($suc);
+                $sql = "INSERT INTO subactividad_dependencias (proyecto_id, pred_tipo, pred_id, suc_tipo, suc_id, tipo, retraso)
+                        VALUES ($proyectoId, '$pt', $pidN, '$st', $sidN, '" . $db->real_escape_string($tipo) . "', $retraso)
+                        ON DUPLICATE KEY UPDATE tipo = VALUES(tipo), retraso = VALUES(retraso)";
+                $ok = HistorialCambios::escribir('subactividad_dependencias', $existe ? 'modificado' : 'creado', $existe ? (int)substr($existe['id'], 1) : 0, fn() => $db->query($sql));
             }
-        } else {
-            [$pt, $pidN] = self::partir($pred);
-            [$st, $sidN] = self::partir($suc);
-            $sql = "INSERT INTO subactividad_dependencias (proyecto_id, pred_tipo, pred_id, suc_tipo, suc_id, tipo, retraso)
-                    VALUES ($proyectoId, '$pt', $pidN, '$st', $sidN, '" . $db->real_escape_string($tipo) . "', $retraso)
-                    ON DUPLICATE KEY UPDATE tipo = VALUES(tipo), retraso = VALUES(retraso)";
-            HistorialCambios::escribir('subactividad_dependencias', $existe ? 'modificado' : 'creado', $existe ? (int)substr($existe['id'], 1) : 0, fn() => $db->query($sql));
+        } catch (\Throwable $e) {
+            error_log('Dependencias::guardar: ' . $e->getMessage());
+            $ok = false;
         }
+        if (!$ok) return [false, 'No se pudo guardar la relación. Revisa la conexión e inténtalo de nuevo.'];
         return [true, ''];
     }
 
@@ -259,8 +265,20 @@ class Dependencias
     public static function cambiarModo(Proyecto $proyecto, string $modo): bool
     {
         if (!isset(self::MODOS[$modo])) return false;
+        $pid = (int)$proyecto->id;
+        try {
+            // Actualiza solo el modo (no toda la fila del proyecto): así un esquema viejo en otra columna no bloquea el cambio
+            $ok = HistorialCambios::escribir('proyectos', 'modificado', $pid, function () use ($pid, $modo) {
+                $st = self::db()->prepare('UPDATE proyectos SET modo_dependencias = ? WHERE id = ?');
+                $st->bind_param('si', $modo, $pid);
+                return $st->execute();
+            });
+        } catch (\Throwable $e) {
+            error_log('Dependencias::cambiarModo: ' . $e->getMessage());
+            return false;
+        }
+        if (!$ok) return false;
         $proyecto->modo_dependencias = $modo;
-        $proyecto->guardar();
         return true;
     }
 

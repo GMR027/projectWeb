@@ -644,11 +644,20 @@
     display: flex;
     flex-direction: column;
     gap: .35rem;
-    label { font-size: 1.05rem; color: var(--text-muted); font-family: $font-mono; text-transform: uppercase; letter-spacing: .05em; }
-    select, input { width: 100%; min-width: 0; }
+    > label:not(.campo-check) { font-size: 1.05rem; color: var(--text-muted); font-family: $font-mono; text-transform: uppercase; letter-spacing: .05em; }
+    select, input:not([type="checkbox"]) { width: 100%; min-width: 0; }
   }
 
-  .prg-campo-check { justify-content: flex-end; }
+  .prg-campo-check {
+    justify-content: flex-end;
+
+    .campo-check {
+      margin: 0;
+      font-size: 1.2rem;
+      line-height: 1.25;
+      input[type="checkbox"] { width: auto; flex: none; margin: 0; accent-color: var(--primary); }
+    }
+  }
 
   .prg-filtros-pie {
     display: flex;
