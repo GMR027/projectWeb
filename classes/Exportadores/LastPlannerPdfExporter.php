@@ -75,6 +75,7 @@ class LastPlannerPdfExporter extends BaseExporter
         $proyecto = $this->proyecto;
         $logo = MsrPdfExporter::imagenBase64($proyecto->logo ?: $proyecto->logoEmpresa(), 'build/img/logos');
         $marcarSub = $this->marcarSubactividades;
+        $incluirSub = $this->incluirSubactividades;
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-lastplanner.php';
         $html = ob_get_clean();

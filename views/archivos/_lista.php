@@ -51,11 +51,11 @@ $carpetaSubida = $carpetaActual ? '&carpeta=' . (int)$carpetaActual->id : '';
                 $catNombre = (string)($a->categoria_nombre ?? '');
                 $carpetaNombre = $a->carpeta_id && isset($nombresCarpeta[(int)$a->carpeta_id]) ? $nombresCarpeta[(int)$a->carpeta_id] : '';
                 $verVisor = $tipoVista ? '/visor?proyecto=' . $id . '&archivo=' . s($a->id) : '';
-                $verDirecto = $desc ? '/archivos/ver?proyecto=' . $id . '&id=' . s($a->id) : '';
                 $descUrl = $desc ? '/archivos/descargar?proyecto=' . $id . '&id=' . s($a->id) : '';
                 $editUrl = $puedeFila ? '/archivos/editar?proyecto=' . $id . '&id=' . s($a->id) : '';
                 $eliminar = $borra && $puedeFila;
-                $esImagen = in_array($ext, ['jpg','jpeg','png','gif','webp','bmp','tif','tiff'], true);
+                $miniatura = $desc ? \Classes\MiniaturasArchivo::url($a) : null;
+                $miniaturaDoc = $miniatura && \Classes\MiniaturasArchivo::esDocumento($ext);
                 $buscar = mb_strtolower(implode(' ', array_filter([
                     (string)$a->nombre, (string)$a->archivo_original, $catNombre, $ext,
                     (string)($a->subido_por_nombre ?? ''), $carpetaNombre, (string)($a->numero_revision ?? ''),
@@ -81,7 +81,7 @@ $carpetaSubida = $carpetaActual ? '&carpeta=' . (int)$carpetaActual->id : '';
                      data-subido="<?php echo s((string)($a->subido_por_nombre ?? '')); ?>"
                      data-ext="<?php echo s($ext); ?>"
                      data-ver="<?php echo s($verVisor); ?>"
-                     data-preview="<?php echo s($esImagen ? $verDirecto : ''); ?>"
+                     data-miniatura="<?php echo s((string)$miniatura); ?>"
                      data-descargar="<?php echo s($descUrl); ?>"
                      data-editar="<?php echo s($editUrl); ?>"
                      data-eliminar="<?php echo $eliminar ? '1' : '0'; ?>"
@@ -92,9 +92,12 @@ $carpetaSubida = $carpetaActual ? '&carpeta=' . (int)$carpetaActual->id : '';
                     </label>
                 <?php endif; ?>
 
-                <span class="archivo-tipo <?php echo s(archivo_icono_clase($ext)); ?>" aria-hidden="true">
+                <span class="archivo-tipo <?php echo s(archivo_icono_clase($ext)); ?><?php echo $miniatura ? ' con-miniatura ' . ($miniaturaDoc ? 'mini-doc' : 'mini-img') : ''; ?>" aria-hidden="true">
                     <?php echo archivo_icono_html($ext, (string)$a->archivo_original); ?>
                     <em><?php echo s($ext !== '' ? strtoupper($ext) : 'FILE'); ?></em>
+                    <?php if ($miniatura): ?>
+                        <img class="archivo-mini-img" src="<?php echo s($miniatura); ?>" alt="" width="640" height="480" loading="lazy" decoding="async">
+                    <?php endif; ?>
                 </span>
 
                 <div class="archivo-txt">

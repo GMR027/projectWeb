@@ -127,7 +127,7 @@
     if (hoy >= '2000') s += '<line class="dep-hoy" x1="' + X(hoy) + '" y1="' + (HEAD - 12) + '" x2="' + X(hoy) + '" y2="' + alto + '"/>';
     filas.forEach(f => { if (f.g) s += '<rect class="dep-fgrp" x="0" y="' + f.y + '" width="' + ancho + '" height="' + GRP + '"/>'; });
 
-    // flechas (debajo de las barras)
+    // flechas (se acumulan y se pintan al final, encima de las barras)
     let flechas = '';
     datos.relaciones.forEach(r => {
       const p = pos[r.pred], q = pos[r.suc]; if (!p || !q) return;
@@ -135,13 +135,15 @@
       const salidaFin = r.tipo === 'FS' || r.tipo === 'FF', entraInicio = r.tipo === 'FS' || r.tipo === 'SS';
       const x1 = salidaFin ? X(A.fin) + ppd : X(A.inicio), x2 = entraInicio ? X(B.inicio) : X(B.fin) + ppd;
       const d1_ = salidaFin ? 1 : -1, d2_ = entraInicio ? 1 : -1, ym = y1 < y2 ? y1 + ROW / 2 : y1 - ROW / 2;
-      const pts = [[x1, y1], [x1 + d1_ * 9, y1], [x1 + d1_ * 9, ym], [x2 - d2_ * 9, ym], [x2 - d2_ * 9, y2], [x2, y2]];
-      const crit = A.critica && B.critica && datos.modo !== 'apagado', cls = 'dep-flecha' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
+      const stub = 11;
+      const pts = [[x1, y1], [x1 + d1_ * stub, y1], [x1 + d1_ * stub, ym], [x2 - d2_ * stub, ym], [x2 - d2_ * stub, y2], [x2, y2]];
+      const crit = A.critica && B.critica && datos.modo !== 'apagado', relSel = S.sel != null && (r.pred === S.sel || r.suc === S.sel);
+      const cls = 'dep-flecha' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
+      const pc = 'dep-punta' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '');
       flechas += '<path class="' + cls + '" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
         '<path class="dep-hit" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
-        '<path class="dep-punta' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + '" d="M' + x2 + ',' + y2 + ' l' + (-d2_ * 7) + ',-4 l0,8 z"/>';
+        '<path class="' + pc + '" d="M' + x2 + ',' + y2 + ' l' + (-d2_ * 8) + ',-4.5 l0,9 z"/>';
     });
-    s += flechas;
 
     // barras
     lista.forEach(a => {
@@ -160,6 +162,8 @@
       if (a.conflicto) s += '<text class="dep-alerta" x="' + (x2 + 14) + '" y="' + (y_ + h - 2) + '">⚠</text>';
       s += '</g>';
     });
+    // Las flechas van encima de las barras para que la relación siempre se lea (antes quedaban tapadas)
+    s += flechas;
     s += '<line id="dep-arrastre" class="dep-arrastre" x1="0" y1="0" x2="0" y2="0" hidden/>';
     const svg = $('dep-svg'); svg.setAttribute('width', ancho); svg.setAttribute('height', alto); svg.innerHTML = s;
     pintarPanel();
@@ -245,8 +249,11 @@
     const preds = datos.relaciones.filter(r => r.suc === a.id), sucs = datos.relaciones.filter(r => r.pred === a.id);
     const opciones = quitar => '<option value="">— Elegir actividad —</option>' + datos.actividades.filter(x => x.id !== a.id && !quitar.includes(x.id)).map(x => '<option value="' + x.id + '">' + esc(x.codigo + ' · ' + x.nombre) + '</option>').join('');
     const calc = datos.modo === 'apagado' ? '' :
-      '<p class="dep-datos">' + (a.holgura != null ? 'Holgura: <strong>' + a.holgura + ' día(s) hábil(es)</strong>' : 'Sin relaciones: no entra al cálculo') + (a.critica ? ' · <span class="dep-et crit">Ruta crítica</span>' : '') + (a.conflicto ? ' · <span class="dep-et warn">Conflicto</span>' : '') +
-      (a.es && a.es !== a.inicio ? '<br>Fecha calculada: <strong>' + fmt(a.es) + ' – ' + fmt(a.ef) + '</strong> (+' + a.empuje + ' d)' : '') + '</p>';
+      '<p class="dep-datos">' + (a.holgura != null ? 'Holgura: <strong>' + a.holgura + ' día(s) hábil(es)</strong>' : 'Sin relaciones: no entra al cálculo') + (a.critica ? ' · <span class="dep-et crit" title="Holgura 0 o negativa: forma parte de la ruta crítica; no es un error">Ruta crítica</span>' : '') + (a.conflicto ? ' · <span class="dep-et warn">Conflicto</span>' : '') +
+      (a.es && a.es !== a.inicio ? '<br>Fecha calculada: <strong>' + fmt(a.es) + ' – ' + fmt(a.ef) + '</strong> (+' + a.empuje + ' d)' : '') + '</p>' +
+      (a.holgura != null && a.holgura < 0
+        ? '<p class="dep-holgura-neg" role="status"><i class="fa-solid fa-triangle-exclamation"></i> Holgura negativa: las fechas no alcanzan para la duración con el calendario del proyecto. Revisa la duración o la fecha fin en el Programa; la relación no es el problema.</p>'
+        : '');
     p.innerHTML = '<h3>' + esc(a.codigo) + ' · ' + esc(a.nombre) + '</h3><p class="text-muted text-sm">' + (a.tipo === 'subactividad' ? 'Subactividad de ' + esc((act(a.padre) || {}).codigo || '') + ' · ' : '') + esc(a.partida) + '</p>' +
       '<p class="dep-datos mono">' + fmt(a.inicio) + ' – ' + fmt(a.fin) + ' · ' + (a.hito ? 'hito' : a.dur + ' día(s)') + ' · ' + a.progreso + ' %</p>' + calc +
       (D.puedeEditar ? '<label class="campo-check" title="El modo automático no mueve esta actividad; solo se avisa si choca con sus predecesoras"><input type="checkbox" id="dep-fija"' + (a.fija ? ' checked' : '') + '> 📌 Fecha fija</label>' : '') +

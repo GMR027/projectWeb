@@ -63,3 +63,6 @@
 
 # Contexto temporal de las herramientas de IA (se regenera solo)
 /storage/cache/
+
+# Miniaturas de los archivos del Archivo (se regeneran solas)
+/storage/miniaturas/

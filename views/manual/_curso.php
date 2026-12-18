@@ -727,7 +727,7 @@ HTML,
 <li>En <strong>Ajustes del proyecto</strong>, revisa calendario, almacenamiento, respaldo y apariencia.</li>
 <li>El <strong>respaldo automático</strong> corre a las 23:30 y conserva diario, semanal, mensual y manuales.</li>
 <li>El <strong>almacenamiento</strong> tiene tope por organización y por obra; las obras archivadas siguen ocupando disco.</li>
-<li>La <strong>campana de notificaciones</strong> muestra novedades, actividades de hoy y acciones rápidas.</li>
+<li>La <strong>campana de notificaciones</strong> muestra actividades de hoy, acciones rápidas y alertas de portafolio.</li>
 <li>Las <strong>novedades de la plataforma</strong> se publican desde Ajustes.</li>
 </ol>
 [[fig:respaldos]]

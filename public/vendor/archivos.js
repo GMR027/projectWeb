@@ -22,6 +22,21 @@
     const fab = $('.archivo-fab');
     const checks = () => $$('.arch-sel', lista || document);
 
+    // ---------- Miniaturas ----------
+    const marcarMiniatura = (img, ok) => {
+        const caja = img.closest('.archivo-tipo');
+        if (!caja) return;
+        caja.classList.toggle('mini-cargada', ok);
+        caja.classList.toggle('mini-fallo', !ok);
+    };
+    $$('.archivo-mini-img').forEach((img) => {
+        if (img.complete) marcarMiniatura(img, img.naturalWidth > 0);
+        else {
+            img.addEventListener('load', () => marcarMiniatura(img, true), { once: true });
+            img.addEventListener('error', () => marcarMiniatura(img, false), { once: true });
+        }
+    });
+
     // ---------- Vista cuadrícula / lista ----------
     const claveVista = 'archivos-vista:' + (cfg.proyecto || '0');
     const botonesVista = $$('.archivo-vista [data-vista]');
@@ -241,21 +256,32 @@
         const preview = $('#archivo-detalle-preview');
         if (preview) {
             preview.innerHTML = '';
-            if (d.preview) {
-                const img = document.createElement('img');
-                img.src = d.preview;
-                img.alt = d.nombre || '';
-                img.loading = 'lazy';
-                preview.appendChild(img);
-            } else {
+            const pintarIcono = () => {
+                preview.innerHTML = '';
                 const tipo = card.querySelector('.archivo-tipo');
-                if (tipo) preview.appendChild(tipo.cloneNode(true));
-                else {
+                if (tipo) {
+                    const clon = tipo.cloneNode(true);
+                    clon.classList.remove('con-miniatura', 'mini-cargada', 'mini-fallo', 'mini-img', 'mini-doc');
+                    clon.querySelectorAll('.archivo-mini-img').forEach((mini) => mini.remove());
+                    preview.appendChild(clon);
+                } else {
                     const icono = document.createElement('i');
                     icono.className = 'fa-regular fa-file';
                     icono.setAttribute('aria-hidden', 'true');
                     preview.appendChild(icono);
                 }
+            };
+            if (d.miniatura) {
+                const img = document.createElement('img');
+                img.src = d.miniatura;
+                img.alt = d.nombre || '';
+                img.loading = 'lazy';
+                img.decoding = 'async';
+                img.className = 'archivo-detalle-mini';
+                img.addEventListener('error', pintarIcono, { once: true });
+                preview.appendChild(img);
+            } else {
+                pintarIcono();
             }
         }
 

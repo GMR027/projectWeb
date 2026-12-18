@@ -788,8 +788,8 @@
 
 .archivos-lista {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(30rem, 1fr));
-  gap: .7rem;
+  grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
+  gap: .9rem;
   min-width: 0;
 
   &.vista-lista { grid-template-columns: minmax(0, 1fr); }
@@ -797,14 +797,11 @@
 
 .archivo-card {
   position: relative;
-  display: grid;
-  grid-template-columns: 5.2rem minmax(0, 1fr);
-  grid-template-areas:
-    'tipo txt'
-    'acciones acciones';
-  gap: .65rem .8rem;
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
   min-width: 0;
-  padding: .9rem;
+  padding: .8rem;
   border: 1px solid var(--border);
   border-radius: .8rem;
   background: var(--surface);
@@ -812,13 +809,6 @@
 
   &:hover,
   &:focus-within { border-color: color-mix(in srgb, var(--primary-line) 80%, var(--border)); }
-
-  &.con-seleccion {
-    grid-template-columns: 2rem 5.2rem minmax(0, 1fr);
-    grid-template-areas:
-      'check tipo txt'
-      'check acciones acciones';
-  }
 
   &.seleccionado {
     border-color: var(--primary);
@@ -831,22 +821,32 @@
 }
 
 .archivo-check {
-  grid-area: check;
-  align-self: start;
-  padding-top: .2rem;
+  position: absolute;
+  z-index: 3;
+  top: 1.35rem;
+  left: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: .25rem;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: .45rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(4px);
 
-  input { width: 1.5rem; height: 1.5rem; accent-color: var(--primary); cursor: pointer; }
+  input { width: 1.6rem; height: 1.6rem; accent-color: var(--primary); cursor: pointer; }
 }
 
 .archivo-tipo {
-  grid-area: tipo;
+  position: relative;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: .05rem;
-  width: 5rem;
-  height: 5rem;
+  gap: .15rem;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: .7rem;
   background: var(--bg-tertiary);
@@ -855,7 +855,7 @@
 
   .ico-archivo {
     margin: 0 !important;
-    font-size: 2.1rem !important;
+    font-size: 3.2rem !important;
     line-height: 1;
   }
 
@@ -866,6 +866,45 @@
     font-weight: 600;
     letter-spacing: .03em;
   }
+
+  &.con-miniatura em {
+    position: absolute;
+    z-index: 3;
+    right: .45rem;
+    bottom: .45rem;
+    padding: .15rem .45rem;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: .35rem;
+    background: rgba(15, 23, 42, .74);
+    color: #fff;
+    font-size: .88rem;
+    letter-spacing: .04em;
+    backdrop-filter: blur(4px);
+  }
+
+  &.con-miniatura.mini-cargada {
+    background: #f1f5f9;
+
+    .ico-archivo { opacity: 0; }
+  }
+
+  &.con-miniatura.mini-fallo .archivo-mini-img { display: none; }
+}
+
+.archivo-mini-img {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #fff;
+}
+
+.archivo-tipo.mini-doc .archivo-mini-img {
+  padding: .35rem;
+  object-fit: contain;
+  background: #f1f5f9;
 }
 
 $archivo-tipos: (
@@ -1003,23 +1042,46 @@ $archivo-tipos: (
 
 // Lista densa en escritorio
 .archivos-lista.vista-lista .archivo-card {
-  grid-template-columns: 5.2rem minmax(0, 1fr) auto;
+  display: grid;
+  grid-template-columns: 4.8rem minmax(0, 1fr) auto;
   grid-template-areas: 'tipo txt acciones';
   align-items: center;
-  padding: .7rem .9rem;
+  gap: .35rem .8rem;
+  padding: .65rem .85rem;
 
   &.con-seleccion {
-    grid-template-columns: 2rem 5.2rem minmax(0, 1fr) auto;
+    grid-template-columns: 2rem 4.8rem minmax(0, 1fr) auto;
     grid-template-areas: 'check tipo txt acciones';
   }
 }
 
+.archivos-lista.vista-lista .archivo-check {
+  grid-area: check;
+  position: static;
+  align-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+
 .archivos-lista.vista-lista .archivo-tipo {
-  width: 4.4rem;
-  height: 4.4rem;
+  grid-area: tipo;
+  width: 4.6rem;
+  height: 4.6rem;
+  aspect-ratio: auto;
 
   .ico-archivo { font-size: 1.9rem !important; }
+
+  &.con-miniatura em {
+    right: .15rem;
+    bottom: .15rem;
+    padding: .05rem .25rem;
+    font-size: .7rem;
+  }
 }
+
+.archivos-lista.vista-lista .archivo-tipo.mini-doc .archivo-mini-img { padding: .15rem; }
 
 .archivos-lista.vista-lista .archivo-meta { margin-top: .3rem; }
 
@@ -1467,26 +1529,29 @@ $archivo-tipos: (
   .archivos-lista,
   .archivos-lista.vista-lista { grid-template-columns: minmax(0, 1fr); }
 
-  .archivo-card,
-  .archivos-lista.vista-lista .archivo-card {
-    grid-template-columns: 2rem 4.2rem minmax(0, 1fr);
-    grid-template-areas:
-      'check tipo txt'
-      'acciones acciones acciones';
-    padding: .75rem;
-  }
+  .archivo-card { padding: .75rem; }
 
-  .archivo-card:not(.con-seleccion),
-  .archivos-lista.vista-lista .archivo-card:not(.con-seleccion) {
-    grid-template-columns: 4.2rem minmax(0, 1fr);
+  .archivos-lista.vista-lista .archivo-card {
+    grid-template-columns: 4rem minmax(0, 1fr);
     grid-template-areas:
       'tipo txt'
       'acciones acciones';
+    padding: .75rem;
   }
 
-  .archivo-tipo,
-  .archivos-lista.vista-lista .archivo-tipo { width: 4rem; height: 4rem; }
-  .archivo-tipo .ico-archivo { font-size: 1.7rem !important; }
+  .archivos-lista.vista-lista .archivo-card.con-seleccion {
+    grid-template-columns: 2rem 4rem minmax(0, 1fr);
+    grid-template-areas:
+      'check tipo txt'
+      'acciones acciones acciones';
+  }
+
+  .archivos-lista.vista-lista .archivo-tipo {
+    width: 4rem;
+    height: 4rem;
+    aspect-ratio: auto;
+  }
+  .archivos-lista.vista-lista .archivo-tipo .ico-archivo { font-size: 1.7rem !important; }
 
   .archivo-acciones {
     display: grid;

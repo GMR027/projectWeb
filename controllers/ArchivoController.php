@@ -363,6 +363,7 @@ class ArchivoController
                 if (!$alertas) {
                     if (!$a->id) $a->subido_por = (int)$_SESSION['id'];   // quién lo subió (para los permisos de colaborador)
                     $a->guardar();
+                    if ($hay && $a->id) \Classes\MiniaturasArchivo::olvidar((int)$a->id, (int)$proyecto->id);
                     header('Location: /archivos?proyecto=' . $proyecto->id . '&ok=1');
                     exit;
                 }
@@ -380,6 +381,7 @@ class ArchivoController
         $a = Archivo::find(self::idPeticion());
         if ($a && (int)$a->proyecto_id === (int)$proyecto->id && puede_gestionar_archivo($a, $proyecto)) {
             if ($r = $a->ruta()) @unlink($r);
+            \Classes\MiniaturasArchivo::olvidar((int)$a->id, (int)$proyecto->id);
             $a->eliminar();
         }
         header('Location: /archivos?proyecto=' . $proyecto->id);
@@ -436,6 +438,25 @@ class ArchivoController
         exit;
     }
 
+    /** Miniatura cacheada de un archivo: imágenes, PDF, ofimática (Redactor/SheetFlow), CSV y .sheetflow */
+    public static function miniatura()
+    {
+        $proyecto = proyecto_de_peticion();
+        if (!puede_descargar()) { http_response_code(403); exit('No autorizado'); }
+        $a = Archivo::find(self::idPeticion());
+        if (!$a || (int)$a->proyecto_id !== (int)$proyecto->id) { http_response_code(404); exit; }
+        $ruta = \Classes\MiniaturasArchivo::generar($a);
+        if (!$ruta) { http_response_code(404); exit; }
+        $esSvg = strtolower(pathinfo($ruta, PATHINFO_EXTENSION)) === 'svg';
+        header('Content-Type: ' . ($esSvg ? 'image/svg+xml' : 'image/jpeg'));
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: sandbox; default-src 'none'");
+        header('Cache-Control: private, max-age=300');
+        header('Content-Length: ' . filesize($ruta));
+        readfile($ruta);
+        exit;
+    }
+
     // ========================= ARCHIVERO (CARPETAS) =========================
 
     private static function volverAlArchivero(int $proyectoId, string $extra = '')
@@ -468,6 +489,7 @@ class ArchivoController
             if (($_POST['modo'] ?? '') === 'todo') {
                 foreach (Archivo::deProyecto((int)$proyecto->id, null, (int)$c->id) as $a) {
                     if ($r = $a->ruta()) @unlink($r);
+                    \Classes\MiniaturasArchivo::olvidar((int)$a->id, (int)$proyecto->id);
                     $a->eliminar();
                 }
             }

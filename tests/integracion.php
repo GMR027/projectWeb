@@ -745,6 +745,19 @@ $gRest->setIncluirSubactividades(true);
 $filaRest = array_values(array_filter($gRest->getFilas(), fn($f) => $f['tipo'] === 'subactividad' && (int)$f['id'] === (int)$s0a->id))[0] ?? null;
 $ok('el Gantt marca la restricción en la fila hija', $filaRest && $filaRest['tiene_restriccion'] && count($filaRest['restricciones']) === 1);
 
+// Last Planner con plantilla (estampa): el elemento «actividades del día» incluye las subactividades si se pide
+$ctxSub = new \Classes\EstampaContexto($proy, null, ['corte' => '2026-11-10', 'partida' => (int)$ps0->id, 'sub' => true, 'max' => 10]);
+$diaSub = $ctxSub->actividadesDelDia(['fecha_modo' => 'corte', 'partidas' => [], 'responsable' => 0, 'solo_pendientes' => false, 'max' => 10]);
+$ok('la estampa con «sub» incluye la actividad y sus subactividades del día', array_column($diaSub['filas'], 'nombre') === ['Actividad con reglas', 'Tramo A']);
+$filaHija = $diaSub['filas'][1] ?? null;
+$ok('la subactividad conserva su marca, su restricción propia y su código derivado', $filaHija && !empty($filaHija['subactividad'])
+    && $filaHija['restricciones'] === 1 && $filaHija['codigo'] === 'SUB.0.1.1');
+$filaPadre = $diaSub['filas'][0] ?? null;
+$ok('la restricción de la subactividad no se cuenta en la actividad padre', $filaPadre && $filaPadre['restricciones'] === 0);
+$ctxSinSub = new \Classes\EstampaContexto($proy, null, ['corte' => '2026-11-10', 'partida' => (int)$ps0->id, 'max' => 10]);
+$diaSinSub = $ctxSinSub->actividadesDelDia(['fecha_modo' => 'corte', 'partidas' => [], 'responsable' => 0, 'solo_pendientes' => false, 'max' => 10]);
+$ok('sin la opción «sub» la estampa no mete subactividades', array_column($diaSinSub['filas'], 'nombre') === ['Actividad con reglas']);
+
 // Materiales propios de una subactividad: MSR, dependencias y cruce
 $db->query("INSERT INTO materiales (proyecto_id, referencia, nombre, unidad) VALUES ($pidH, 'MAT-SUB', 'Material de subactividad', 'pza')");
 $matSub = (int)$db->insert_id;

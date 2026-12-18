@@ -620,6 +620,7 @@ $router->post('/archivos/carpetas/guardar', [ArchivoController::class, 'carpetaG
 $router->post('/archivos/carpetas/eliminar', [ArchivoController::class, 'carpetaEliminar']);
 $router->get('/archivos/descargar', [ArchivoController::class, 'descargar']);
 $router->get('/archivos/ver', [ArchivoController::class, 'ver']);
+$router->get('/archivos/miniatura', [ArchivoController::class, 'miniatura']);
 $router->get('/archivos/categorias', [ArchivoController::class, 'categorias']);
 $router->get('/archivos/categorias/crear', [ArchivoController::class, 'categoriaCrear']);
 $router->post('/archivos/categorias/crear', [ArchivoController::class, 'categoriaCrear']);

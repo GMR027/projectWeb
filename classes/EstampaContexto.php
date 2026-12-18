@@ -62,7 +62,7 @@ class EstampaContexto
             $pid = (int)$this->proyecto->id;
             $out = [];
             foreach ($this->filas("SELECT a.*, p.nombre partida_nombre, p.codigo partida_codigo, p.color_bg partida_color, p.orden partida_orden
-                FROM actividades a JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY p.orden, p.id, a.orden, a.id") as $f) {
+                FROM actividades a JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid ORDER BY p.orden, p.codigo, p.id, a.orden, a.codigo, a.id") as $f) {
                 $out[(int)$f['id']] = $f;
             }
             return $out;
@@ -99,18 +99,88 @@ class EstampaContexto
         });
     }
 
-    /** Restricciones activas por actividad: id => [descripciones] */
+    /** Restricciones activas por actividad: id => [descripciones] (solo las de la actividad, no las de sus subactividades) */
     public function restricciones(): array
     {
         return $this->memo('restr', function () {
             $pid = (int)$this->proyecto->id;
             $out = [];
             foreach ($this->filas("SELECT r.actividad_id, r.codigo, r.descripcion, r.fecha FROM restricciones r JOIN actividades a ON a.id = r.actividad_id
-                JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid AND r.estado = 'activa' ORDER BY r.id") as $f) {
+                JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = $pid AND r.estado = 'activa' AND r.subactividad_id IS NULL ORDER BY r.id") as $f) {
                 $out[(int)$f['actividad_id']][] = ['texto' => trim((string)$f['descripcion']) ?: (trim((string)$f['codigo']) ?: 'Restricción'), 'fecha' => $f['fecha']];
             }
             return $out;
         });
+    }
+
+    /** Restricciones activas propias de subactividades: subactividad_id => [descripciones] */
+    public function restriccionesSub(): array
+    {
+        return $this->memo('restr_sub', function () {
+            $pid = (int)$this->proyecto->id;
+            $out = [];
+            foreach ($this->filas("SELECT r.subactividad_id, r.codigo, r.descripcion, r.fecha FROM restricciones r JOIN subactividades s ON s.id = r.subactividad_id
+                JOIN actividades a ON a.id = s.actividad_id JOIN partidas p ON p.id = a.partida_id
+                WHERE p.proyecto_id = $pid AND r.estado = 'activa' AND r.subactividad_id IS NOT NULL ORDER BY r.id") as $f) {
+                $out[(int)$f['subactividad_id']][] = ['texto' => trim((string)$f['descripcion']) ?: (trim((string)$f['codigo']) ?: 'Restricción'), 'fecha' => $f['fecha']];
+            }
+            return $out;
+        });
+    }
+
+    /**
+     * Subactividades del proyecto agrupadas por actividad padre: actividad_id => [fila, …].
+     * Orden y código derivado iguales que Subactividad::deProyecto()/codigosDeActividad().
+     */
+    public function subactividades(): array
+    {
+        return $this->memo('subs', function () {
+            $pid = (int)$this->proyecto->id;
+            $out = [];
+            foreach ($this->filas("SELECT s.*, a.partida_id, a.codigo actividad_codigo, p.nombre partida_nombre, p.codigo partida_codigo, p.color_bg partida_color
+                FROM subactividades s JOIN actividades a ON a.id = s.actividad_id JOIN partidas p ON p.id = a.partida_id
+                WHERE p.proyecto_id = $pid ORDER BY s.actividad_id, s.orden, s.fecha_inicio, s.id") as $f) {
+                $aid = (int)$f['actividad_id'];
+                $f['subactividad'] = true;
+                $f['codigo'] = rtrim((string)$f['actividad_codigo'], '.') . '.' . (count($out[$aid] ?? []) + 1);
+                $f['inicio'] = (string)$f['fecha_inicio'];
+                $f['fin'] = (string)$f['fecha_fin'];
+                $f['avance'] = max(0, min(100, (int)($f['progreso'] ?? 0)));
+                $f['responsable'] = (string)($f['responsable'] ?? '');
+                $out[$aid][] = $f;
+            }
+            return $out;
+        });
+    }
+
+    /** Nombre del personal (para el filtro «responsable» de las estampas) */
+    private function nombrePersonal(int $id): string
+    {
+        return $this->memo('pers' . $id, function () use ($id) {
+            $f = $this->filas("SELECT nombre FROM personal WHERE id = $id AND proyecto_id = " . (int)$this->proyecto->id);
+            return (string)($f[0]['nombre'] ?? '');
+        });
+    }
+
+    /** Fila de una subactividad con la misma forma que la de una actividad en actividadesDelDia() */
+    private function filaSubactividad(array $s, array $restr): array
+    {
+        $avance = max(0, min(100, (int)($s['progreso'] ?? 0)));
+        $status = (string)($s['status'] ?? '');
+        if (!in_array($status, ['no_iniciada', 'en_proceso', 'completada'], true)) {
+            $status = $avance <= 0 ? 'no_iniciada' : ($avance >= 100 ? 'completada' : 'en_proceso');
+        }
+        return [
+            'id' => (int)$s['id'], 'codigo' => (string)$s['codigo'], 'nombre' => (string)$s['nombre'],
+            'partida' => (string)($s['partida_nombre'] ?? ''), 'partida_codigo' => (string)($s['partida_codigo'] ?? ''), 'color' => (string)($s['partida_color'] ?? ''),
+            'inicio' => (string)$s['fecha_inicio'], 'fin' => (string)$s['fecha_fin'], 'avance' => $avance, 'status' => $status,
+            'prioridad' => (string)($s['prioridad'] ?? 'media'), 'responsable' => (string)($s['responsable'] ?? ''),
+            'critica' => null, 'holgura' => null,
+            'restriccion' => $restr ? $restr[0]['texto'] . (count($restr) > 1 ? ' (+' . (count($restr) - 1) . ')' : '') : '',
+            'restricciones' => count($restr), 'dias' => 0,
+            'hecha' => $status === 'completada' || $avance >= 100,
+            'subactividad' => true, 'actividad_id' => (int)$s['actividad_id'],
+        ];
     }
 
     /** Días hábiles después de $desde hasta $hasta (0 si ya pasó) */
@@ -205,15 +275,33 @@ class EstampaContexto
         $partidas = array_map('intval', (array)($e['partidas'] ?? []));
         if (isset($this->opts['partida'])) $partidas = (int)$this->opts['partida'] > 0 ? [(int)$this->opts['partida']] : [];   // Last Planner: la partida de la tarjeta
         $resp = (int)($e['responsable'] ?? 0);
+        $incluirSub = !empty($this->opts['sub']);
+        $subs = $incluirSub ? $this->subactividades() : [];
+        $restricSub = $incluirSub ? $this->restriccionesSub() : [];
+        $nombreResp = $resp ? $this->nombrePersonal($resp) : '';
+        $responsables = $this->responsables();
+        $sinPendientes = !empty($e['solo_pendientes']);
         $filas = [];
         foreach ($this->actividades() as $id => $a) {
-            if ($a['fecha_inicio'] > $fecha || $a['fecha_fin'] < $fecha) continue;
-            if ($partidas && !in_array((int)$a['partida_id'], $partidas, true)) continue;
-            if ($resp && !isset($this->responsables()[$id][$resp])) continue;
-            $info = $this->actividad($id);
-            if (!empty($e['solo_pendientes']) && $info['hecha']) continue;
-            $info['dias'] = $this->diasHabiles($fecha, (string)$a['fecha_fin']);
-            $filas[] = $info;
+            if ($a['fecha_inicio'] <= $fecha && $fecha <= $a['fecha_fin']
+                && (!$partidas || in_array((int)$a['partida_id'], $partidas, true))
+                && (!$resp || isset($responsables[$id][$resp]))) {
+                $info = $this->actividad($id);
+                if (!$sinPendientes || !$info['hecha']) {
+                    $info['dias'] = $this->diasHabiles($fecha, (string)$a['fecha_fin']);
+                    $filas[] = $info;
+                }
+            }
+            if (!$incluirSub) continue;
+            foreach ($subs[$id] ?? [] as $s) {
+                if ($s['fecha_inicio'] > $fecha || $s['fecha_fin'] < $fecha) continue;
+                if ($partidas && !in_array((int)$s['partida_id'], $partidas, true)) continue;
+                if ($resp && ($nombreResp === '' || mb_stripos((string)$s['responsable'], $nombreResp) === false)) continue;
+                $info = $this->filaSubactividad($s, $restricSub[(int)$s['id']] ?? []);
+                if ($sinPendientes && $info['hecha']) continue;
+                $info['dias'] = $this->diasHabiles($fecha, (string)$s['fecha_fin']);
+                $filas[] = $info;
+            }
         }
         $max = max(1, min(24, (int)($this->opts['max'] ?? $e['max'] ?? 8)));
         $desde = max(0, (int)($this->opts['offset'] ?? 0));

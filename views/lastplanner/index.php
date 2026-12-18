@@ -71,7 +71,7 @@
         <?php if ($plantilla): $pc = $plantilla->config(); [$Wu, $Hu] = \Classes\Estampas::dimensiones($pc); $K = 2.2;
             foreach ($tarjetas as $t): ?>
             <div class="lp-tarjeta-est" style="width:<?php echo round($Wu * $K); ?>px;height:<?php echo round($Hu * $K); ?>px">
-                <?php echo \Classes\Estampas::renderGuardada($plantilla, $proyecto, null, ['corte' => $t['fecha'], 'partida' => $t['partida'] ? (int)$t['partida']->id : 0, 'max' => \Classes\LastPlanner::POR_TARJETA, 'offset' => ($t['parte'] - 1) * \Classes\LastPlanner::POR_TARJETA, 'lamina_n' => 1, 'lamina_total' => 1], 'px', $K); ?>
+                <?php echo \Classes\Estampas::renderGuardada($plantilla, $proyecto, null, ['corte' => $t['fecha'], 'partida' => $t['partida'] ? (int)$t['partida']->id : 0, 'max' => \Classes\LastPlanner::POR_TARJETA, 'offset' => ($t['parte'] - 1) * \Classes\LastPlanner::POR_TARJETA, 'sub' => !empty($mostrarSub), 'marcar_sub' => true, 'lamina_n' => 1, 'lamina_total' => 1], 'px', $K); ?>
             </div>
         <?php endforeach; else: $logo = $proyecto->logo ?: $proyecto->logoEmpresa(); foreach ($tarjetas as $t) include __DIR__ . '/tarjeta.php'; endif; ?>
     </div>

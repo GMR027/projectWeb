@@ -43,11 +43,10 @@ foreach ($partesProyecto as $parte) {
     if (mb_strlen($inicialesProyecto) >= 2) break;
 }
 
-// Campana de notificaciones: novedades de la plataforma, actividades de hoy y acciones rápidas.
+// Campana de notificaciones: actividades de hoy, acciones rápidas y alertas de portafolio.
+// Las novedades de la plataforma ya no salen aquí (viven en /novedades y Ajustes → Novedades).
 // $accionesRapidas lo calcula el sidebar con el permiso del usuario: el cliente no ve las del admin.
 $notifRol = $_SESSION['rol'] ?? 'visitante';
-$notifNovedades = es_demo() ? [] : \Classes\Novedades::para($notifRol, (int)($_SESSION['id'] ?? 0));
-$notifSinVer = \Classes\Novedades::sinVer($notifNovedades);
 $notifProyectoId = (int)($proyectoSidebar->id ?? 0);
 // Solo «actividades de hoy» (2 consultas). El resto de acciones rápidas se cargan al abrir el menú.
 $notifHoy = null;
@@ -60,7 +59,7 @@ $notifPortafolio = [];
 if (in_array($notifRol, ['admin', 'cliente'], true)) {
     try { $notifPortafolio = \Classes\Portafolio::alertasRecientes(['id' => (int)($_SESSION['id'] ?? 0), 'rol' => $notifRol], 3); } catch (\Throwable $e) { $notifPortafolio = []; }
 }
-$notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortafolio);
+$notifTotal = (int)($notifHoy['total'] ?? 0) + count($notifPortafolio);
 ?>
 <header class="appbar">
     <h1 class="sr-only"><?php echo s(t($titulo ?? 'ProjectWeb')); ?></h1>
@@ -138,7 +137,7 @@ $notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortaf
         <div class="notif" id="notif">
             <button type="button" id="notif-btn" class="appbar-btn notif-btn" title="<?php echo s(t('Notificaciones')); ?>" aria-label="<?php echo s(t('Notificaciones')); ?>" aria-expanded="false" aria-controls="notif-panel">
                 <i class="fa-solid fa-bell" aria-hidden="true"></i>
-                <span class="notif-badge" id="notif-badge" data-hoy="<?php echo (int)($notifHoy['total'] ?? 0); ?>" data-nov="<?php echo (int)$notifSinVer; ?>"<?php echo $notifTotal ? '' : ' hidden'; ?>><?php echo $notifTotal > 9 ? '9+' : (int)$notifTotal; ?></span>
+                <span class="notif-badge" id="notif-badge"<?php echo $notifTotal ? '' : ' hidden'; ?>><?php echo $notifTotal > 9 ? '9+' : (int)$notifTotal; ?></span>
             </button>
             <div class="notif-panel" id="notif-panel" hidden>
                 <div class="notif-cab">
@@ -146,26 +145,6 @@ $notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortaf
                     <?php if ($notifTotal): ?><span class="notif-cab-chip" id="notif-cab-chip" data-sufijo="<?php echo s(t('nuevas')); ?>"><?php echo $notifTotal > 9 ? '9+' : (int)$notifTotal; ?> <?php echo s(t('nuevas')); ?></span><?php endif; ?>
                 </div>
                 <div class="notif-cuerpo">
-                    <?php if ($notifNovedades): ?>
-                        <section class="notif-sec">
-                            <h4><i class="fa-solid fa-bullhorn"></i> <?php echo s(t('Novedades de la plataforma')); ?><?php if ($notifSinVer): ?> <b class="notif-chip" data-nov-chip><?php echo (int)$notifSinVer; ?> <?php echo s(t('sin ver')); ?></b><?php endif; ?></h4>
-                            <ul class="notif-lista">
-                                <?php foreach (array_slice($notifNovedades, 0, 3) as $nv): [$etqNv, $icoNv] = \Classes\Novedades::tipo($nv['tipo']); ?>
-                                    <li class="notif-nov<?php echo $nv['nueva'] ? ' nueva' : ''; ?>">
-                                        <a href="/novedades#<?php echo s(\Classes\Novedades::ancla($nv)); ?>">
-                                            <i class="fa-solid <?php echo s($icoNv); ?>"></i>
-                                            <span class="notif-txt">
-                                                <strong><?php echo s($nv['titulo']); ?></strong>
-                                                <small><?php echo s($etqNv); ?> · <?php echo s(formatear_fecha(substr($nv['fecha'], 0, 10), 'd/m')); ?></small>
-                                            </span>
-                                        </a>
-                                    </li>
-                                <?php endforeach; ?>
-                            </ul>
-                            <a class="notif-ver" href="/novedades"><?php echo s(t('Ver todas las novedades')); ?> (<?php echo count($notifNovedades); ?>) →</a>
-                        </section>
-                    <?php endif; ?>
-
                     <?php if ($notifPortafolio): ?>
                         <section class="notif-sec">
                             <h4><i class="fa-solid fa-table-columns"></i> <?php echo s(t('Alertas de portafolio')); ?> <b class="notif-chip"><?php echo count($notifPortafolio); ?></b></h4>
@@ -222,16 +201,15 @@ $notifTotal = $notifSinVer + (int)($notifHoy['total'] ?? 0) + count($notifPortaf
                         </section>
                     <?php endif; ?>
 
-                    <?php if (!$notifNovedades && !$notifHoy && !$notifAcciones && !$notifPortafolio): ?>
+                    <?php if (!$notifHoy && !$notifAcciones && !$notifPortafolio): ?>
                         <p class="notif-vacio"><?php echo s(t('Sin notificaciones por ahora.')); ?></p>
                     <?php endif; ?>
                 </div>
                 <div class="notif-pie">
                     <?php if (es_demo()): ?>
                         <?php if ($notifProyectoId): ?><a href="/programa?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver el programa')); ?></a><?php endif; ?>
-                    <?php else: ?>
-                        <a href="/novedades"><?php echo s(t('Novedades de la plataforma')); ?></a>
-                        <?php if ($notifProyectoId): ?> · <a href="/acciones?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver acciones rápidas')); ?></a><?php endif; ?>
+                    <?php elseif ($notifProyectoId): ?>
+                        <a href="/acciones?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver acciones rápidas')); ?></a>
                     <?php endif; ?>
                 </div>
             </div>

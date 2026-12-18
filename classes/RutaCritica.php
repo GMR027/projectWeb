@@ -156,8 +156,12 @@ class RutaCritica
             $res['acts'][$id]['ef'] = $es === $a['inicio'] ? $a['fin'] : $this->fin($es, (int)$a['dur'], (bool)$a['hito']);
             $res['acts'][$id]['empuje'] = max(0, $this->difHab($a['inicio'], $es));
         }
-        $res['finCalculado'] = max(array_map(fn($id) => $res['acts'][$id]['ef'], $orden));
-        $res['finProgramadoRed'] = max(array_map(fn($id) => $acts[$id]['fin'], $orden));   // fin actual de las actividades enlazadas (para comparar con el calculado)
+        if ($orden) {
+            $res['finCalculado'] = max(array_map(fn($id) => $res['acts'][$id]['ef'], $orden));
+            $res['finProgramadoRed'] = max(array_map(fn($id) => $acts[$id]['fin'], $orden));   // fin actual de las actividades enlazadas (para comparar con el calculado)
+        } else {
+            $res['finProgramadoRed'] = $res['finProgramado'];
+        }
 
         // Pasada hacia atrás: fechas más tardías y holgura
         foreach (array_reverse($orden) as $id) {

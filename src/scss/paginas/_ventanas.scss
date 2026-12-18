@@ -139,7 +139,7 @@ $ventana-radio: 1.35rem;
 
 // Las ventanas normales nunca superan el alto de la pantalla. Las grandes
 // (Programa, Calendario, Dependencias, materiales) conservan su propio alto.
-.modal-overlay .modal-card:not(.cal-modal-card):not(.prg-modal-card):not(.dep-modal-card):not(.md-modal):not(.ve-mat-modal-card) {
+.modal-overlay .modal-card:not(.cal-modal-card):not(.cal-dia-card):not(.prg-modal-card):not(.dep-modal-card):not(.md-modal):not(.ve-mat-modal-card) {
   max-height: calc(100dvh - 2.4rem);
   overflow: auto;
   overscroll-behavior: contain;

@@ -93,6 +93,32 @@ $ok('Vplan respeta los bloques de paquete al ordenar por grupos', (function () {
 $ok('Vplan usa el orden por grupos en gestor y PDF', str_contains($asset('models/VplanPaquete.php'), 'VplanLamina::ordenarPorGrupos')
     && str_contains($asset('models/VplanLamina.php'), 'function normalizarPorGrupos')
     && str_contains($asset('classes/Exportadores/VplanPdfExporter.php'), 'VplanLamina::ordenarPorGrupos'));
+$mkCtxDia = function (bool $marcar) {
+    return new class(new \Model\Proyecto(), null, ['marcar_sub' => $marcar]) extends \Classes\EstampaContexto {
+        public function actividadesDelDia(array $e): array
+        {
+            $base = ['partida_codigo' => '', 'partida' => 'P', 'dias' => 1, 'hecha' => false, 'avance' => 0, 'status' => 'no_iniciada', 'restricciones' => 0];
+            return ['fecha' => '2026-11-10', 'habil' => true, 'hay_mas' => 0, 'todas' => [], 'filas' => [
+                $base + ['id' => 1, 'codigo' => '1.1', 'nombre' => 'Actividad padre'],
+                $base + ['id' => 2, 'codigo' => '1.1.1', 'nombre' => 'Subactividad hija', 'subactividad' => true],
+            ]];
+        }
+    };
+};
+$cfgDiaSub = ['modo' => 'lienzo', 'tamano' => 6, 'w' => 16, 'h' => 25, 'elementos' => [
+    ['tipo' => 'actividades_dia', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 60, 'max' => 4, 'encabezado' => false],
+]];
+$htmlConMarca = \Classes\Estampas::render($cfgDiaSub, $mkCtxDia(true), fn($n) => round($n, 2) . 'pt');
+$htmlSinMarca = \Classes\Estampas::render($cfgDiaSub, $mkCtxDia(false), fn($n) => round($n, 2) . 'pt');
+$ok('la estampa de actividades del día marca las subactividades', str_contains($htmlConMarca, 'marca-sub') && str_contains($htmlConMarca, 'Subactividad hija') && str_contains($htmlConMarca, 'Actividad padre'));
+$ok('el Centro de Exportación puede ocultar la marca en la estampa', !str_contains($htmlSinMarca, 'marca-sub') && str_contains($htmlSinMarca, 'Subactividad hija'));
+$ok('Last Planner con plantilla pasa «sub» y «marcar_sub» a la estampa',
+    str_contains($asset('views/lastplanner/index.php'), "'sub' => !empty(\$mostrarSub)")
+    && str_contains($asset('views/exportar/pdf-lastplanner.php'), "'sub' => !empty(\$incluirSub)")
+    && str_contains($asset('views/exportar/pdf-lastplanner.php'), "'marcar_sub' => \$marcarSub")
+    && str_contains($asset('classes/Exportadores/LastPlannerPdfExporter.php'), '$incluirSub = $this->incluirSubactividades;'));
+$ok('el contexto de la estampa separa las restricciones de la actividad y de sus subactividades',
+    str_contains($asset('classes/EstampaContexto.php'), 'r.subactividad_id IS NULL') && str_contains($asset('classes/EstampaContexto.php'), 'function restriccionesSub'));
 
 echo "Color\n";
 $ok('normaliza #rgb, #rrggbb y #rrggbbaa', Color::normalizar('#abc') === '#aabbcc' && Color::normalizar('#AABBCC') === '#aabbcc' && Color::normalizar('#aabbccdd') === '#aabbcc');
@@ -401,6 +427,8 @@ $ok('detecta ciclos', $r['ciclo'] !== null && count($r['ciclo']) === 2);
 // hito
 $r = $rc->calcular([1 => $mk(1, '2026-10-05', 5), 2 => $mk(2, '2026-10-05', 0, 1)], [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FS', 'retraso' => 0]]);
 $ok('hito después de una actividad: mismo día de inicio y fin', $r['acts'][2]['es'] === '2026-10-12' && $r['acts'][2]['ef'] === '2026-10-12');
+$r = $rc->calcular([1 => $mk(1, '2026-10-05', 2)], []);
+$ok('sin relaciones no falla y no inventa fin calculado', $r['finCalculado'] === null && $r['acts'][1]['holgura'] === null);
 
 echo "Idioma\n";
 $_COOKIE['idioma'] = 'en';
@@ -491,6 +519,9 @@ $ok('Dependencias avisa si la base no guardó la relación o el modo',
     str_contains($depCls, "if (!\$ok) return [false, 'No se pudo guardar la relación") && str_contains($depCls, 'UPDATE proyectos SET modo_dependencias = ? WHERE id = ?') && str_contains($depCtl, 'No se pudo guardar el modo de dependencias'));
 $ok('Agregar en Dependencias pide elegir la actividad',
     str_contains($depJs, 'Elige la actividad predecesora') && str_contains($depJs, 'Elige la actividad sucesora'));
+$ok('Dependencias pinta las flechas encima de las barras, resalta las de la actividad y explica la holgura negativa',
+    strpos($depJs, '// barras') !== false && strpos($depJs, 's += flechas;') !== false && strpos($depJs, '// barras') < strpos($depJs, 's += flechas;')
+    && str_contains($depJs, "relSel ? ' rel'") && str_contains($depJs, 'dep-holgura-neg'));
 
 echo "Renglones de órdenes de cambio\n";
 $ok('lo temporal se cierra al retirarlo', Model\CambioPartida::estadosDe('instalacion_temporal', true) === ['pendiente', 'ejecutado', 'retirado', 'cancelado']);
@@ -1381,6 +1412,46 @@ $ok('Archivo agrupa revisiones por nombre y genera iniciales', (function () {
     $a = archivo_clave_documento('Planta de sala blanca Nave A · Rev. B');
     $b = archivo_clave_documento('Planta de sala blanca Nave A · Rev. A');
     return $a === $b && $a !== archivo_clave_documento('Otra planta') && iniciales_nombre('Laura Méndez') === 'LM';
+})());
+$ok('la miniatura del Archivo tiene ruta propia y exige permiso de descarga', (function () {
+    $c = (string)@file_get_contents(__DIR__ . '/../controllers/ArchivoController.php');
+    $desde = strpos($c, 'function miniatura(');
+    $metodo = $desde === false ? '' : substr($c, $desde);
+    return str_contains((string)@file_get_contents(__DIR__ . '/../public/index.php'), "'/archivos/miniatura'")
+        && $metodo !== '' && str_contains($metodo, 'proyecto_de_peticion()') && str_contains($metodo, 'puede_descargar()')
+        && str_contains($metodo, 'MiniaturasArchivo::generar') && str_contains($metodo, "image/svg+xml");
+})());
+$ok('las tarjetas piden miniatura solo a tipos soportados y conservan el icono de respaldo', (function () {
+    $v = (string)@file_get_contents(__DIR__ . '/../views/archivos/_lista.php');
+    return str_contains($v, 'MiniaturasArchivo::url($a)') && str_contains($v, 'data-miniatura=') && str_contains($v, 'archivo-mini-img')
+        && str_contains($v, 'archivo_icono_html') && !str_contains($v, 'data-preview');
+})());
+$ok('las miniaturas se generan por tipo, con caché, bloqueo y limpieza', (function () use ($asset) {
+    $c = $asset('classes/MiniaturasArchivo.php');
+    return str_contains($c, 'PdfRaster::primeraPagina') && str_contains($c, 'VistaArchivo::pdfDe')
+        && str_contains($c, "=== 'sheetflow'") && str_contains($c, 'flock($lock, LOCK_EX)')
+        && str_contains($c, 'storage/miniaturas') && str_contains($c, 'function olvidar(')
+        && str_contains($asset('controllers/ArchivoController.php'), 'MiniaturasArchivo::olvidar')
+        && str_contains($asset('controllers/ProyectoController.php'), 'MiniaturasArchivo::limpiarProyecto')
+        && str_contains($asset('public/vendor/archivos.js'), 'marcarMiniatura') && str_contains($asset('public/vendor/archivos.js'), 'd.miniatura')
+        && str_contains($asset('public/vendor/archivos.js'), 'mini-fallo')
+        && str_contains($asset('src/scss/paginas/_archivero.scss'), '.archivo-mini-img')
+        && str_contains($asset('src/scss/paginas/_archivero.scss'), '.archivo-tipo.mini-doc .archivo-mini-img')
+        && str_contains($asset('public/build/css/paginas/archivero.css'), '.archivo-mini-img');
+})());
+$ok('las miniaturas SVG de tabla escapan el texto y los tipos se detectan', (function () {
+    $svg = \Classes\MiniaturasArchivo::svgDeTabla([['<b>Nombre</b>', 'Monto'], ['A & B', '<script>alert(1)</script>']]);
+    $pdf = new \Model\Archivo(['id' => 7, 'proyecto_id' => 3, 'archivo_original' => 'plano.pdf', 'archivo_guardado' => 'abc.pdf', 'tamano' => 10]);
+    $zip = new \Model\Archivo(['id' => 8, 'proyecto_id' => 3, 'archivo_original' => 'x.zip', 'archivo_guardado' => 'abc.zip', 'tamano' => 10]);
+    return \Classes\MiniaturasArchivo::soporta('pdf') && \Classes\MiniaturasArchivo::soporta('jpg')
+        && \Classes\MiniaturasArchivo::soporta('csv') && \Classes\MiniaturasArchivo::soporta('sheetflow')
+        && !\Classes\MiniaturasArchivo::soporta('zip')
+        && \Classes\MiniaturasArchivo::esDocumento('pdf') && !\Classes\MiniaturasArchivo::esDocumento('png')
+        && str_contains($svg, 'Vista previa de tabla') && str_contains($svg, '#db2777')
+        && str_contains($svg, '&lt;b&gt;Nombre&lt;/b&gt;') && str_contains($svg, 'A &amp; B')
+        && !str_contains($svg, '<script') && !str_contains($svg, '<b>')
+        && str_contains((string)\Classes\MiniaturasArchivo::url($pdf), '/archivos/miniatura?proyecto=3&id=7&v=')
+        && \Classes\MiniaturasArchivo::url($zip) === null;
 })());
 $ok('Archivo incluye la pestaña de envíos y la herramienta los reconoce', str_contains((string)@file_get_contents(__DIR__ . '/../models/Usuario.php'), "'/transmittals'")
     && str_contains((string)@file_get_contents(__DIR__ . '/../views/templates/herramientas-proyecto.php'), "'/transmittals'"));

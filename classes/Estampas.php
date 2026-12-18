@@ -491,11 +491,13 @@ class Estampas
             return $h . '<div style="font-size:' . $u($b * 0.85) . ';color:#555">Sin actividades para el ' . self::esc(self::formatear($d['fecha'], 'fecha')) . '.</div>';
         }
         $conCodigo = ($e['codigo_partida'] ?? false) === 'auto' ? isset($ctx->opts['partida']) && (int)$ctx->opts['partida'] === 0 : !empty($e['codigo_partida']);
+        $marcarSub = !array_key_exists('marcar_sub', $ctx->opts) || !empty($ctx->opts['marcar_sub']);
         $h .= '<table style="width:100%;border-collapse:collapse">';
         foreach ($d['filas'] as $a) {
+            $marca = !empty($a['subactividad']) && $marcarSub ? \marca_subactividad() : '';
             $cod = $conCodigo && $a['partida_codigo'] !== '' ? '<span style="font-family:DejaVu Sans Mono,monospace;font-size:' . $u($b * 0.78) . ';font-weight:bold;background:#e5e7eb">&nbsp;' . self::esc($a['partida_codigo']) . '&nbsp;</span> ' : '';
             $h .= '<tr><td style="font-size:' . $u($b) . ';line-height:1.15;padding:' . $u(0.8) . ' ' . $u(2.8) . ' ' . $u(1.7) . ' ' . $u(2.8) . ';border-bottom:' . $u(0.5) . ' dotted #888;vertical-align:middle;' . (!empty($e['negrita']) ? 'font-weight:bold;' : '') . '">'
-                . (($e['rombos'] ?? true) ? self::rombos($a, $u, $b) : '') . $cod . self::esc($a['nombre']) . '</td>'
+                . (($e['rombos'] ?? true) ? self::rombos($a, $u, $b) : '') . $marca . $cod . self::esc($a['nombre']) . '</td>'
                 . '<td style="width:' . $u(39) . ';text-align:center;font-weight:bold;font-size:' . $u($b * 1.56) . ';border-bottom:' . $u(0.5) . ' dotted #888;vertical-align:middle">' . (int)$a['dias'] . '</td></tr>';
         }
         if ($d['hay_mas']) $h .= '<tr><td colspan="2" style="font-size:' . $u($b * 0.7) . ';color:#555;text-align:right">+' . (int)$d['hay_mas'] . ' más</td></tr>';

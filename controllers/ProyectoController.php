@@ -214,6 +214,7 @@ class ProyectoController
                     }
                     foreach (\Model\Personal::deProyecto((int)$proyecto->id) as $pe) \Classes\Imagenes::eliminarEn('personal', $pe->imagen);
                     foreach (\Model\Archivo::deProyecto((int)$proyecto->id) as $ar) { if ($r = $ar->ruta()) @unlink($r); }
+                    \Classes\MiniaturasArchivo::limpiarProyecto((int)$proyecto->id);
                     $proyecto->eliminar();
                 }
             }

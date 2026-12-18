@@ -403,15 +403,23 @@ body[data-vista^="dependencias"] {
 
     .dep-asa { fill: #fff; stroke: var(--primary); }
     .dep-flecha {
-      stroke: color-mix(in srgb, var(--text-dim) 75%, transparent);
-      &.crit { stroke: var(--danger); stroke-width: 2; }
+      stroke: color-mix(in srgb, var(--text-muted) 90%, transparent);
+      stroke-width: 1.8;
+      &.crit { stroke: var(--danger); stroke-width: 2.3; }
       &.conf { stroke: var(--warning); stroke-dasharray: 5 3; }
-      &.sel { stroke: #fff; stroke-width: 3; }
+      &.rel { stroke: var(--primary); stroke-width: 2.8; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 60%, transparent)); }
+      &.crit.rel { stroke: var(--danger); stroke-width: 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--danger) 55%, transparent)); }
+      &.conf.rel { stroke: var(--warning); }
+      &.sel { stroke: #fff; stroke-width: 3.2; filter: none; }
     }
     .dep-punta {
-      fill: color-mix(in srgb, var(--text-dim) 75%, transparent);
+      fill: color-mix(in srgb, var(--text-muted) 95%, transparent);
       &.crit { fill: var(--danger); }
       &.conf { fill: var(--warning); }
+      &.rel { fill: var(--primary); filter: drop-shadow(0 0 2px color-mix(in srgb, var(--primary) 65%, transparent)); }
+      &.crit.rel { fill: var(--danger); }
+      &.conf.rel { fill: var(--warning); }
+      &.sel { fill: #fff; filter: none; }
     }
   }
 
@@ -425,6 +433,20 @@ body[data-vista^="dependencias"] {
     h4 { margin: 1.1rem 0 .45rem; font-size: 1.2rem; }
 
     .dep-datos { font-size: 1.12rem; line-height: 1.5; margin: .5rem 0; }
+    .dep-holgura-neg {
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+      margin: .55rem 0;
+      padding: .55rem .65rem;
+      border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+      border-radius: .6rem;
+      background: color-mix(in srgb, var(--warning) 10%, transparent);
+      color: var(--warning-ink);
+      font-size: 1.05rem;
+      line-height: 1.4;
+      i { margin-top: .15rem; flex: none; }
+    }
 
     .dep-et {
       padding: .12rem .55rem;

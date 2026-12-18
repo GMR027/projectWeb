@@ -1,6 +1,7 @@
 <?php
 // Variables: $paginas (arrays de tarjetas), $cols (2|3), $logo (data URI), $proyecto
 $marcarSub = $marcarSub ?? true;   // Centro de Exportación: ocultar la marca de subactividad
+$incluirSub = $incluirSub ?? false;
 $dias = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 $meses = ['', 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 $wcm = $wcm ?? 7.0; $hcm = $hcm ?? 7.0; $filas = $filas ?? 3; $plantilla = $plantilla ?? null;
@@ -50,7 +51,7 @@ $ceRestr = \Classes\ColoresEstado::colorAvance('restriccion', $proyecto);
             <?php for ($c = 0; $c < $cols; $c++): $t = $grupo[$r * $cols + $c] ?? null; ?>
                 <td style="width:<?php echo $wcm; ?>cm;height:<?php echo $hcm; ?>cm;<?php echo $c < $cols - 1 ? 'padding-right:' . $gap . 'cm;' : ''; ?><?php echo $r < $filas - 1 ? 'padding-bottom:' . $gap . 'cm;' : ''; ?>">
                 <?php if ($t && $plantilla): ?>
-                    <div style="position:relative;width:<?php echo $wcm; ?>cm;height:<?php echo $hcm; ?>cm"><?php echo \Classes\Estampas::renderGuardada($plantilla, $proyecto, null, ['corte' => $t['fecha'], 'partida' => $t['partida'] ? (int)$t['partida']->id : 0, 'max' => \Classes\LastPlanner::POR_TARJETA, 'offset' => ($t['parte'] - 1) * \Classes\LastPlanner::POR_TARJETA, 'lamina_n' => 1, 'lamina_total' => 1], 'pt', 1.0); ?></div>
+                    <div style="position:relative;width:<?php echo $wcm; ?>cm;height:<?php echo $hcm; ?>cm"><?php echo \Classes\Estampas::renderGuardada($plantilla, $proyecto, null, ['corte' => $t['fecha'], 'partida' => $t['partida'] ? (int)$t['partida']->id : 0, 'max' => \Classes\LastPlanner::POR_TARJETA, 'offset' => ($t['parte'] - 1) * \Classes\LastPlanner::POR_TARJETA, 'sub' => !empty($incluirSub), 'marcar_sub' => $marcarSub, 'lamina_n' => 1, 'lamina_total' => 1], 'pt', 1.0); ?></div>
                 <?php elseif ($t): $ts = strtotime($t['fecha']); ?>
                     <div class="tarjeta">
                         <table style="height:7cm">

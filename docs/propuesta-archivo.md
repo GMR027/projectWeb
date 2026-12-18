@@ -35,6 +35,15 @@ detalles sin salir de la página.
   accesible siempre está la barra de selección.
 - **Móvil**: KPI en tira horizontal, acciones del hero en una fila, carpetas en dos columnas,
   tarjetas apiladas, panel de detalles como hoja inferior y botón flotante de subida.
+- **Miniaturas de archivo** (2026-12-18): las tarjetas y el panel de detalles muestran una
+  vista previa en lugar del icono cuando el archivo es una imagen, PDF, documento de
+  Redactor/ofimática, CSV o `.sheetflow`. Las imágenes y PDF se rasterizan a JPEG (640 px,
+  con orientación EXIF); la ofimática se convierte con LibreOffice y se toma la página 1;
+  las hojas se dibujan como SVG con las primeras filas y columnas. Se generan bajo demanda
+  al pedir `GET /archivos/miniatura`, se guardan en `storage/miniaturas/archivos/{proyecto}/`
+  (fuera de `public/`, del respaldo y de la cuota) y se invalidan solas cuando cambia el
+  contenido. La ruta exige acceso al proyecto y permiso de descarga; si no hay herramienta
+  del servidor o la conversión falla, se conserva el icono de respaldo.
 - **Sin cambios de rutas, permisos, esquema ni APIs.** Se conservan las rutas de subida, lote,
   categorías, carpetas, mover, descargar, visor, editar y eliminar.
 
@@ -42,7 +51,8 @@ detalles sin salir de la página.
 
 | Archivo | Cambio |
 |---|---|
-| `controllers/ArchivoController.php` | Carga única de archivos, estadísticas de carpetas, filtros, orden y vista Recientes |
+| `controllers/ArchivoController.php` | Carga única de archivos, estadísticas de carpetas, filtros, orden y vista Recientes; miniatura protegida y limpieza de caché |
+| `classes/MiniaturasArchivo.php` | Generación y caché de miniaturas (imágenes, PDF, ofimática, CSV y `.sheetflow`) |
 | `views/archivos/index.php` + `_hero.php`, `_barra.php`, `_rail.php`, `_carpetas.php`, `_contexto.php`, `_lista.php`, `_detalle.php`, `_modales.php`, `_scripts.php` | Nueva estructura del explorador |
 | `src/scss/paginas/_archivero.scss` | Lenguaje visual completo y responsive |
 | `src/scss/paginas/_documentos.scss` | Se retiraron las reglas del archivero antiguo; el visor conserva las suyas |
@@ -66,5 +76,6 @@ Abrir un proyecto con varios archivos y carpetas y probar:
 - Filtro por categoría, orden y vistas «Todos», «Sin carpeta» y «Recientes».
 - Crear, renombrar y eliminar una carpeta.
 - Selección múltiple y barra «Mover»; arrastrar una tarjeta a una carpeta.
-- Panel de detalles: imagen, metadatos, otras revisiones y acciones según el rol.
+- Panel de detalles: miniatura, metadatos, otras revisiones y acciones según el rol.
+- Miniaturas en cuadrícula, lista y detalle para PDF, imágenes, documentos de Redactor/ofimática, CSV y `.sheetflow`; respaldo al icono si falla una conversión o no hay permiso de descarga.
 - Tema claro/oscuro, escritorio y móvil, con admin, cliente, colaborador y visitante.
