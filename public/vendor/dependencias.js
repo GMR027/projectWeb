@@ -19,6 +19,23 @@
   let LBL = medidaLbl();
   let autoVista = true;   // mientras el usuario no toque el zoom, la vista se reajusta al girar el teléfono
   const act = id => datos.actividades.find(a => String(a.id) === String(id));
+  const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const etiquetaRel = r => r.tipo + (Number(r.retraso) ? ((Number(r.retraso) > 0 ? '+' : '') + r.retraso) : '');
+  /** Todos los nodos conectados (directa o indirectamente) con el seleccionado, en ambos sentidos */
+  const cadenaDe = id => {
+    const set = new Set();
+    if (id == null) return set;
+    set.add(String(id));
+    let cambio = true;
+    while (cambio) {
+      cambio = false;
+      datos.relaciones.forEach(r => {
+        if (set.has(String(r.pred)) && !set.has(String(r.suc))) { set.add(String(r.suc)); cambio = true; }
+        if (set.has(String(r.suc)) && !set.has(String(r.pred))) { set.add(String(r.pred)); cambio = true; }
+      });
+    }
+    return set;
+  };
 
   // ---------- comunicación con el servidor ----------
   async function api(ruta, cuerpo = {}) {
@@ -111,10 +128,11 @@
     const d0 = Math.min(...fechas.map(dn)) - 7, d1 = Math.max(...fechas.map(dn)) + 10, ppd = S.ppd, ancho = (d1 - d0 + 1) * ppd + 20;
     const X = s => (dn(s) - d0) * ppd, hoy = new Date().toISOString().slice(0, 10);
 
+    const cadena = cadenaDe(S.sel);
     $('dep-labels').style.width = LBL + 'px';
     $('dep-labels').innerHTML = '<div class="dep-lab-cab" style="height:' + HEAD + 'px">Actividad</div>' + filas.map(f => f.g
       ? '<div class="dep-lab-grp" style="height:' + GRP + 'px">' + esc(f.g) + '</div>'
-      : '<div class="dep-lab' + (f.sub ? ' dep-lab-sub' : '') + (f.a.id === S.sel ? ' sel' : '') + (f.a.id === S.origen ? ' origen' : '') + '" style="height:' + ROW + 'px" data-id="' + f.a.id + '" title="' + esc(f.a.codigo + ' · ' + f.a.nombre) + '"><b>' + esc(f.a.codigo) + '</b> ' + esc(f.a.nombre) + (f.a.critica ? ' <i class="dep-pt crit"></i>' : '') + (f.a.conflicto ? ' <i class="dep-pt warn"></i>' : '') + '</div>').join('');
+      : '<div class="dep-lab' + (f.sub ? ' dep-lab-sub' : '') + (f.a.id === S.sel ? ' sel' : '') + (cadena.has(String(f.a.id)) && f.a.id !== S.sel ? ' encadenada' : '') + (f.a.id === S.origen ? ' origen' : '') + '" style="height:' + ROW + 'px" data-id="' + f.a.id + '" title="' + esc(f.a.codigo + ' · ' + f.a.nombre) + '"><b>' + esc(f.a.codigo) + '</b> ' + esc(f.a.nombre) + (f.a.critica ? ' <i class="dep-pt crit"></i>' : '') + (f.a.conflicto ? ' <i class="dep-pt warn"></i>' : '') + '</div>').join('');
 
     let s = '';
     // ejes: semanas y meses
@@ -137,19 +155,22 @@
       const d1_ = salidaFin ? 1 : -1, d2_ = entraInicio ? 1 : -1, ym = y1 < y2 ? y1 + ROW / 2 : y1 - ROW / 2;
       const stub = 11;
       const pts = [[x1, y1], [x1 + d1_ * stub, y1], [x1 + d1_ * stub, ym], [x2 - d2_ * stub, ym], [x2 - d2_ * stub, y2], [x2, y2]];
-      const crit = A.critica && B.critica && datos.modo !== 'apagado', relSel = S.sel != null && (r.pred === S.sel || r.suc === S.sel);
+      const crit = A.critica && B.critica && datos.modo !== 'apagado';
+      const relSel = S.sel != null && cadena.has(String(r.pred)) && cadena.has(String(r.suc));
       const cls = 'dep-flecha' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
-      const pc = 'dep-punta' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '');
+      const pc = 'dep-punta' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
+      const xtxt = (pts[1][0] + pts[3][0]) / 2;
       flechas += '<path class="' + cls + '" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
         '<path class="dep-hit" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
-        '<path class="' + pc + '" d="M' + x2 + ',' + y2 + ' l' + (-d2_ * 8) + ',-4.5 l0,9 z"/>';
+        '<path class="' + pc + '" d="M' + x2 + ',' + y2 + ' l' + (-d2_ * 8) + ',-4.5 l0,9 z"/>' +
+        '<text class="dep-flecha-txt' + (crit ? ' crit' : '') + '" x="' + xtxt + '" y="' + (ym - 4) + '">' + esc(etiquetaRel(r)) + '</text>';
     });
 
     // barras
     lista.forEach(a => {
       const f = pos[a.id], x1 = X(a.inicio), x2 = X(a.fin) + ppd, y_ = f.y + 6, h = ROW - 12;
       const color = a.critica && datos.modo !== 'apagado' ? '#dc2626' : (a.color || '#3b82f6');
-      const cls = 'dep-barra-g' + (a.tipo === 'subactividad' ? ' dep-barra-sub' : '') + (a.id === S.sel ? ' sel' : '') + (a.id === S.origen ? ' origen' : '') + (a.conflicto ? ' conf' : '');
+      const cls = 'dep-barra-g' + (a.tipo === 'subactividad' ? ' dep-barra-sub' : '') + (a.id === S.sel ? ' sel' : '') + (cadena.has(String(a.id)) && a.id !== S.sel ? ' encadenada' : '') + (a.id === S.origen ? ' origen' : '') + (a.conflicto ? ' conf' : '');
       s += '<g class="' + cls + '" data-id="' + a.id + '">';
       if (datos.modo !== 'apagado' && a.es && a.es !== a.inicio) s += '<rect class="dep-fantasma" x="' + X(a.es) + '" y="' + (y_ - 2) + '" width="' + Math.max(ppd, (dn(a.ef) - dn(a.es) + 1) * ppd) + '" height="' + (h + 4) + '" rx="3"/>';
       if (a.hito) s += '<path class="dep-hito" d="M' + x1 + ',' + (y_ - 1) + ' l' + (h / 2 + 1) + ',' + (h / 2 + 1) + ' l' + (-(h / 2 + 1)) + ',' + (h / 2 + 1) + ' l' + (-(h / 2 + 1)) + ',' + (-(h / 2 + 1)) + ' z" fill="' + color + '"/>';
@@ -167,6 +188,59 @@
     s += '<line id="dep-arrastre" class="dep-arrastre" x1="0" y1="0" x2="0" y2="0" hidden/>';
     const svg = $('dep-svg'); svg.setAttribute('width', ancho); svg.setAttribute('height', alto); svg.innerHTML = s;
     pintarPanel();
+    pintarLista();
+  }
+
+  // ---------- lista de relaciones (predecesora → sucesora · tipo · estado) ----------
+  function pintarLista() {
+    const cont = $('dep-lista'); if (!cont) return;
+    if (!datos.relaciones.length) {
+      cont.innerHTML = '<p class="text-muted text-sm">Todavía no hay relaciones guardadas. Crea una con el botón «Enlazar» o arrastrando el círculo del final de una barra hasta otra barra.</p>';
+      return;
+    }
+    const filas = datos.relaciones.map(r => {
+      const A = act(r.pred), B = act(r.suc); if (!A || !B) return '';
+      const crit = A.critica && B.critica && datos.modo !== 'apagado';
+      const est = [];
+      if (crit) est.push('<span class="dep-et crit">Ruta crítica</span>');
+      if (r.conflicto) est.push('<span class="dep-et warn">Conflicto · exige ' + fmt(r.requerido) + '</span>');
+      if (!est.length) est.push('<span class="text-muted text-sm">OK</span>');
+      return '<tr class="dep-lista-fila' + (r.id === S.selDep ? ' sel' : '') + '" data-dep="' + esc(r.id) + '">' +
+        '<td><b>' + esc(A.codigo) + '</b> ' + esc(A.nombre) + '</td>' +
+        '<td class="dep-lista-flecha"><i class="fa-solid fa-arrow-right"></i></td>' +
+        '<td><b>' + esc(B.codigo) + '</b> ' + esc(B.nombre) + '</td>' +
+        '<td><span class="mono">' + esc(etiquetaRel(r)) + '</span></td>' +
+        '<td><div class="dep-lista-personas">' + est.join('') + '</div></td></tr>';
+    }).join('');
+    cont.innerHTML = '<h4><i class="fa-solid fa-diagram-project"></i> Relaciones (' + datos.relaciones.length + ')</h4>' +
+      '<div class="tabla-wrapper"><table class="tabla"><thead><tr><th>Predecesora (debe cumplirse antes)</th><th></th><th>Sucesora (depende de la anterior)</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>' + filas + '</tbody></table></div>';
+  }
+
+  // ---------- mover fechas de una actividad/subactividad (misma API de la Línea de tiempo) ----------
+  async function moverNodo(id, ini, fin) {
+    const fd = new FormData();
+    fd.append('proyecto', D.proyecto);
+    const sid = String(id);
+    if (sid[0] === 's') fd.append('subactividad_id', sid.slice(1));
+    else fd.append('actividad_id', sid);
+    fd.append('fecha_inicio', ini); fd.append('fecha_fin', fin);
+    try {
+      const r = await fetch('/api/lineatiempo/fechas', { method: 'POST', body: fd, credentials: 'same-origin' });
+      const d = await r.json();
+      if (!d || !d.success) { aviso((d && d.error) || 'No se pudo mover la actividad', 'error'); pintar(); return null; }
+      const q = await fetch('/api/dependencias/datos?proyecto=' + encodeURIComponent(D.proyecto), { credentials: 'same-origin' });
+      const j = await q.json();
+      if (j && j.success && j.datos) datos = j.datos;
+      aviso('Fechas guardadas' + (d.dependientes_movidas > 0
+        ? ': <strong>' + d.dependientes_movidas + '</strong> actividad(es) dependiente(s) se recorrieron.'
+        : '.'), 'ok');
+      pintar(); pintarPartidas();
+      return d;
+    } catch (_) {
+      aviso('Error de conexión', 'error');
+      pintar();
+      return null;
+    }
   }
 
   // ---------- zoom ----------
@@ -254,8 +328,17 @@
       (a.holgura != null && a.holgura < 0
         ? '<p class="dep-holgura-neg" role="status"><i class="fa-solid fa-triangle-exclamation"></i> Holgura negativa: las fechas no alcanzan para la duración con el calendario del proyecto. Revisa la duración o la fecha fin en el Programa; la relación no es el problema.</p>'
         : '');
+    const finFijo = a.hito || a.con_sub > 0;
+    const fechasForm = D.puedeEditar
+      ? '<div class="dep-fechas">' +
+        '<label>Inicio<input type="date" id="dep-ini" value="' + esc(a.inicio) + '"></label>' +
+        '<label>Fin<input type="date" id="dep-fin" value="' + esc(a.fin) + '"' + (finFijo ? ' disabled title="' + (a.hito ? 'Un hito solo tiene fecha de inicio' : 'El fin se calcula de las subactividades') + '"' : '') + '></label>' +
+        '<button type="button" class="btn btn-sm btn-primary" id="dep-guardar-fechas"><i class="fa-solid fa-floppy-disk"></i> Guardar fechas</button>' +
+        (a.con_sub > 0 ? '<small class="text-muted text-sm">Al mover el inicio se desplazan sus subactividades; arrastra la barra o cambia el inicio.</small>' : '') +
+        '</div>'
+      : '';
     p.innerHTML = '<h3>' + esc(a.codigo) + ' · ' + esc(a.nombre) + '</h3><p class="text-muted text-sm">' + (a.tipo === 'subactividad' ? 'Subactividad de ' + esc((act(a.padre) || {}).codigo || '') + ' · ' : '') + esc(a.partida) + '</p>' +
-      '<p class="dep-datos mono">' + fmt(a.inicio) + ' – ' + fmt(a.fin) + ' · ' + (a.hito ? 'hito' : a.dur + ' día(s)') + ' · ' + a.progreso + ' %</p>' + calc +
+      '<p class="dep-datos mono">' + fmt(a.inicio) + ' – ' + fmt(a.fin) + ' · ' + (a.hito ? 'hito' : a.dur + ' día(s)') + ' · ' + a.progreso + ' %</p>' + calc + fechasForm +
       (D.puedeEditar ? '<label class="campo-check" title="El modo automático no mueve esta actividad; solo se avisa si choca con sus predecesoras"><input type="checkbox" id="dep-fija"' + (a.fija ? ' checked' : '') + '> 📌 Fecha fija</label>' : '') +
       '<h4>Predecesoras <small class="text-muted">(deben cumplirse antes)</small></h4>' + (preds.map(r => filaRel(r, 'pred')).join('') || '<p class="text-muted text-sm">Ninguna.</p>') +
       (D.puedeEditar ? '<div class="dep-agregar"><select id="dep-add-pred">' + opciones(preds.map(r => r.pred)) + '</select><button type="button" class="btn btn-sm btn-primary" id="dep-add-pred-b">Agregar</button></div>' : '') +
@@ -319,31 +402,83 @@
     if ($('dep-enlazar')) $('dep-enlazar').addEventListener('click', () => alternarEnlazar());
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && (S.enlazar || S.origen != null)) alternarEnlazar(false); });
 
-    // clic en etiquetas y barras; arrastre desde el asa
+    // Ver las relaciones como lista además del diagrama
+    const btnLista = $('dep-ver-lista'), cajaLista = $('dep-lista');
+    const pintarBotonLista = () => {
+      if (!btnLista || !cajaLista) return;
+      const on = !cajaLista.hidden;
+      btnLista.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btnLista.innerHTML = on
+        ? '<i class="fa-solid fa-diagram-project"></i> Ver diagrama'
+        : '<i class="fa-solid fa-list"></i> Lista de relaciones';
+    };
+    if (btnLista && cajaLista) {
+      btnLista.addEventListener('click', () => {
+        cajaLista.hidden = !cajaLista.hidden;
+        pintarBotonLista();
+        if (!cajaLista.hidden) cajaLista.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+      pintarBotonLista();
+      cajaLista.addEventListener('click', e => {
+        const tr = e.target.closest('[data-dep]'); if (!tr) return;
+        const r = datos.relaciones.find(x => String(x.id) === String(tr.dataset.dep)); if (!r) return;
+        S.sel = r.suc; S.selDep = r.id; pintar();
+      });
+    }
+
+    // clic en etiquetas y barras; arrastre desde el asa para enlazar o de la barra para mover fechas
     $('dep-labels').addEventListener('click', e => { const f = e.target.closest('.dep-lab'); if (f) elegir(f.dataset.id); });
     const svg = $('dep-svg');
+    let arrastrando = null, moviendo = null, ultimoMov = 0;
     svg.addEventListener('click', e => {
       if (arrastrando) return;
+      if (Date.now() - ultimoMov < 220) { e.preventDefault(); e.stopPropagation(); return; }
       const fl = e.target.closest('[data-dep]'); if (fl) { const r = datos.relaciones.find(x => String(x.id) === String(fl.dataset.dep)); if (r) { S.sel = r.suc; S.selDep = r.id; pintar(); } return; }
       const g = e.target.closest('.dep-barra-g'); if (g) elegir(g.dataset.id);
     });
-    let arrastrando = null;
     svg.addEventListener('mousedown', e => {
-      const asa = e.target.closest('.dep-asa'); if (!asa || !D.puedeEditar) return;
-      e.preventDefault(); arrastrando = { id: asa.dataset.id, x: +asa.getAttribute('cx'), y: +asa.getAttribute('cy') };
-      const ln = $('dep-arrastre'); ln.hidden = false; ln.setAttribute('x1', arrastrando.x); ln.setAttribute('y1', arrastrando.y); ln.setAttribute('x2', arrastrando.x); ln.setAttribute('y2', arrastrando.y);
+      if (e.button !== 0) return;
+      const asa = e.target.closest('.dep-asa');
+      if (asa && D.puedeEditar) {
+        e.preventDefault(); arrastrando = { id: asa.dataset.id, x: +asa.getAttribute('cx'), y: +asa.getAttribute('cy') };
+        const ln = $('dep-arrastre'); ln.hidden = false; ln.setAttribute('x1', arrastrando.x); ln.setAttribute('y1', arrastrando.y); ln.setAttribute('x2', arrastrando.x); ln.setAttribute('y2', arrastrando.y);
+        return;
+      }
+      if (!D.puedeEditar || S.enlazar) return;
+      const g = e.target.closest('.dep-barra-g'); if (!g) return;
+      const a = act(g.dataset.id); if (!a) return;
+      moviendo = { id: g.dataset.id, a, g, x0: e.clientX, movido: false, dx: 0 };
+      e.preventDefault();
     });
     window.addEventListener('mousemove', e => {
-      if (!arrastrando) return; const r = svg.getBoundingClientRect(), ln = $('dep-arrastre');
-      ln.setAttribute('x2', e.clientX - r.left); ln.setAttribute('y2', e.clientY - r.top);
+      if (arrastrando) {
+        const r = svg.getBoundingClientRect(), ln = $('dep-arrastre');
+        ln.setAttribute('x2', e.clientX - r.left); ln.setAttribute('y2', e.clientY - r.top);
+        return;
+      }
+      if (!moviendo) return;
+      const dx = e.clientX - moviendo.x0;
+      if (!moviendo.movido && Math.abs(dx) < 4) return;
+      moviendo.movido = true; moviendo.dx = dx;
+      svg.classList.add('dep-moviendo');
+      moviendo.g.setAttribute('transform', 'translate(' + dx + ',0)');
     });
     window.addEventListener('mouseup', e => {
-      if (!arrastrando) return;
-      const o = arrastrando.id; const ln = $('dep-arrastre'); if (ln) ln.hidden = true;
-      const el = document.elementFromPoint(e.clientX, e.clientY), g = el && el.closest && el.closest('.dep-barra-g, .dep-lab');
-      arrastrando = null; setTimeout(() => { /* evita el clic posterior */ }, 0);
-      const dest = g ? g.dataset.id : null;
-      if (dest && dest !== o) crear(o, dest);
+      if (arrastrando) {
+        const o = arrastrando.id; const ln = $('dep-arrastre'); if (ln) ln.hidden = true;
+        const el = document.elementFromPoint(e.clientX, e.clientY), g = el && el.closest && el.closest('.dep-barra-g, .dep-lab');
+        arrastrando = null; setTimeout(() => { /* evita el clic posterior */ }, 0);
+        const dest = g ? g.dataset.id : null;
+        if (dest && dest !== o) crear(o, dest);
+        return;
+      }
+      if (!moviendo) return;
+      const m = moviendo; moviendo = null; svg.classList.remove('dep-moviendo');
+      if (!m.movido) { m.g.removeAttribute('transform'); return; }
+      ultimoMov = Date.now();
+      const dias = Math.round(m.dx / S.ppd);
+      if (!dias) { m.g.removeAttribute('transform'); return; }
+      moverNodo(m.id, sumarDias(m.a.inicio, dias), sumarDias(m.a.fin, dias));
     });
 
     // panel
@@ -351,6 +486,16 @@
     p.addEventListener('click', async e => {
       const ir = e.target.closest('.dep-ir'); if (ir) { e.preventDefault(); S.sel = ir.dataset.id; S.selDep = null; pintar(); return; }
       const del = e.target.closest('.dep-del'); if (del) { const id = del.closest('.dep-rel').dataset.dep; if (await api('eliminar', { id })) { S.selDep = null; pintar(); pintarPartidas(); aviso('Relación eliminada.', 'ok'); } return; }
+      if (e.target.closest('#dep-guardar-fechas')) {
+        const a = S.sel != null ? act(S.sel) : null; if (!a) return;
+        const ini = $('dep-ini') ? $('dep-ini').value : '';
+        const finEl = $('dep-fin');
+        const fin = (finEl && !finEl.disabled) ? finEl.value : (a.hito ? ini : a.fin);
+        if (!ini || !fin || fin < ini) { aviso('La fecha de fin no puede ser anterior a la de inicio.', 'warn'); return; }
+        if (ini === a.inicio && ((finEl && finEl.disabled) || fin === a.fin)) { aviso('Las fechas no cambiaron.', 'info'); return; }
+        moverNodo(a.id, ini, fin);
+        return;
+      }
       if (e.target.id === 'dep-add-pred-b') {
         const v = $('dep-add-pred').value;
         if (!v) { aviso('Elige la actividad predecesora en la lista antes de pulsar Agregar.', 'warn'); return; }

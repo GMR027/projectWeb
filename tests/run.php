@@ -522,6 +522,72 @@ $ok('Agregar en Dependencias pide elegir la actividad',
 $ok('Dependencias pinta las flechas encima de las barras, resalta las de la actividad y explica la holgura negativa',
     strpos($depJs, '// barras') !== false && strpos($depJs, 's += flechas;') !== false && strpos($depJs, '// barras') < strpos($depJs, 's += flechas;')
     && str_contains($depJs, "relSel ? ' rel'") && str_contains($depJs, 'dep-holgura-neg'));
+$ok('Dependencias permite mover fechas, muestra tipo de relación y lista de relaciones',
+    str_contains($depJs, 'moverNodo') && str_contains($depJs, '/api/lineatiempo/fechas') && str_contains($depJs, 'dep-fechas')
+    && str_contains($depJs, 'pintarLista') && str_contains($depJs, 'dep-flecha-txt') && str_contains($depJs, 'cadenaDe')
+    && str_contains($depJs, 'dep-guardar-fechas') && str_contains($asset('views/dependencias/index.php'), 'dep-lista'));
+$ok('Dependencias: la flecha seleccionada y la barra seleccionada usan color visible en tema claro',
+    str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel, &.rel.sel') && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel { stroke: #fff;')
+    && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel .dep-barra, &.sel .dep-hito { stroke: #fff;'));
+$ok('Línea de tiempo y su API actualizan también las dependientes movidas en pantalla',
+    str_contains($asset('controllers/LineatiempoController.php'), 'cambiosFechas')
+    && str_contains($asset('public/vendor/lineatiempo.js'), 'd.cambios'));
+$ok('Los proyectos nuevos nacen en modo de dependencias automático',
+    (new Model\Proyecto())->modo_dependencias === 'automatico'
+    && str_contains($asset('database/schema.sql'), "modo_dependencias ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'automatico'"));
+
+// Ruta crítica con calendario L-V de prueba: regla estándar (solo empuja si se incumple)
+$calPrueba = new class {
+    public function esHabil(string $d): bool { return (int)date('N', strtotime($d)) <= 5; }
+    public function getFactor(string $d): float { return $this->esHabil($d) ? 1.0 : 0.0; }
+    public function calcularFechaFin(string $ini, int $dur): string {
+        $d = $ini;
+        while (!$this->esHabil($d)) $d = date('Y-m-d', strtotime($d . ' +1 day'));
+        $rest = max(1, $dur);
+        while ($rest > 1) {
+            $rest -= 1.0;
+            do { $d = date('Y-m-d', strtotime($d . ' +1 day')); } while (!$this->esHabil($d));
+        }
+        return $d;
+    }
+};
+$rc = new Classes\RutaCritica($calPrueba);
+$actsPrueba = [
+    1 => ['id' => 1, 'inicio' => '2026-01-05', 'fin' => '2026-01-09', 'dur' => 5, 'hito' => 0, 'fija' => 0],
+    2 => ['id' => 2, 'inicio' => '2026-01-12', 'fin' => '2026-01-14', 'dur' => 3, 'hito' => 0, 'fija' => 0],
+];
+$rfs = $rc->calcular($actsPrueba, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FS', 'retraso' => 0]]);
+$ok('FS consecutiva: ambas críticas, sin conflicto y sin empuje', !empty($rfs['acts'][1]['critica']) && !empty($rfs['acts'][2]['critica'])
+    && empty($rfs['deps'][1]['conflicto']) && empty($rfs['acts'][2]['empuje']));
+// A se atrasa dentro de su cadena (termina el 13): FS exige que B empiece el 14 o después
+$actsPrueba[1]['fin'] = '2026-01-13'; $actsPrueba[1]['dur'] = 7;
+$rfs2 = $rc->calcular($actsPrueba, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FS', 'retraso' => 0]]);
+$ok('FS: si la predecesora se atrasa, la sucesora se empuja al día hábil siguiente y marca conflicto',
+    !empty($rfs2['deps'][1]['conflicto']) && $rfs2['acts'][2]['es'] === '2026-01-14' && $rfs2['acts'][2]['ef'] === '2026-01-16');
+// SS en paralelo con la misma fecha de inicio
+$actsPar = [
+    1 => ['id' => 1, 'inicio' => '2026-01-05', 'fin' => '2026-01-09', 'dur' => 5, 'hito' => 0, 'fija' => 0],
+    2 => ['id' => 2, 'inicio' => '2026-01-05', 'fin' => '2026-01-07', 'dur' => 3, 'hito' => 0, 'fija' => 0],
+];
+$rss = $rc->calcular($actsPar, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'SS', 'retraso' => 0]]);
+$ok('SS con la misma fecha: no hay conflicto ni empuje', empty($rss['deps'][1]['conflicto']) && empty($rss['acts'][2]['empuje']) && $rss['acts'][2]['es'] === '2026-01-05');
+$actsPar[1]['inicio'] = '2026-01-07'; $actsPar[1]['fin'] = '2026-01-13'; $actsPar[1]['dur'] = 5;
+$rss2 = $rc->calcular($actsPar, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'SS', 'retraso' => 0]]);
+$ok('SS: mover el inicio de la predecesora empuja el inicio de la sucesora en paralelo',
+    $rss2['acts'][2]['es'] === '2026-01-07' && $rss2['acts'][2]['ef'] === '2026-01-09');
+// FF: terminan juntas; si A termina después, B se corre para terminar a la par
+$actsFF = [
+    1 => ['id' => 1, 'inicio' => '2026-01-05', 'fin' => '2026-01-13', 'dur' => 7, 'hito' => 0, 'fija' => 0],
+    2 => ['id' => 2, 'inicio' => '2026-01-05', 'fin' => '2026-01-07', 'dur' => 3, 'hito' => 0, 'fija' => 0],
+];
+$rff = $rc->calcular($actsFF, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FF', 'retraso' => 0]]);
+$ok('FF: si la predecesora termina después, la sucesora se mueve para terminar con ella',
+    !empty($rff['deps'][1]['conflicto']) && $rff['acts'][2]['ef'] === '2026-01-13' && $rff['acts'][2]['es'] === '2026-01-09');
+// Fecha fija: no se mueve, solo se avisa el conflicto
+$actsFija = $actsPrueba; $actsFija[2]['fija'] = 1;
+$rfija = $rc->calcular($actsFija, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FS', 'retraso' => 0]]);
+$ok('fecha fija: conserva su inicio y marca el conflicto sin empujarla',
+    $rfija['acts'][2]['es'] === '2026-01-12' && !empty($rfija['acts'][2]['conflicto']));
 
 echo "Renglones de órdenes de cambio\n";
 $ok('lo temporal se cierra al retirarlo', Model\CambioPartida::estadosDe('instalacion_temporal', true) === ['pendiente', 'ejecutado', 'retirado', 'cancelado']);

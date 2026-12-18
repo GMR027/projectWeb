@@ -339,6 +339,8 @@ class LineatiempoController
     public static function fechas()
     {
         $p = proyecto_api('gestionar');
+        $proyectoId = (int)$p->id;
+        $antes = self::instantaneaNodos($proyectoId);
         $subId = filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT);
 
         // Subactividad: se mueve ella y se recalcula el envolvente de su actividad.
@@ -370,6 +372,7 @@ class LineatiempoController
                     'duracion_real' => $sub->duracion($calSub),
                     'actividad_fecha_inicio' => $actividad->fecha_inicio ?? null,
                     'actividad_fecha_fin' => $actividad->fecha_fin ?? null,
+                    'cambios' => self::cambiosFechas($antes, $proyectoId),
                 ]);
             } catch (\Throwable $e) {
                 json_respuesta(['success' => false, 'error' => $e->getMessage()], 500);
@@ -415,6 +418,7 @@ class LineatiempoController
                     'fecha_inicio' => $actividad->fecha_inicio, 'fecha_fin' => $actividad->fecha_fin,
                     'duracion_dias' => (int)$actividad->duracion_dias,
                     'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),
+                    'cambios' => self::cambiosFechas($antes, $proyectoId),
                 ]);
             }
 
@@ -438,10 +442,57 @@ class LineatiempoController
                 'fecha_inicio' => $actividad->fecha_inicio, 'fecha_fin' => $actividad->fecha_fin,
                 'duracion_dias' => (int)$actividad->duracion_dias,
                 'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),
+                'cambios' => self::cambiosFechas($antes, $proyectoId),
             ]);
         } catch (\Throwable $e) {   // \Throwable: un \Error también debe devolver JSON, no un 500 genérico
             json_respuesta(['success' => false, 'error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Fechas actuales de todos los nodos del proyecto para detectar quién se movió
+     * tras propagar dependencias (incluye actividades y subactividades).
+     * @return array<string, array{fecha_inicio:string, fecha_fin:string, duracion_dias:int}>
+     */
+    private static function instantaneaNodos(int $proyectoId): array
+    {
+        $out = [];
+        try {
+            foreach (Dependencias::nodos($proyectoId) as $id => $n) {
+                $out[$id] = [
+                    'fecha_inicio' => (string)($n['fecha_inicio'] ?? ''),
+                    'fecha_fin' => (string)($n['fecha_fin'] ?? ''),
+                    'duracion_dias' => (int)($n['duracion_dias'] ?? 0),
+                ];
+            }
+        } catch (\Throwable $e) {
+            error_log('Lineatiempo · instantánea de nodos: ' . $e->getMessage());
+        }
+        return $out;
+    }
+
+    /**
+     * Nodos cuya fecha o duración cambió respecto a la instantánea previa.
+     * El id va como lo usa la Línea de tiempo: entero para actividades y «s<id>» para subactividades.
+     */
+    private static function cambiosFechas(array $antes, int $proyectoId): array
+    {
+        $despues = self::instantaneaNodos($proyectoId);
+        $out = [];
+        foreach ($despues as $id => $n) {
+            $a = $antes[$id] ?? null;
+            if (!$a) continue;
+            if ($a['fecha_inicio'] === $n['fecha_inicio'] && $a['fecha_fin'] === $n['fecha_fin'] && $a['duracion_dias'] === $n['duracion_dias']) continue;
+            $esSub = str_starts_with((string)$id, 's');
+            $out[] = [
+                'id' => $esSub ? (string)$id : (int)substr((string)$id, 1),
+                'tipo' => $esSub ? 'subactividad' : 'actividad',
+                'fecha_inicio' => $n['fecha_inicio'],
+                'fecha_fin' => $n['fecha_fin'],
+                'duracion_dias' => $n['duracion_dias'],
+            ];
+        }
+        return $out;
     }
 
     /** Restricciones activas del proyecto agrupadas por actividad: [actividad_id => ['tipos' => [], 'texto' => '']] */

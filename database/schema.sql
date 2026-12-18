@@ -184,7 +184,7 @@ CREATE TABLE proyectos (
     fecha_fin DATE NOT NULL,
     color VARCHAR(7) DEFAULT '#FF5A1F',
     usuario_id INT NOT NULL,
-    modo_dependencias ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'apagado',
+    modo_dependencias ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'automatico',
     modo_dependencias_materiales ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'apagado',
     mostrar_subactividades TINYINT(1) NOT NULL DEFAULT 0,   -- programa y vistas de planeación (Ajustes → General)
     registros_por_pagina SMALLINT NOT NULL DEFAULT 10,

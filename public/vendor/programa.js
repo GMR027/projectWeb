@@ -1291,20 +1291,23 @@
             btnGuardar.disabled = true;
             btnGuardar.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando…';
             try {
+                let movidas = 0;
                 if (ini.value !== actual.inicio) {
                     const d = await enviar('inicio', ini.value);
                     if (!d.success) throw new Error(d.error || 'No se pudo guardar');
+                    movidas += Number(d.dependientes_movidas || 0);
                 }
                 if (!fin.disabled && fin.value !== actual.fin) {
                     const d2 = await enviar('fin', fin.value);
                     if (!d2.success) throw new Error(d2.error || 'No se pudo guardar');
+                    movidas += Number(d2.dependientes_movidas || 0);
                 }
                 cerrar();
                 prgRefrescar({
                     foco: 'a' + actual.id,
                     cambio: 'fechas',
                     campo: { tipo: 'inicio', id: Number(actual.id), sub: false },
-                    flash: 'Fechas actualizadas'
+                    flash: 'Fechas actualizadas' + (movidas > 0 ? ' · ' + movidas + ' actividad(es) dependiente(s) movida(s)' : '')
                 });
             } catch (e) {
                 if (err) { err.textContent = e.message || 'No se pudo guardar'; err.hidden = false; }

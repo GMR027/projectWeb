@@ -239,6 +239,17 @@
             hija.duracion_dias = s.duracion_dias;
           });
         }
+        // Todos los nodos que cambiaron en el servidor (la movida, sus hijas y las dependientes
+        // recorridas en modo automático): se actualizan en el mismo diagrama sin recargar.
+        if (Array.isArray(d.cambios)) {
+          d.cambios.forEach(c => {
+            const nodo = LT.actividades.find(x => String(x.id) === String(c.id));
+            if (!nodo) return;
+            nodo.fecha_inicio = c.fecha_inicio;
+            nodo.fecha_fin = c.fecha_fin;
+            nodo.duracion_dias = c.duracion_dias;
+          });
+        }
         if (d.dependientes_movidas > 0) aviso('<strong>' + d.dependientes_movidas + '</strong> actividad(es) dependiente(s) se reprogramaron con este movimiento (dependencias en modo automático).', 'ok');
         return true;
       })

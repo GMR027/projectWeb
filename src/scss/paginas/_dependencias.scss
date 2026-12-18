@@ -362,6 +362,7 @@ body[data-vista^="dependencias"] {
       }
 
       &:hover { background: color-mix(in srgb, var(--primary) 5%, transparent); color: var(--text); }
+      &.encadenada { background: color-mix(in srgb, var(--primary) 8%, transparent); color: var(--text); }
       &.sel { background: color-mix(in srgb, var(--secondary) 22%, transparent); color: var(--text); }
       &.origen { background: color-mix(in srgb, var(--primary) 24%, transparent); color: var(--text); }
     }
@@ -396,32 +397,51 @@ body[data-vista^="dependencias"] {
       cursor: pointer;
       .dep-barra { stroke: rgba(0, 0, 0, .35); }
       .dep-prog { fill: rgba(255, 255, 255, .85); }
-      &.sel .dep-barra, &.sel .dep-hito { stroke: #fff; stroke-width: 2.4; }
+      &.encadenada .dep-barra { stroke: color-mix(in srgb, var(--primary) 70%, transparent); stroke-width: 1.8; }
+      &.sel .dep-barra, &.sel .dep-hito { stroke: var(--text); stroke-width: 2.4; }
       &.origen .dep-barra { stroke: var(--primary); stroke-width: 2.6; }
       &.conf .dep-barra { stroke: var(--warning); stroke-width: 2.2; }
     }
 
     .dep-asa { fill: #fff; stroke: var(--primary); }
     .dep-flecha {
-      stroke: color-mix(in srgb, var(--text-muted) 90%, transparent);
-      stroke-width: 1.8;
-      &.crit { stroke: var(--danger); stroke-width: 2.3; }
+      stroke: var(--text-muted);
+      stroke-width: 2;
+      stroke-linejoin: round;
+      &.crit { stroke: var(--danger); stroke-width: 2.4; }
       &.conf { stroke: var(--warning); stroke-dasharray: 5 3; }
-      &.rel { stroke: var(--primary); stroke-width: 2.8; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 60%, transparent)); }
-      &.crit.rel { stroke: var(--danger); stroke-width: 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--danger) 55%, transparent)); }
+      &.rel { stroke: var(--primary); stroke-width: 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 60%, transparent)); }
+      &.crit.rel { stroke: var(--danger); stroke-width: 3.2; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--danger) 55%, transparent)); }
       &.conf.rel { stroke: var(--warning); }
-      &.sel { stroke: #fff; stroke-width: 3.2; filter: none; }
+      &.sel, &.rel.sel { stroke: var(--primary); stroke-width: 3.8; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 70%, transparent)); }
+      &.crit.sel, &.crit.rel.sel { stroke: var(--danger); stroke-width: 3.8; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--danger) 70%, transparent)); }
+      &.conf.sel { stroke: var(--warning); }
     }
     .dep-punta {
-      fill: color-mix(in srgb, var(--text-muted) 95%, transparent);
+      fill: var(--text-muted);
       &.crit { fill: var(--danger); }
       &.conf { fill: var(--warning); }
       &.rel { fill: var(--primary); filter: drop-shadow(0 0 2px color-mix(in srgb, var(--primary) 65%, transparent)); }
       &.crit.rel { fill: var(--danger); }
       &.conf.rel { fill: var(--warning); }
-      &.sel { fill: #fff; filter: none; }
+      &.sel, &.rel.sel { fill: var(--primary); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--primary) 70%, transparent)); }
+      &.crit.sel, &.crit.rel.sel { fill: var(--danger); }
+      &.conf.sel { fill: var(--warning); }
+    }
+    .dep-flecha-txt {
+      fill: var(--text-muted);
+      font-size: 9px;
+      font-weight: 700;
+      text-anchor: middle;
+      paint-order: stroke;
+      stroke: var(--bg-primary);
+      stroke-width: 3px;
+      stroke-linejoin: round;
+      pointer-events: none;
+      &.crit { fill: var(--danger); }
     }
   }
+  .dep-svg.dep-moviendo { cursor: grabbing; user-select: none; .dep-barra-g { cursor: grabbing; } }
 
   .dep-panel {
     position: sticky;
@@ -433,6 +453,26 @@ body[data-vista^="dependencias"] {
     h4 { margin: 1.1rem 0 .45rem; font-size: 1.2rem; }
 
     .dep-datos { font-size: 1.12rem; line-height: 1.5; margin: .5rem 0; }
+    .dep-fechas {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .45rem;
+      margin: .55rem 0 .75rem;
+      label { display: flex; flex-direction: column; gap: .2rem; font-size: 1rem; color: var(--text-muted); }
+      input {
+        width: 100%;
+        min-height: 2.9rem;
+        padding: .25rem .5rem;
+        border: 1px solid var(--border);
+        border-radius: .5rem;
+        background: var(--surface);
+        color: var(--text);
+        font-size: 1.1rem;
+        &:disabled { opacity: .55; cursor: not-allowed; }
+      }
+      .btn { grid-column: 1 / -1; }
+      small { grid-column: 1 / -1; line-height: 1.35; }
+    }
     .dep-holgura-neg {
       display: flex;
       align-items: flex-start;
@@ -484,6 +524,16 @@ body[data-vista^="dependencias"] {
     gap: .45rem;
     margin-top: .5rem;
     select { flex: 1; min-width: 0; }
+  }
+
+  .dep-lista {
+    margin-top: .75rem;
+    padding: .85rem 1rem;
+    h4 { margin: 0 0 .6rem; font-size: 1.25rem; }
+    .tabla { width: 100%; font-size: 1.12rem; }
+    .dep-lista-fila { cursor: pointer; &:hover td { background: var(--surface-hover); } &.sel td { background: color-mix(in srgb, var(--primary) 12%, transparent); } }
+    .dep-lista-flecha { text-align: center; color: var(--text-dim); width: 2.4rem; }
+    .dep-lista-personas { display: flex; gap: .35rem; flex-wrap: wrap; }
   }
 
   .dep-panel > p.text-muted:only-child {

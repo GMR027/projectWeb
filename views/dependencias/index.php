@@ -39,13 +39,14 @@ $modos = [
         <button type="button" class="btn btn-sm btn-ghost" id="dep-mas" title="Acercar (Ctrl + rueda)" aria-label="Acercar"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
         <button type="button" class="btn btn-sm btn-ghost" id="dep-ajustar" title="Ajustar todo el programa al ancho disponible"><i class="fa-solid fa-expand"></i> Ajustar</button>
     </span>
+    <button type="button" class="btn btn-sm btn-ghost" id="dep-ver-lista" aria-pressed="false" title="Ver las relaciones como lista: predecesora → sucesora, tipo y retraso"><i class="fa-solid fa-list"></i> Lista de relaciones</button>
     <?php if ($puedeEditar): ?>
         <button type="button" class="btn btn-sm btn-ghost" id="dep-enlazar" title="Clic en la predecesora y luego en la sucesora. También puedes arrastrar desde el círculo del extremo de una barra hasta otra barra."><i class="fa-solid fa-link"></i> Enlazar</button>
         <button type="button" class="btn btn-sm btn-primary" id="dep-reprogramar" hidden><i class="fa-solid fa-calendar-check"></i> Revisar y reprogramar</button>
         <button type="button" class="btn btn-sm btn-ghost" id="dep-deshacer" hidden><i class="fa-solid fa-rotate-left"></i> Deshacer la última reprogramación</button>
     <?php endif; ?>
 </div>
-<p class="text-muted text-sm dep-ayuda"><?php echo $puedeEditar ? 'Haz clic en una barra para ver y editar sus relaciones. Para crear una: botón «Enlazar» (predecesora → sucesora) o arrastra desde el círculo que aparece al final de una barra hasta otra barra.' : 'Haz clic en una barra para ver sus relaciones.'; ?></p>
+<p class="text-muted text-sm dep-ayuda"><?php echo $puedeEditar ? 'Haz clic en una barra para ver y editar sus relaciones; arrástrala para mover sus fechas (en modo Automático, las actividades conectadas se recorren cuando la relación se incumple). Para crear una relación: botón «Enlazar» (predecesora → sucesora) o arrastra desde el círculo que aparece al final de una barra hasta otra barra. Usa FS fin→inicio, SS inicio→inicio o FF fin→fin para actividades en paralelo.' : 'Haz clic en una barra para ver sus relaciones.'; ?></p>
 
 <div class="dep-area">
     <div class="card dep-lienzo">
@@ -56,6 +57,8 @@ $modos = [
     </div>
     <aside class="card dep-panel" id="dep-panel"><div class="dep-vacio"><i class="fa-solid fa-arrow-pointer"></i><strong>Elige una actividad</strong><p>Haz clic en una barra para ver y editar sus predecesoras y sucesoras.</p></div></aside>
 </div>
+
+<section class="card dep-lista" id="dep-lista" hidden aria-label="Lista de relaciones"></section>
 
 <div class="modal-overlay" id="dep-modal" aria-hidden="true">
     <div class="modal-card dep-modal-card" role="dialog" aria-modal="true" aria-labelledby="dep-modal-t">

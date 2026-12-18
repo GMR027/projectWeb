@@ -153,8 +153,12 @@ class Subactividades
         $sub->id = $id;
 
         $actividad ??= $sub->getActividad();
-        if ($actividad) self::recalcular($actividad, $opciones);
-        return ['ok' => true, 'id' => $id ? (int)$id : null, 'errores' => []];
+        $movidas = 0;
+        if ($actividad) {
+            $rec = self::recalcular($actividad, $opciones);
+            $movidas = (int)($rec['movidas'] ?? 0);
+        }
+        return ['ok' => true, 'id' => $id ? (int)$id : null, 'errores' => [], 'movidas' => $movidas];
     }
 
     /** Borra una subactividad y recalcula su actividad */

@@ -81,7 +81,7 @@ class Proyecto extends ActiveRecord
         $this->fecha_fin = $args['fecha_fin'] ?? '';
         $this->color = $args['color'] ?? '#FF5A1F';
         $this->usuario_id = $args['usuario_id'] ?? null;
-        $this->modo_dependencias = $args['modo_dependencias'] ?? 'apagado';
+        $this->modo_dependencias = $args['modo_dependencias'] ?? 'automatico';
         $this->modo_dependencias_materiales = $args['modo_dependencias_materiales'] ?? 'apagado';
         $this->mostrar_subactividades = (int)($args['mostrar_subactividades'] ?? 0);
         $this->ayuda_burbujas = $args['ayuda_burbujas'] ?? 1;
