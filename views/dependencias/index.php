@@ -1,7 +1,7 @@
 <?php // Variables: $proyecto, $datos, $puedeEditar
 $modos = [
     'apagado' => ['fa-toggle-off', 'Apagado', 'Las fechas se escriben a mano, como siempre. Las relaciones que captures se guardan pero no se calcula nada.'],
-    'informativo' => ['fa-eye', 'Informativo', 'Calcula la ruta crítica, las holguras y los conflictos, y los dibuja. Nunca mueve fechas.'],
+    'informativo' => ['fa-eye', 'Informativo', 'Calcula la ruta crítica y las holguras, y las dibuja. Nunca mueve fechas.'],
     'automatico' => ['fa-wand-magic-sparkles', 'Automático', 'Si una actividad se atrasa, sus sucesoras se recorren solas con tu calendario. Siempre con vista previa y con opción de deshacer.'],
 ];
 ?>
@@ -51,7 +51,7 @@ $modos = [
 <div class="dep-area">
     <div class="card dep-lienzo">
         <div class="dep-leyenda">
-            <span><i class="dep-sw" style="background:#3b82f6"></i> Normal (color de su partida)</span><span><i class="dep-sw" style="background:#dc2626"></i> Ruta crítica</span><span><i class="dep-sw dep-sw-conf"></i> Conflicto</span><span><i class="dep-sw dep-sw-fan"></i> Fecha calculada</span><span>📌 Fecha fija</span>
+            <span><i class="dep-sw" style="background:#3b82f6"></i> Normal (color de su partida)</span><span><i class="dep-sw" style="background:#dc2626"></i> Ruta crítica</span><span><i class="dep-sw dep-sw-fan"></i> Fecha calculada</span><span>📌 Fecha fija</span>
         </div>
         <div class="dep-scroll" id="dep-scroll" tabindex="0" role="region" aria-label="Diagrama de dependencias"><div class="dep-labels" id="dep-labels"></div><svg id="dep-svg" class="dep-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
     </div>

@@ -292,7 +292,7 @@ HTML],
 <h4>1. Elige el modo</h4>
 <ul>
 <li><strong>Apagado:</strong> las fechas se escriben a mano, como siempre. Las relaciones se guardan pero no se calcula nada.</li>
-<li><strong>Informativo:</strong> calcula la ruta crítica, las holguras y los conflictos y los dibuja. <em>Nunca mueve fechas.</em></li>
+<li><strong>Informativo:</strong> calcula la ruta crítica y las holguras y las dibuja. <em>Nunca mueve fechas.</em></li>
 <li><strong>Automático:</strong> si una actividad se atrasa, sus sucesoras se recorren solas con tu calendario (solo cuando la relación se incumple; para actividades en paralelo usa SS o FF). Es el modo de los proyectos nuevos. Siempre con vista previa y con opción de deshacer.</li>
 </ul>
 <p>Los chips de arriba resumen: relaciones, actividades en ruta crítica, con conflicto, fin actual y fin calculado.</p>
@@ -319,7 +319,7 @@ HTML],
 <p>Desde el mismo panel puedes corregir el <strong>inicio y fin</strong> de la actividad y pulsar <em>Guardar fechas</em>, o <strong>arrastrar la barra</strong> horizontalmente en el diagrama: el movimiento se ajusta al día hábil y, en modo Automático, también se recorren las actividades conectadas que lo necesiten. En una actividad con subactividades, al mover el inicio se desplazan sus hijas.</p>
 <h4>5. Leer el diagrama</h4>
 <ul>
-<li><strong>Rojo:</strong> ruta crítica. <strong>Naranja con ⚠:</strong> conflicto (empieza antes de lo que exigen sus predecesoras). <strong>Borde punteado:</strong> la fecha calculada.</li>
+<li><strong>Rojo:</strong> ruta crítica. <strong>Borde punteado:</strong> la fecha calculada. Las fechas que ya acomodaste en el proyecto se respetan: si una relación necesita traslape o el mismo día, el sistema la ajusta sola sin marcarla como error.</li>
 <li>La línea naranja vertical es <em>hoy</em>.</li>
 <li>Cada flecha lleva su <strong>tipo y retraso</strong> (<code>FS</code>, <code>SS+2</code>, <code>FF</code>…). Al seleccionar una actividad se resalta toda su cadena conectada. El botón <strong>Lista de relaciones</strong> muestra lo mismo en tabla: predecesora → sucesora, tipo y estado.</li>
 <li>Si hay un <strong>ciclo</strong> (A depende de B y B de A) se avisa con las actividades involucradas; quita una relación para poder calcular.</li>

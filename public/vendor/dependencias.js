@@ -20,7 +20,9 @@
   let autoVista = true;   // mientras el usuario no toque el zoom, la vista se reajusta al girar el teléfono
   const act = id => datos.actividades.find(a => String(a.id) === String(id));
   const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const etiquetaRel = r => r.tipo + (Number(r.retraso) ? ((Number(r.retraso) > 0 ? '+' : '') + r.retraso) : '');
+  // En la flecha solo se muestra la espera positiva; los ajustes negativos para traslapes
+  // se conservan internamente y se explican en el panel de la relación.
+  const etiquetaRel = r => r.tipo + (Number(r.retraso) > 0 ? '+' + r.retraso : '');
   /** Todos los nodos conectados (directa o indirectamente) con el seleccionado, en ambos sentidos */
   const cadenaDe = id => {
     const set = new Set();
@@ -70,8 +72,7 @@
     if (avisoManual) return;   // respeta el mensaje de la última acción
     const r = datos.resumen;
     if (datos.ciclo) pintarAviso('Hay un ciclo entre estas actividades: ' + datos.ciclo.map(id => esc((act(id) || {}).codigo)).join(', ') + '. Quita una de las relaciones para poder calcular.', 'error');
-    else if (datos.modo === 'automatico' && r.pendientes > 0) pintarAviso('<strong>' + r.pendientes + '</strong> actividad(es) deben reprogramarse para respetar las relaciones. Usa «Revisar y reprogramar».', 'warn');
-    else if (datos.modo === 'informativo' && r.conflictos > 0) pintarAviso('<strong>' + r.conflictos + '</strong> actividad(es) empiezan antes de lo que exigen sus predecesoras. En modo informativo no se mueven; puedes corregir sus fechas en el Programa.', 'warn');
+    else if (datos.modo === 'automatico' && r.pendientes > 0) pintarAviso('<strong>' + r.pendientes + '</strong> actividad(es) se pueden recorrer para respetar sus relaciones. Usa «Revisar y reprogramar».', 'info');
     else if (datos.modo === 'apagado' && r.relaciones > 0) pintarAviso('El modo está apagado: tus relaciones se guardan pero no se calcula la ruta crítica. Activa «Informativo» para verla.', 'info');
     else pintarAviso('', 'info');
   }
@@ -81,7 +82,7 @@
     document.querySelectorAll('.dep-modo').forEach(b => { const on = b.dataset.modo === datos.modo; b.classList.toggle('activo', on); b.setAttribute('aria-checked', on); });
     const r = datos.resumen, dif = r.finProgramado && r.finCalculado ? dn(r.finCalculado) - dn(r.finProgramado) : null;
     $('dep-resumen').innerHTML =
-      chip('Relaciones', r.relaciones) + chip('En ruta crítica', datos.modo === 'apagado' ? '—' : r.criticas, r.criticas ? 'crit' : '') + chip('Con conflicto', datos.modo === 'apagado' ? '—' : r.conflictos, r.conflictos ? 'warn' : '') +
+      chip('Relaciones', r.relaciones) + chip('En ruta crítica', datos.modo === 'apagado' ? '—' : r.criticas, r.criticas ? 'crit' : '') +
       chip(datos.modo === 'apagado' ? 'Fin del programa' : 'Fin actual (actividades enlazadas)', fmt(r.finProgramado)) + chip('Fin calculado', r.finCalculado ? fmt(r.finCalculado) + (dif ? ' (' + (dif > 0 ? '+' : '') + dif + ' d)' : '') : '—', dif > 0 ? 'warn' : '');
     const rep = $('dep-reprogramar'), des = $('dep-deshacer');
     if (rep) { rep.hidden = !(datos.modo === 'automatico' && r.pendientes > 0); }
@@ -132,7 +133,7 @@
     $('dep-labels').style.width = LBL + 'px';
     $('dep-labels').innerHTML = '<div class="dep-lab-cab" style="height:' + HEAD + 'px">Actividad</div>' + filas.map(f => f.g
       ? '<div class="dep-lab-grp" style="height:' + GRP + 'px">' + esc(f.g) + '</div>'
-      : '<div class="dep-lab' + (f.sub ? ' dep-lab-sub' : '') + (f.a.id === S.sel ? ' sel' : '') + (cadena.has(String(f.a.id)) && f.a.id !== S.sel ? ' encadenada' : '') + (f.a.id === S.origen ? ' origen' : '') + '" style="height:' + ROW + 'px" data-id="' + f.a.id + '" title="' + esc(f.a.codigo + ' · ' + f.a.nombre) + '"><b>' + esc(f.a.codigo) + '</b> ' + esc(f.a.nombre) + (f.a.critica ? ' <i class="dep-pt crit"></i>' : '') + (f.a.conflicto ? ' <i class="dep-pt warn"></i>' : '') + '</div>').join('');
+      : '<div class="dep-lab' + (f.sub ? ' dep-lab-sub' : '') + (f.a.id === S.sel ? ' sel' : '') + (cadena.has(String(f.a.id)) && f.a.id !== S.sel ? ' encadenada' : '') + (f.a.id === S.origen ? ' origen' : '') + '" style="height:' + ROW + 'px" data-id="' + f.a.id + '" title="' + esc(f.a.codigo + ' · ' + f.a.nombre) + '"><b>' + esc(f.a.codigo) + '</b> ' + esc(f.a.nombre) + (f.a.critica ? ' <i class="dep-pt crit"></i>' : '') + '</div>').join('');
 
     let s = '';
     // ejes: semanas y meses
@@ -157,8 +158,8 @@
       const pts = [[x1, y1], [x1 + d1_ * stub, y1], [x1 + d1_ * stub, ym], [x2 - d2_ * stub, ym], [x2 - d2_ * stub, y2], [x2, y2]];
       const crit = A.critica && B.critica && datos.modo !== 'apagado';
       const relSel = S.sel != null && cadena.has(String(r.pred)) && cadena.has(String(r.suc));
-      const cls = 'dep-flecha' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
-      const pc = 'dep-punta' + (crit ? ' crit' : '') + (r.conflicto ? ' conf' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
+      const cls = 'dep-flecha' + (crit ? ' crit' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
+      const pc = 'dep-punta' + (crit ? ' crit' : '') + (relSel ? ' rel' : '') + (r.id === S.selDep ? ' sel' : '') + (datos.modo === 'apagado' ? ' apag' : '');
       const xtxt = (pts[1][0] + pts[3][0]) / 2;
       flechas += '<path class="' + cls + '" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
         '<path class="dep-hit" data-dep="' + r.id + '" d="M' + pts.map(p_ => p_.join(',')).join(' L') + '"/>' +
@@ -170,7 +171,7 @@
     lista.forEach(a => {
       const f = pos[a.id], x1 = X(a.inicio), x2 = X(a.fin) + ppd, y_ = f.y + 6, h = ROW - 12;
       const color = a.critica && datos.modo !== 'apagado' ? '#dc2626' : (a.color || '#3b82f6');
-      const cls = 'dep-barra-g' + (a.tipo === 'subactividad' ? ' dep-barra-sub' : '') + (a.id === S.sel ? ' sel' : '') + (cadena.has(String(a.id)) && a.id !== S.sel ? ' encadenada' : '') + (a.id === S.origen ? ' origen' : '') + (a.conflicto ? ' conf' : '');
+      const cls = 'dep-barra-g' + (a.tipo === 'subactividad' ? ' dep-barra-sub' : '') + (a.id === S.sel ? ' sel' : '') + (cadena.has(String(a.id)) && a.id !== S.sel ? ' encadenada' : '') + (a.id === S.origen ? ' origen' : '');
       s += '<g class="' + cls + '" data-id="' + a.id + '">';
       if (datos.modo !== 'apagado' && a.es && a.es !== a.inicio) s += '<rect class="dep-fantasma" x="' + X(a.es) + '" y="' + (y_ - 2) + '" width="' + Math.max(ppd, (dn(a.ef) - dn(a.es) + 1) * ppd) + '" height="' + (h + 4) + '" rx="3"/>';
       if (a.hito) s += '<path class="dep-hito" d="M' + x1 + ',' + (y_ - 1) + ' l' + (h / 2 + 1) + ',' + (h / 2 + 1) + ' l' + (-(h / 2 + 1)) + ',' + (h / 2 + 1) + ' l' + (-(h / 2 + 1)) + ',' + (-(h / 2 + 1)) + ' z" fill="' + color + '"/>';
@@ -180,7 +181,6 @@
         if (D.puedeEditar) s += '<circle class="dep-asa" cx="' + x2 + '" cy="' + (y_ + h / 2) + '" r="5.5" data-id="' + a.id + '"/>';
       }
       if (a.fija) s += '<text class="dep-pin" x="' + (x1 - 4) + '" y="' + (y_ + h - 2) + '" text-anchor="end">📌</text>';
-      if (a.conflicto) s += '<text class="dep-alerta" x="' + (x2 + 14) + '" y="' + (y_ + h - 2) + '">⚠</text>';
       s += '</g>';
     });
     // Las flechas van encima de las barras para que la relación siempre se lea (antes quedaban tapadas)
@@ -203,7 +203,6 @@
       const crit = A.critica && B.critica && datos.modo !== 'apagado';
       const est = [];
       if (crit) est.push('<span class="dep-et crit">Ruta crítica</span>');
-      if (r.conflicto) est.push('<span class="dep-et warn">Conflicto · exige ' + fmt(r.requerido) + '</span>');
       if (!est.length) est.push('<span class="text-muted text-sm">OK</span>');
       return '<tr class="dep-lista-fila' + (r.id === S.selDep ? ' sel' : '') + '" data-dep="' + esc(r.id) + '">' +
         '<td><b>' + esc(A.codigo) + '</b> ' + esc(A.nombre) + '</td>' +
@@ -310,12 +309,11 @@
   // ---------- panel de la actividad ----------
   function filaRel(r, lado) {   // lado: 'pred' (esta es sucesora) o 'suc'
     const otra = act(lado === 'pred' ? r.pred : r.suc); if (!otra) return '';
-    return '<div class="dep-rel' + (r.conflicto ? ' conf' : '') + (r.id === S.selDep ? ' sel' : '') + '" data-dep="' + r.id + '">' +
+    return '<div class="dep-rel' + (r.id === S.selDep ? ' sel' : '') + '" data-dep="' + r.id + '">' +
       '<a href="#" class="dep-ir" data-id="' + otra.id + '"><b>' + esc(otra.codigo) + '</b> ' + esc(otra.nombre) + '</a>' +
       '<div class="dep-rel-ctl"><select data-campo="tipo" aria-label="Tipo de relación"' + (D.puedeEditar ? '' : ' disabled') + '>' + Object.entries(TIPOS).map(([k, v]) => '<option value="' + k + '"' + (r.tipo === k ? ' selected' : '') + '>' + k + ' · ' + v + '</option>').join('') + '</select>' +
-      '<label title="Días hábiles de espera (negativo = adelanto)"><input type="number" data-campo="retraso" value="' + r.retraso + '" min="-365" max="365"' + (D.puedeEditar ? '' : ' disabled') + '> d</label>' +
-      (D.puedeEditar ? '<button type="button" class="btn btn-sm btn-ghost dep-del" title="Quitar la relación" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button>' : '') + '</div>' +
-      (r.conflicto ? '<small class="dep-conf-txt">Exige empezar el ' + fmt(r.requerido) + ' o después; hoy empieza antes.</small>' : '') + '</div>';
+      '<label title="Días hábiles de espera (negativo = la sucesora empieza antes de que termine la predecesora, conservando el traslape actual)"><input type="number" data-campo="retraso" value="' + r.retraso + '" min="-365" max="365"' + (D.puedeEditar ? '' : ' disabled') + '> d</label>' +
+      (D.puedeEditar ? '<button type="button" class="btn btn-sm btn-ghost dep-del" title="Quitar la relación" aria-label="Quitar"><i class="fa-solid fa-xmark"></i></button>' : '') + '</div></div>';
   }
   function pintarPanel() {
     const p = $('dep-panel'), a = S.sel != null ? act(S.sel) : null;
@@ -323,7 +321,7 @@
     const preds = datos.relaciones.filter(r => r.suc === a.id), sucs = datos.relaciones.filter(r => r.pred === a.id);
     const opciones = quitar => '<option value="">— Elegir actividad —</option>' + datos.actividades.filter(x => x.id !== a.id && !quitar.includes(x.id)).map(x => '<option value="' + x.id + '">' + esc(x.codigo + ' · ' + x.nombre) + '</option>').join('');
     const calc = datos.modo === 'apagado' ? '' :
-      '<p class="dep-datos">' + (a.holgura != null ? 'Holgura: <strong>' + a.holgura + ' día(s) hábil(es)</strong>' : 'Sin relaciones: no entra al cálculo') + (a.critica ? ' · <span class="dep-et crit" title="Holgura 0 o negativa: forma parte de la ruta crítica; no es un error">Ruta crítica</span>' : '') + (a.conflicto ? ' · <span class="dep-et warn">Conflicto</span>' : '') +
+      '<p class="dep-datos">' + (a.holgura != null ? 'Holgura: <strong>' + a.holgura + ' día(s) hábil(es)</strong>' : 'Sin relaciones: no entra al cálculo') + (a.critica ? ' · <span class="dep-et crit" title="Holgura 0 o negativa: forma parte de la ruta crítica; no es un error">Ruta crítica</span>' : '') +
       (a.es && a.es !== a.inicio ? '<br>Fecha calculada: <strong>' + fmt(a.es) + ' – ' + fmt(a.ef) + '</strong> (+' + a.empuje + ' d)' : '') + '</p>' +
       (a.holgura != null && a.holgura < 0
         ? '<p class="dep-holgura-neg" role="status"><i class="fa-solid fa-triangle-exclamation"></i> Holgura negativa: las fechas no alcanzan para la duración con el calendario del proyecto. Revisa la duración o la fecha fin en el Programa; la relación no es el problema.</p>'

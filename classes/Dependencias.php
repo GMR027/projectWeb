@@ -113,11 +113,65 @@ class Dependencias
         return (new RutaCritica(new Calendario((int)$proyecto->id)))->calcular($m, $rels);
     }
 
+    /**
+     * Retraso máximo que respeta las fechas actuales de ambas actividades.
+     * Si el retraso guardado es mayor, la sucesora aparecería como «conflicto» aunque el
+     * programador ya la haya acomodado así; en ese caso se ajusta a la fecha planeada.
+     */
+    private static function retrasoConMotor(RutaCritica $rc, array $nodos, string $pred, string $suc, string $tipo, int $retraso): int
+    {
+        $p = $nodos[$pred] ?? null;
+        $s = $nodos[$suc] ?? null;
+        if (!$p || !$s || empty($p['fecha_inicio']) || empty($p['fecha_fin']) || empty($s['fecha_inicio']) || empty($s['fecha_fin'])) return $retraso;
+        switch ($tipo) {
+            case 'SS': $max = $rc->difHab((string)$p['fecha_inicio'], (string)$s['fecha_inicio']); break;
+            case 'FF': $max = $rc->difHab((string)$p['fecha_fin'], (string)$s['fecha_fin']); break;
+            case 'SF': $max = $rc->difHab((string)$p['fecha_inicio'], (string)$s['fecha_fin']); break;
+            default: $max = $rc->difHab((string)$p['fecha_fin'], (string)$s['fecha_inicio']) - 1;   // FS
+        }
+        return $retraso > $max ? $max : $retraso;
+    }
+
+    /**
+     * Ajusta las relaciones guardadas a las fechas actuales para que una programación ya
+     * decidida (traslapes, mismo día, etc.) no se muestre como conflicto al cliente.
+     * Devuelve cuántas relaciones se ajustaron.
+     */
+    public static function normalizarRetrasos(int $proyectoId, ?array $nodos = null): int
+    {
+        $nodos ??= self::nodos($proyectoId);
+        $rels = self::relacionesNodos($proyectoId);
+        if (!$rels) return 0;
+        try {
+            $rc = new RutaCritica(new Calendario($proyectoId));
+        } catch (\Throwable $e) {
+            return 0;
+        }
+        $cambios = 0;
+        $db = null;
+        foreach ($rels as $r) {
+            if (!isset($nodos[$r['pred']], $nodos[$r['suc']])) continue;
+            $actual = (int)$r['retraso'];
+            $nuevo = self::retrasoConMotor($rc, $nodos, (string)$r['pred'], (string)$r['suc'], (string)$r['tipo'], $actual);
+            if ($nuevo === $actual) continue;
+            $tabla = ($r['origen'] ?? 'actividad') === 'subactividad' ? 'subactividad_dependencias' : 'actividad_dependencias';
+            $idNum = (int)substr((string)$r['id'], 1);
+            try {
+                $db ??= self::db();
+                if ($db->query("UPDATE $tabla SET retraso = $nuevo WHERE id = $idNum AND proyecto_id = $proyectoId")) $cambios++;
+            } catch (\Throwable $e) {
+                error_log('Dependencias::normalizarRetrasos: ' . $e->getMessage());
+            }
+        }
+        return $cambios;
+    }
+
     /** Todo lo que necesita la pantalla */
     public static function datos(Proyecto $proyecto): array
     {
         $pid = (int)$proyecto->id;
         $nodos = self::nodos($pid);
+        self::normalizarRetrasos($pid, $nodos);
         $rels = array_values(array_filter(self::relacionesNodos($pid), fn($r) => isset($nodos[$r['pred']], $nodos[$r['suc']])));
         $c = self::calculo($proyecto, $nodos, $rels);
         $lista = [];
@@ -201,6 +255,12 @@ class Dependencias
         }
         if (!isset(self::TIPOS[$tipo])) return [false, 'Tipo de relación no válido'];
         $retraso = max(-365, min(365, $retraso));
+        try {
+            $rc = new RutaCritica(new Calendario($proyectoId));
+            $retraso = self::retrasoConMotor($rc, $nodos, $pred, $suc, $tipo, $retraso);
+        } catch (\Throwable $e) {
+            // sin calendario disponible se conserva el retraso pedido
+        }
         $rels = self::relacionesNodos($proyectoId);
         $existe = null;
         foreach ($rels as $r) if ($r['pred'] === $pred && $r['suc'] === $suc) $existe = $r;

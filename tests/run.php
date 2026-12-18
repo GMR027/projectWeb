@@ -526,6 +526,10 @@ $ok('Dependencias permite mover fechas, muestra tipo de relación y lista de rel
     str_contains($depJs, 'moverNodo') && str_contains($depJs, '/api/lineatiempo/fechas') && str_contains($depJs, 'dep-fechas')
     && str_contains($depJs, 'pintarLista') && str_contains($depJs, 'dep-flecha-txt') && str_contains($depJs, 'cadenaDe')
     && str_contains($depJs, 'dep-guardar-fechas') && str_contains($asset('views/dependencias/index.php'), 'dep-lista'));
+$ok('Dependencias no muestra conflictos al cliente y ajusta los traslapes a las fechas planeadas',
+    str_contains($depCls, 'normalizarRetrasos') && str_contains($depCls, 'retrasoConMotor')
+    && !str_contains($depJs, 'Con conflicto') && !str_contains($depJs, 'Exige empezar el')
+    && !str_contains($asset('views/dependencias/index.php'), 'dep-sw-conf'));
 $ok('Dependencias: la flecha seleccionada y la barra seleccionada usan color visible en tema claro',
     str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel, &.rel.sel') && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel { stroke: #fff;')
     && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel .dep-barra, &.sel .dep-hito { stroke: #fff;'));
@@ -588,6 +592,26 @@ $actsFija = $actsPrueba; $actsFija[2]['fija'] = 1;
 $rfija = $rc->calcular($actsFija, [['id' => 1, 'pred' => 1, 'suc' => 2, 'tipo' => 'FS', 'retraso' => 0]]);
 $ok('fecha fija: conserva su inicio y marca el conflicto sin empujarla',
     $rfija['acts'][2]['es'] === '2026-01-12' && !empty($rfija['acts'][2]['conflicto']));
+// Ajuste de relaciones a fechas ya planeadas por el usuario (sin conflictos para el cliente)
+$retrasoMotor = new ReflectionMethod(Classes\Dependencias::class, 'retrasoConMotor');
+$retrasoMotor->setAccessible(true);
+$nodosJun = [
+    'a1' => ['fecha_inicio' => '2026-06-04', 'fecha_fin' => '2026-06-05'],
+    'a2' => ['fecha_inicio' => '2026-06-05', 'fecha_fin' => '2026-06-08'],
+    'a3' => ['fecha_inicio' => '2026-06-20', 'fecha_fin' => '2026-06-21'],
+];
+$ok('FS con la sucesora empezando el mismo día que termina la predecesora ajusta el retraso a -1',
+    $retrasoMotor->invoke(null, $rc, $nodosJun, 'a1', 'a2', 'FS', 0) === -1);
+$ok('FS con hueco posterior conserva el retraso 0 (la holgura sigue siendo del plan)',
+    $retrasoMotor->invoke(null, $rc, $nodosJun, 'a1', 'a3', 'FS', 0) === 0);
+$nodosSS = [
+    'a1' => ['fecha_inicio' => '2026-06-05', 'fecha_fin' => '2026-06-08'],
+    'a2' => ['fecha_inicio' => '2026-06-05', 'fecha_fin' => '2026-06-07'],
+    'a3' => ['fecha_inicio' => '2026-06-03', 'fecha_fin' => '2026-06-04'],
+];
+$ok('SS con la misma fecha conserva el retraso 0 y si la sucesora empieza antes ajusta el retraso',
+    $retrasoMotor->invoke(null, $rc, $nodosSS, 'a1', 'a2', 'SS', 0) === 0
+    && $retrasoMotor->invoke(null, $rc, $nodosSS, 'a1', 'a3', 'SS', 0) === -2);
 
 echo "Renglones de órdenes de cambio\n";
 $ok('lo temporal se cierra al retirarlo', Model\CambioPartida::estadosDe('instalacion_temporal', true) === ['pendiente', 'ejecutado', 'retirado', 'cancelado']);

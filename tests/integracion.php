@@ -881,11 +881,15 @@ $depDatos = \Classes\Dependencias::datos($proy);
 $ok('la pantalla de dependencias incluye los nodos hijos y la relación', count(array_filter($depDatos['actividades'], fn($a) => $a['tipo'] === 'subactividad')) >= 2
     && count(array_filter($depDatos['relaciones'], fn($r) => $r['pred'] === 's' . $s0a->id && $r['suc'] === 's' . $s0b->id)) === 1);
 
-// Empuje automático: una actividad que termina después obliga a mover la subactividad y el padre recalcula su envolvente
+// Empuje automático: una actividad que termina después obliga a mover la subactividad y el padre recalcula su envolvente.
+// Primero se enlaza con fechas compatibles (la relación se ajusta a lo planeado y no nace en conflicto)
+// y después se simula que esa predecesora se mueve más adelante.
 $empujeAct = new Model\Actividad(['partida_id' => $ps0->id, 'codigo' => 'SUB.0.2', 'nombre' => 'Actividad que empuja',
-    'fecha_inicio' => '2026-11-10', 'fecha_fin' => '2026-11-20', 'duracion_dias' => 9, 'progreso' => 0]);
+    'fecha_inicio' => '2026-11-03', 'fecha_fin' => '2026-11-07', 'duracion_dias' => 5, 'progreso' => 0]);
 $empujeAct->id = (int)$empujeAct->guardar()['id'];
 \Classes\Dependencias::guardar($pidH, 'a' . $empujeAct->id, 's' . $s0b->id, 'FS', 0);
+$empujeAct->fecha_inicio = '2026-11-10'; $empujeAct->fecha_fin = '2026-11-20'; $empujeAct->duracion_dias = 9;
+$empujeAct->guardar();
 $proy->modo_dependencias = 'automatico';
 $proy->guardar();
 $previaDep = \Classes\Dependencias::previa($proy);
