@@ -19,6 +19,16 @@
   let LBL = medidaLbl();
   let autoVista = true;   // mientras el usuario no toque el zoom, la vista se reajusta al girar el teléfono
   const act = id => datos.actividades.find(a => String(a.id) === String(id));
+  /** Mantiene el eje de fechas fijo arriba sincronizado con el desplazamiento horizontal del diagrama */
+  const sincronizarEje = () => {
+    const sc = $('dep-scroll'), ev = $('dep-eje-view');
+    if (!sc || !ev) return;
+    // El ancho útil del cuerpo excluye la barra de desplazamiento vertical;
+    // se descuenta también en el encabezado para que las fechas queden alineadas.
+    const barra = sc.offsetWidth - sc.clientWidth;
+    ev.style.marginRight = barra > 0 ? barra + 'px' : '';
+    ev.scrollLeft = sc.scrollLeft;
+  };
   const sumarDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   // En la flecha solo se muestra la espera positiva; los ajustes negativos para traslapes
   // se conservan internamente y se explican en el panel de la relación.
@@ -121,29 +131,46 @@
       if (s.partida_id !== ult) { filas.push({ g: s.partida }); ult = s.partida_id; }
       filas.push({ a: s, sub: true });
     });
-    let y = HEAD; const pos = {};
+    let y = 0; const pos = {};
     filas.forEach(f => { f.y = y; y += f.g ? GRP : ROW; if (f.a) pos[f.a.id] = f; });
     const alto = y + 10;
     const fechas = lista.flatMap(a => [a.inicio, a.fin, a.es, a.ef].filter(Boolean));
-    if (!fechas.length) { $('dep-labels').innerHTML = ''; $('dep-svg').innerHTML = ''; $('dep-svg').setAttribute('width', 10); pintarPanel(); return; }
+    const ejeSvg = $('dep-eje-svg'), cabEje = $('dep-eje-cab');
+    if (!fechas.length) {
+      $('dep-labels').innerHTML = '';
+      $('dep-svg').innerHTML = ''; $('dep-svg').setAttribute('width', 10); $('dep-svg').setAttribute('height', 10);
+      if (ejeSvg) { ejeSvg.innerHTML = ''; ejeSvg.setAttribute('width', 10); ejeSvg.setAttribute('height', HEAD); }
+      pintarPanel(); pintarLista(); sincronizarEje(); return;
+    }
     const d0 = Math.min(...fechas.map(dn)) - 7, d1 = Math.max(...fechas.map(dn)) + 10, ppd = S.ppd, ancho = (d1 - d0 + 1) * ppd + 20;
     const X = s => (dn(s) - d0) * ppd, hoy = new Date().toISOString().slice(0, 10);
 
     const cadena = cadenaDe(S.sel);
     $('dep-labels').style.width = LBL + 'px';
-    $('dep-labels').innerHTML = '<div class="dep-lab-cab" style="height:' + HEAD + 'px">Actividad</div>' + filas.map(f => f.g
+    if (cabEje) cabEje.style.width = LBL + 'px';
+    $('dep-labels').innerHTML = filas.map(f => f.g
       ? '<div class="dep-lab-grp" style="height:' + GRP + 'px">' + esc(f.g) + '</div>'
       : '<div class="dep-lab' + (f.sub ? ' dep-lab-sub' : '') + (f.a.id === S.sel ? ' sel' : '') + (cadena.has(String(f.a.id)) && f.a.id !== S.sel ? ' encadenada' : '') + (f.a.id === S.origen ? ' origen' : '') + '" style="height:' + ROW + 'px" data-id="' + f.a.id + '" title="' + esc(f.a.codigo + ' · ' + f.a.nombre) + '"><b>' + esc(f.a.codigo) + '</b> ' + esc(f.a.nombre) + (f.a.critica ? ' <i class="dep-pt crit"></i>' : '') + '</div>').join('');
 
-    let s = '';
-    // ejes: semanas y meses
+    let s = '', eje = '';
+    // rejilla en el cuerpo y textos de fechas en el encabezado fijo
     const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
     for (let d = d0; d <= d1; d++) {
       const dt = new Date(d * 864e5), x = (d - d0) * ppd;
-      if (dt.getUTCDay() === 1) { s += '<line class="dep-grid" x1="' + x + '" y1="' + (HEAD - 12) + '" x2="' + x + '" y2="' + alto + '"/>'; if (ppd >= 4) s += '<text class="dep-eje" x="' + (x + 2) + '" y="' + (HEAD - 2) + '">' + dt.getUTCDate() + '</text>'; }
-      if (dt.getUTCDate() === 1) s += '<line class="dep-grid dep-mes" x1="' + x + '" y1="0" x2="' + x + '" y2="' + alto + '"/><text class="dep-eje dep-eje-mes" x="' + (x + 3) + '" y="14">' + meses[dt.getUTCMonth()] + ' ' + String(dt.getUTCFullYear()).slice(2) + '</text>';
+      if (dt.getUTCDay() === 1) {
+        s += '<line class="dep-grid" x1="' + x + '" y1="0" x2="' + x + '" y2="' + alto + '"/>';
+        if (ppd >= 4) eje += '<text class="dep-eje" x="' + (x + 2) + '" y="' + (HEAD - 2) + '">' + dt.getUTCDate() + '</text>';
+      }
+      if (dt.getUTCDate() === 1) {
+        s += '<line class="dep-grid dep-mes" x1="' + x + '" y1="0" x2="' + x + '" y2="' + alto + '"/>';
+        eje += '<text class="dep-eje dep-eje-mes" x="' + (x + 3) + '" y="14">' + meses[dt.getUTCMonth()] + ' ' + String(dt.getUTCFullYear()).slice(2) + '</text>';
+      }
     }
-    if (hoy >= '2000') s += '<line class="dep-hoy" x1="' + X(hoy) + '" y1="' + (HEAD - 12) + '" x2="' + X(hoy) + '" y2="' + alto + '"/>';
+    if (hoy >= '2000') {
+      s += '<line class="dep-hoy" x1="' + X(hoy) + '" y1="0" x2="' + X(hoy) + '" y2="' + alto + '"/>';
+      eje += '<line class="dep-hoy" x1="' + X(hoy) + '" y1="0" x2="' + X(hoy) + '" y2="' + HEAD + '"/>';
+    }
+    if (ejeSvg) { ejeSvg.setAttribute('width', ancho); ejeSvg.setAttribute('height', HEAD); ejeSvg.innerHTML = eje; }
     filas.forEach(f => { if (f.g) s += '<rect class="dep-fgrp" x="0" y="' + f.y + '" width="' + ancho + '" height="' + GRP + '"/>'; });
 
     // flechas (se acumulan y se pintan al final, encima de las barras)
@@ -189,6 +216,7 @@
     const svg = $('dep-svg'); svg.setAttribute('width', ancho); svg.setAttribute('height', alto); svg.innerHTML = s;
     pintarPanel();
     pintarLista();
+    sincronizarEje();
   }
 
   // ---------- lista de relaciones (predecesora → sucesora · tipo · estado) ----------
@@ -250,12 +278,14 @@
     const dia = (sc.scrollLeft + ref - LBL) / S.ppd;       // día (relativo al origen) bajo el ancla
     S.ppd = Math.min(PPD_MAX, Math.max(PPD_MIN, nuevo)); pintar();
     sc.scrollLeft = Math.max(0, dia * S.ppd - (ref - LBL));
+    sincronizarEje();
   }
   function ajustar() {
     autoVista = false; LBL = medidaLbl();
     const lista = filtradas(), fechas = lista.flatMap(a => [a.inicio, a.fin, a.es, a.ef].filter(Boolean)); if (!fechas.length) return;
     const dias = Math.max(...fechas.map(dn)) - Math.min(...fechas.map(dn)) + 18, vis = $('dep-scroll').clientWidth - LBL - 30;
     S.ppd = Math.min(PPD_MAX, Math.max(PPD_MIN, vis / dias)); pintar(); $('dep-scroll').scrollLeft = 0;
+    sincronizarEje();
   }
   // En el teléfono el diagrama se abre legible (nunca por debajo de ~3 px/día, ~80 días visibles)
   // y centrado en hoy, en vez de mostrar el primer día con las etiquetas ocupando media pantalla.
@@ -270,6 +300,7 @@
     pintar();
     const hoy = dn(new Date().toISOString().slice(0, 10)), centro = hoy >= Math.min(...dias) && hoy <= Math.max(...dias) ? hoy : Math.min(...dias);
     sc.scrollLeft = Math.max(0, (centro - d0) * S.ppd - vis * 0.25);
+    sincronizarEje();
   }
 
   // ---------- selección y enlace ----------
@@ -364,6 +395,7 @@
     }, { passive: false });
     // paneo: mantener presionada la rueda (botón central) y arrastrar
     const sc = $('dep-scroll'); let pan = null;
+    sc.addEventListener('scroll', sincronizarEje, { passive: true });
     sc.addEventListener('mousedown', e => {
       if (e.button !== 1) return;
       e.preventDefault(); pan = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }; sc.classList.add('paneando');

@@ -288,6 +288,49 @@ body[data-vista^="dependencias"] {
     }
   }
 
+  // Encabezado de fechas fijo: queda arriba del área que se desplaza y se sincroniza
+  // con su desplazamiento horizontal (el cuerpo del diagrama vive en .dep-scroll).
+  .dep-eje-fijo {
+    display: flex;
+    height: 46px;
+    background: color-mix(in srgb, var(--bg-primary) 92%, var(--bg-secondary));
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    z-index: 4;
+  }
+
+  .dep-eje-cab {
+    flex: none;
+    width: 27rem;
+    display: flex;
+    align-items: flex-end;
+    padding: 0 .8rem .55rem;
+    font-family: $font-mono;
+    font-size: .95rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    background: color-mix(in srgb, var(--bg-secondary) 92%, var(--surface));
+    border-right: 1px solid var(--border);
+    box-shadow: 8px 0 18px -18px rgba(2, 6, 23, .9);
+    white-space: nowrap;
+    overflow: hidden;
+    position: relative;
+    z-index: 2;
+  }
+
+  .dep-eje-view {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .dep-eje-svg {
+    display: block;
+    height: 46px;
+  }
+
   .dep-scroll {
     display: flex;
     overflow: auto;
@@ -595,6 +638,7 @@ body[data-vista^="dependencias"] {
     .dep-chip { padding: .65rem .8rem .65rem 1rem; strong { font-size: 1.6rem; } }
     .dep-barra { position: static; select, input[type="search"] { min-width: 0; width: 100%; } label { width: 100%; } }
     .dep-labels { width: 17rem; }
+    .dep-eje-cab { width: 17rem; padding: 0 .6rem .55rem; font-size: .9rem; }
     .dep-leyenda { flex-wrap: nowrap; overflow-x: auto; }
     .dep-scroll { max-height: 62vh; }
     .dep-modal-card { width: calc(100vw - 2rem); max-width: none; }

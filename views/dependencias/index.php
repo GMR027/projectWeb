@@ -53,6 +53,10 @@ $modos = [
         <div class="dep-leyenda">
             <span><i class="dep-sw" style="background:#3b82f6"></i> Normal (color de su partida)</span><span><i class="dep-sw" style="background:#dc2626"></i> Ruta crítica</span><span><i class="dep-sw dep-sw-fan"></i> Fecha calculada</span><span>📌 Fecha fija</span>
         </div>
+        <div class="dep-eje-fijo">
+            <div class="dep-eje-cab" id="dep-eje-cab">Actividad</div>
+            <div class="dep-eje-view" id="dep-eje-view"><svg id="dep-eje-svg" class="dep-svg dep-eje-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg></div>
+        </div>
         <div class="dep-scroll" id="dep-scroll" tabindex="0" role="region" aria-label="Diagrama de dependencias"><div class="dep-labels" id="dep-labels"></div><svg id="dep-svg" class="dep-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
     </div>
     <aside class="card dep-panel" id="dep-panel"><div class="dep-vacio"><i class="fa-solid fa-arrow-pointer"></i><strong>Elige una actividad</strong><p>Haz clic en una barra para ver y editar sus predecesoras y sucesoras.</p></div></aside>

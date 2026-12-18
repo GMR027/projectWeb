@@ -530,6 +530,10 @@ $ok('Dependencias no muestra conflictos al cliente y ajusta los traslapes a las 
     str_contains($depCls, 'normalizarRetrasos') && str_contains($depCls, 'retrasoConMotor')
     && !str_contains($depJs, 'Con conflicto') && !str_contains($depJs, 'Exige empezar el')
     && !str_contains($asset('views/dependencias/index.php'), 'dep-sw-conf'));
+$ok('Dependencias mantiene fijo el encabezado de fechas al desplazar el diagrama',
+    str_contains($asset('views/dependencias/index.php'), 'dep-eje-fijo') && str_contains($asset('views/dependencias/index.php'), 'dep-eje-svg')
+    && str_contains($depJs, 'sincronizarEje') && str_contains($depJs, "dep-eje-view")
+    && str_contains($asset('src/scss/paginas/_dependencias.scss'), '.dep-eje-fijo'));
 $ok('Dependencias: la flecha seleccionada y la barra seleccionada usan color visible en tema claro',
     str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel, &.rel.sel') && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel { stroke: #fff;')
     && !str_contains($asset('src/scss/paginas/_dependencias.scss'), '&.sel .dep-barra, &.sel .dep-hito { stroke: #fff;'));
