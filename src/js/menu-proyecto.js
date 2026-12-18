@@ -19,34 +19,44 @@
     const hacerDeslizable = (caja) => {
         if (!caja || caja.dataset.deslizable === '1') return caja?._actualizarDesliz;
         caja.dataset.deslizable = '1';
-        let arrastrando = false, movido = false, inicioX = 0, inicioScroll = 0, ultimoArrastre = 0;
+        let pulsado = false, arrastrando = false, inicioX = 0, inicioScroll = 0, puntero = -1, ultimoArrastre = 0;
         caja.addEventListener('pointerdown', (e) => {
             if (e.pointerType === 'touch' || e.button !== 0) return;
-            arrastrando = true;
-            movido = false;
+            pulsado = true;
+            arrastrando = false;
             inicioX = e.clientX;
             inicioScroll = caja.scrollLeft;
-            try { caja.setPointerCapture(e.pointerId); } catch (_) { /* sin captura */ }
+            puntero = e.pointerId;
         });
         caja.addEventListener('pointermove', (e) => {
-            if (!arrastrando) return;
+            if (!pulsado || e.pointerId !== puntero) return;
             const dx = e.clientX - inicioX;
-            if (!movido && Math.abs(dx) < 4) return;
-            movido = true;
-            caja.classList.add('arrastrando');
+            if (!arrastrando) {
+                if (Math.abs(dx) < 4) return;
+                // La captura se toma solo cuando empieza el arrastre: si se toma en
+                // pointerdown, el click se redirige al contenedor y los enlaces no navegan.
+                arrastrando = true;
+                caja.classList.add('arrastrando');
+                try { caja.setPointerCapture(e.pointerId); } catch (_) { /* sin captura */ }
+            }
             e.preventDefault();
             caja.scrollLeft = inicioScroll - dx;
         });
-        const soltar = () => {
-            if (!arrastrando) return;
+        const soltar = (e) => {
+            if (!pulsado || (e && e.pointerId !== undefined && e.pointerId !== puntero)) return;
+            const fueArrastre = arrastrando;
+            pulsado = false;
             arrastrando = false;
             caja.classList.remove('arrastrando');
-            if (movido) ultimoArrastre = Date.now();
-            movido = false;
+            if (fueArrastre) {
+                ultimoArrastre = Date.now();
+                try { if (caja.hasPointerCapture?.(puntero)) caja.releasePointerCapture(puntero); } catch (_) { /* sin captura */ }
+            }
+            puntero = -1;
         };
         caja.addEventListener('pointerup', soltar);
         caja.addEventListener('pointercancel', soltar);
-        caja.addEventListener('pointerleave', (e) => { if (!caja.hasPointerCapture?.(e.pointerId)) soltar(); });
+        caja.addEventListener('pointerleave', (e) => { if (!caja.hasPointerCapture?.(e.pointerId)) soltar(e); });
         caja.addEventListener('click', (e) => {
             if (Date.now() - ultimoArrastre < 220) { e.preventDefault(); e.stopPropagation(); }
         }, true);
