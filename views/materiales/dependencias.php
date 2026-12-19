@@ -81,7 +81,7 @@ $modos = [
                     <span class="md-leyenda"><i class="md-dot bloqueado"></i> Bloqueado o sin fecha</span>
                     <span class="md-leyenda"><i class="md-dot sinreq"></i> Sin requisitos</span>
                 </div>
-                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Pasa el cursor por un material para resaltar su cadena; pulsa para ver su ruta.</span>
+                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Rueda o pellizco para acercar; arrastra el fondo o mantén Espacio para mover el mapa; pulsa un material para ver su ruta.</span>
             </div>
             <div class="md-foco" id="md-foco" hidden></div>
             <div class="md-conectar-banner" id="md-conectar-banner" hidden></div>
@@ -90,6 +90,12 @@ $modos = [
                     <div class="md-carriles" id="md-carriles"></div>
                     <svg class="md-lineas" id="md-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
                     <div class="md-etiquetas" id="md-etiquetas" aria-label="Relaciones del mapa"></div>
+                </div>
+                <div class="md-zoom no-gesto" id="md-zoom" role="group" aria-label="Zoom y navegación del mapa">
+                    <button type="button" class="md-zb" id="md-zoom-menos" title="Alejar" aria-label="Alejar"><i class="fa-solid fa-minus"></i></button>
+                    <span class="md-zoom-val" id="md-zoom-val" aria-live="polite" title="Zoom actual">100 %</span>
+                    <button type="button" class="md-zb" id="md-zoom-mas" title="Acercar" aria-label="Acercar"><i class="fa-solid fa-plus"></i></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="md-zoom-fit" title="Ajustar el mapa a la ventana"><i class="fa-solid fa-expand"></i><span class="hide-m">Ajustar</span></button>
                 </div>
                 <div class="md-movil" id="md-movil" hidden></div>
             </div>
@@ -192,4 +198,5 @@ window.DEPMAT = <?php echo json_encode([
     'roles' => \Classes\DependenciasMateriales::ROLES,
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
 </script>
+<script src="/vendor/gestos-lienzo.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/gestos-lienzo.js'); ?>"></script>
 <script src="/vendor/dependencias-materiales.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/dependencias-materiales.js'); ?>"></script>

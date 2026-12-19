@@ -12,6 +12,10 @@
     previa: null,
     esMovil: window.matchMedia('(max-width: 48rem)').matches,
   };
+  // Vista del mapa: translate (x, y) y escala (k). «modo: auto» reencuadra al redimensionar;
+  // «manual» conserva lo que el usuario movió o acercó (como en el Editor).
+  const VISTA = { k: 1, x: 0, y: 0, modo: 'auto' };
+  const ZMIN = 0.05, ZMAX = 8;
   let MAT = new Map();
   let CAD = { comps: [], porId: new Map(), sueltos: [], relDe: new Map(), relA: new Map() };
 
@@ -59,6 +63,7 @@
     if (d) datos = d;
     MAT = new Map(datos.materiales.map(m => [Number(m.id), m]));
     analizar();
+    S.resetScroll = true;
   }
 
   function analizar() {
@@ -125,6 +130,10 @@
     comps.forEach((c, i) => { c.n = i + 1; });
     sueltos.sort((a, b) => a.nombre.localeCompare(b.nombre));
     CAD = { comps, porId, sueltos, relDe: rDe, relA: rA };
+    // Si la cadena aislada ya no existe tras un refresco, se vuelve a todas.
+    if (S.aislar && (!S.aislarKey || !CAD.comps.some(c => c.key === S.aislarKey))) {
+      S.aislar = false; S.aislarKey = null;
+    }
   }
 
   // ---------- estado visual ----------
@@ -161,7 +170,7 @@
     return comps;
   }
   function sueltosVisibles() {
-    if (S.solo) return [];
+    if (S.solo || S.aislar) return [];
     return filtrando() ? CAD.sueltos.filter(COINCIDE) : CAD.sueltos;
   }
 
@@ -278,8 +287,6 @@
   function pintarTablero() {
     const $tab = $('md-tablero'), $vacio = $('md-vacio'), scroll = $('md-scroll'), sin = $('md-sinconex');
     $tab.hidden = false; $('md-lista').hidden = true;
-    const scPrev = { l: scroll.scrollLeft, t: scroll.scrollTop };
-    if (S.resetScroll) { scPrev.l = 0; scPrev.t = 0; S.resetScroll = false; }
     $('md-svg').innerHTML = ''; $('md-etiquetas').innerHTML = ''; $('md-carriles').innerHTML = ''; $('md-movil').innerHTML = '';
 
     if (!datos.materiales.length) { mostrarVacio('sinmateriales', $vacio); scroll.hidden = true; sin.hidden = true; $('md-foco').hidden = true; $('md-tablero-sub').textContent = ''; return; }
@@ -292,6 +299,8 @@
     scroll.hidden = comps.length === 0;
     sin.hidden = sueltos.length === 0;
 
+    const reencuadrar = S.resetScroll || VISTA.modo === 'auto';
+    S.resetScroll = false;
     if (comps.length) {
       if (S.esMovil) { $('md-lienzo').hidden = true; $('md-movil').hidden = false; pintarMovil(comps); }
       else { $('md-lienzo').hidden = false; $('md-movil').hidden = true; pintarLienzo(comps); }
@@ -300,6 +309,7 @@
     }
     pintarSinConex(sueltos, comps.length);
     pintarFoco();
+    aplicarFocoMapa();
 
     const nrel = comps.reduce((a, c) => a + c.rels.length, 0);
     if (!comps.length) $('md-tablero-sub').textContent = sueltos.length + (sueltos.length === 1 ? ' material sin conexiones' : ' materiales sin conexiones');
@@ -307,8 +317,8 @@
 
     if (comps.length && !S.esMovil) {
       requestAnimationFrame(() => {
-        if (scroll.hidden) return;
-        scroll.scrollLeft = scPrev.l; scroll.scrollTop = scPrev.t;
+        if (scroll.hidden || $('md-lienzo').hidden) return;
+        if (reencuadrar) ajustarVista(); else aplicarVista();
         lineas();
       });
     }
@@ -439,13 +449,19 @@
     if (S.vista !== 'cadenas' || S.esMovil || !S.sel) return;
     requestAnimationFrame(() => {
       const card = document.querySelector('#md-carriles .md-card[data-id="' + S.sel + '"]');
-      const sc = $('md-scroll');
-      if (!card || !sc || sc.hidden) return;
-      const r = card.getBoundingClientRect(), sr = sc.getBoundingClientRect();
-      if (r.left < sr.left + 8) sc.scrollLeft += r.left - sr.left - 16;
-      else if (r.right > sr.right - 8) sc.scrollLeft += r.right - sr.right + 16;
-      if (r.top < sr.top + 8) sc.scrollTop += r.top - sr.top - 16;
-      else if (r.bottom > sr.bottom - 8) sc.scrollTop += r.bottom - sr.bottom + 16;
+      const sc = $('md-scroll'), lienzo = $('md-lienzo');
+      if (!card || !sc || sc.hidden || !lienzo || lienzo.hidden) return;
+      const sr = sc.getBoundingClientRect(), r = card.getBoundingClientRect();
+      const margen = 28;
+      let dx = 0, dy = 0;
+      if (r.left < sr.left + margen) dx = sr.left + margen - r.left;
+      else if (r.right > sr.right - margen) dx = sr.right - margen - r.right;
+      if (r.top < sr.top + margen) dy = sr.top + margen - r.top;
+      else if (r.bottom > sr.bottom - margen) dy = sr.bottom - margen - r.bottom;
+      if (dx || dy) {
+        VISTA.x += dx; VISTA.y += dy; VISTA.modo = 'manual';
+        aplicarVista();
+      }
     });
   }
 
@@ -459,15 +475,16 @@
     if (S.esMovil || !$('md-lienzo') || $('md-lienzo').hidden) return;
     const lienzo = $('md-lienzo'), svg = $('md-svg'), etqs = $('md-etiquetas'), carriles = $('md-carriles');
     if (!carriles || !svg || !etqs) return;
-    const w = Math.max(carriles.scrollWidth, lienzo.clientWidth, 10), h = Math.max(carriles.scrollHeight, lienzo.clientHeight, 10);
+    const zoom = VISTA.k || 1;
+    const w = Math.max(carriles.scrollWidth, lienzo.offsetWidth, 10), h = Math.max(carriles.scrollHeight, lienzo.offsetHeight, 10);
     svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     const base = lienzo.getBoundingClientRect();
     const pos = new Map();
     document.querySelectorAll('#md-carriles .md-card').forEach(c => {
       const r = c.getBoundingClientRect();
       pos.set(Number(c.dataset.id), {
-        x1: r.right - base.left, y1: r.top - base.top + r.height / 2,
-        x2: r.left - base.left, y2: r.top - base.top + r.height / 2,
+        x1: (r.right - base.left) / zoom, y1: (r.top - base.top + r.height / 2) / zoom,
+        x2: (r.left - base.left) / zoom, y2: (r.top - base.top + r.height / 2) / zoom,
       });
     });
     const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
@@ -514,6 +531,7 @@
       b.addEventListener('blur', () => resaltarRel(pr, su, false));
       b.addEventListener('click', ev => { ev.stopPropagation(); seleccionar(su); });
     });
+    aplicarFocoMapa();
   }
   function resaltarRel(pred, suc, on) {
     const sel = '[data-pred="' + pred + '"][data-suc="' + suc + '"]';
@@ -524,7 +542,7 @@
     const comp = CAD.porId.get(Number(id));
     document.querySelectorAll('#md-carriles .md-card').forEach(c => {
       const cid = Number(c.dataset.id);
-      const en = !!(comp && CAD.porId.get(cid) && CAD.porId.get(cid).key === comp.key);
+      const en = comp ? !!(CAD.porId.get(cid) && CAD.porId.get(cid).key === comp.key) : cid === Number(id);
       c.classList.toggle('hl', on && en);
       c.classList.toggle('dim', on && !en);
     });
@@ -536,6 +554,201 @@
     });
   }
 
+  // ---------- foco por selección (persistente) + hover ----------
+  // La selección atenúa lo que no pertenece a su cadena y destaca el material elegido y sus
+  // relaciones directas. El hover (resaltar/resaltarRel) es temporal y no borra estos estados.
+  function aplicarFocoMapa() {
+    const selId = S.sel ? Number(S.sel) : null;
+    const compSel = selId ? CAD.porId.get(selId) : null;
+    const vecinos = new Set();
+    if (selId) {
+      relDe(selId).forEach(r => vecinos.add(Number(r.pred)));
+      relA(selId).forEach(r => vecinos.add(Number(r.suc)));
+    }
+    document.querySelectorAll('#md-carriles .md-card, #md-movil .md-card, #md-sinconex-grid .md-card').forEach(c => {
+      const id = Number(c.dataset.id);
+      const esSel = selId === id;
+      const comp = CAD.porId.get(id);
+      const enComp = !!(compSel && comp && comp.key === compSel.key);
+      c.classList.toggle('sel-foco', esSel);
+      c.classList.toggle('sel-vecino', !esSel && enComp && vecinos.has(id));
+      c.classList.toggle('sel-apagado', !!selId && !esSel && !enComp);
+    });
+    document.querySelectorAll('#md-svg .md-linea, #md-etiquetas .md-etq-rel').forEach(l => {
+      const pr = Number(l.dataset.pred), su = Number(l.dataset.suc);
+      const comp = CAD.porId.get(pr);
+      const enComp = !!(compSel && comp && comp.key === compSel.key);
+      l.classList.toggle('sel-rel', !!selId && (pr === selId || su === selId));
+      l.classList.toggle('sel-apagado', !!selId && !enComp);
+    });
+  }
+
+  // ---------- zoom y paneo del mapa (como el Editor) ----------
+  let espacio = false, arrastre = null, bloqueaClic = false, gestoBase = null;
+  const mapaVisible = () => {
+    const sc = $('md-scroll'), lz = $('md-lienzo');
+    return !!(S.vista === 'cadenas' && !S.esMovil && sc && lz && !sc.hidden && !lz.hidden);
+  };
+  function aplicarVista() {
+    const lienzo = $('md-lienzo'); if (!lienzo) return;
+    VISTA.k = Math.max(ZMIN, Math.min(ZMAX, VISTA.k || 1));
+    lienzo.style.transform = 'translate(' + VISTA.x.toFixed(2) + 'px,' + VISTA.y.toFixed(2) + 'px) scale(' + VISTA.k.toFixed(4) + ')';
+    const lbl = $('md-zoom-val');
+    if (lbl) lbl.textContent = Math.round(VISTA.k * 100) + ' %';
+  }
+  function medidasMapa() {
+    const sc = $('md-scroll'), lienzo = $('md-lienzo');
+    if (!sc || !lienzo) return null;
+    const W = Math.max(lienzo.offsetWidth, 10), H = Math.max(lienzo.offsetHeight, 10);
+    const vw = sc.clientWidth, vh = sc.clientHeight;
+    if (!W || !H || !vw || !vh) return null;
+    return { sc, lienzo, W, H, vw, vh };
+  }
+  function kAjuste(m) {
+    m = m || medidasMapa(); if (!m) return 1;
+    const margen = 16;
+    return Math.max(ZMIN, Math.min(1, (m.vw - margen * 2) / m.W, (m.vh - margen * 2) / m.H));
+  }
+  function ajustarVista() {
+    const m = medidasMapa(); if (!m) return;
+    const k = kAjuste(m);
+    VISTA.k = k;
+    VISTA.x = (m.vw - m.W * k) / 2;
+    VISTA.y = (m.vh - m.H * k) / 2;
+    VISTA.modo = 'auto';
+    aplicarVista();
+  }
+  function zoomEn(cx, cy, k) {
+    const sc = $('md-scroll'); if (!sc) return;
+    const k0 = VISTA.k, k1 = Math.max(ZMIN, Math.min(ZMAX, k));
+    if (Math.abs(k1 - k0) < 1e-4) return;
+    const r = sc.getBoundingClientRect();
+    const px = cx - r.left, py = cy - r.top;
+    VISTA.x = px - (px - VISTA.x) * (k1 / k0);
+    VISTA.y = py - (py - VISTA.y) * (k1 / k0);
+    VISTA.k = k1; VISTA.modo = 'manual';
+    aplicarVista();
+  }
+  function zoomCentro(k) {
+    const sc = $('md-scroll'); if (!sc) return;
+    const r = sc.getBoundingClientRect();
+    zoomEn(r.left + r.width / 2, r.top + r.height / 2, k);
+  }
+  function dobleToque(cx, cy) {
+    const kf = kAjuste();
+    if (VISTA.k > kf * 1.25) { ajustarVista(); return; }
+    zoomEn(cx, cy, Math.min(ZMAX, Math.max(VISTA.k * 2, 1)));
+  }
+  function okArrastre(ev) {
+    if (ev.button === 1) return true;
+    if (ev.button !== 0) return false;
+    if (espacio) return true;
+    if (ev.pointerType === 'touch' && !ev.isPrimary) return false;
+    const t = ev.target;
+    return !(t && t.closest && t.closest('.md-card, button, a, input, select, textarea, .md-etq-rel, .md-linea-hit'));
+  }
+  function iniciarMapa() {
+    const sc = $('md-scroll'); if (!sc) return;
+    const btnMenos = $('md-zoom-menos'), btnMas = $('md-zoom-mas'), btnFit = $('md-zoom-fit');
+    if (btnMenos) btnMenos.addEventListener('click', () => zoomCentro(VISTA.k / 1.15));
+    if (btnMas) btnMas.addEventListener('click', () => zoomCentro(VISTA.k * 1.15));
+    if (btnFit) btnFit.addEventListener('click', ajustarVista);
+
+    sc.addEventListener('wheel', ev => {
+      if (!mapaVisible()) return;
+      ev.preventDefault();
+      const px = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaMode === 2 ? ev.deltaY * 400 : ev.deltaY;
+      const f = Math.exp(-Math.max(-300, Math.min(300, px)) * (ev.ctrlKey ? 0.01 : 0.0018));
+      zoomEn(ev.clientX, ev.clientY, VISTA.k * f);
+    }, { passive: false });
+
+    sc.addEventListener('auxclick', ev => { if (ev.button === 1 && mapaVisible()) ev.preventDefault(); });
+    sc.addEventListener('pointerdown', ev => {
+      if (!mapaVisible() || !okArrastre(ev)) return;
+      if (espacio || ev.button === 1) ev.preventDefault();
+      arrastre = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, movido: false, bloquea: espacio || ev.button === 1 };
+      try { sc.setPointerCapture(ev.pointerId); } catch (_) { }
+    }, { passive: false });
+    sc.addEventListener('pointermove', ev => {
+      if (!arrastre || ev.pointerId !== arrastre.id) return;
+      const dx = ev.clientX - arrastre.x, dy = ev.clientY - arrastre.y;
+      if (!arrastre.movido) {
+        if (Math.abs(dx) + Math.abs(dy) < 4) return;
+        arrastre.movido = true;
+        document.body.classList.add('md-paneando');
+      }
+      arrastre.x = ev.clientX; arrastre.y = ev.clientY;
+      VISTA.x += dx; VISTA.y += dy; VISTA.modo = 'manual';
+      aplicarVista();
+    });
+    const finArrastre = ev => {
+      if (!arrastre || (ev && ev.pointerId !== arrastre.id)) return;
+      const movido = arrastre.movido, bloquea = arrastre.bloquea;
+      try { sc.releasePointerCapture(arrastre.id); } catch (_) { }
+      arrastre = null;
+      document.body.classList.remove('md-paneando');
+      if (movido || bloquea) {
+        bloqueaClic = true;
+        setTimeout(() => { bloqueaClic = false; }, 70);
+      }
+    };
+    sc.addEventListener('pointerup', finArrastre);
+    sc.addEventListener('pointercancel', finArrastre);
+
+    // Clic en el fondo vacío: quita la selección. Si el clic viene de un paneo, se ignora.
+    sc.addEventListener('click', ev => {
+      if (bloqueaClic) { ev.stopPropagation(); ev.preventDefault(); return; }
+      const t = ev.target;
+      if (t && t.closest && t.closest('.md-card, button, a, input, select, textarea, .md-etq-rel, .md-linea-hit')) return;
+      if (S.sel) { S.sel = null; pintar(); }
+    }, true);
+
+    // Gestos táctiles: pellizco, dos dedos y doble toque, con el punto bajo los dedos fijo.
+    if (window.GestosLienzo) {
+      window.GestosLienzo.montar(sc, {
+        zoomActual: () => VISTA.k, min: ZMIN, max: ZMAX,
+        alInicio: ({ cx, cy }) => {
+          arrastre = null;
+          document.body.classList.remove('md-paneando');
+          const r = sc.getBoundingClientRect();
+          gestoBase = { k0: VISTA.k, x0: VISTA.x, y0: VISTA.y, cx0: cx, cy0: cy, r: r };
+        },
+        alMover: ({ z, cx, cy }) => {
+          if (!gestoBase) return;
+          const gb = gestoBase, r = gb.r;
+          const px = gb.cx0 - r.left, py = gb.cy0 - r.top;
+          const docX = (px - gb.x0) / gb.k0, docY = (py - gb.y0) / gb.k0;
+          VISTA.k = Math.max(ZMIN, Math.min(ZMAX, z));
+          VISTA.x = (cx - r.left) - docX * VISTA.k;
+          VISTA.y = (cy - r.top) - docY * VISTA.k;
+          VISTA.modo = 'manual';
+          aplicarVista();
+        },
+        alFin: () => { gestoBase = null; },
+        alDobleToque: (cx, cy) => { if (mapaVisible()) dobleToque(cx, cy); },
+      });
+    }
+
+    document.addEventListener('keydown', ev => {
+      if (ev.code !== 'Space' || ev.repeat) return;
+      const ae = document.activeElement;
+      if (ae && ae.closest && ae.closest('input, textarea, select, button, a, [contenteditable="true"]')) return;
+      if (document.querySelector('.modal-overlay.abierto') || !mapaVisible()) return;
+      ev.preventDefault();
+      espacio = true;
+      document.body.classList.add('md-espacio');
+    });
+    document.addEventListener('keyup', ev => {
+      if (ev.code !== 'Space') return;
+      espacio = false;
+      document.body.classList.remove('md-espacio');
+    });
+    window.addEventListener('blur', () => {
+      espacio = false; arrastre = null;
+      document.body.classList.remove('md-espacio', 'md-paneando');
+    });
+  }
+
   // ---------- vista móvil (cadenas verticales) ----------
   function pintarMovil(comps) {
     const cont = $('md-movil');
@@ -543,8 +756,11 @@
     comps.forEach(c => {
       const sec = document.createElement('section');
       sec.className = 'md-movil-cadena'; sec.dataset.cadena = c.key;
+      const aislada = S.aislar && S.aislarKey === c.key;
       let html = '<div class="md-movil-cab"><div><span class="md-carril-eyebrow">Cadena ' + c.n + '</span><strong>' + esc(c.resumen) + '</strong>' +
-        (c.sub ? '<small class="text-muted">' + esc(c.sub) + '</small>' : '') + '</div><span class="md-movil-cuenta">' + c.materiales.length + '</span></div>';
+        (c.sub ? '<small class="text-muted">' + esc(c.sub) + '</small>' : '') + '</div><div class="md-movil-cab-acc"><span class="md-movil-cuenta">' + c.materiales.length + '</span>' +
+        (!aislada ? '<button type="button" class="md-movil-aislar" data-aislar="' + c.key + '" title="Ver solo esta cadena" aria-label="Aislar cadena"><i class="fa-solid fa-filter"></i></button>' : '') +
+        '</div></div>';
       c.niveles.forEach((nv, idx) => {
         const sucIds = new Set(nv.materiales.map(m => m.id));
         const relsNivel = c.rels.filter(r => sucIds.has(r.suc));
@@ -591,18 +807,30 @@
   // ---------- barra de foco de cadena ----------
   function pintarFoco() {
     const el = $('md-foco');
-    if (S.esMovil || S.vista !== 'cadenas') { el.hidden = true; el.innerHTML = ''; return; }
+    if (S.vista !== 'cadenas') { el.hidden = true; el.innerHTML = ''; return; }
     const compAislada = S.aislar ? CAD.comps.find(c => c.key === S.aislarKey) : null;
     const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
     if (compAislada) {
       el.hidden = false;
       el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena aislada</span><strong><i class="fa-solid fa-filter"></i> ' + esc(compAislada.resumen) + '</strong></div>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-foco="todas"><i class="fa-solid fa-diagram-project"></i> Ver todas las cadenas</button>';
-    } else if (compSel && compSel.ids.size > 1) {
+    } else if (!S.esMovil && compSel && compSel.ids.size > 1) {
       el.hidden = false;
       el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena seleccionada</span><strong>' + esc(compSel.resumen) + '</strong></div>' +
         '<button type="button" class="btn btn-ghost btn-sm" data-foco="aislar" data-cadena="' + compSel.key + '"><i class="fa-solid fa-filter"></i> Aislar cadena</button>';
     } else { el.hidden = true; el.innerHTML = ''; }
+  }
+  function aislarCadena(key) {
+    if (!key || !CAD.comps.some(c => c.key === key)) return;
+    S.aislar = true; S.aislarKey = key; S.verSin = false; S.resetScroll = true;
+    const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
+    if (S.sel && (!compSel || compSel.key !== key)) S.sel = null;
+    pintar();
+  }
+  function salirDeAislar() {
+    if (!S.aislar && !S.aislarKey) return;
+    S.aislar = false; S.aislarKey = null; S.resetScroll = true;
+    pintar();
   }
 
   // ---------- lista ----------
@@ -721,7 +949,7 @@
       '<div class="md-seccion"><div class="md-seccion-cab"><h4><i class="fa-solid fa-list-check"></i> Actividades que lo usan <span>' + m.actividades.length + '</span></h4></div><div class="md-acts">' + acts + '</div></div>';
 
     const cerrar = p.querySelector('#md-panel-cerrar');
-    if (cerrar) cerrar.addEventListener('click', () => { S.sel = null; S.aislar = false; S.aislarKey = null; pintar(); });
+    if (cerrar) cerrar.addEventListener('click', () => { S.sel = null; pintar(); });
     const ag = p.querySelector('#md-panel-agregar');
     if (ag) ag.addEventListener('click', () => abrirConectar(m.id, null));
     p.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', ev => {
@@ -994,7 +1222,8 @@
       const abierto = document.querySelector('.modal-overlay.abierto');
       if (abierto) { cerrarModal(abierto.id); return; }
       if (S.conectar) { cancelarConectar(); return; }
-      if (S.esMovil && S.sel) { S.sel = null; S.aislar = false; S.aislarKey = null; pintar(); return; }
+      if (S.sel) { S.sel = null; pintar(); return; }
+      if (S.aislar) { salirDeAislar(); return; }
     }
   });
   document.querySelectorAll('.md-modo').forEach(b => b.addEventListener('click', () => cambiarModo(b.dataset.modo)));
@@ -1022,13 +1251,12 @@
   });
   const foco = $('md-foco'); if (foco) foco.addEventListener('click', ev => {
     const b = ev.target.closest('[data-foco]'); if (!b) return;
-    if (b.dataset.foco === 'todas') { S.aislar = false; S.aislarKey = null; }
-    else if (b.dataset.foco === 'aislar') { S.aislar = true; S.aislarKey = b.dataset.cadena; }
-    S.resetScroll = true; pintar();
+    if (b.dataset.foco === 'todas') salirDeAislar();
+    else if (b.dataset.foco === 'aislar') aislarCadena(b.dataset.cadena);
   });
   const tablero = $('md-tablero'); if (tablero) tablero.addEventListener('click', ev => {
     const b = ev.target.closest('[data-aislar]');
-    if (b) { S.aislar = true; S.aislarKey = b.dataset.aislar; S.verSin = false; S.resetScroll = true; pintar(); return; }
+    if (b) { aislarCadena(b.dataset.aislar); return; }
     if (ev.target.closest('[data-cancelar-conectar]')) { cancelarConectar(); }
   });
   const movil = $('md-movil'); if (movil) movil.addEventListener('click', ev => {
@@ -1040,7 +1268,7 @@
     S.verSin = !abierto;
     pintar();
   });
-  const velo = $('md-panel-velo'); if (velo) velo.addEventListener('click', () => { S.sel = null; S.aislar = false; S.aislarKey = null; pintar(); });
+  const velo = $('md-panel-velo'); if (velo) velo.addEventListener('click', () => { S.sel = null; pintar(); });
   const conectar = $('md-conectar');
   if (conectar) conectar.addEventListener('click', () => {
     if (S.conectar) { cancelarConectar(); toast('Modo conectar cancelado'); return; }
@@ -1063,18 +1291,29 @@
     S.sugTab = b.dataset.tab; document.querySelectorAll('.md-ms-tab').forEach(x => x.classList.toggle('activa', x === b)); pintarSugerencias();
   }));
   const msa = $('md-ms-aplicar'); if (msa) msa.addEventListener('click', aplicarSugerencias);
-  window.addEventListener('resize', lineas);
-  window.addEventListener('load', lineas);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(lineas);
+  let tResize = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(tResize);
+    tResize = setTimeout(() => {
+      if (mapaVisible() && VISTA.modo === 'auto') ajustarVista();
+      lineas();
+    }, 80);
+  });
+  window.addEventListener('load', () => { if (mapaVisible() && VISTA.modo === 'auto') ajustarVista(); lineas(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    if (mapaVisible() && VISTA.modo === 'auto') ajustarVista();
+    lineas();
+  });
   const mq = window.matchMedia('(max-width: 48rem)');
   const alCambiarMq = e => {
     S.esMovil = e.matches;
-    if (S.esMovil) { S.aislar = false; S.aislarKey = null; }
+    S.resetScroll = true;
     pintar();
   };
   if (mq.addEventListener) mq.addEventListener('change', alCambiarMq); else if (mq.addListener) mq.addListener(alCambiarMq);
 
   // arranque
+  iniciarMapa();
   fijarDatos(datos);
   pintar();
 })();

@@ -68,8 +68,12 @@ rediseño con referencias de Stitch se detalla en `docs/rediseno-dependencias-ma
 - Vista **Cadenas**: un **carril por cadena** (componente conectado), niveles dentro del carril,
   líneas SVG con flecha y etiqueta de requisito/retraso, tarjetas con los nombres de lo que
   necesitan y de lo que los necesita, resaltado de la cadena completa al pasar el cursor y
-  **Aislar cadena**. Los materiales sin relaciones van en una sección plegable aparte. En móvil
-  las cadenas se muestran en pasos verticales.
+  **Aislar cadena**. El mapa tiene ventana con **zoom y paneo** como el Editor: rueda/pellizco
+  hacia el cursor, arrastre del fondo, `Espacio` + arrastrar o botón central, doble toque y
+  controles «− / % / + / Ajustar». El material seleccionado se destaca más y las cadenas y
+  materiales no conectados se atenúan. Los materiales sin relaciones van en una sección
+  plegable aparte. En móvil las cadenas se muestran en pasos verticales (también con botón
+  para aislar).
 - Vista **Lista**: columnas «Necesita antes» y «Lo necesitan después» con chips clicables de nombres.
 - Panel **Ruta del material**: bloque Antes → Este material → Después con chips, fechas
   (disponible desde, se necesita el con «N días tarde», instalado), secciones Necesita antes / Lo
