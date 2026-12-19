@@ -52,7 +52,7 @@ if ($esModal) $urlNuevaRestriccion .= '&modal=1&volver_modal=1&tab=restricciones
                             <tr>
                                 <td><span class="badge" style="background: <?php echo s($r->getTipo()->color); ?>22; color: <?php echo s($r->getTipo()->color); ?>"><?php echo s($r->getTipo()->nombre); ?></span></td>
                                 <td class="mono"><?php echo s($r->codigo); ?></td>
-                                <td><?php echo s($r->descripcion); ?></td>
+                                <td><?php echo s(\Classes\Restricciones::descripcionCompleta($r)); ?></td>
                                 <td class="mono"><?php echo s(formatear_fecha($r->fecha)); ?></td>
                                 <td><span class="badge-status status-<?php echo s($r->estado); ?>"><?php echo s(ucfirst($r->estado)); ?></span></td>
                                 <td class="acciones">

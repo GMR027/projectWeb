@@ -89,3 +89,47 @@ spec:
               secret:
                 secretName: {{ .Values.telegramSecret | default "projectweb-telegram" }}
                 optional: true
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: restricciones-avisos
+spec:
+  schedule: "0 {{ .Values.app.restriccionesHora | default 8 }} * * *"
+  timeZone: {{ .Values.app.timezone | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          nodeSelector: {{ toYaml .Values.nodeSelector | nindent 12 }}
+          containers:
+            - name: restricciones
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              command: ["php", "bin/restricciones_programado.php"]
+              env:
+                - { name: DB_HOST, value: mysql }
+                - { name: DB_NAME, value: {{ .Values.mysql.database | quote }} }
+                - { name: DB_USER, value: {{ .Values.mysql.user | quote }} }
+                - name: DB_PASS
+                  valueFrom: { secretKeyRef: { name: {{ .Values.secretName }}, key: DB_PASSWORD } }
+                - { name: APP_URL, value: "https://{{ .Values.host }}" }
+                - { name: APP_TIMEZONE, value: {{ .Values.app.timezone | quote }} }
+                - { name: RESTRICCIONES_HORA, value: {{ .Values.app.restriccionesHora | default 8 | quote }} }
+                - name: TELEGRAM_BOT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ .Values.telegramSecret | default "projectweb-telegram" }}
+                      key: TELEGRAM_BOT_TOKEN
+                      optional: true
+              volumeMounts:
+                - { name: telegram-clave, mountPath: /var/www/html/storage/secretos, readOnly: true }
+          volumes:
+            - name: telegram-clave
+              secret:
+                secretName: {{ .Values.telegramSecret | default "projectweb-telegram" }}
+                optional: true

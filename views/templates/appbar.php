@@ -53,13 +53,17 @@ $notifHoy = null;
 if ($notifProyectoId) {
     try { $notifHoy = \Classes\AccionesRapidas::seccionHoy($notifProyectoId); } catch (\Throwable $e) { $notifHoy = null; }
 }
+$notifRestricciones = ['total' => 0, 'items' => []];
+if ($notifProyectoId) {
+    try { $notifRestricciones = \Classes\Restricciones::recordatoriosPendientes($notifProyectoId, 5); } catch (\Throwable $e) { $notifRestricciones = ['total' => 0, 'items' => []]; }
+}
 $notifAcciones = [];
 // Alertas por tendencia del tablero de portafolio (la tabla se llena al abrir /portafolio o con bin/portafolio_alertas.php)
 $notifPortafolio = [];
 if (in_array($notifRol, ['admin', 'cliente'], true)) {
     try { $notifPortafolio = \Classes\Portafolio::alertasRecientes(['id' => (int)($_SESSION['id'] ?? 0), 'rol' => $notifRol], 3); } catch (\Throwable $e) { $notifPortafolio = []; }
 }
-$notifTotal = (int)($notifHoy['total'] ?? 0) + count($notifPortafolio);
+$notifTotal = (int)($notifHoy['total'] ?? 0) + count($notifPortafolio) + (int)($notifRestricciones['total'] ?? 0);
 ?>
 <header class="appbar">
     <h1 class="sr-only"><?php echo s(t($titulo ?? 'ProjectWeb')); ?></h1>
@@ -163,6 +167,25 @@ $notifTotal = (int)($notifHoy['total'] ?? 0) + count($notifPortafolio);
                         </section>
                     <?php endif; ?>
 
+                    <?php if (!empty($notifRestricciones['items'])): ?>
+                        <section class="notif-sec">
+                            <h4><i class="fa-solid fa-bell"></i> <?php echo s(t('Recordatorios de restricciones')); ?> <b class="notif-chip"><?php echo (int)$notifRestricciones['total']; ?></b></h4>
+                            <ul class="notif-lista">
+                                <?php foreach ($notifRestricciones['items'] as $itR): ?>
+                                    <li><a href="<?php echo s($itR['url']); ?>">
+                                        <i class="fa-solid fa-triangle-exclamation"></i>
+                                        <span class="notif-txt">
+                                            <strong><?php echo s($itR['titulo']); ?></strong>
+                                            <small><?php echo s($itR['sub']); ?></small>
+                                        </span>
+                                        <em class="acc-chip acc-<?php echo s($itR['chip']); ?>"><?php echo s($itR['chip']); ?></em>
+                                    </a></li>
+                                <?php endforeach; ?>
+                            </ul>
+                            <a class="notif-ver" href="/restricciones?proyecto=<?php echo $notifProyectoId; ?>"><?php echo s(t('Ver restricciones')); ?> →</a>
+                        </section>
+                    <?php endif; ?>
+
                     <?php if ($notifHoy): ?>
                         <section class="notif-sec">
                             <h4><i class="fa-solid fa-sun"></i> <?php echo s(t('Actividades de hoy')); ?> <b class="notif-chip"><?php echo (int)$notifHoy['total']; ?></b></h4>
@@ -201,7 +224,7 @@ $notifTotal = (int)($notifHoy['total'] ?? 0) + count($notifPortafolio);
                         </section>
                     <?php endif; ?>
 
-                    <?php if (!$notifHoy && !$notifAcciones && !$notifPortafolio): ?>
+                    <?php if (!$notifHoy && !$notifAcciones && !$notifPortafolio && empty($notifRestricciones['items'])): ?>
                         <p class="notif-vacio"><?php echo s(t('Sin notificaciones por ahora.')); ?></p>
                     <?php endif; ?>
                 </div>

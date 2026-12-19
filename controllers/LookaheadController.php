@@ -226,6 +226,7 @@ class LookaheadController
         $t ??= new TipoRestriccion();
         $t->nombre = $nombre;
         $t->color = $color;
+        if (!$id) $t->clave = 'otro';   // los tipos nuevos usan el formulario general
         $t->guardar();
         echo json_encode(['success' => true]);
         exit;

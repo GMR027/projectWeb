@@ -68,6 +68,7 @@
 @use 'componentes/suite';
 @use 'componentes/normativa-form';
 @use 'componentes/ia';
+@use 'componentes/restricciones';
 @use 'layout/notificaciones';
 @use 'paginas/ventanas';
 @use 'layout/movil';   // siempre al final: sobrescribe lo anterior solo en pantallas pequeñas

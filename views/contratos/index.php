@@ -98,7 +98,7 @@ $proximos = array_slice($proximos, 0, 5);
         <tbody>
         <?php foreach ($lista as $c): [$etq, $badge] = $situaciones[$c['situacion']]; ?>
             <tr>
-                <td><strong><?php echo s(Contratos::TIPOS[$c['tipo']] ?? $c['tipo']); ?></strong><?php if ($c['numero']): ?><br><small class="text-muted"><?php echo s($c['numero']); ?></small><?php endif; ?></td>
+                <td><strong><?php echo s(Contratos::TIPOS[$c['tipo']] ?? $c['tipo']); ?></strong><?php if ($c['numero']): ?><br><small class="text-muted"><?php echo s($c['numero']); ?></small><?php endif; ?><?php if (!empty($restrContrato[(int)$c['id']])): ?><br><?php echo \Classes\Restricciones::insigniaVinculo($restrContrato[(int)$c['id']]); ?><?php endif; ?></td>
                 <td><?php echo s($c['contraparte'] ?: '—'); ?></td>
                 <td class="hide-m text-sm"><?php echo s($c['objeto']); ?></td>
                 <td class="num mono"><?php echo $dinero($c['monto'], $c['moneda']); ?></td>

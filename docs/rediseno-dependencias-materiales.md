@@ -33,12 +33,21 @@ respeta la paleta de cada proyecto, tema claro/oscuro y los tokens (`--primary`,
   derecha. Las líneas solo conectan tarjetas del mismo carril, así que dejan de cruzarse entre
   cadenas.
 - Las líneas llevan **flecha y etiqueta** con el requisito y el retraso (`Entregado`, `Instalado +2 d`),
-  se colorean según el estado del material dependiente y muestran un tooltip con el texto completo
+  cada relación con su propio color para distinguirla y el estado del material indicado dentro de su
+  tarjeta; muestran un tooltip con el texto completo
   (`Base → Cámara bullet · Instalado · +2 días hábiles · nota`). Clic en una etiqueta o línea
   selecciona el material dependiente.
+- **Lectura de relaciones densas:** trazos tenues en reposo, puertos de origen, capas separadas de
+  contornos/trazos y corredor superior con pistas reutilizadas solo cuando no se solapan. La
+  relación bajo el cursor o las conexiones del material seleccionado se clonan en una **capa
+  activa** encima del mapa con trazo animado direccional y atenúan el resto; así se puede seguir
+  una ruta entre decenas de cruces.
 - Las tarjetas muestran el estado con texto (no solo color), compra, entrega, fecha disponible y
-  **los nombres** de lo que necesitan antes y de lo que los necesita después.
-- Al pasar el cursor por una tarjeta se resalta **toda su cadena** y se atenúa el resto; la
+  **los nombres** de lo que necesitan antes y de lo que los necesita después. En densidad Nodos
+  (automática en cadenas de más de 30 materiales) se muestran como nodos compactos con nombre,
+  estado, fecha y grados `← N` / `N →`, y las columnas y pasillos se estrechan para encuadrar la
+  cadena completa con buena legibilidad.
+- Al pasar el cursor por una tarjeta se resalta su vecindario/ruta y se atenúa el resto; la
   cadena seleccionada queda resaltada con un fondo tenue en su carril.
 - Barra de foco: **Aislar cadena** deja solo un carril en pantalla (`Ver todas las cadenas` para
   volver). También se puede aislar desde la cabecera de cada carril.
@@ -55,6 +64,45 @@ respeta la paleta de cada proyecto, tema claro/oscuro y los tokens (`--primary`,
   «Debe estar instalado +2 d antes de usar este material» / «Necesita este material entregado en
   obra». Se conserva quitar requisito, agregar prerrequisito y editar material.
 - En móvil el panel se abre como **hoja inferior** con fondo; se cierra con la X, el fondo o `Esc`.
+
+### Exportar PDF y Centro de Exportación
+
+- Botón **Exportar PDF** en la cabecera (solo con permiso de descarga). Enlaza a
+  `/materiales/dependencias/exportar` con los filtros activos (`q`, `esp`, `estado`, `solo`) y la
+  cadena aislada (por id de material) para exportar exactamente lo que se ve; sin filtros exporta
+  todos los materiales.
+- **Estilo visual del PDF**: replica la estética del mapa web — tarjetas redondeadas con foto,
+  nombre, referencia, estado con punto, fecha y grados `← N` / `N →`; fondo/borde tintado según
+  estado (verde disponible, ámbar llega tarde, rojo bloqueado, gris sin requisitos); objetivo con
+  doble borde/halo; conectores discontinuos con color propio por relación, contorno blanco, puerto,
+  flecha y etiqueta tipo píldora; ruta principal más gruesa; leyenda y anexo con punto de color.
+- El PDF es tabloide horizontal y está orientado a **trazabilidad de punto A a punto B**: portada
+  con KPIs, leyenda e índice de materiales finales (hojas del grafo, punto B) con su nivel, tamaño
+  de red, relaciones, entradas directas y pasos de la ruta principal. Por cada red de materiales
+  finales que comparten prerrequisitos se dibuja una hoja con los antecesores en columnas por
+  nivel, el/los objetivos en la columna de nivel más alto con borde naranja, flechas
+  prerrequisito→dependiente (gris para entregado, ámbar discontinuo para instalado), nodos de la
+  ruta principal con fondo tenue y **ruta principal más larga en naranja**; al pie se escribe la
+  secuencia completa `A → B → … → objetivo` (o la ruta común y el conjunto de objetivos cuando la
+  red es compartida). Los nodos, el índice de materiales finales y los materiales sin conexiones
+  muestran la foto de cada material (miniatura optimizada en caché) para identificarlos. Cierra con
+  anexos de materiales sin conexiones y tabla de relaciones. Si una red no cabe en una lámina se
+  indica y el anexo conserva las relaciones.
+- El select **Ocultar** del tablero permite esconder materiales alrededor del seleccionado:
+  `Fuera del foco`, `Dependientes` (los que dependen de él) o `Solo material y dependencias`
+  (oculta los no seleccionados y dependientes, dejando el material y todos sus prerrequisitos).
+  Al ocultar se recalculan columnas, carriles, líneas y etiquetas, y se reencuadra el mapa.
+- El menú **Exportar PDF** permite el reporte completo o **solo el material seleccionado junto con
+  sus dependencias**. En el segundo caso el navegador envía una instantánea de la vista actual
+  (`vista_mapa`) con las columnas, el orden y los materiales visibles según filtros, **Ocultar** y
+  **Foco**, de modo que el PDF coincide con la pantalla (incluidos los dependientes visibles); el
+  material seleccionado se resalta con halo y las etiquetas/conectores conservan su color.
+- Cada cadena se puede **titular** desde el carril o la barra de cadena seleccionada; el título se
+  guarda por proyecto (clave de composición de la cadena) y aparece en el mapa, en la barra de
+  selección y en el PDF (portada y cabecera de hoja).
+- El Centro de Exportación incluye una tarjeta **Dependencias de materiales** (formato
+  `dependencias`, filtros de especialidad/estado/búsqueda/solo con relaciones) y la opción en
+  **Exportar todo** (`07_Dependencias/`).
 
 ### Lista
 

@@ -35,6 +35,7 @@ class RfiController
             'laminasDisponibles' => $disponible && $gestiona ? Grafico::laminasParaSeleccion($pid) : [],
             'categoriasLamina' => $disponible && $gestiona ? GraficoCategoria::deProyecto($pid) : [],
             'laminasMarcadas' => $editar ? Rfi::idsLaminas((int)$editar['id']) : [],
+            'restrRfi' => $disponible ? \Classes\Restricciones::activasPorVinculo($pid, 'rfi', array_column($lista, 'id')) : [],
         ]);
     }
 

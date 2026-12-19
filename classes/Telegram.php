@@ -23,11 +23,11 @@ class Telegram
     public const EVENTOS = [
         'rfi.creado' => 'Nuevo RFI', 'rfi.estado' => 'Cambia el estado de un RFI',
         'punch.creado' => 'Nuevo pendiente del punch list', 'punch.estado' => 'Cambia el estado de un pendiente',
-        'restriccion.creada' => 'Nueva restricción en una actividad', 'submittal.actualizado' => 'Cambia un submittal',
+        'restriccion.creada' => 'Nueva restricción en una actividad', 'restriccion.recordatorio' => 'Recordatorio de una restricción', 'submittal.actualizado' => 'Cambia un submittal',
         'bitacora.creada' => 'Registro de la bitácora con importancia alta o crítica', 'clima.alerta' => 'Mañana habrá lluvia o viento fuerte',
         'resumen.matutino' => 'Resumen de la obra cada mañana',
     ];
-    public const INICIALES = ['rfi.creado', 'punch.creado', 'restriccion.creada', 'clima.alerta'];
+    public const INICIALES = ['rfi.creado', 'punch.creado', 'restriccion.creada', 'restriccion.recordatorio', 'clima.alerta'];
     /** Comandos que enseña el menú «/» de Telegram (se registran al registrar el webhook) */
     public const COMANDOS = [
         ['ayuda', 'Qué puedo hacer aquí'],
@@ -321,10 +321,16 @@ class Telegram
     /** Botones de acción de un aviso (privado: botones que cambian datos; grupo: solo «Ver en la web») */
     public static function botonesEvento(int $pid, string $evento, array $d, bool $privado): ?array
     {
-        $ver = ['text' => '🌐 Ver en la web', 'url' => self::urlApp(self::rutaSeccion($evento, $pid))];
         $id = (int)($d['id'] ?? 0);
+        $ver = ['text' => '🌐 Ver en la web', 'url' => self::urlApp(str_starts_with($evento, 'restriccion') && $id ? '/restricciones/ver?proyecto=' . $pid . '&id=' . $id : self::rutaSeccion($evento, $pid))];
         if ($privado && $id) {
             switch ($evento) {
+                case 'restriccion.recordatorio':
+                    $ridRec = (int)($d['recordatorio_id'] ?? 0);
+                    $b = [];
+                    if ($ridRec) $b[] = [['text' => '⏰ Posponer 1 día', 'callback_data' => "rp:$ridRec"]];
+                    $b[] = [$ver];
+                    return $b;
                 case 'punch.creado':
                     return [
                         [['text' => '✅ Corregido', 'callback_data' => "pu:$id:corregido"], ['text' => '🔧 En proceso', 'callback_data' => "pu:$id:en_proceso"]],
@@ -348,7 +354,7 @@ class Telegram
         $ruta = match (true) {
             str_starts_with($evento, 'rfi') => '/rfi',
             str_starts_with($evento, 'punch') => '/punch',
-            str_starts_with($evento, 'restriccion') => '/lookahead',
+            str_starts_with($evento, 'restriccion') => '/restricciones',
             str_starts_with($evento, 'submittal') => '/submittals',
             str_starts_with($evento, 'bitacora') => '/bitacora',
             $evento === 'clima.alerta' => '/ajustes?proyecto=',
@@ -567,6 +573,23 @@ class Telegram
         }
     }
 
+    /** Avisa directo al chat de un responsable si no tiene ya un destino activo con ese evento en el proyecto */
+    public static function avisoResponsable(int $pid, int $userId, string $evento, array $datos): bool
+    {
+        if ($userId <= 0 || !isset(self::EVENTOS[$evento]) || !self::configurado()) return false;
+        $ya = self::filas("SELECT 1 FROM telegram_destinos WHERE proyecto_id = $pid AND usuario_id = $userId AND activo = 1 AND FIND_IN_SET('" . self::esc($evento) . "', eventos) LIMIT 1");
+        if ($ya) return false;
+        $v = self::vinculoDeUsuario($userId);
+        $u = self::usuarioPorId($userId);
+        $p = Proyecto::find($pid);
+        if (!$v || !$u || !$p || !self::puedeVer($u, $p)) return false;
+        $texto = self::mensajeEvento($pid, $evento, $datos);
+        if ($texto === null) return false;
+        $botones = self::botonesEvento($pid, $evento, $datos, true);
+        [$ok] = self::enviar((int)$v['chat_id'], '<b>' . self::h($p->nombre) . "</b>\n" . $texto, $botones);
+        return $ok;
+    }
+
     public static function vaciar(): void
     {
         ignore_user_abort(true);
@@ -624,7 +647,15 @@ class Telegram
                 return '🔧 Pendiente «' . $h($d['titulo'] ?? '') . '»: ' . $h($d['antes'] ?? '') . ' → <b>' . $h($d['estado'] ?? '') . '</b>';
             case 'restriccion.creada':
                 $a = self::filas('SELECT codigo, nombre FROM actividades WHERE id = ' . (int)($d['actividad_id'] ?? 0))[0] ?? null;
-                return '🚧 <b>Nueva restricción</b>' . ($a ? ' en ' . $h($a['codigo'] . ' ' . $a['nombre']) : '') . "\n" . $h(self::corto($d['descripcion'] ?? '', 300));
+                $tp = !empty($d['tipo_id']) ? (self::filas('SELECT nombre FROM tipos_restriccion WHERE id = ' . (int)$d['tipo_id'])[0]['nombre'] ?? '') : '';
+                return '🚧 <b>Nueva restricción</b>' . ($tp !== '' ? ' · ' . $h($tp) : '') . ($a ? ' en ' . $h($a['codigo'] . ' ' . $a['nombre']) : '') . "\n" . $h(self::corto($d['descripcion'] ?? '', 300));
+            case 'restriccion.recordatorio':
+                $f = fn($fecha) => $fecha ? date('d/m/Y', strtotime((string)$fecha)) : '';
+                return '⏰ <b>Recordatorio de restricción</b>' . (!empty($d['tipo']) ? ' · ' . $h($d['tipo']) : '') . "\n"
+                    . (!empty($d['actividad']) ? '🏗 ' . $h($d['actividad']) . "\n" : '')
+                    . $h(self::corto($d['mensaje'] ?? ($d['descripcion'] ?? ''), 300))
+                    . (!empty($d['fecha_limite']) ? "\n📅 Fecha límite: " . $f($d['fecha_limite']) : '')
+                    . (!empty($d['responsable']) ? "\n👤 Responsable: " . $h($d['responsable']) : '');
             case 'submittal.actualizado':
                 return '📄 Submittal <b>' . $h($d['numero_submittal'] ?? '') . '</b>: ' . $h(str_replace('_', ' ', $d['estatus'] ?? ''));
             case 'bitacora.creada':

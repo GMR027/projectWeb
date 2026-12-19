@@ -72,6 +72,7 @@ $ok('el estimador cuenta las filas hijas', VplanDiseno::estimarTareas(VplanDisen
 
 echo "Marca de subactividad\n";
 $ok('es una imagen SVG incrustada (no depende de la fuente)', str_contains(marca_subactividad(), '<img') && str_contains(marca_subactividad(), 'data:image/svg+xml;base64,') && str_contains(marca_subactividad(), 'class="marca-sub"'));
+$ok('va en línea con el nombre (vence al img{display:block} global) y no agranda la fila', str_contains(marca_subactividad(), 'display:inline-block'));
 $ok('se puede ocultar en los exports', marca_subactividad(false) === '');
 $ok('Programa, Lookahead y Vplan usan la misma marca', str_contains($asset('views/programa/_tabla.php'), 'marca_subactividad') && str_contains($asset('views/lookahead/index.php'), 'marca_subactividad') && str_contains($asset('views/vplan/_hoja.php'), 'marca_subactividad') && str_contains($asset('views/exportar/pdf-vplan.php'), 'marca_subactividad'));
 $ok('el Centro de Exportación permite ocultar las marcas', str_contains($asset('views/exportar/index.php'), 'id="exp-marcas"') && str_contains($asset('controllers/AjustesController.php'), 'marcar_subactividades'));
@@ -508,6 +509,118 @@ $ok('un prerrequisito sin fecha bloquea el material', $calc['materiales'][2]['en
 $ok('el piso de una actividad bloqueada no inventa fecha', Classes\DependenciasMateriales::pisoActividad([2], $calc)['bloqueado'] === true && Classes\DependenciasMateriales::pisoActividad([2], $calc)['fecha'] === null);
 [$e, $d] = Classes\CruceMateriales::evaluar('2026-10-25', ['compra' => 'comprado', 'fecha_entrega_prog' => '2026-10-20'], '2026-10-18', '2026-10-28');
 $ok('cruce: el material llega por un prerrequisito después de la necesidad', $e === 'bloqueado_requisito' && $d === 3);
+
+$estMat = fn(array $m) => Classes\DependenciasMateriales::estadoMaterial($m);
+$ok('estado del material para reportes: en sitio, sin requisitos, bloqueado, tarde, disponible',
+    $estMat(['entrega_real' => '2026-10-01'])['k'] === 'listo'
+    && $estMat([])['k'] === 'sinreq'
+    && $estMat(['requiere' => 1, 'bloqueado' => true])['t'] === 'Bloqueado'
+    && $estMat(['requiere' => 1, 'disponible' => '2026-10-12', 'necesidad' => '2026-10-10'])['k'] === 'justo'
+    && $estMat(['requiere' => 1, 'disponible' => '2026-10-10', 'necesidad' => '2026-10-10'])['t'] === 'Disponible'
+    && $estMat(['requiere' => 1])['t'] === 'Sin fecha');
+$matMapa = [
+    ['id' => 1, 'nombre' => 'Caja', 'especialidad' => 'Cámaras'],
+    ['id' => 2, 'nombre' => 'Base', 'especialidad' => 'Soportería'],
+    ['id' => 3, 'nombre' => 'Cámara', 'especialidad' => 'Cámaras'],
+    ['id' => 4, 'nombre' => 'Cable', 'especialidad' => 'Cableado'],
+    ['id' => 5, 'nombre' => 'Suelto', 'especialidad' => 'Varios'],
+    ['id' => 6, 'nombre' => 'Muro', 'especialidad' => 'Obra'],
+    ['id' => 7, 'nombre' => 'Pintura', 'especialidad' => 'Acabados'],
+];
+$relMapa = [
+    ['pred' => 1, 'suc' => 3, 'requisito' => 'entrega', 'retraso' => 0, 'pred_nombre' => 'Caja', 'suc_nombre' => 'Cámara'],
+    ['pred' => 2, 'suc' => 3, 'requisito' => 'entrega', 'retraso' => 0, 'pred_nombre' => 'Base', 'suc_nombre' => 'Cámara'],
+    ['pred' => 3, 'suc' => 4, 'requisito' => 'instalacion', 'retraso' => 2, 'pred_nombre' => 'Cámara', 'suc_nombre' => 'Cable'],
+    ['pred' => 6, 'suc' => 7, 'requisito' => 'entrega', 'retraso' => 0, 'pred_nombre' => 'Muro', 'suc_nombre' => 'Pintura'],
+];
+$mapaDep = Classes\DependenciasMateriales::mapa($matMapa, $relMapa);
+$ok('el mapa agrupa componentes conectados y separa los materiales sueltos',
+    count($mapaDep['cadenas']) === 2 && count($mapaDep['sueltos']) === 1 && (int)$mapaDep['sueltos'][0]['id'] === 5);
+$ok('la cadena mayor va primero y conserva sus niveles semánticos',
+    count($mapaDep['cadenas'][0]['materiales']) === 4
+    && array_map(fn($nv) => count($nv['materiales']), $mapaDep['cadenas'][0]['niveles']) === [2, 1, 1]
+    && array_map(fn($m) => (int)$m['id'], $mapaDep['cadenas'][0]['niveles'][1]['materiales']) === [3]
+    && count($mapaDep['cadenas'][0]['relaciones']) === 3);
+$ok('el resumen de la cadena usa raíces y hojas ordenadas',
+    $mapaDep['cadenas'][0]['resumen'] === 'Base + Caja → Cable'
+    && $mapaDep['cadenas'][1]['resumen'] === 'Muro → Pintura');
+$mapaCiclo = Classes\DependenciasMateriales::mapa([
+    ['id' => 1, 'nombre' => 'A', 'especialidad' => ''],
+    ['id' => 2, 'nombre' => 'B', 'especialidad' => ''],
+], [['pred' => 1, 'suc' => 2], ['pred' => 2, 'suc' => 1]]);
+$ok('un ciclo no cuelga el cálculo de niveles del reporte', count($mapaCiclo['cadenas']) === 1 && count($mapaCiclo['cadenas'][0]['materiales']) === 2);
+$ok('el PDF de dependencias tiene exportador, vista, ruta y botón en pantalla',
+    is_file(__DIR__ . '/../classes/Exportadores/DependenciasMaterialesPdfExporter.php')
+    && is_file(__DIR__ . '/../views/exportar/pdf-dependencias-materiales.php')
+    && str_contains($asset('public/index.php'), "'/materiales/dependencias/exportar'")
+    && str_contains($asset('controllers/MaterialDependenciasController.php'), 'function exportar()')
+    && str_contains($asset('views/materiales/dependencias.php'), 'id="md-exportar"')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), 'actualizarEnlaceExportar'));
+$ok('el PDF de dependencias replica el estilo del mapa: colores por relación, etiquetas, tarjetas y halo',
+    str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), 'function colorRelacion')
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), "'etiquetas' => " . '$etiquetas')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'class="etq-rel')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'class="nodo-aro')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'seg-casing')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'class="grado"')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'border-top:<?php echo $bw; ?>pt dashed'));
+$ok('las dependencias muestran fotos de cada material en el mapa Nodos, el panel y el PDF',
+    str_contains($asset('public/vendor/dependencias-materiales.js'), "foto(otro) + '<i class=\"md-dot")
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "'<div class=\"md-ruta-este\">' + foto(m)")
+    && str_contains($asset('src/scss/paginas/_dependencias-materiales.scss'), '.md-thumb { display: block; position: absolute;')
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), 'miniaturaBase64')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'class="nodo-img"')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'class="foto-mini"'));
+$ok('los selects del mapa no chocan con la capa de etiquetas y conservan su flecha',
+    str_contains($asset('views/materiales/dependencias.php'), 'id="md-etq-capa"')
+    && str_contains($asset('views/materiales/dependencias.php'), '<select id="md-etiquetas"')
+    && !str_contains($asset('views/materiales/dependencias.php'), 'class="md-etiquetas" id="md-etiquetas"')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "etqs = $('md-etq-capa')")
+    && str_contains($asset('src/scss/paginas/_dependencias-materiales.scss'), 'background-position: right .8rem center'));
+$ok('las cadenas de dependencias tienen título editable por proyecto',
+    is_file(__DIR__ . '/../database/migracion_dependencias_cadenas.sql')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE material_dependencia_cadenas')
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_dependencias_cadenas')
+    && Classes\DependenciasMateriales::claveCadena([3, 1, 2]) === Classes\DependenciasMateriales::claveCadena([2, 3, 1])
+    && Classes\DependenciasMateriales::claveCadena([1, 2]) !== Classes\DependenciasMateriales::claveCadena([1, 3])
+    && str_contains($asset('public/index.php'), "'/api/materiales/dependencias/titulo'")
+    && str_contains($asset('controllers/MaterialDependenciasController.php'), 'function titulo()')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), 'function abrirTitulo')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "api('titulo'")
+    && str_contains($asset('views/materiales/dependencias.php'), 'id="md-modal-titulo"')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'titulo_cadena'));
+$ok('el mapa ofrece ocultar materiales no seleccionados y dependientes del seleccionado',
+    str_contains($asset('views/materiales/dependencias.php'), 'id="md-ocultar"')
+    && str_contains($asset('views/materiales/dependencias.php'), 'value="solo_deps"')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), 'function ocultosMapa()')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "ocultar: leerPref('md-ocultar'")
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "S.ocultar === 'solo_deps'")
+    && str_contains($asset('src/scss/paginas/_dependencias-materiales.scss'), '.md-card.md-card-oculto'));
+$ok('el PDF del material seleccionado reproduce la vista actual del mapa (columnas, visibles y foco)',
+    str_contains($asset('public/vendor/dependencias-materiales.js'), 'function snapshotVistaMapa')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "qs.set('vista_mapa'")
+    && str_contains($asset('controllers/MaterialDependenciasController.php'), "'vista_mapa'")
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), 'function decodificarVistaMapa')
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), 'function gruposVistaActual')
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), "'columnas_layout'")
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), 'Vista actual del mapa')
+    && str_contains($asset('views/exportar/pdf-dependencias-materiales.php'), '$esVistaActual'));
+$ok('en Conectar materiales los ya conectados tienen borde de color para distinguirlos',
+    str_contains($asset('public/vendor/dependencias-materiales.js'), "' md-mc-conectado'")
+    && str_contains($asset('src/scss/paginas/_dependencias-materiales.scss'), '.md-mc-conectado')
+    && str_contains($asset('src/scss/paginas/_dependencias-materiales.scss'), 'box-shadow: inset .28rem 0 0 var(--success)'));
+$ok('se puede exportar solo el material seleccionado con sus dependencias',
+    str_contains($asset('views/materiales/dependencias.php'), 'id="md-exportar-seleccion"')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), "qs.set('enfocar_material', String(S.sel))")
+    && str_contains($asset('controllers/MaterialDependenciasController.php'), "'enfocar_material'")
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), "enfocar_material")
+    && str_contains($asset('classes/Exportadores/DependenciasMaterialesPdfExporter.php'), "Solo material seleccionado"));
+$ok('Dependencias de materiales está en el Centro de Exportación y en Exportar todo',
+    str_contains($asset('controllers/AjustesController.php'), "'dependencias' => 'materiales'")
+    && str_contains($asset('controllers/AjustesController.php'), '07_Dependencias')
+    && str_contains($asset('controllers/AjustesController.php'), 'DependenciasMaterialesPdfExporter')
+    && str_contains($asset('views/exportar/index.php'), 'value="dependencias"')
+    && str_contains($asset('views/exportar/index.php'), "'dependencias' => ['Dependencias de materiales · PDF', 'materiales']"));
 
 echo "Dependencias de obra\n";
 $depJs = $asset('public/vendor/dependencias.js');
@@ -2406,6 +2519,108 @@ $ok('mover una actividad con subactividades no recarga la página', !str_contain
     && str_contains($asset('public/vendor/lineatiempo.js'), 'd.subactividades')
     && str_contains($asset('controllers/LineatiempoController.php'), "'subactividades' => \$subs"));
 $ok('el ancla vieja de ?mes se ignora fuera de las fechas del proyecto', str_contains($asset('controllers/LineatiempoController.php'), 'si el ancla cae fuera de sus fechas, se ignora'));
+
+echo "Icono de actividad desde materiales\n";
+$ok('el icono de la actividad se puede elegir de las fotos del catálogo de materiales',
+    str_contains($asset('models/Actividad.php'), 'function usarIconoDeMaterial')
+    && str_contains($asset('includes/funciones.php'), 'function guardar_icono_desde_material')
+    && str_contains($asset('views/programa/_actividad/icono.php'), 'name="icono_material_id"')
+    && str_contains($asset('views/programa/_actividad/general.php'), "'/icono.php'")
+    && str_contains($asset('views/programa/subactividad.php'), "'/_actividad/icono.php'")
+    && str_contains($asset('controllers/ProgramaController.php'), 'aplicarIconoActividad')
+    && str_contains($asset('includes/lang/en.php'), "'Elegir de materiales' => 'Choose from materials'"));
+
+echo "Restricciones avanzadas\n";
+$ok('los tipos conservan su comportamiento aunque se renombren', \Classes\Restricciones::CLAVES === [
+    'clima' => 'Clima', 'contrato' => 'Contrato', 'ingenieria' => 'Ingeniería', 'rfi' => 'RFI',
+    'submittal' => 'Submittal', 'material' => 'Material', 'equipo' => 'Equipo',
+    'mano_obra' => 'Mano de obra', 'acceso' => 'Acceso', 'otro' => 'General',
+]);
+$ok('claveDeTipo respeta la clave fija y deduce por nombre si falta',
+    \Classes\Restricciones::claveDeTipo(new \Model\TipoRestriccion(['nombre' => 'Consulta técnica', 'clave' => 'rfi'])) === 'rfi'
+    && \Classes\Restricciones::claveDeTipo(new \Model\TipoRestriccion(['nombre' => 'Mano de Obra', 'clave' => ''])) === 'mano_obra'
+    && \Classes\Restricciones::claveDeTipo(new \Model\TipoRestriccion(['nombre' => 'Permiso especial', 'clave' => 'otro'])) === 'otro');
+$ok('la migración y el esquema traen tipos con clave, anexos, clima, recordatorios, eventos e historial',
+    str_contains($asset('database/migracion_restricciones_avanzadas.sql'), 'restriccion_recordatorios')
+    && str_contains($asset('database/migracion_restricciones_avanzadas.sql'), 'restriccion_archivos')
+    && str_contains($asset('database/migracion_restricciones_avanzadas.sql'), 'restriccion_clima')
+    && str_contains($asset('database/migracion_restricciones_avanzadas.sql'), 'restriccion_eventos')
+    && str_contains($asset('database/migracion_restricciones_avanzadas.sql'), 'restricciones_historial')
+    && str_contains($asset('database/schema.sql'), 'clave VARCHAR(30)')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS restricciones_historial')
+    && str_contains($asset('database/schema.sql'), 'fecha_respuesta_esperada DATE NULL'));
+$ok('la herramienta Restricciones vive en Planeación y tiene ruta y permisos',
+    str_contains($asset('views/templates/herramientas-proyecto.php'), "['Planeación', '/restricciones', 'fa-ban', 'Restricciones']")
+    && str_contains($asset('models/Usuario.php'), "'restricciones' => ['Restricciones', ['/restricciones', '/api/restricciones']]")
+    && str_contains($asset('public/index.php'), "get('/restricciones', [RestriccionesController::class, 'index'])")
+    && str_contains($asset('public/index.php'), "post('/api/restricciones/clima'"));
+$ok('el formulario tiene bloques por tipo, clima con geolocalización, equipo contextual y anexos',
+    str_contains($asset('views/programa/crear-restriccion.php'), 'data-bloque="clima"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'navigator.geolocation')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'data-bloque="contrato"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'data-bloque="rfi"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'data-bloque="material"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'data-bloque="equipo"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'id="restr-equipo-modal"')
+    && str_contains($asset('views/programa/crear-restriccion.php'), 'enctype="multipart/form-data"')
+    && str_contains($asset('classes/Restricciones.php'), 'function previewClima'));
+$ok('el guardado central valida por tipo, sincroniza recordatorios y archiva al eliminar',
+    str_contains($asset('classes/Restricciones.php'), 'Adjunta el documento del RFI')
+    && str_contains($asset('classes/Restricciones.php'), 'function sincronizarRecordatorios')
+    && str_contains($asset('classes/Restricciones.php'), 'function eliminar(Restriccion')
+    && str_contains($asset('classes/Restricciones.php'), 'restricciones_historial')
+    && str_contains($asset('classes/Restricciones.php'), 'restriccion_recordatorios')
+    && str_contains($asset('classes/Restricciones.php'), 'function recordatoriosPendientes'));
+$ok('los recordatorios se avisan en campana, Telegram y proceso diario',
+    str_contains($asset('views/templates/appbar.php'), 'Recordatorios de restricciones')
+    && str_contains($asset('classes/Telegram.php'), "'restriccion.recordatorio'")
+    && in_array('restriccion.recordatorio', \Classes\Telegram::INICIALES, true)
+    && str_contains($asset('classes/TelegramBot.php'), 'posponerRecordatorio')
+    && str_contains($asset('classes/RestriccionesAvisos.php'), 'recordatoriosPorEnviar')
+    && str_contains($asset('bin/restricciones_programado.php'), 'RestriccionesAvisos::ejecutarSiToca'));
+$ok('Lookahead crea restricciones y Dependencias de materiales marca el icono de restricción',
+    str_contains($asset('views/lookahead/index.php'), 'la-restr-add')
+    && str_contains($asset('views/lookahead/index.php'), 'volver_fecha')
+    && str_contains($asset('classes/DependenciasMateriales.php'), 'restrPorMat')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), 'md-restr-badge')
+    && str_contains($asset('public/vendor/dependencias-materiales.js'), 'md-panel-restr'));
+$ok('las herramientas vinculadas muestran la restricción activa',
+    str_contains($asset('controllers/EquipoController.php'), "activasPorVinculo(\$pid, 'equipo'")
+    && str_contains($asset('controllers/ContratosController.php'), "activasPorVinculo(\$pid, 'contrato'")
+    && str_contains($asset('controllers/RfiController.php'), "activasPorVinculo(\$pid, 'rfi'")
+    && str_contains($asset('controllers/SubmittalController.php'), "'submittal', array_map")
+    && str_contains($asset('views/equipo/index.php'), 'insigniaVinculo')
+    && str_contains($asset('views/rfi/index.php'), 'insigniaVinculo'));
+$ok('el clima registra la ventana de 24 h y se actualiza a diario',
+    str_contains($asset('classes/Clima.php'), 'function ventana24')
+    && str_contains($asset('classes/Clima.php'), 'function resolverLugarManual')
+    && str_contains($asset('classes/RestriccionesAvisos.php'), 'actualizarClimas')
+    && str_contains($asset('classes/Restricciones.php'), 'function guardarClima'));
+$ok('el historial conserva eliminadas con su línea de tiempo',
+    str_contains($asset('controllers/RestriccionesController.php'), 'RestriccionHistorial::find')
+    && str_contains($asset('views/restricciones/index.php'), "'historial' => ['fa-clock-rotate-left', 'Historial']")
+    && str_contains($asset('views/restricciones/ver.php'), 'restr-timeline')
+    && str_contains($asset('views/manual/_secciones.php'), "'id' => 'restricciones'"));
+$ok('el reporte calcula tiempo de resolución, atraso, responsables y desfase de actividad',
+    \Classes\Restricciones::duracionLegible(90000) === '1 d 1 h'
+    && \Classes\Restricciones::duracionLegible(5400) === '1 h 30 min'
+    && str_contains($asset('classes/Restricciones.php'), 'function calcularReporte')
+    && str_contains($asset('classes/Restricciones.php'), 'function porActividadReporte')
+    && str_contains($asset('classes/Restricciones.php'), 'function contextoReporte')
+    && str_contains($asset('classes/Restricciones.php'), 'fin_actividad_original')
+    && str_contains($asset('classes/Restricciones.php'), 'desfase_proyecto'));
+$ok('la herramienta tiene pestaña Reporte de impacto y el export incluye el resumen',
+    str_contains($asset('controllers/RestriccionesController.php'), "['tablero', 'lista', 'historial', 'reporte']")
+    && str_contains($asset('controllers/RestriccionesController.php'), 'Tiempo promedio de resolución')
+    && str_contains($asset('controllers/RestriccionesController.php'), 'Impacto en la terminación de actividades')
+    && str_contains($asset('controllers/RestriccionesController.php'), 'chart-fill')
+    && str_contains($asset('controllers/RestriccionesController.php'), 'tabla-detalle')
+    && !str_contains($asset('controllers/RestriccionesController.php'), 'createSheet()')
+    && !str_contains($asset('views/restricciones/index.php'), "export('xlsx')")
+    && str_contains($asset('views/restricciones/index.php'), 'Exportar PDF')
+    && str_contains($asset('views/restricciones/index.php'), 'Reporte de impacto')
+    && str_contains($asset('views/restricciones/index.php'), 'Desfase general del programa')
+    && str_contains($asset('views/restricciones/ver.php'), 'Tiempo de resolución e impacto en la actividad'));
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

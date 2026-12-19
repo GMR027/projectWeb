@@ -8,6 +8,7 @@ $modos = [
 ];
 ?>
 <?php pestanas_herramienta('materiales', '/materiales/dependencias', $proyecto); ?>
+<?php if (!empty($_GET['error'])): ?><div class="alerta alerta-error" role="alert"><?php echo s((string)$_GET['error']); ?></div><?php endif; ?>
 <div class="page-header md-cab">
     <div>
         <h2><i class="fa-solid fa-diagram-project"></i> Dependencias de materiales</h2>
@@ -20,6 +21,15 @@ $modos = [
     </div>
     <div class="md-cab-acciones">
         <a href="/materiales?proyecto=<?php echo (int)$proyecto->id; ?>" class="btn btn-ghost"><i class="fa-solid fa-cubes"></i> Catálogo</a>
+        <?php if (puede_descargar() && !es_demo()): ?>
+            <details class="md-exportar" id="md-exportar-grupo">
+                <summary class="btn btn-ghost" title="Exportar a PDF la trazabilidad, el índice de materiales finales, las fotos y los anexos"><i class="fa-regular fa-file-pdf"></i> Exportar PDF</summary>
+                <div class="md-exportar-menu" role="menu">
+                    <a href="/materiales/dependencias/exportar?proyecto=<?php echo (int)$proyecto->id; ?>" id="md-exportar" role="menuitem"><i class="fa-regular fa-file-pdf"></i><span><strong>Reporte completo</strong><small>Mapa y trazabilidad de todos los materiales (respeta filtros y cadena aislada).</small></span></a>
+                    <a href="#" id="md-exportar-seleccion" role="menuitem" aria-disabled="true"><i class="fa-solid fa-crosshairs"></i><span><strong>Solo el material seleccionado + sus dependencias</strong><small id="md-exportar-sel-txt">Selecciona primero un material en el mapa para exportar la vista actual con él resaltado y sus conexiones.</small></span></a>
+                </div>
+            </details>
+        <?php endif; ?>
         <?php if ($puedeEditar): ?>
             <button type="button" class="btn btn-ghost" id="md-sugerir"><i class="fa-solid fa-wand-magic-sparkles"></i> Sugerir actividades</button>
             <button type="button" class="btn btn-ghost" id="md-deshacer" hidden><i class="fa-solid fa-rotate-left"></i> Deshacer</button>
@@ -75,13 +85,52 @@ $modos = [
                     <strong><i class="fa-solid fa-diagram-project"></i> Mapa de cadenas</strong>
                     <span class="text-muted" id="md-tablero-sub"></span>
                 </div>
-                <div class="md-leyenda-grupo" aria-label="Leyenda de estados">
-                    <span class="md-leyenda"><i class="md-dot listo"></i> Disponible</span>
-                    <span class="md-leyenda"><i class="md-dot justo"></i> Llega justo</span>
-                    <span class="md-leyenda"><i class="md-dot bloqueado"></i> Bloqueado o sin fecha</span>
-                    <span class="md-leyenda"><i class="md-dot sinreq"></i> Sin requisitos</span>
+                <div class="md-leyenda-grupo" aria-label="Leyenda de líneas">
+                    <span class="md-leyenda md-leyenda-color" title="Cada relación tiene su propio color y se resalta con un trazo animado al pasar el cursor o seleccionar un material; el estado del material se muestra dentro de su tarjeta"><i class="fa-solid fa-palette"></i> Color por relación</span>
+                    <span class="md-leyenda md-leyenda-trazo" title="La línea continua indica requisito entregado; la discontinua, instalado"><i class="md-trazo continua"></i> Entregado</span>
+                    <span class="md-leyenda md-leyenda-trazo" title="La línea discontinua indica requisito instalado"><i class="md-trazo discontinua"></i> Instalado</span>
+                    <span class="md-leyenda md-leyenda-estado" title="Disponible, Llega tarde, Bloqueado o Sin requisitos se indican en la tarjeta de cada material"><i class="fa-solid fa-circle-info"></i> Estado en cada tarjeta</span>
                 </div>
-                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Rueda o pellizco para acercar; arrastra el fondo o mantén Espacio para mover el mapa; pulsa un material para ver su ruta.</span>
+                <div class="md-mapa-opciones" aria-label="Opciones de visualización del mapa">
+                    <label class="md-opt" title="Cuándo mostrar las etiquetas de requisito y retraso">
+                        <span>Etiquetas</span>
+                        <select id="md-etiquetas" aria-label="Mostrar etiquetas de relaciones">
+                            <option value="auto">Automático</option>
+                            <option value="todas">Todas</option>
+                            <option value="foco">Al foco</option>
+                            <option value="ocultas">Ocultas</option>
+                        </select>
+                    </label>
+                    <label class="md-opt" title="Qué materiales resaltar al seleccionar o pasar el cursor por un material">
+                        <span>Foco</span>
+                        <select id="md-foco-modo" aria-label="Modo de foco al seleccionar un material">
+                            <option value="vecindario">Vecindario</option>
+                            <option value="ruta">Ruta completa</option>
+                            <option value="antes">Solo lo que necesita</option>
+                            <option value="despues">Solo lo que depende de él</option>
+                            <option value="cadena">Toda la cadena</option>
+                        </select>
+                    </label>
+                    <label class="md-opt" title="Tarjetas compactas para mapas con muchos materiales; Automático usa Nodos en cadenas grandes para que quepan más materiales legibles de un vistazo">
+                        <span>Densidad</span>
+                        <select id="md-densidad" aria-label="Densidad de las tarjetas">
+                            <option value="auto">Automático</option>
+                            <option value="comodo">Cómodo</option>
+                            <option value="compacto">Compacto</option>
+                            <option value="nodos">Nodos</option>
+                        </select>
+                    </label>
+                    <label class="md-opt" title="Oculta materiales del mapa alrededor del material seleccionado: fuera de su foco, los que dependen de él, o todos los no seleccionados y dependientes para dejar solo el material y sus dependencias">
+                        <span>Ocultar</span>
+                        <select id="md-ocultar" aria-label="Ocultar materiales del mapa">
+                            <option value="nada">Nada</option>
+                            <option value="foco">Fuera del foco</option>
+                            <option value="dependientes">Dependientes</option>
+                            <option value="solo_deps">Solo material y dependencias</option>
+                        </select>
+                    </label>
+                </div>
+                <span class="md-ayuda"><i class="fa-regular fa-lightbulb"></i> Rueda o pellizco para acercar; arrastra el fondo o mantén Espacio para moverlo; pasa el cursor por una relación o material para seguir sus conexiones y pulsa un material para ver su ruta.</span>
             </div>
             <div class="md-foco" id="md-foco" hidden></div>
             <div class="md-conectar-banner" id="md-conectar-banner" hidden></div>
@@ -89,13 +138,14 @@ $modos = [
                 <div class="md-lienzo" id="md-lienzo">
                     <div class="md-carriles" id="md-carriles"></div>
                     <svg class="md-lineas" id="md-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>
-                    <div class="md-etiquetas" id="md-etiquetas" aria-label="Relaciones del mapa"></div>
+                    <div class="md-etiquetas" id="md-etq-capa" aria-label="Relaciones del mapa"></div>
                 </div>
                 <div class="md-zoom no-gesto" id="md-zoom" role="group" aria-label="Zoom y navegación del mapa">
                     <button type="button" class="md-zb" id="md-zoom-menos" title="Alejar" aria-label="Alejar"><i class="fa-solid fa-minus"></i></button>
                     <span class="md-zoom-val" id="md-zoom-val" aria-live="polite" title="Zoom actual">100 %</span>
                     <button type="button" class="md-zb" id="md-zoom-mas" title="Acercar" aria-label="Acercar"><i class="fa-solid fa-plus"></i></button>
-                    <button type="button" class="btn btn-ghost btn-sm" id="md-zoom-fit" title="Ajustar el mapa a la ventana"><i class="fa-solid fa-expand"></i><span class="hide-m">Ajustar</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="md-zoom-fit" title="Ajustar el mapa al ancho disponible (usa todo el espacio horizontal)" aria-label="Ajustar al ancho"><i class="fa-solid fa-arrows-left-right"></i><span class="hide-m">Ancho</span></button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="md-zoom-todo" title="Ver todo el mapa en la ventana" aria-label="Ver todo el mapa"><i class="fa-solid fa-expand"></i><span class="hide-m">Todo</span></button>
                 </div>
                 <div class="md-movil" id="md-movil" hidden></div>
             </div>
@@ -150,6 +200,27 @@ $modos = [
         <div class="modal-acciones">
             <button type="button" class="btn btn-ghost" data-cerrar="md-modal-conectar">Cancelar</button>
             <button type="button" class="btn btn-primary" id="md-mc-guardar"><i class="fa-solid fa-link"></i> Conectar</button>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($puedeEditar): ?>
+<div class="modal-overlay" id="md-modal-titulo" aria-hidden="true">
+    <div class="modal-card md-modal md-modal-titulo" role="dialog" aria-modal="true" aria-labelledby="md-mt-t">
+        <div class="md-modal-cab">
+            <div><h3 id="md-mt-t"><i class="fa-solid fa-pen"></i> Título de la cadena</h3><p class="text-muted text-sm">Ponle un nombre a esta cadena para identificarla en el mapa y en el reporte PDF. Déjalo vacío para volver al resumen automático.</p></div>
+            <button type="button" class="btn btn-ghost btn-sm" data-cerrar="md-modal-titulo" aria-label="Cerrar"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="md-mt-cuerpo">
+            <label class="md-mt-campo" for="md-mt-input"><span>Título de la cadena</span>
+                <input type="text" id="md-mt-input" maxlength="160" placeholder="Ej. Sistema de videovigilancia perimetral" autocomplete="off">
+            </label>
+            <p class="md-mt-resumen text-muted text-sm" id="md-mt-resumen"></p>
+        </div>
+        <div class="modal-acciones">
+            <button type="button" class="btn btn-ghost" data-cerrar="md-modal-titulo">Cancelar</button>
+            <button type="button" class="btn btn-primary" id="md-mt-guardar"><i class="fa-solid fa-check"></i> Guardar título</button>
         </div>
     </div>
 </div>

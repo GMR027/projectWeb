@@ -131,8 +131,22 @@ class ResumenObra
         $contratos = Contratos::disponible() ? Contratos::porVencer($pid) : [];
         $servicios = Equipo::disponible() ? Equipo::serviciosProximos($pid) : [];
         $riesgosAltos = Riesgos::disponible() ? Riesgos::rojosAbiertos($pid) : [];
+        $recRest = self::filas("SELECT rr.fecha, rr.mensaje, r.id, r.codigo, r.descripcion, t.nombre AS tipo,
+                a.codigo AS act_codigo, a.nombre AS act_nombre
+            FROM restriccion_recordatorios rr
+            JOIN restricciones r ON r.id = rr.restriccion_id
+            JOIN tipos_restriccion t ON t.id = r.tipo_id
+            JOIN actividades a ON a.id = r.actividad_id
+            JOIN partidas pa ON pa.id = a.partida_id
+            WHERE pa.proyecto_id = $pid AND r.estado = 'activa' AND rr.fecha <= CURDATE()
+            ORDER BY rr.fecha ASC, rr.id ASC LIMIT 6");
+        $recRestN = $cuenta("SELECT COUNT(*) n FROM restriccion_recordatorios rr
+            JOIN restricciones r ON r.id = rr.restriccion_id
+            JOIN actividades a ON a.id = r.actividad_id
+            JOIN partidas pa ON pa.id = a.partida_id
+            WHERE pa.proyecto_id = $pid AND r.estado = 'activa' AND rr.fecha <= CURDATE()");
 
-        if (!$hoyN && !$atrN && !$restUrg && !$punchN && !($rfi['abierto'] ?? 0) && !$contratos && !$servicios && !$riesgosAltos) return '';
+        if (!$hoyN && !$atrN && !$restUrg && !$recRestN && !$punchN && !($rfi['abierto'] ?? 0) && !$contratos && !$servicios && !$riesgosAltos) return '';
 
         $t = '🌅 <b>Resumen de la mañana · ' . ClimaAuto::fechaLarga($hoy) . "</b>\n";
 
@@ -158,6 +172,15 @@ class ResumenObra
             }
         }
         if ($restUrg) $t .= "\n\n🚧 <b>$restUrg restricción(es)</b> afectan actividades que inician en 7 días o ya están en curso.";
+        if ($recRest) {
+            $t .= "\n\n🔔 <b>Recordatorios de restricciones ($recRestN)</b>";
+            foreach ($recRest as $rr) {
+                $t .= "\n• " . date('d/m', strtotime((string)$rr['fecha'])) . ' · ' . $h($rr['tipo'])
+                    . ($rr['act_codigo'] ? ' · ' . $h(trim($rr['act_codigo'] . ' ' . $rr['act_nombre'])) : '')
+                    . ' — ' . $h(self::corto((string)($rr['mensaje'] ?: $rr['descripcion']), 90));
+            }
+            if ($recRestN > count($recRest)) $t .= "\n… y " . ($recRestN - count($recRest)) . ' más';
+        }
         if ($punchN) $t .= "\n🔧 <b>$punchN pendiente(s) grave(s)</b> del punch list.";
         if ($riesgosAltos) {
             $t .= "\n\n⚠️ <b>" . count($riesgosAltos) . " riesgo(s) alto(s)</b> en el registro";

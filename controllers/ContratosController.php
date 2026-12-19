@@ -16,12 +16,14 @@ class ContratosController
         $disponible = Contratos::disponible();
         $filtro = in_array($_GET['situacion'] ?? '', ['vigente', 'por_vencer', 'vencido', 'cerrado'], true) ? $_GET['situacion'] : '';
         $editar = (int)($_GET['editar'] ?? 0);
+        $lista = $disponible ? Contratos::lista($pid, $filtro) : [];
         $router->render('contratos/index', [
             'titulo' => 'Contratos y fianzas - ' . $proyecto->nombre,
             'proyecto' => $proyecto,
             'disponible' => $disponible,
             'filtro' => $filtro,
-            'lista' => $disponible ? Contratos::lista($pid, $filtro) : [],
+            'lista' => $lista,
+            'restrContrato' => $disponible ? \Classes\Restricciones::activasPorVinculo($pid, 'contrato', array_column($lista, 'id')) : [],
             'resumen' => $disponible ? Contratos::resumen($pid) : [],
             'editar' => $editar ? Contratos::obtener($pid, $editar) : null,
             'abrirForm' => isset($_GET['nuevo']) || $editar,

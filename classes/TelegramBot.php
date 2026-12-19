@@ -432,6 +432,7 @@ class TelegramBot
         if (preg_match('/^pu:(\d+):([a-z_]+)$/', $data, $x)) { self::punchEstado($chat, $u, (int)$x[1], $x[2]); return; }
         if (preg_match('/^rs:(\d+)$/', $data, $x)) { self::rfiResponder($chat, $u, (int)$x[1]); return; }
         if (preg_match('/^su:(\d+):([a-z_]+)$/', $data, $x)) { self::submittalEstatus($chat, $u, (int)$x[1], $x[2]); return; }
+        if (preg_match('/^rp:(\d+)$/', $data, $x)) { self::posponerRecordatorio($chat, $u, (int)$x[1]); return; }
         if (!preg_match('/^(pr|a|p|f):(\d+)(?::(\d{1,3}))?$/', $data, $x)) return;
         $id = (int)$x[2];
         switch ($x[1]) {
@@ -510,6 +511,24 @@ class TelegramBot
         self::fijar($chat, '');
         if ($e) { self::decir($chat, 'No pude guardar la respuesta: ' . Telegram::h($e)); return; }
         self::decir($chat, '✅ Respuesta guardada en el <b>RFI ' . Telegram::h($f['numero']) . '</b>. Estado: <b>Respondido</b>.');
+    }
+
+    /** Botón «Posponer 1 día» de un recordatorio de restricción */
+    private static function posponerRecordatorio(int $chat, array $u, int $id): void
+    {
+        $f = self::filas("SELECT rr.id, rr.restriccion_id, rr.fecha, r.actividad_id, r.estado, p.proyecto_id
+            FROM restriccion_recordatorios rr
+            JOIN restricciones r ON r.id = rr.restriccion_id
+            JOIN actividades a ON a.id = r.actividad_id
+            JOIN partidas p ON p.id = a.partida_id
+            WHERE rr.id = $id LIMIT 1")[0] ?? null;
+        $p = $f ? Proyecto::find((int)$f['proyecto_id']) : null;
+        if (!$f || !$p || !Telegram::puedeVer($u, $p)) { self::decir($chat, 'No encuentro ese recordatorio.'); return; }
+        if (!Telegram::puedeGestionar($u, $p)) { self::decir($chat, 'Solo el administrador o quien gestiona el proyecto puede posponer recordatorios.'); return; }
+        $prox = date('Y-m-d', strtotime(max((string)$f['fecha'], date('Y-m-d')) . ' +1 day'));
+        self::db()->query("UPDATE restriccion_recordatorios SET fecha = '$prox', enviado = 0, enviado_en = NULL WHERE id = $id");
+        Restricciones::evento((int)$f['restriccion_id'], (int)$f['proyecto_id'], 'recordatorio', 'Recordatorio pospuesto para el ' . date('d/m/Y', strtotime($prox)), ['id' => (int)$u['id'], 'nombre' => $u['nombre']]);
+        self::decir($chat, '⏰ Recordatorio pospuesto para el <b>' . date('d/m/Y', strtotime($prox)) . '</b>.');
     }
 
     /** Botones «Aprobado / A/AN / Resubmitar» de un aviso de submittal (mueve también el MSR) */

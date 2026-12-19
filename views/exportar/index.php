@@ -76,6 +76,7 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
                         'la_pdf' => ['Lookahead · PDF', 'lookahead'], 'la_xlsx' => ['Lookahead · Excel', 'lookahead'],
                         'msr_pdf' => ['MSR · PDF', 'msr'], 'msr_xlsx' => ['MSR · Excel', 'msr'],
                         'curvas' => ['Curvas de productividad · PDF', 'curvas'], 'vplan' => ['Vplan · PDF', 'vplan'],
+                        'dependencias' => ['Dependencias de materiales · PDF', 'materiales'],
                     ] as $k => [$etq, $tool]): if (!herramienta_permitida($tool)) continue; if ($k === 'presupuesto' && !\Classes\Conceptos::disponible()) continue; ?>
                         <label><input type="checkbox" name="incluir[]" value="<?php echo $k; ?>" checked> <span><?php echo s($etq); ?></span></label>
                     <?php endforeach; ?>
@@ -448,6 +449,31 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
                 <select id="ma_entrega" name="entrega"><option value="">Todos</option><option value="entregado">Entregados</option><option value="por_entregar">Por entregar</option></select>
                 <input aria-label="Nombre del archivo a exportar" type="text" name="nombre_base" value="Materiales" placeholder="Nombre base" required>
                 <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-file-pdf"></i> Exportar materiales</button>
+            </form>
+        </div>
+
+        <div class="exportador-card"<?php echo herramienta_permitida('materiales') ? '' : ' hidden'; ?>>
+            <div class="exportador-icono pdf">🔗</div>
+            <h4>Dependencias de materiales</h4>
+            <p class="text-sm text-muted">Mapa de nodos por cadena y nivel de dependencia, con detalle por nivel y anexo de relaciones. PDF tabloide horizontal.</p>
+            <form method="POST" action="/exportar/generar">
+                <input type="hidden" name="proyecto_id" value="<?php echo s($proyecto->id); ?>">
+                <input type="hidden" name="formato" value="dependencias">
+                <label class="text-sm text-muted" for="dep_esp">Especialidad</label>
+                <select id="dep_esp" name="especialidad"><option value="">Todas</option><?php foreach ($especialidades as $e): ?><option value="<?php echo s($e); ?>"><?php echo s($e); ?></option><?php endforeach; ?></select>
+                <label class="text-sm text-muted" for="dep_estado">Estado</label>
+                <select id="dep_estado" name="estado">
+                    <option value="">Todos</option>
+                    <option value="bloqueado">Bloqueados</option>
+                    <option value="listo">Disponibles</option>
+                    <option value="justo">Llegan tarde</option>
+                    <option value="sinrequisitos">Sin requisitos</option>
+                </select>
+                <label class="text-sm text-muted" for="dep_q">Buscar material</label>
+                <input type="search" id="dep_q" name="q" placeholder="Nombre, referencia…" autocomplete="off">
+                <label class="text-sm"><input type="checkbox" name="solo" value="1"> Solo con relaciones</label>
+                <input aria-label="Nombre del archivo a exportar" type="text" name="nombre_base" value="Dependencias-materiales" placeholder="Nombre base" required>
+                <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-file-pdf"></i> Exportar dependencias</button>
             </form>
         </div>
 

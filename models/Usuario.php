@@ -43,6 +43,7 @@ class Usuario extends ActiveRecord
         'lineatiempo' => ['Línea de tiempo activa', ['/lineatiempo', '/api/lineatiempo']],
         'planificador' => ['Planificador', ['/planificador']],
         'lookahead' => ['Lookahead', ['/lookahead', '/api/lookahead']],
+        'restricciones' => ['Restricciones', ['/restricciones', '/api/restricciones']],
         'vplan' => ['Vplan', ['/vplan', '/api/vplan']],
         'lastplanner' => ['Last Planner', ['/lastplanner']],
         'reportes' => ['Reporte diario', ['/reportes']],
@@ -114,7 +115,7 @@ class Usuario extends ActiveRecord
      * automáticamente en «Otras herramientas» (ver `gruposHerramientas()`).
      */
     public const HERRAMIENTAS_GRUPOS = [
-        'Planeación' => ['programa', 'dependencias', 'lineatiempo', 'balance', 'planificador', 'lookahead', 'vplan', 'lastplanner', 'riesgos', 'programador', 'calendario', 'curvas'],
+        'Planeación' => ['programa', 'dependencias', 'lineatiempo', 'balance', 'planificador', 'lookahead', 'restricciones', 'vplan', 'lastplanner', 'riesgos', 'programador', 'calendario', 'curvas'],
         'Obra y seguimiento' => ['reportes', 'bitacora', 'minutas', 'evidencias', 'archivos', 'visor', 'historial', 'mapa-avance', 'acciones', 'punch', 'rfi', 'calidad', 'seguridad'],
         'Documentos y planos' => ['redactor', 'sheetflow', 'comparador', 'anotador', 'ensamble', 'traductor', 'view360', 'graficos', 'submittals'],
         'Materiales y costos' => ['msr', 'materiales', 'almacen', 'costos', 'conceptos', 'recursos', 'cambios'],

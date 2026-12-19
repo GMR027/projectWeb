@@ -75,8 +75,8 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
     <button type="button" class="btn btn-primary btn-sm" id="la-guardar-ajustes">Guardar ajustes</button>
 
     <?php if (is_admin()): ?>
-    <h4 class="mt-2">Limitaciones</h4>
-    <p class="text-muted text-sm">Son las mismas del programa de obra, Last Planner y demás herramientas: renombrarlas o agregarlas aquí las cambia en todos los proyectos.</p>
+    <h4 class="mt-2">Limitaciones (tipos de restricción)</h4>
+    <p class="text-muted text-sm">Son las mismas del programa de obra, Restricciones, Last Planner y demás herramientas: renombrarlas o agregarlas aquí las cambia en todos los proyectos. Los tipos especiales (Clima, Contrato, Ingeniería, RFI, Material, Equipo, Mano de obra, Acceso) conservan su formulario aunque los renombres; los nuevos usan el formulario general con recordatorios.</p>
     <div id="la-limitaciones">
         <?php foreach ($tipos as $t): ?>
         <div class="la-lim-fila" data-id="<?php echo (int)$t->id; ?>">
@@ -162,6 +162,11 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
                             <?php echo marca_subactividad($esSub); ?><?php echo s($act->nombre); ?>
                             <?php if ($fila['atrasada']): ?><span class="la-tag">Atrasada</span><?php endif; ?>
                             <?php if (!$esSub) echo \Classes\Salud::insignia(\Classes\Salud::riesgosActividades((int)$proyecto->id), (int)$act->id); ?>
+                            <?php if ($puedeEditar): $urlNuevaR = $esSub
+                                ? '/programa/restricciones/crear?' . http_build_query(['subactividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')])
+                                : '/programa/restricciones/crear?' . http_build_query(['actividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')]); ?>
+                                <a href="<?php echo s($urlNuevaR); ?>" class="la-restr-add" title="<?php echo s($fila['con_restriccion'] ? 'Ver / agregar restricción' : 'Agregar restricción'); ?>" aria-label="<?php echo s($fila['con_restriccion'] ? 'Ver o agregar restricción' : 'Agregar restricción'); ?>"><i class="fa-solid fa-triangle-exclamation"></i><?php echo $fila['con_restriccion'] ? '<span>' . count($fila['tipos']) . '</span>' : '<i class="fa-solid fa-plus"></i>'; ?></a>
+                            <?php endif; ?>
                         </td>
                         <?php foreach ($semanas as $i => $sem): ?>
                             <?php foreach ($sem['dias'] as $d): ?>
@@ -185,9 +190,9 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
                                 </td><?php endif; ?>
                             <?php endif; ?>
                         <?php endforeach; ?>
-                        <?php if ($verLim): foreach ($tipos as $t): ?>
-                            <td class="la-lim hide-m <?php echo isset($fila['tipos'][$t->id]) ? 'la-lim-on' : ''; ?>" <?php if (isset($fila['tipos'][$t->id])) echo 'style="--tipo:' . s($t->color) . '" title="' . s($t->nombre) . '"'; ?>>
-                                <?php echo isset($fila['tipos'][$t->id]) ? '●' : ''; ?>
+                        <?php if ($verLim): foreach ($tipos as $t): $cnt = (int)($fila['tipos'][$t->id] ?? 0); ?>
+                            <td class="la-lim hide-m <?php echo $cnt ? 'la-lim-on' : ''; ?>" <?php if ($cnt) echo 'style="--tipo:' . s($t->color) . '"'; ?>>
+                                <?php if ($cnt): ?><a href="<?php echo s('/restricciones?' . http_build_query(['proyecto' => (int)$proyecto->id, 'tab' => 'lista', 'tipo' => (int)$t->id, 'actividad' => $esSub ? (int)$fila['actividad_id'] : (int)$act->id])); ?>" title="<?php echo s($t->nombre . ': ' . $cnt . ' restricción(es) activa(s)'); ?>" class="la-lim-link">●</a><?php endif; ?>
                             </td>
                         <?php endforeach; endif; ?>
                     </tr>
@@ -204,6 +209,7 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
     <span class="la-x la-restriccion">X</span> Con restricción activa
     <span>· Cada X marca un día programado</span>
     <span><strong><?php echo s($pta); ?></strong>: OK = lista para ejecutarse, ! = pendiente<?php echo $puedeEditar ? ' (clic para alternar)' : ''; ?></span>
+    <?php if ($puedeEditar): ?><span><i class="fa-solid fa-triangle-exclamation"></i> Crear o ver restricciones desde la actividad</span><?php endif; ?>
 </div>
 
 <?php if ($puedeEditar): ?>

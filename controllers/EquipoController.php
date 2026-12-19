@@ -16,11 +16,13 @@ class EquipoController
         $editar = (int)($_GET['editar'] ?? 0);
         $equipo = $editar ? Equipo::obtener($pid, $editar) : null;
         $verHoras = (int)($_GET['horas'] ?? 0);
+        $lista = $disponible ? Equipo::lista($pid) : [];
         $router->render('equipo/index', [
             'titulo' => 'Equipo y maquinaria - ' . $proyecto->nombre,
             'proyecto' => $proyecto,
             'disponible' => $disponible,
-            'lista' => $disponible ? Equipo::lista($pid) : [],
+            'lista' => $lista,
+            'restrEquipo' => \Classes\Restricciones::activasPorVinculo($pid, 'equipo', array_column($lista, 'id')),
             'resumen' => $disponible ? Equipo::resumen($pid) : [],
             'servicios' => $disponible ? Equipo::serviciosProximos($pid) : [],
             'editar' => $equipo,
@@ -40,6 +42,18 @@ class EquipoController
         $p = proyecto_de_peticion(true);
         [$ok, $msg] = Equipo::guardar((int)$p->id, $_POST);
         self::volver((int)$p->id, $ok, $msg);
+    }
+
+    /** Alta rápida de equipo desde la ventana contextual de una restricción (JSON) */
+    public static function apiGuardar()
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') json_respuesta(['success' => false, 'error' => 'Método no permitido'], 405);
+        $p = proyecto_api('gestionar');
+        $pid = (int)$p->id;
+        [$ok, $msg, $id] = Equipo::guardar($pid, $_POST);
+        if (!$ok) json_respuesta(['success' => false, 'error' => $msg], 422);
+        $eq = Equipo::obtener($pid, $id);
+        json_respuesta(['success' => true, 'id' => $id, 'equipo' => $eq, 'nombre' => (string)($eq['nombre'] ?? '')]);
     }
 
     public static function horas()

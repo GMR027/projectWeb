@@ -145,6 +145,7 @@ class SubmittalController
             'titulo' => 'Submittals - ' . $proyecto->nombre, 'proyecto' => $proyecto, 'paquetes' => $cp['items'], 'cp' => $cp, 'diseno' => \Classes\ListaDiseno::para($pid, 'submittals'),
             'msrNombres' => array_column(array_map(fn($m) => ['id' => $m->id, 'n' => $m->nombre], Msr::deProyecto((int)$proyecto->id)), 'n', 'id'),
             'conteos' => Submittal::conteos((int)$proyecto->id),
+            'restrSubmittal' => \Classes\Restricciones::activasPorVinculo($pid, 'submittal', array_map(fn($p) => (int)$p->id, $cp['items'])),
         ]);
     }
 

@@ -1332,6 +1332,98 @@ if ($pidLb > 0) {
 } else {
     $ok('proyecto de prueba para líneas base', false);
 }
+
+// ---------- Restricciones avanzadas: tipos, anexos, recordatorios e historial ----------
+echo "Restricciones avanzadas: guardado, anexos, recordatorios e historial\n";
+$db = $GLOBALS['db'];
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$proyR = new Model\Proyecto(['codigo' => 'CI-RESTR', 'nombre' => 'Restricciones CI', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
+$proyR->id = (int)($proyR->guardar()['id'] ?? 0);
+$pidR = (int)$proyR->id;
+$ok('se crea el proyecto de restricciones', $pidR > 0);
+if ($pidR > 0) {
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidR, 'R1', 'Partida restricciones', 1)");
+    $partR = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partR, 'R1.1', 'Actividad restringida', '2026-11-02', 5, '2026-11-06', 1, 0)");
+    $actR = (int)$db->insert_id;
+    $db->query("INSERT INTO materiales (proyecto_id, nombre, unidad, cantidad, compra) VALUES ($pidR, 'Material R', 'pza', 3, 'pendiente')");
+    $matR = (int)$db->insert_id;
+    $db->query("INSERT INTO equipo (proyecto_id, nombre, estado) VALUES ($pidR, 'Equipo R', 'operativo')");
+    $eqR = (int)$db->insert_id;
+    $tipoClima = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'clima' LIMIT 1")->fetch_row()[0];
+    $tipoContrato = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'contrato' LIMIT 1")->fetch_row()[0];
+    $tipoIng = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'ingenieria' LIMIT 1")->fetch_row()[0];
+    $tipoRfi = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'rfi' LIMIT 1")->fetch_row()[0];
+    $tipoMat = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'material' LIMIT 1")->fetch_row()[0];
+    $tipoEq = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'equipo' LIMIT 1")->fetch_row()[0];
+    $ok('los tipos base tienen su clave de comportamiento', $tipoClima && $tipoContrato && $tipoIng && $tipoRfi && $tipoMat && $tipoEq);
+    $ok('las tablas nuevas de restricciones existen', (bool)$db->query("SHOW TABLES LIKE 'restriccion_recordatorios'")->fetch_row()
+        && (bool)$db->query("SHOW TABLES LIKE 'restriccion_archivos'")->fetch_row()
+        && (bool)$db->query("SHOW TABLES LIKE 'restriccion_clima'")->fetch_row()
+        && (bool)$db->query("SHOW TABLES LIKE 'restricciones_historial'")->fetch_row());
+
+    // Contrato incompleto: debe rechazarse con mensajes claros
+    $rc = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => '2026-11-02']);
+    $resMal = \Classes\Restricciones::guardar($proyR, $rc, ['tipo_id' => $tipoContrato, 'descripcion' => 'Contrato incompleto'], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('contrato sin número, motivo ni dependencia se rechaza', !$resMal['ok'] && count($resMal['errores']) >= 3);
+
+    // Contrato válido con recordatorio (hoy para que aparezca en la campana)
+    $hoyDbR = (string)$db->query('SELECT CURDATE()')->fetch_row()[0];
+    $rc = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => '2026-11-02']);
+    $resC = \Classes\Restricciones::guardar($proyR, $rc, [
+        'tipo_id' => $tipoContrato, 'codigo' => 'C-1', 'descripcion' => 'Contrato pendiente',
+        'fecha' => $hoyDbR, 'fecha_limite' => date('Y-m-d', strtotime('+5 days')),
+        'contrato_numero' => 'CT-CI-1', 'contrato_motivo' => 'Firma pendiente', 'depende_de' => 'cliente',
+        'fecha_recordatorio' => $hoyDbR,
+    ], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('contrato válido se guarda con recordatorio', $resC['ok'] && count(\Classes\Restricciones::recordatorios((int)$resC['id'])) === 1);
+    $bell = \Classes\Restricciones::recordatoriosPendientes($pidR);
+    $ok('el recordatorio aparece en la campana del proyecto', $bell['total'] >= 1 && $bell['items'][0]['rid'] === (int)$resC['id']);
+
+    // Material y equipo vinculados
+    $rm = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => date('Y-m-d')]);
+    $resM = \Classes\Restricciones::guardar($proyR, $rm, ['tipo_id' => $tipoMat, 'descripcion' => 'Material retrasado', 'material_id' => $matR], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('restricción de material se guarda y enlaza', $resM['ok'] && (int)Model\Restriccion::find((int)$resM['id'])->material_id === $matR);
+    $mapaMat = \Classes\Restricciones::activasPorVinculo($pidR, 'material', [$matR]);
+    $ok('el vínculo de material alimenta el icono de Dependencias', isset($mapaMat[$matR]) && count($mapaMat[$matR]) === 1);
+    $re = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => date('Y-m-d')]);
+    $resE = \Classes\Restricciones::guardar($proyR, $re, ['tipo_id' => $tipoEq, 'descripcion' => 'Equipo detenido', 'equipo_id' => $eqR], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('restricción de equipo se guarda y enlaza', $resE['ok'] && (int)Model\Restriccion::find((int)$resE['id'])->equipo_id === $eqR);
+
+    // Ingeniería con archivo adjunto
+    $pdfTmp = tempnam(sys_get_temp_dir(), 'rci');
+    file_put_contents($pdfTmp, "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n");
+    $filesR = ['archivos' => ['name' => ['ref.pdf'], 'tmp_name' => [$pdfTmp], 'error' => [UPLOAD_ERR_OK], 'size' => [filesize($pdfTmp)]]];
+    $ri = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => date('Y-m-d')]);
+    $resI = \Classes\Restricciones::guardar($proyR, $ri, ['tipo_id' => $tipoIng, 'descripcion' => 'Plano pendiente', 'fecha_aviso' => date('Y-m-d')], $filesR, ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $archI = $resI['ok'] ? \Classes\Restricciones::archivos((int)$resI['id']) : [];
+    $rutaI = $archI ? \Classes\Restricciones::rutaArchivoSubido($archI[0], $pidR, (int)$resI['id']) : '';
+    $ok('ingeniería guarda documento adjunto en su carpeta', $resI['ok'] && count($archI) === 1 && $rutaI && is_file($rutaI));
+
+    // RFI sin documento se rechaza
+    $rr = new Model\Restriccion(['actividad_id' => $actR, 'fecha' => date('Y-m-d')]);
+    $resRSin = \Classes\Restricciones::guardar($proyR, $rr, ['tipo_id' => $tipoRfi, 'descripcion' => 'RFI sin doc', 'fecha_emision' => date('Y-m-d'), 'fecha_respuesta_esperada' => date('Y-m-d', strtotime('+3 days'))], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('RFI sin documento ni RFI vinculado se rechaza', !$resRSin['ok'] && str_contains(implode(' ', $resRSin['errores']), 'Adjunta el documento del RFI'));
+
+    // Resolver contrato cancela recordatorios
+    $rC = Model\Restriccion::find((int)$resC['id']);
+    \Classes\Restricciones::resolver($rC, 'Contrato firmado', ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('resolver cancela los recordatorios pendientes', count(\Classes\Restricciones::recordatorios((int)$resC['id'])) === 0 && Model\Restriccion::find((int)$resC['id'])->estado === 'resuelta');
+
+    // Eliminar ingeniería: borra archivo y recordatorios, conserva historial
+    $rI = Model\Restriccion::find((int)$resI['id']);
+    \Classes\Restricciones::eliminar($rI, ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $filaHist = $db->query("SELECT * FROM restricciones_historial WHERE restriccion_id = " . (int)$resI['id'] . " ORDER BY id DESC LIMIT 1")->fetch_assoc();
+    $ok('eliminar borra anexos y guarda historial con línea de tiempo',
+        !Model\Restriccion::find((int)$resI['id']) && $rutaI && !is_file($rutaI)
+        && $filaHist && str_contains((string)$filaHist['eventos_json'], 'eliminada')
+        && str_contains((string)$filaHist['archivos_json'], 'ref.pdf')
+        && (int)$db->query("SELECT COUNT(*) FROM restriccion_archivos WHERE restriccion_id = " . (int)$resI['id'])->fetch_row()[0] === 0);
+    $ok('el historial se consulta desde el listado de la herramienta', count(\Classes\Restricciones::listado($pidR)['eliminadas']) === 1);
+    @unlink($pdfTmp);
+    $db->query("DELETE FROM proyectos WHERE id = $pidR");
+}
+
 $_SESSION = [];
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nIntegración OK\n";

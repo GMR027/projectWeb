@@ -266,6 +266,25 @@ class DependenciasMateriales
             $dep[$r['pred']] = ($dep[$r['pred']] ?? 0) + 1;
         }
 
+        // Restricciones activas de tipo Material (si la migración está aplicada)
+        $restrPorMat = [];
+        foreach (self::filas("SELECT r.id, r.material_id, r.codigo, r.descripcion, r.fecha_limite, r.estado,
+                t.nombre AS tipo, t.color AS tipo_color
+            FROM restricciones r
+            JOIN tipos_restriccion t ON t.id = r.tipo_id
+            JOIN actividades a ON a.id = r.actividad_id
+            JOIN partidas p ON p.id = a.partida_id
+            WHERE p.proyecto_id = $pid AND r.estado = 'activa' AND r.material_id IS NOT NULL
+            ORDER BY (r.fecha_limite IS NULL), r.fecha_limite ASC, r.id DESC") as $rr) {
+            $midR = (int)$rr['material_id'];
+            $restrPorMat[$midR][] = [
+                'id' => (int)$rr['id'], 'tipo' => $rr['tipo'], 'color' => $rr['tipo_color'],
+                'codigo' => (string)$rr['codigo'], 'descripcion' => (string)$rr['descripcion'],
+                'fecha_limite' => $rr['fecha_limite'], 'vencida' => $rr['fecha_limite'] && $rr['fecha_limite'] < date('Y-m-d'),
+                'url' => '/restricciones/ver?proyecto=' . $pid . '&id=' . (int)$rr['id'],
+            ];
+        }
+
         $lista = [];
         foreach ($mats as $id => $m) {
             $c = $calc['materiales'][$id] ?? [];
@@ -284,6 +303,7 @@ class DependenciasMateriales
                 'disponible' => $c['entrega_ef'] ?? null, 'instalado' => $c['instalacion_ef'] ?? null,
                 'bloqueado' => $usado && (bool)($c['bloqueado'] ?? true), 'motivos' => $usado ? ($c['motivos'] ?? []) : [],
                 'necesidad' => $calc['necesidad'][$id] ?? null,
+                'restricciones' => $restrPorMat[$id] ?? [], 'con_restriccion' => !empty($restrPorMat[$id]),
             ];
         }
         usort($lista, fn($x, $y) => [$x['especialidad'], $x['nombre']] <=> [$y['especialidad'], $y['nombre']]);
@@ -297,6 +317,17 @@ class DependenciasMateriales
                 'pred_imagen' => $mats[$r['pred']]['imagen'] ?? null, 'suc_imagen' => $mats[$r['suc']]['imagen'] ?? null,
             ];
         }
+
+        $mapaDatos = self::mapa($lista, $relsOut);
+        $clavesPorMat = [];
+        foreach ($mapaDatos['cadenas'] as $cad) {
+            $idsCad = array_map(fn($x) => (int)$x['id'], $cad['materiales']);
+            $claveCad = self::claveCadena($idsCad);
+            foreach ($idsCad as $mid) $clavesPorMat[$mid] = $claveCad;
+        }
+        foreach ($lista as &$mItem) $mItem['cadena_clave'] = $clavesPorMat[(int)$mItem['id']] ?? null;
+        unset($mItem);
+        $titulosCadena = self::titulosCadenas($pid);
 
         // Actividades con materiales: piso, bloqueo y atraso
         $porActividad = [];
@@ -344,7 +375,11 @@ class DependenciasMateriales
         }
 
         $bloqueadosMat = 0;
-        foreach ($lista as $m) if ($m['bloqueado']) $bloqueadosMat++;
+        $conRestrMat = 0;
+        foreach ($lista as $m) {
+            if ($m['bloqueado']) $bloqueadosMat++;
+            if (!empty($m['con_restriccion'])) $conRestrMat++;
+        }
 
         return [
             'modo' => $proyecto->modo_dependencias_materiales ?? 'apagado',
@@ -352,10 +387,245 @@ class DependenciasMateriales
             'ciclo' => $calc['ciclo'],
             'resumen' => [
                 'relaciones' => count($rels), 'materiales' => count($lista), 'materiales_bloqueados' => $bloqueadosMat,
+                'materiales_con_restriccion' => $conRestrMat,
                 'actividades_bloqueadas' => $bloqueadas, 'actividades_atrasadas' => $atrasadas, 'dias' => $dias,
             ],
             'ultimaAplicacion' => $ultimo,
+            'titulos_cadena' => $titulosCadena,
         ];
+    }
+
+    // ==================== títulos de cadenas ====================
+
+    /** Clave estable de una cadena: sha1 de sus ids de material ordenados. */
+    public static function claveCadena(array $ids): string
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($v) => $v > 0)));
+        sort($ids);
+        return sha1(implode(',', $ids));
+    }
+
+    /** Títulos personalizados de las cadenas del proyecto: clave => título */
+    public static function titulosCadenas(int $proyectoId): array
+    {
+        $out = [];
+        try {
+            foreach (self::filas("SELECT clave, titulo FROM material_dependencia_cadenas WHERE proyecto_id = $proyectoId") as $f) {
+                $t = trim((string)($f['titulo'] ?? ''));
+                if ($t !== '') $out[(string)$f['clave']] = $t;
+            }
+        } catch (\Throwable $e) {   // migración pendiente
+        }
+        return $out;
+    }
+
+    /** Guarda (o quita, si $titulo queda vacío) el título de una cadena. Devuelve [ok, mensaje] */
+    public static function guardarTituloCadena(int $proyectoId, string $clave, string $titulo): array
+    {
+        $clave = strtolower(trim($clave));
+        if (!preg_match('/^[0-9a-f]{40}$/', $clave)) return [false, 'Clave de cadena no válida'];
+        $titulo = trim((string)preg_replace('/\s+/u', ' ', strip_tags($titulo)));
+        if (mb_strlen($titulo) > 160) $titulo = rtrim(mb_substr($titulo, 0, 159));
+        try {
+            $db = self::db();
+            $cl = self::esc($clave);
+            if ($titulo === '') {
+                $db->query("DELETE FROM material_dependencia_cadenas WHERE proyecto_id = $proyectoId AND clave = '$cl'");
+                return [true, ''];
+            }
+            $t = self::esc($titulo);
+            $ok = $db->query("INSERT INTO material_dependencia_cadenas (proyecto_id, clave, titulo) VALUES ($proyectoId, '$cl', '$t')
+                              ON DUPLICATE KEY UPDATE titulo = VALUES(titulo), actualizado = CURRENT_TIMESTAMP");
+            return $ok ? [true, ''] : [false, 'No se pudo guardar el título'];
+        } catch (\Throwable $e) {
+            return [false, 'Falta aplicar la migración de títulos de cadenas (database/migracion_dependencias_cadenas.sql)'];
+        }
+    }
+
+    // ==================== estado y mapa (reportes) ====================
+
+    /** Estado visible de un material: misma regla que el mapa de la pantalla. */
+    public static function estadoMaterial(array $m): array
+    {
+        if (!empty($m['entrega_real'])) return ['k' => 'listo', 't' => 'En sitio'];
+        $req = (int)($m['requiere'] ?? 0);
+        $dep = (int)($m['requerido_por'] ?? 0);
+        if ($req === 0 && $dep === 0 && empty($m['actividades'])) return ['k' => 'sinreq', 't' => 'Sin requisitos'];
+        if (!empty($m['bloqueado'])) return ['k' => 'bloqueado', 't' => 'Bloqueado'];
+        $disp = $m['disponible'] ?? null;
+        $nec = $m['necesidad'] ?? null;
+        if ($disp && $nec && $disp > $nec) return ['k' => 'justo', 't' => 'Llega tarde'];
+        if ($disp) return ['k' => 'listo', 't' => 'Disponible'];
+        return ['k' => 'bloqueado', 't' => 'Sin fecha'];
+    }
+
+    /**
+     * Grafo para el reporte: cadenas (componentes conectados), materiales sueltos y niveles
+     * semánticos (Nivel 0 = sin prerrequisitos; cada nivel depende de los anteriores).
+     * Puro: recibe la lista de materiales de datos() y las relaciones ya cargadas.
+     *
+     * @return array{cadenas:array,sueltos:array}
+     */
+    public static function mapa(array $materiales, array $relaciones): array
+    {
+        $porId = [];
+        foreach ($materiales as $m) {
+            $id = (int)($m['id'] ?? 0);
+            if ($id > 0) $porId[$id] = $m;
+        }
+        $rels = [];
+        $adj = [];
+        foreach ($relaciones as $r) {
+            $p = (int)($r['pred'] ?? 0);
+            $s = (int)($r['suc'] ?? 0);
+            if ($p <= 0 || $s <= 0 || $p === $s || !isset($porId[$p], $porId[$s])) continue;
+            $rels[] = $r + ['pred' => $p, 'suc' => $s];
+            $adj[$p][$s] = true;
+            $adj[$s][$p] = true;
+        }
+
+        $visitados = [];
+        $cadenas = [];
+        $sueltos = [];
+        foreach ($porId as $id0 => $m0) {
+            if (isset($visitados[$id0])) continue;
+            $pila = [$id0];
+            $visitados[$id0] = true;
+            $ids = [];
+            while ($pila) {
+                $x = array_pop($pila);
+                $ids[] = $x;
+                foreach (array_keys($adj[$x] ?? []) as $y) {
+                    if (!isset($visitados[$y])) {
+                        $visitados[$y] = true;
+                        $pila[] = $y;
+                    }
+                }
+            }
+            $set = array_fill_keys($ids, true);
+            $relsComp = [];
+            foreach ($rels as $r) {
+                if (isset($set[$r['pred']], $set[$r['suc']])) $relsComp[] = $r;
+            }
+            if (count($ids) === 1 && !$relsComp) {
+                $sueltos[] = $porId[$id0];
+                continue;
+            }
+
+            // Nivel más largo desde los prerrequisitos (acotado por si hubiera un ciclo).
+            $niv = array_fill_keys($ids, 0);
+            $maxPasos = max(1, count($ids));
+            for ($k = 0; $k < $maxPasos; $k++) {
+                $cambio = false;
+                foreach ($relsComp as $r) {
+                    $v = (int)$niv[$r['pred']] + 1;
+                    if ($v > (int)$niv[$r['suc']] && $v < $maxPasos) {
+                        $niv[$r['suc']] = $v;
+                        $cambio = true;
+                    }
+                }
+                if (!$cambio) break;
+            }
+
+            $porNivel = [];
+            foreach ($ids as $id) {
+                $n = (int)$niv[$id];
+                $porNivel[$n][] = $id;
+            }
+            ksort($porNivel);
+            $nombre = fn(int $id): string => (string)($porId[$id]['nombre'] ?? '');
+            $ordenar = function (array &$arr) use ($nombre): void {
+                usort($arr, fn($a, $b) => strnatcasecmp($nombre($a), $nombre($b)) ?: $a <=> $b);
+            };
+            foreach ($porNivel as &$arr) $ordenar($arr);
+            unset($arr);
+
+            // Varias pasadas de baricentro para reducir cruces entre niveles.
+            $preds = array_fill_keys($ids, []);
+            $sucs = array_fill_keys($ids, []);
+            foreach ($relsComp as $r) {
+                $sucs[$r['pred']][] = $r['suc'];
+                $preds[$r['suc']][] = $r['pred'];
+            }
+            $pos = [];
+            foreach ($porNivel as $arr) foreach ($arr as $i => $id) $pos[$id] = $i;
+            $llaves = array_keys($porNivel);
+            for ($iter = 0; $iter < 6; $iter++) {
+                $haciaAbajo = $iter % 2 === 0;
+                $ks = $haciaAbajo ? $llaves : array_reverse($llaves);
+                $mapaVec = $haciaAbajo ? $preds : $sucs;
+                foreach ($ks as $k) {
+                    $arr = $porNivel[$k];
+                    $clave = [];
+                    foreach ($arr as $i => $id) {
+                        $sum = 0.0; $n = 0;
+                        foreach ($mapaVec[$id] ?? [] as $v) {
+                            if (isset($pos[$v])) { $sum += $pos[$v]; $n++; }
+                        }
+                        $clave[$id] = $n ? $sum / $n : $i;
+                    }
+                    usort($arr, function ($a, $b) use ($clave, $nombre) {
+                        $c = $clave[$a] <=> $clave[$b];
+                        return $c !== 0 ? $c : (strnatcasecmp($nombre($a), $nombre($b)) ?: $a <=> $b);
+                    });
+                    $porNivel[$k] = $arr;
+                    foreach ($arr as $i => $id) $pos[$id] = $i;
+                }
+            }
+
+            $niveles = [];
+            foreach ($porNivel as $n => $arr) {
+                $niveles[] = [
+                    'nivel' => (int)$n,
+                    'materiales' => array_map(fn($id) => $porId[$id], $arr),
+                ];
+            }
+
+            $nombresCortos = function (array $arrMats): string {
+                $nombres = array_map(fn($x) => (string)($x['nombre'] ?? ''), $arrMats);
+                $vis = array_slice($nombres, 0, 2);
+                return implode(' + ', $vis) . (count($nombres) > 2 ? '+' . (count($nombres) - 2) : '');
+            };
+            $lineales = true;
+            foreach ($niveles as $nv) if (count($nv['materiales']) !== 1) { $lineales = false; break; }
+            if ($lineales && count($ids) <= 5) {
+                $resumen = implode(' → ', array_map(fn($nv) => (string)($nv['materiales'][0]['nombre'] ?? ''), $niveles));
+            } else {
+                $roots = $niveles ? $niveles[0]['materiales'] : [];
+                $leaves = $niveles ? $niveles[count($niveles) - 1]['materiales'] : [];
+                usort($roots, fn($a, $b) => strnatcasecmp((string)$a['nombre'], (string)$b['nombre']));
+                usort($leaves, fn($a, $b) => strnatcasecmp((string)$a['nombre'], (string)$b['nombre']));
+                $resumen = ($roots ? $nombresCortos($roots) . ' → ' : '') . $nombresCortos($leaves);
+            }
+            $esps = [];
+            foreach ($ids as $id) {
+                $e = trim((string)($porId[$id]['especialidad'] ?? ''));
+                if ($e !== '') $esps[$e] = true;
+            }
+            $esps = array_keys($esps);
+            $sub = implode(' · ', array_slice($esps, 0, 3)) . (count($esps) > 3 ? ' +' . (count($esps) - 3) : '');
+            $bloqueados = 0; $justos = 0;
+            foreach ($ids as $id) {
+                $ek = self::estadoMaterial($porId[$id])['k'];
+                if ($ek === 'bloqueado') $bloqueados++;
+                elseif ($ek === 'justo') $justos++;
+            }
+            $cadenas[] = [
+                'n' => 0,
+                'materiales' => array_map(fn($id) => $porId[$id], $ids),
+                'niveles' => $niveles,
+                'relaciones' => $relsComp,
+                'resumen' => $resumen,
+                'sub' => $sub,
+                'bloqueados' => $bloqueados,
+                'justos' => $justos,
+            ];
+        }
+        usort($cadenas, fn($a, $b) => (count($b['materiales']) <=> count($a['materiales'])) ?: strnatcasecmp($a['resumen'], $b['resumen']));
+        foreach ($cadenas as $i => &$c) { $c['n'] = $i + 1; $c['key'] = 'c' . $i; }
+        unset($c);
+        usort($sueltos, fn($a, $b) => strnatcasecmp((string)$a['nombre'], (string)$b['nombre']));
+        return ['cadenas' => $cadenas, 'sueltos' => $sueltos];
     }
 
     // ==================== relaciones ====================

@@ -294,29 +294,50 @@ class Actividad extends ActiveRecord
      * Devuelve el nombre del archivo nuevo, o el anterior si no llegó imagen. No usa guardar() para que
      * la actividad siga funcionando aunque la migración de la columna aún no esté aplicada.
      */
-    public static function subirIcono(int $actividadId, ?string $anterior): ?string
+    public static function subirIcono(int $actividadId, ?string $anterior, ?string &$error = null): ?string
     {
-        $nombre = guardar_imagen_subida('icono', 'actividades-iconos');
+        $nombre = guardar_imagen_subida('icono', 'actividades-iconos', $error);
         if (!$nombre) return $anterior;
-        self::borrarIcono($anterior);
+        return self::fijarIconoArchivo($actividadId, $anterior, $nombre) ? $nombre : $anterior;
+    }
+
+    /**
+     * Copia la foto de un material del catálogo como icono de la actividad (archivo independiente en
+     * public/build/img/actividades-iconos/). Devuelve el nombre nuevo, o el anterior si falla.
+     */
+    public static function usarIconoDeMaterial(int $actividadId, ?string $anterior, string $imagenMaterial, ?string &$error = null): ?string
+    {
+        $nombre = guardar_icono_desde_material($imagenMaterial, $error);
+        if (!$nombre) return $anterior;
+        return self::fijarIconoArchivo($actividadId, $anterior, $nombre) ? $nombre : $anterior;
+    }
+
+    /** Apunta el icono en la actividad y borra el archivo anterior (o limpia el nuevo si falla) */
+    private static function fijarIconoArchivo(int $actividadId, ?string $anterior, string $nombre): bool
+    {
+        $ok = false;
         try {
             $ok = \Classes\HistorialCambios::escribir('actividades', 'modificado', $actividadId, function () use ($nombre, $actividadId) {
                 $st = self::$db->prepare('UPDATE actividades SET icono = ? WHERE id = ?');
                 $st->bind_param('si', $nombre, $actividadId);
                 return $st->execute();
             });
-            if (!$ok) return $anterior;
         } catch (\Throwable $e) {   // migración pendiente: se conserva el icono anterior
-            return $anterior;
+            $ok = false;
         }
-        return $nombre;
+        if (!$ok) {
+            eliminar_icono_actividad($nombre);
+            return false;
+        }
+        if ($anterior && $anterior !== $nombre) eliminar_icono_actividad($anterior);
+        return true;
     }
 
     /** Quita el icono de la actividad (archivo y registro); funciona aunque falte la migración */
     public static function quitarIcono(int $actividadId, ?string $nombre): void
     {
         if (!$nombre) return;
-        self::borrarIcono($nombre);
+        eliminar_icono_actividad($nombre);
         try {
             \Classes\HistorialCambios::escribir('actividades', 'modificado', $actividadId, function () use ($actividadId) {
                 $st = self::$db->prepare('UPDATE actividades SET icono = NULL WHERE id = ?');
@@ -325,12 +346,5 @@ class Actividad extends ActiveRecord
             });
         } catch (\Throwable $e) {
         }
-    }
-
-    private static function borrarIcono(?string $nombre): void
-    {
-        if (!$nombre) return;
-        $ruta = __DIR__ . '/../public/build/img/actividades-iconos/' . basename((string)$nombre);
-        if (is_file($ruta)) @unlink($ruta);
     }
 }

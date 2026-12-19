@@ -61,7 +61,7 @@ $nRechazados = count(array_filter($paquetes, fn($p) => $p->estatus === 'rechazad
                 <?php endif; ?>
                 <tr>
                     <?php foreach ($cols as $c): $hm = $c['movil'] ? '' : 'hide-m'; switch ($c['k']): case 'numero': ?>
-                    <td class="mono"><a href="/submittals/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($p->id); ?>"><?php echo s($p->numero_submittal); ?></a></td>
+                    <td class="mono"><a href="/submittals/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($p->id); ?>"><?php echo s($p->numero_submittal); ?></a><?php if (!empty($restrSubmittal[(int)$p->id])): ?><br><?php echo \Classes\Restricciones::insigniaVinculo($restrSubmittal[(int)$p->id]); ?><?php endif; ?></td>
                     <?php break; case 'msr': ?>
                     <td class="hide-m"><?php echo $p->msr_id ? s($msrNombres[$p->msr_id] ?? '') : '<span class="text-muted">—</span>'; ?></td>
                     <?php break; case 'fecha': ?>

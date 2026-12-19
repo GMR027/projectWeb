@@ -31,6 +31,8 @@ app:
   climaHora: 18
   # Hora (0-23) a la que el bot manda el resumen de la obra (CronJob telegram-resumen; también se usa como env RESUMEN_HORA)
   resumenHora: 6
+  # Hora (0-23) del proceso diario de recordatorios de restricciones y clima de restricciones activas
+  restriccionesHora: 8
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { memory: 1Gi }

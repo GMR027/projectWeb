@@ -3,21 +3,33 @@
   'use strict';
   const D = window.DEPMAT;
   let datos = D.datos;
+  const leerPref = (clave, permitidos, defecto) => {
+    try { const v = localStorage.getItem(clave); return permitidos.includes(v) ? v : defecto; } catch (e) { return defecto; }
+  };
+  const guardarPref = (clave, valor) => { try { localStorage.setItem(clave, valor); } catch (e) { } };
   const S = {
     sel: null, vista: 'cadenas', q: '', esp: '', estado: '', solo: false,
     conectar: false, origen: null,
     aislar: false, aislarKey: null, verSin: false, resetScroll: false,
-    modalSuc: null, modalSel: new Map(),
+    etiquetas: leerPref('md-etiquetas', ['auto', 'todas', 'foco', 'ocultas'], 'auto'),
+    focoModo: leerPref('md-foco-modo', ['vecindario', 'ruta', 'antes', 'despues', 'cadena'], 'vecindario'),
+    densidad: leerPref('md-densidad', ['auto', 'comodo', 'compacto', 'nodos'], 'auto'),
+    ocultar: leerPref('md-ocultar', ['nada', 'foco', 'dependientes', 'solo_deps'], 'nada'),
+    modalSuc: null, modalSel: new Map(), tituloKey: null,
     sug: null, sugTab: 'rel', relSel: new Set(), actSel: new Set(),
     previa: null,
     esMovil: window.matchMedia('(max-width: 48rem)').matches,
   };
   // Vista del mapa: translate (x, y) y escala (k). «modo: auto» reencuadra al redimensionar;
   // «manual» conserva lo que el usuario movió o acercó (como en el Editor).
-  const VISTA = { k: 1, x: 0, y: 0, modo: 'auto' };
+  // «ajuste»: ancho = llena el ancho disponible y deja desplazar en vertical; todo = encuadra todo el mapa.
+  const VISTA = { k: 1, x: 0, y: 0, modo: 'auto', ajuste: 'ancho' };
   const ZMIN = 0.05, ZMAX = 8;
   let MAT = new Map();
   let CAD = { comps: [], porId: new Map(), sueltos: [], relDe: new Map(), relA: new Map() };
+  let RUTAS_MAPA = new Map();
+  let HOVER_REL = null, HOVER_MAT = null;
+  let OCULTOS_FIRMA = '';
 
   const $ = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,8 +38,28 @@
   const relDe = id => CAD.relDe.get(Number(id)) || [];
   const relA = id => CAD.relA.get(Number(id)) || [];
   const esEditor = !!D.puedeEditar;
+  const restrTexto = m => (m.restricciones || []).map(r => (r.tipo || 'Restricción') + (r.codigo ? ' ' + r.codigo : '') + ' · ' + (r.descripcion || '') + (r.fecha_limite ? ' (límite ' + fmt(r.fecha_limite) + ')' : '')).join(' · ');
+  const restrBadge = m => {
+    const rs = m.restricciones || [];
+    if (!rs.length) return '';
+    return '<a class="md-restr-badge" href="' + esc(rs[0].url) + '" title="' + esc(restrTexto(m)) + '"><i class="fa-solid fa-triangle-exclamation"></i> Restricción' + (rs.length > 1 ? ' <b>' + rs.length + '</b>' : '') + '</a>';
+  };
+  const restrMini = m => {
+    const rs = m.restricciones || [];
+    if (!rs.length) return '';
+    return '<a class="md-restr-mini" href="' + esc(rs[0].url) + '" title="' + esc(restrTexto(m)) + '" aria-label="Ver restricción de ' + esc(m.nombre) + '"><i class="fa-solid fa-triangle-exclamation"></i>' + (rs.length > 1 ? '<b>' + rs.length + '</b>' : '') + '</a>';
+  };
   const reqTxt = r => D.requisitos[r.requisito] || r.requisito;
   const reqShort = r => r.requisito === 'instalacion' ? 'Instalado' : 'Entregado';
+  // Color estable y distinto para cada relación (según su id), para poder seguir cada línea.
+  const colorRelacion = (r, i) => {
+    const raw = Number(r && r.id);
+    const seed = Number.isFinite(raw) && raw > 0 ? raw : i + 1;
+    const hue = (seed * 137.508 + 11) % 360;
+    const sat = 62 + (seed % 3) * 6;
+    const light = 43 + (seed % 4) * 2.5;
+    return 'hsl(' + hue.toFixed(1) + ' ' + sat + '% ' + light.toFixed(1) + '%)';
+  };
 
   // ---------- comunicación ----------
   async function api(ruta, cuerpo = {}) {
@@ -66,6 +98,76 @@
     S.resetScroll = true;
   }
 
+  // Reparte los materiales en las mismas columnas moviendo los que tienen holgura hacia la derecha,
+  // para equilibrar la altura de cada columna sin aumentar el ancho total ni romper el orden de dependencias.
+  function balancearColumnas(ids, niv, relsComp) {
+    const lista = ids.map(Number);
+    const maxCol = Math.max(...lista.map(id => niv.get(id) || 0));
+    const sucs = new Map(lista.map(id => [id, []]));
+    relsComp.forEach(r => { const p = Number(r.pred), s = Number(r.suc); if (sucs.has(p) && sucs.has(s)) sucs.get(p).push(s); });
+    const col = new Map(), carga = Array(maxCol + 1).fill(0);
+    const orden = lista.slice().sort((a, b) =>
+      (niv.get(b) - niv.get(a)) ||
+      (sucs.get(b).length - sucs.get(a).length) ||
+      (((mat(a) || {}).nombre || '').localeCompare((mat(b) || {}).nombre || '')) ||
+      (a - b)
+    );
+    orden.forEach(id => {
+      const lo = niv.get(id) || 0;
+      let hi = maxCol;
+      if (sucs.get(id).length) {
+        hi = Math.min(hi, ...sucs.get(id).map(s => (col.has(s) ? col.get(s) : maxCol) - 1));
+      }
+      if (hi < lo) hi = lo;
+      let mejor = lo, menor = Infinity;
+      for (let c = lo; c <= hi; c++) {
+        if (carga[c] < menor - 1e-9) { menor = carga[c]; mejor = c; }
+      }
+      col.set(id, mejor);
+      carga[mejor]++;
+    });
+    const usadas = [...new Set(col.values())].sort((a, b) => a - b);
+    const remap = new Map(usadas.map((c, i) => [c, i]));
+    const final = new Map();
+    col.forEach((c, id) => final.set(id, remap.get(c)));
+    return final;
+  }
+
+  // Ordena los materiales de cada nivel por baricentro de sus vecinos (varias pasadas) para reducir cruces.
+  function ordenarNiveles(ids, niv, relsComp) {
+    const porNivel = new Map();
+    ids.forEach(id => { const n = niv.get(id) || 0; if (!porNivel.has(n)) porNivel.set(n, []); porNivel.get(n).push(id); });
+    const nombre = id => (mat(id) || {}).nombre || '';
+    const alfa = (a, b) => nombre(a).localeCompare(nombre(b)) || Number(a) - Number(b);
+    const llaves = [...porNivel.keys()].sort((a, b) => a - b);
+    llaves.forEach(k => porNivel.get(k).sort(alfa));
+    const preds = new Map(ids.map(id => [id, []]));
+    const sucs = new Map(ids.map(id => [id, []]));
+    relsComp.forEach(r => { sucs.get(r.pred).push(r.suc); preds.get(r.suc).push(r.pred); });
+    const pos = new Map();
+    const actualizarPos = () => llaves.forEach(k => porNivel.get(k).forEach((id, i) => pos.set(id, i)));
+    actualizarPos();
+    const baricentro = (id, mapa) => {
+      const vs = mapa.get(id).filter(x => pos.has(x));
+      if (!vs.length) return null;
+      let s = 0; vs.forEach(x => s += pos.get(x));
+      return s / vs.length;
+    };
+    for (let iter = 0; iter < 6; iter++) {
+      const haciaAbajo = iter % 2 === 0;
+      const ks = haciaAbajo ? llaves.slice(1) : llaves.slice(0, -1).reverse();
+      const mapa = haciaAbajo ? preds : sucs;
+      ks.forEach(k => {
+        const arr = porNivel.get(k).slice();
+        const clave = new Map(arr.map((id, i) => [id, (() => { const b = baricentro(id, mapa); return b === null ? i : b; })()]));
+        arr.sort((a, b) => (clave.get(a) - clave.get(b)) || alfa(a, b));
+        porNivel.set(k, arr);
+        arr.forEach((id, i) => pos.set(id, i));
+      });
+    }
+    return porNivel;
+  }
+
   function analizar() {
     const rels = datos.relaciones || [];
     const adj = new Map(), rDe = new Map(), rA = new Map();
@@ -101,12 +203,26 @@
         if (!cambio) break;
       }
       const mats = ids.map(id => mat(id)).filter(Boolean);
-      const porNivel = new Map();
-      mats.forEach(m => { const n = niv.get(m.id) || 0; if (!porNivel.has(n)) porNivel.set(n, []); porNivel.get(n).push(m); });
-      const niveles = [...porNivel.keys()].sort((a, b) => a - b).map(n => ({
+      // Niveles semánticos (para la vista móvil y el resumen) con orden por baricentro.
+      const nivelesIds = ordenarNiveles(ids, niv, relsComp);
+      const niveles = [...nivelesIds.keys()].sort((a, b) => a - b).map(n => ({
         nivel: n,
-        materiales: porNivel.get(n).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)),
+        materiales: (nivelesIds.get(n) || []).map(id => mat(id)).filter(Boolean),
       }));
+      const porNivel = new Map();
+      niveles.forEach(nv => porNivel.set(nv.nivel, nv.materiales));
+      // En cadenas grandes se equilibran las columnas moviendo materiales con holgura para usar
+      // el ancho disponible; las dependencias siempre quedan de izquierda a derecha.
+      const balanceado = ids.length > 12;
+      let columnas = niveles;
+      if (balanceado) {
+        const colMap = balancearColumnas(ids, niv, relsComp);
+        const colsIds = ordenarNiveles(ids, colMap, relsComp);
+        columnas = [...colsIds.keys()].sort((a, b) => a - b).map((c, i) => ({
+          nivel: i,
+          materiales: (colsIds.get(c) || []).map(id => mat(id)).filter(Boolean),
+        }));
+      }
       const roots = (porNivel.get(0) || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
       const maxN = niveles.length ? niveles[niveles.length - 1].nivel : 0;
       const leaves = (porNivel.get(maxN) || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
@@ -122,12 +238,15 @@
       }
       const esps = [...new Set(mats.map(m => m.especialidad).filter(Boolean))];
       const sub = esps.slice(0, 3).join(' · ') + (esps.length > 3 ? ' +' + (esps.length - 3) : '');
-      const comp = { key: 'c' + comps.length, ids: set, materiales: mats, niveles, rels: relsComp, roots, leaves, orden, resumen, sub, porNivel };
+      const comp = { key: 'c' + comps.length, claveCadena: (mat(ids[0]) || {}).cadena_clave || '', titulo: '', ids: set, materiales: mats, niveles, columnas, balanceado, rels: relsComp, roots, leaves, orden, resumen, sub, porNivel };
       comps.push(comp);
       ids.forEach(id => porId.set(id, comp));
     });
     comps.sort((a, b) => (b.ids.size - a.ids.size) || a.resumen.localeCompare(b.resumen));
-    comps.forEach((c, i) => { c.n = i + 1; });
+    comps.forEach((c, i) => {
+      c.n = i + 1;
+      c.titulo = c.claveCadena ? ((datos.titulos_cadena || {})[c.claveCadena] || '') : '';
+    });
     sueltos.sort((a, b) => a.nombre.localeCompare(b.nombre));
     CAD = { comps, porId, sueltos, relDe: rDe, relA: rA };
     // Si la cadena aislada ya no existe tras un refresco, se vuelve a todas.
@@ -177,21 +296,45 @@
   const foto = m => m.imagen
     ? '<img class="md-thumb" src="/uploads/materiales/' + esc(m.imagen) + '" alt="" loading="lazy">'
     : '<span class="md-thumb md-thumb-vacio"><i class="fa-regular fa-image"></i></span>';
-  const pillCompra = m => '<span class="md-pill ' + (m.compra === 'comprado' ? 'ok' : 'warn') + '">' + (m.compra === 'comprado' ? 'Comprado' : 'Sin comprar') + '</span>';
+  const pillCompra = m => '<span class="md-pill md-pill-compra ' + (m.compra === 'comprado' ? 'ok' : 'warn') + '">' + (m.compra === 'comprado' ? 'Comprado' : 'Sin comprar') + '</span>';
   const pillEntrega = m => m.entrega_real
-    ? '<span class="md-pill ok" title="Entregado en sitio"><i class="fa-solid fa-truck-ramp-box"></i> ' + fmt(m.entrega_real) + '</span>'
-    : (m.entrega_prog ? '<span class="md-pill" title="Entrega programada"><i class="fa-regular fa-calendar"></i> ' + fmt(m.entrega_prog) + '</span>' : '<span class="md-pill danger">Sin entrega</span>');
+    ? '<span class="md-pill md-pill-entrega ok" title="Entregado en sitio"><i class="fa-solid fa-truck-ramp-box"></i> ' + fmt(m.entrega_real) + '</span>'
+    : (m.entrega_prog ? '<span class="md-pill md-pill-entrega" title="Entrega programada"><i class="fa-regular fa-calendar"></i> ' + fmt(m.entrega_prog) + '</span>' : '<span class="md-pill md-pill-entrega danger">Sin entrega</span>');
 
   // ---------- pintura general ----------
   function pintar() {
     pintarModos();
+    pintarOpcionesMapa();
     pintarKpis();
     pintarFiltros();
+    actualizarEnlaceExportar();
     pintarBotones();
     pintarAviso();
     pintarBannerConectar();
     if (S.vista === 'lista') pintarLista(); else pintarTablero();
     pintarPanel();
+  }
+
+  function pintarOpcionesMapa() {
+    const tab = $('md-tablero');
+    let modo = S.densidad;
+    if (modo === 'auto') {
+      const visibles = compsVisibles();
+      const nCards = visibles.length
+        ? visibles.reduce((a, c) => a + c.materiales.length, 0)
+        : sueltosVisibles().length;
+      modo = nCards > 30 ? 'nodos' : nCards > 18 ? 'compacto' : 'comodo';
+    }
+    if (tab) {
+      tab.classList.toggle('md-compacto', modo === 'compacto');
+      tab.classList.toggle('md-nodos', modo === 'nodos');
+      tab.dataset.densidad = modo;
+    }
+    const et = $('md-etiquetas'), fo = $('md-foco-modo'), de = $('md-densidad'), oc = $('md-ocultar');
+    if (et && et.value !== S.etiquetas) et.value = S.etiquetas;
+    if (fo && fo.value !== S.focoModo) fo.value = S.focoModo;
+    if (de && de.value !== S.densidad) de.value = S.densidad;
+    if (oc && oc.value !== S.ocultar) oc.value = S.ocultar;
   }
 
   function pintarModos() {
@@ -227,6 +370,72 @@
     if ($('md-solo').checked !== S.solo) $('md-solo').checked = S.solo;
     if ($('md-buscar').value !== S.q) $('md-buscar').value = S.q;
     const lim = $('md-limpiar'); if (lim) lim.hidden = !tieneFiltro();
+  }
+
+  function snapshotVistaMapa() {
+    if (!S.sel || S.vista !== 'cadenas' || S.esMovil) return null;
+    const cadenas = [];
+    document.querySelectorAll('#md-carriles .md-carril:not(.md-carril-oculto)').forEach(lane => {
+      const cols = [];
+      lane.querySelectorAll('.md-nivel:not(.md-nivel-oculto)').forEach(col => {
+        const ids = [...col.querySelectorAll('.md-card:not(.md-card-oculto)')].map(c => Number(c.dataset.id));
+        if (!ids.length) return;
+        const etq = (col.querySelector('.md-nivel-cab span')?.textContent || '').trim();
+        cols.push({ l: etq, ids });
+      });
+      if (!cols.length) return;
+      const t = (lane.querySelector('.md-carril-tit strong')?.textContent || '').trim();
+      cadenas.push({ t, cols });
+    });
+    if (!cadenas.length) return null;
+    const visibles = cadenas.flatMap(c => c.cols.flatMap(col => col.ids));
+    if (!visibles.includes(Number(S.sel))) return null;
+    return { s: Number(S.sel), c: cadenas };
+  }
+  const b64u = str => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  function actualizarEnlaceExportar() {
+    const a = $('md-exportar'); if (!a) return;
+    const q = new URLSearchParams();
+    q.set('proyecto', D.proyecto);
+    if (S.q.trim()) q.set('q', S.q.trim());
+    if (S.esp) q.set('esp', S.esp);
+    if (S.estado) q.set('estado', S.estado);
+    if (S.solo) q.set('solo', '1');
+    if (S.aislar && S.aislarKey) {
+      const comp = CAD.comps.find(c => c.key === S.aislarKey);
+      const id = comp && comp.materiales.length ? comp.materiales[0].id : null;
+      if (id) q.set('aislar_material', String(id));
+    }
+    a.href = '/materiales/dependencias/exportar?' + q.toString();
+    const selA = $('md-exportar-seleccion');
+    if (selA) {
+      const txt = $('md-exportar-sel-txt');
+      const mSel = S.sel ? mat(S.sel) : null;
+      if (mSel) {
+        const qs = new URLSearchParams();
+        qs.set('proyecto', D.proyecto);
+        qs.set('enfocar_material', String(S.sel));
+        qs.set('ocultar', S.ocultar || 'nada');
+        qs.set('foco_modo', S.focoModo || 'vecindario');
+        const snap = snapshotVistaMapa();
+        if (snap) {
+          const enc = b64u(JSON.stringify(snap));
+          if (enc.length <= 12000) qs.set('vista_mapa', enc);
+        }
+        selA.href = '/materiales/dependencias/exportar?' + qs.toString();
+        selA.removeAttribute('aria-disabled');
+        selA.removeAttribute('title');
+        selA.setAttribute('aria-label', 'Exportar solo «' + mSel.nombre + '» y sus dependencias');
+        if (txt) txt.textContent = 'Reproduce la vista actual del mapa con «' + mSel.nombre + '» resaltado y sus conexiones visibles.';
+      } else {
+        selA.href = '#';
+        selA.setAttribute('aria-disabled', 'true');
+        selA.removeAttribute('title');
+        selA.setAttribute('aria-label', 'Selecciona primero un material en el mapa');
+        if (txt) txt.textContent = 'Selecciona primero un material en el mapa para exportar la vista actual con él resaltado y sus conexiones.';
+      }
+    }
   }
 
   function pintarBotones() {
@@ -283,33 +492,67 @@
     el.dataset.fijo = fijo ? '1' : '0';
   }
 
+  // Materiales ocultos según la opción «Ocultar» y el material seleccionado.
+  function ocultosMapa() {
+    if (S.ocultar === 'nada' || !S.sel || S.vista !== 'cadenas') return null;
+    const id = Number(S.sel);
+    const todas = new Set(datos.materiales.map(m => Number(m.id)));
+    if (S.ocultar === 'foco') {
+      const vis = idsFoco(id, S.focoModo || 'vecindario');
+      const out = new Set();
+      todas.forEach(x => { if (!vis.has(x)) out.add(x); });
+      return out;
+    }
+    if (S.ocultar === 'dependientes') {
+      const out = new Set(), vistos = new Set([id]), pila = [id];
+      while (pila.length) {
+        const x = pila.pop();
+        relA(x).forEach(r => { const y = Number(r.suc); if (!vistos.has(y)) { vistos.add(y); out.add(y); pila.push(y); } });
+      }
+      return out;
+    }
+    if (S.ocultar === 'solo_deps') {
+      const vis = idsFoco(id, 'antes');
+      const out = new Set();
+      todas.forEach(x => { if (!vis.has(x)) out.add(x); });
+      return out;
+    }
+    return null;
+  }
+
   // ---------- tablero ----------
   function pintarTablero() {
     const $tab = $('md-tablero'), $vacio = $('md-vacio'), scroll = $('md-scroll'), sin = $('md-sinconex');
     $tab.hidden = false; $('md-lista').hidden = true;
-    $('md-svg').innerHTML = ''; $('md-etiquetas').innerHTML = ''; $('md-carriles').innerHTML = ''; $('md-movil').innerHTML = '';
+    $tab.classList.remove('rel-foco');
+    HOVER_MAT = null; HOVER_REL = null; RUTAS_MAPA = new Map();
+    $('md-svg').innerHTML = ''; $('md-etq-capa').innerHTML = ''; $('md-carriles').innerHTML = ''; $('md-movil').innerHTML = '';
 
     if (!datos.materiales.length) { mostrarVacio('sinmateriales', $vacio); scroll.hidden = true; sin.hidden = true; $('md-foco').hidden = true; $('md-tablero-sub').textContent = ''; return; }
     if (datos.relaciones.length === 0 && !tieneFiltro() && !S.conectar) { mostrarVacio('onboarding', $vacio); scroll.hidden = true; sin.hidden = true; $('md-foco').hidden = true; $('md-tablero-sub').textContent = ''; return; }
 
-    const comps = compsVisibles();
-    const sueltos = sueltosVisibles();
+    const ocultos = ocultosMapa();
+    const comps = compsVisibles().filter(c => !ocultos || c.materiales.some(m => !ocultos.has(Number(m.id))));
+    const sueltos = sueltosVisibles().filter(m => !ocultos || !ocultos.has(Number(m.id)));
     if (!comps.length && !sueltos.length) { mostrarVacio('sinresultados', $vacio); scroll.hidden = true; sin.hidden = true; $('md-foco').hidden = true; $('md-tablero-sub').textContent = ''; return; }
     $vacio.hidden = true;
     scroll.hidden = comps.length === 0;
     sin.hidden = sueltos.length === 0;
 
-    const reencuadrar = S.resetScroll || VISTA.modo === 'auto';
+    const firmaOcultos = ocultos ? S.ocultar + ':' + [...ocultos].sort((a, b) => a - b).join(',') : '';
+    const reencuadrar = S.resetScroll || VISTA.modo === 'auto' || firmaOcultos !== OCULTOS_FIRMA;
+    OCULTOS_FIRMA = firmaOcultos;
     S.resetScroll = false;
     if (comps.length) {
-      if (S.esMovil) { $('md-lienzo').hidden = true; $('md-movil').hidden = false; pintarMovil(comps); }
-      else { $('md-lienzo').hidden = false; $('md-movil').hidden = true; pintarLienzo(comps); }
+      if (S.esMovil) { $('md-lienzo').hidden = true; $('md-movil').hidden = false; pintarMovil(comps, ocultos); }
+      else { $('md-lienzo').hidden = false; $('md-movil').hidden = true; pintarLienzo(comps, ocultos); }
     } else {
       $('md-lienzo').hidden = true; $('md-movil').hidden = true;
     }
     pintarSinConex(sueltos, comps.length);
     pintarFoco();
     aplicarFocoMapa();
+    actualizarEnlaceExportar();
 
     const nrel = comps.reduce((a, c) => a + c.rels.length, 0);
     if (!comps.length) $('md-tablero-sub').textContent = sueltos.length + (sueltos.length === 1 ? ' material sin conexiones' : ' materiales sin conexiones');
@@ -343,34 +586,68 @@
     $vacio.hidden = false;
   }
 
-  function pintarLienzo(comps) {
+  function pintarLienzo(comps, ocultos = null) {
     const cont = $('md-carriles');
     cont.innerHTML = '';
     const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
     comps.forEach(c => {
       const lane = document.createElement('section');
       lane.className = 'md-carril' + (compSel && compSel.key === c.key ? ' en-cadena' : ''); lane.dataset.cadena = c.key;
-      const total = c.materiales.length;
-      const nBloq = c.materiales.filter(m => estado(m).k === 'bloqueado').length;
-      const nJusto = c.materiales.filter(m => estado(m).k === 'justo').length;
+      const matsVisibles = ocultos ? c.materiales.filter(m => !ocultos.has(Number(m.id))) : c.materiales;
+      const total = matsVisibles.length;
+      const totalCadena = c.materiales.length;
+      const nBloq = matsVisibles.filter(m => estado(m).k === 'bloqueado').length;
+      const nJusto = matsVisibles.filter(m => estado(m).k === 'justo').length;
       const cab = document.createElement('div'); cab.className = 'md-carril-cab';
       const aislada = S.aislar && S.aislarKey === c.key;
-      cab.innerHTML = '<div class="md-carril-tit"><span class="md-carril-eyebrow">Cadena ' + c.n + '</span><strong>' + esc(c.resumen) + '</strong>' +
-        (c.sub ? '<span class="md-carril-sub" title="' + esc(c.sub) + '">' + esc(c.sub) + '</span>' : '') + '</div>' +
-        '<div class="md-carril-meta"><span class="md-carril-cuenta">' + total + (total === 1 ? ' material' : ' materiales') + '</span>' +
+      const tituloCad = c.titulo || '';
+      const tituloPrincipal = tituloCad || c.resumen;
+      const subTxt = tituloCad ? ((c.resumen || '') + (c.sub ? ' · ' + c.sub : '')) : (c.sub || '');
+      const btnTit = esEditor ? '<button type="button" class="btn btn-ghost btn-sm md-carril-titular" data-titular="' + c.key + '" title="' + esc(tituloCad ? 'Editar título de la cadena' : 'Poner título a esta cadena') + '" aria-label="' + esc(tituloCad ? 'Editar título de la cadena' : 'Poner título a esta cadena') + '"><i class="fa-solid fa-pen"></i><span>' + (tituloCad ? 'Editar título' : 'Título') + '</span></button>' : '';
+      cab.innerHTML = '<div class="md-carril-tit"><span class="md-carril-eyebrow">Cadena ' + c.n + '</span><strong title="' + esc(tituloCad ? tituloCad + ' · ' + c.resumen : c.resumen) + '">' + esc(tituloPrincipal) + '</strong>' +
+        (subTxt ? '<span class="md-carril-sub" title="' + esc(subTxt) + '">' + esc(subTxt) + '</span>' : '') + '</div>' +
+        '<div class="md-carril-meta"><span class="md-carril-cuenta">' + total + (total === 1 ? ' material' : ' materiales') + (total < totalCadena ? ' de ' + totalCadena : '') + '</span>' +
         (nBloq ? '<span class="md-pill danger"><i class="fa-solid fa-lock"></i> ' + nBloq + ' bloqueado' + (nBloq === 1 ? '' : 's') + '</span>' : '') +
         (nJusto ? '<span class="md-pill warn"><i class="fa-solid fa-clock"></i> ' + nJusto + ' llega' + (nJusto === 1 ? '' : 'n') + ' justo</span>' : '') +
+        btnTit +
         (!aislada ? '<button type="button" class="btn btn-ghost btn-sm md-carril-aislar" data-aislar="' + c.key + '" title="Ver solo esta cadena"><i class="fa-solid fa-filter"></i> Aislar</button>' : '') +
         '</div>';
       lane.append(cab);
       const pista = document.createElement('div'); pista.className = 'md-carril-pista';
-      c.niveles.forEach((nv, idx) => {
-        const col = document.createElement('div'); col.className = 'md-nivel'; col.dataset.nivel = nv.nivel;
-        col.innerHTML = '<div class="md-nivel-cab"><span>Nivel ' + (idx + 1) + '</span>' + (nv.materiales.length > 1 ? '<b>' + nv.materiales.length + '</b>' : '') + '</div><div class="md-nivel-cuerpo"></div>';
+      const cols = c.columnas || c.niveles;
+      const rotCol = c.balanceado ? 'Columna ' : 'Nivel ';
+      const tituloCol = c.balanceado ? 'Materiales distribuidos para aprovechar el espacio; las relaciones van de izquierda a derecha' : '';
+      cols.forEach((nv, idx) => {
+        const col = document.createElement('div'); col.className = 'md-nivel'; col.dataset.nivel = nv.nivel; col.dataset.nivelIdx = idx;
+        col.innerHTML = '<div class="md-nivel-cab"' + (tituloCol ? ' title="' + esc(tituloCol) + '"' : '') + '><span>' + rotCol + (idx + 1) + '</span>' + (nv.materiales.length > 1 ? '<b>' + nv.materiales.length + '</b>' : '') + '</div><div class="md-nivel-cuerpo"></div>';
         const cuerpo = col.querySelector('.md-nivel-cuerpo');
-        nv.materiales.forEach(m => cuerpo.append(tarjeta(m)));
+        let visibleCol = 0;
+        nv.materiales.forEach(m => {
+          const card = tarjeta(m);
+          const oculto = ocultos && ocultos.has(Number(m.id));
+          if (oculto) card.classList.add('md-card-oculto'); else visibleCol++;
+          card.dataset.nivelIdx = idx;
+          card.dataset.nivelId = nv.nivel;
+          card.dataset.cadena = c.key;
+          cuerpo.append(card);
+        });
+        if (ocultos && visibleCol === 0) col.classList.add('md-nivel-oculto');
         pista.append(col);
       });
+      if (ocultos) {
+        let colVis = 0, totalVis = 0;
+        pista.querySelectorAll('.md-nivel').forEach(col => {
+          if (col.classList.contains('md-nivel-oculto')) return;
+          col.dataset.nivelIdx = colVis;
+          const visibles = [...col.querySelectorAll('.md-card:not(.md-card-oculto)')];
+          visibles.forEach(card => { card.dataset.nivelIdx = colVis; });
+          totalVis += visibles.length;
+          const b = col.querySelector('.md-nivel-cab b');
+          if (b) { if (visibles.length > 1) b.textContent = visibles.length; else b.remove(); }
+          colVis++;
+        });
+        if (totalVis === 0) lane.classList.add('md-carril-oculto');
+      }
       lane.append(pista);
       cont.append(lane);
     });
@@ -401,9 +678,14 @@
         '<span class="md-card-rel-rot">' + rot + '</span><span class="md-card-rel-nom">' + esc(vis) + '</span></div>';
     };
     const estadoPill = '<span class="md-estado-pill ' + e.k + '"><i class="md-dot ' + e.k + '"></i>' + esc(e.t) + '</span>';
+    const grados = (reqs.length || deps.length)
+      ? '<span class="md-grados" aria-hidden="true">' +
+        (reqs.length ? '<span class="md-grado ant" title="Necesita antes ' + reqs.length + ' material(es)"><i class="fa-solid fa-arrow-left-long"></i>' + reqs.length + '</span>' : '') +
+        (deps.length ? '<span class="md-grado desp" title="Lo necesitan ' + deps.length + ' material(es)">' + deps.length + '<i class="fa-solid fa-arrow-right-long"></i></span>' : '') +
+        '</span>' : '';
 
-    let html = '<div class="md-card-top">' + foto(m) + '<div class="md-card-txt"><strong title="' + esc(m.nombre) + '">' + esc(m.nombre) + '</strong><small>' + esc(m.referencia || m.especialidad || 'Sin especialidad') + '</small></div></div>' +
-      '<div class="md-card-pills">' + estadoPill + pillCompra(m) + (!mini ? pillEntrega(m) : '') + '</div>';
+    let html = '<div class="md-card-top">' + foto(m) + '<div class="md-card-txt"><strong title="' + esc(m.nombre) + '">' + esc(m.nombre) + '</strong><small>' + esc(m.referencia || m.especialidad || 'Sin especialidad') + '</small></div>' + grados + '</div>' +
+      '<div class="md-card-pills">' + estadoPill + pillCompra(m) + (!mini ? pillEntrega(m) : '') + (!mini ? restrBadge(m) : '') + '</div>';
     if (!mini && !movil) {
       const lReq = lineaRel(reqs, 'pred'), lDep = lineaRel(deps, 'succ');
       if (lReq || lDep) html += '<div class="md-card-rel">' + lReq + lDep + '</div>';
@@ -417,7 +699,7 @@
       html += '<div class="md-card-alerta" title="' + esc(m.motivos.join(' · ')) + '"><i class="fa-solid fa-triangle-exclamation"></i> ' + esc(m.motivos[0]) + '</div>';
     }
     el.innerHTML = html;
-    el.addEventListener('click', ev => { ev.stopPropagation(); clicMaterial(m.id); });
+    el.addEventListener('click', ev => { if (ev.target.closest('a')) return; ev.stopPropagation(); clicMaterial(m.id); });
     el.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); clicMaterial(m.id); } });
     el.addEventListener('mouseenter', () => resaltar(m.id, true));
     el.addEventListener('mouseleave', () => resaltar(m.id, false));
@@ -471,50 +753,284 @@
     clearTimeout(tLineas);
     tLineas = setTimeout(dibujarLineas, 30);
   }
+  function puntosRutaLimpios(pts) {
+    const p = [];
+    (pts || []).forEach(pt => {
+      const last = p[p.length - 1];
+      if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) > 0.6) p.push({ x: pt.x, y: pt.y });
+    });
+    return p;
+  }
+  function rutaOrtogonal(pts, radio) {
+    const p = puntosRutaLimpios(pts);
+    if (p.length < 2) return '';
+    let d = 'M' + p[0].x.toFixed(1) + ',' + p[0].y.toFixed(1);
+    const r0 = radio == null ? 8 : radio;
+    for (let i = 1; i < p.length - 1; i++) {
+      const a = p[i - 1], b = p[i], c = p[i + 1];
+      const v1x = b.x - a.x, v1y = b.y - a.y, v2x = c.x - b.x, v2y = c.y - b.y;
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 0.5 || l2 < 0.5) { d += ' L' + b.x.toFixed(1) + ',' + b.y.toFixed(1); continue; }
+      const rr = Math.min(r0, l1 / 2, l2 / 2);
+      const ax = b.x - (v1x / l1) * rr, ay = b.y - (v1y / l1) * rr;
+      const bx = b.x + (v2x / l2) * rr, by = b.y + (v2y / l2) * rr;
+      d += ' L' + ax.toFixed(1) + ',' + ay.toFixed(1) + ' Q' + b.x.toFixed(1) + ',' + b.y.toFixed(1) + ' ' + bx.toFixed(1) + ',' + by.toFixed(1);
+    }
+    const last = p[p.length - 1];
+    d += ' L' + last.x.toFixed(1) + ',' + last.y.toFixed(1);
+    return d;
+  }
+  function candidatosEtiqueta(pts) {
+    const p = puntosRutaLimpios(pts);
+    if (p.length < 2) return [];
+    const segs = [];
+    let total = 0;
+    for (let i = 1; i < p.length; i++) {
+      const l = Math.hypot(p[i].x - p[i - 1].x, p[i].y - p[i - 1].y);
+      if (l > 0.5) { segs.push({ a: p[i - 1], b: p[i], l: l, ini: total }); total += l; }
+    }
+    if (!total) return [];
+    const out = [];
+    [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8].forEach(t => {
+      const dist = total * t;
+      let s = segs[segs.length - 1];
+      for (const sg of segs) { if (dist <= sg.ini + sg.l) { s = sg; break; } }
+      const f = s.l ? Math.max(0, Math.min(1, (dist - s.ini) / s.l)) : 0;
+      const x = s.a.x + (s.b.x - s.a.x) * f, y = s.a.y + (s.b.y - s.a.y) * f;
+      const nx = -(s.b.y - s.a.y) / s.l, ny = (s.b.x - s.a.x) / s.l;
+      [0, -12, 12, -22, 22].forEach(off => out.push({ x: x + nx * off, y: y + ny * off }));
+    });
+    return out;
+  }
+
   function dibujarLineas() {
     if (S.esMovil || !$('md-lienzo') || $('md-lienzo').hidden) return;
-    const lienzo = $('md-lienzo'), svg = $('md-svg'), etqs = $('md-etiquetas'), carriles = $('md-carriles');
+    const lienzo = $('md-lienzo'), svg = $('md-svg'), etqs = $('md-etq-capa'), carriles = $('md-carriles');
     if (!carriles || !svg || !etqs) return;
     const zoom = VISTA.k || 1;
+    const cards = [...document.querySelectorAll('#md-carriles .md-carril:not(.md-carril-oculto) .md-card:not(.md-card-oculto)')];
+    const meta = new Map();
+    cards.forEach(c => {
+      const id = Number(c.dataset.id);
+      const lane = c.closest('.md-carril');
+      meta.set(id, { el: c, laneKey: lane ? lane.dataset.cadena : '', level: Number(c.dataset.nivelIdx || 0) });
+    });
+    const edges = [];
+    (datos.relaciones || []).forEach(r => {
+      const pred = Number(r.pred), suc = Number(r.suc);
+      const a = meta.get(pred), b = meta.get(suc);
+      if (!a || !b || a.laneKey !== b.laneKey) return;
+      edges.push({ r: r, pred: pred, suc: suc, a: a, b: b, laneKey: a.laneKey, span: b.level - a.level, key: pred + '-' + suc });
+    });
+
+    // Espacio superior por carril para las rutas largas (las que saltan niveles intermedios).
+    // Varias rutas que no comparten pasillo comparten la misma pista vertical: el corredor
+    // superior crece solo lo necesario y deja de ser una banda enorme en mapas densos.
+    const modoDens = $('md-tablero').dataset.densidad || 'comodo';
+    const pasoRuta = modoDens === 'nodos' ? 4.8 : modoDens === 'compacto' ? 6.5 : 9;
+    const baseRuta = 6;
+    const largasPorLane = new Map(), tracksPorLane = new Map();
+    edges.forEach(e => {
+      if (e.span > 1) {
+        if (!largasPorLane.has(e.laneKey)) largasPorLane.set(e.laneKey, []);
+        largasPorLane.get(e.laneKey).push(e);
+      }
+    });
+    largasPorLane.forEach((arr, key) => {
+      const orden = arr.slice().sort((a, b) =>
+        (a.a.level - b.a.level) || (b.b.level - a.b.level) || a.key.localeCompare(b.key)
+      );
+      const fines = [];
+      orden.forEach(e => {
+        const ini = e.a.level, fin = e.b.level - 1;
+        let t = -1;
+        for (let i = 0; i < fines.length; i++) { if (fines[i] < ini) { t = i; break; } }
+        if (t < 0) { t = fines.length; fines.push(fin); } else fines[t] = fin;
+        e.track = t;
+      });
+      tracksPorLane.set(key, fines.length);
+    });
+    carriles.querySelectorAll('.md-carril').forEach(lane => {
+      const key = lane.dataset.cadena;
+      const pista = lane.querySelector('.md-carril-pista');
+      const n = tracksPorLane.get(key) || 0;
+      if (pista) pista.style.setProperty('--md-rutas-top', (n ? baseRuta + n * pasoRuta : 0) + 'px');
+    });
+    if (VISTA.modo === 'auto' && mapaVisible()) ajustarVista();
+
     const w = Math.max(carriles.scrollWidth, lienzo.offsetWidth, 10), h = Math.max(carriles.scrollHeight, lienzo.offsetHeight, 10);
     svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
     const base = lienzo.getBoundingClientRect();
+    const rel = r => ({
+      left: (r.left - base.left) / zoom, top: (r.top - base.top) / zoom,
+      width: r.width / zoom, height: r.height / zoom,
+      right: (r.right - base.left) / zoom, bottom: (r.bottom - base.top) / zoom,
+    });
     const pos = new Map();
-    document.querySelectorAll('#md-carriles .md-card').forEach(c => {
-      const r = c.getBoundingClientRect();
-      pos.set(Number(c.dataset.id), {
-        x1: (r.right - base.left) / zoom, y1: (r.top - base.top + r.height / 2) / zoom,
-        x2: (r.left - base.left) / zoom, y2: (r.top - base.top + r.height / 2) / zoom,
+    cards.forEach(c => pos.set(Number(c.dataset.id), rel(c.getBoundingClientRect())));
+
+    const laneTop = new Map(), colPos = new Map();
+    carriles.querySelectorAll('.md-carril').forEach(lane => {
+      const key = lane.dataset.cadena;
+      const pista = lane.querySelector('.md-carril-pista');
+      if (pista) laneTop.set(key, (pista.getBoundingClientRect().top - base.top) / zoom);
+      const cols = [...lane.querySelectorAll('.md-nivel:not(.md-nivel-oculto)')];
+      colPos.set(key, cols.map((col, idx) => {
+        const q = rel(col.getBoundingClientRect());
+        return { left: q.left, right: q.right, idx: idx, nivel: Number(col.dataset.nivel || 0) };
+      }));
+    });
+
+    // Puertos distribuidos en cada borde de la tarjeta, ordenados por la posición del otro extremo.
+    const outBy = new Map(), inBy = new Map();
+    edges.forEach(e => {
+      if (!outBy.has(e.pred)) outBy.set(e.pred, []);
+      outBy.get(e.pred).push(e);
+      if (!inBy.has(e.suc)) inBy.set(e.suc, []);
+      inBy.get(e.suc).push(e);
+    });
+    const cy = id => { const p = pos.get(id); return p ? p.top + p.height / 2 : 0; };
+    const yPuerto = (p, i, n) => {
+      if (!p) return 0;
+      if (n <= 1) return p.top + p.height / 2;
+      const pad = Math.min(p.height * .18, 14);
+      return p.top + pad + (p.height - pad * 2) * (i / (n - 1));
+    };
+    outBy.forEach((arr, id) => {
+      arr.sort((a, b) => cy(a.suc) - cy(b.suc) || a.key.localeCompare(b.key));
+      const p = pos.get(id);
+      arr.forEach((e, i) => { e.y1 = yPuerto(p, i, arr.length); });
+    });
+    inBy.forEach((arr, id) => {
+      arr.sort((a, b) => cy(a.pred) - cy(b.pred) || a.key.localeCompare(b.key));
+      const p = pos.get(id);
+      arr.forEach((e, i) => { e.y2 = yPuerto(p, i, arr.length); });
+    });
+
+    // Carriles verticales en cada pasillo entre columnas para que las relaciones no se encimen.
+    const pasillos = new Map();
+    const addPasillo = (key, boundary, edge) => {
+      const k = key + ':' + boundary;
+      if (!pasillos.has(k)) pasillos.set(k, []);
+      pasillos.get(k).push(edge);
+    };
+    edges.forEach(e => {
+      if (e.span > 1) { addPasillo(e.laneKey, e.a.level, e); addPasillo(e.laneKey, e.b.level - 1, e); }
+      else if (e.span === 1) addPasillo(e.laneKey, e.a.level, e);
+    });
+    pasillos.forEach((arr, k) => {
+      const parts = k.split(':');
+      const laneKey = parts[0], boundary = Number(parts[1]);
+      const cols = colPos.get(laneKey) || [];
+      const c1 = cols[boundary], c2 = cols[boundary + 1];
+      if (!c1 || !c2) return;
+      const izq = c1.right, der = c2.left;
+      const margen = Math.min(10, Math.max(2, (der - izq) * .12));
+      const usable = Math.max(4, der - izq - margen * 2);
+      arr.sort((e1, e2) => (e1.y1 + e1.y2) - (e2.y1 + e2.y2) || e1.key.localeCompare(e2.key));
+      arr.forEach((e, i) => {
+        const x = izq + margen + (arr.length === 1 ? usable / 2 : usable * (i / (arr.length - 1)));
+        if (e.a.level === boundary) e.xOut = x;
+        if (e.b.level - 1 === boundary) e.xIn = x;
       });
     });
-    const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
-    let s = '<defs>' +
-      '<marker id="md-flecha-listo" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="var(--success)"/></marker>' +
-      '<marker id="md-flecha-justo" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="var(--warning)"/></marker>' +
-      '<marker id="md-flecha-bloqueado" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="var(--danger)"/></marker>' +
-      '<marker id="md-flecha-neutro" markerWidth="6" markerHeight="6" refX="5.4" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L6,3 L0,6 Z" fill="var(--text-dim)"/></marker>' +
-      '</defs>';
-    let etqHtml = '';
-    datos.relaciones.forEach(r => {
-      const a = pos.get(Number(r.pred)), b = pos.get(Number(r.suc));
-      if (!a || !b) return;
-      const m = mat(r.suc);
-      const k = m ? estado(m).k : 'neutro';
-      const color = k === 'listo' ? 'listo' : k === 'justo' ? 'justo' : k === 'bloqueado' ? 'bloqueado' : 'neutro';
-      const x1 = a.x1, y1 = a.y1, x2 = b.x2 - 5, y2 = b.y2;
-      const dx = Math.max(34, Math.abs(x2 - x1) * 0.45);
-      const d = 'M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2;
-      const comp = CAD.porId.get(Number(r.pred));
-      const enCadena = !!(compSel && comp && comp.key === compSel.key);
-      s += '<path class="md-linea ' + color + (enCadena ? ' en-cadena' : '') + '" data-pred="' + r.pred + '" data-suc="' + r.suc + '" d="' + d + '" marker-end="url(#md-flecha-' + color + ')"/>';
-      s += '<path class="md-linea-hit" data-pred="' + r.pred + '" data-suc="' + r.suc + '" d="' + d + '"/>';
-      const mx = (a.x1 + x2) / 2, my = (y1 + y2) / 2;
-      const txt = reqShort(r) + (r.retraso ? ' +' + r.retraso + ' d' : '');
-      const predN = (mat(r.pred) || {}).nombre || '';
-      const sucN = (mat(r.suc) || {}).nombre || '';
-      const full = predN + ' → ' + sucN + ' · ' + reqTxt(r) + (r.retraso ? ' · +' + r.retraso + ' día' + (r.retraso === 1 ? '' : 's') + ' hábil' + (r.retraso === 1 ? '' : 'es') : '') + (r.nota ? ' · ' + r.nota : '');
-      etqHtml += '<button type="button" class="md-etq-rel ' + color + (enCadena ? ' en-cadena' : '') + '" data-pred="' + r.pred + '" data-suc="' + r.suc + '" style="left:' + mx.toFixed(1) + 'px;top:' + my.toFixed(1) + 'px" title="' + esc(full) + '" aria-label="' + esc(full) + '">' + esc(txt) + '</button>';
+
+    // Corredor superior para las rutas largas: cada pista reutilizada comparte altura.
+    largasPorLane.forEach((arr, key) => {
+      const top = laneTop.get(key) || 0;
+      arr.forEach(e => { e.yTop = top + baseRuta + (e.track || 0) * pasoRuta; });
     });
+
+    // Construir la ruta de cada relación.
+    const rutas = [];
+    RUTAS_MAPA = new Map();
+    edges.forEach((e, idx) => {
+      const pa = pos.get(e.pred), pb = pos.get(e.suc);
+      if (!pa || !pb) return;
+      const x1 = pa.right, x2 = pb.left - 4;
+      const y1 = e.y1 == null ? pa.top + pa.height / 2 : e.y1;
+      const y2 = e.y2 == null ? pb.top + pb.height / 2 : e.y2;
+      let pts = null;
+      if (e.span === 1 && e.xOut != null) {
+        pts = [{ x: x1, y: y1 }, { x: e.xOut, y: y1 }, { x: e.xOut, y: y2 }, { x: x2, y: y2 }];
+      } else if (e.span > 1 && e.xOut != null && e.xIn != null && e.yTop != null) {
+        pts = [{ x: x1, y: y1 }, { x: e.xOut, y: y1 }, { x: e.xOut, y: e.yTop }, { x: e.xIn, y: e.yTop }, { x: e.xIn, y: y2 }, { x: x2, y: y2 }];
+      }
+      if (pts) {
+        e.pts = pts;
+        e.d = rutaOrtogonal(pts, 8);
+      } else {
+        const dx = Math.max(34, Math.abs(x2 - x1) * .45);
+        e.pts = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+        e.d = 'M' + x1.toFixed(1) + ',' + y1.toFixed(1) + ' C' + (x1 + dx).toFixed(1) + ',' + y1.toFixed(1) + ' ' + (x2 - dx).toFixed(1) + ',' + y2.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1);
+      }
+      e.xInicio = x1; e.yInicio = y1; e.xFin = x2; e.yFin = y2;
+      e.color = colorRelacion(e.r, idx);
+      e.marker = 'md-flecha-rel-' + idx;
+      e.req = e.r.requisito === 'instalacion' ? 'instalacion' : 'entrega';
+      const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
+      const comp = CAD.porId.get(e.pred);
+      e.enCadena = !!(compSel && comp && comp.key === compSel.key && CAD.comps.length > 1);
+      e.txt = reqShort(e.r) + (e.r.retraso ? ' +' + e.r.retraso + ' d' : '');
+      const predN = (mat(e.pred) || {}).nombre || '';
+      const sucN = (mat(e.suc) || {}).nombre || '';
+      e.full = predN + ' → ' + sucN + ' · ' + reqTxt(e.r) + (e.r.retraso ? ' · +' + e.r.retraso + ' día' + (e.r.retraso === 1 ? '' : 's') + ' hábil' + (e.r.retraso === 1 ? '' : 'es') : '') + (e.r.nota ? ' · ' + e.r.nota : '');
+      RUTAS_MAPA.set(e.key, e);
+      rutas.push(e);
+    });
+
+    // Etiquetas: modo automático/foco/oculto/todas y anticolisión contra tarjetas y otras etiquetas.
+    const selId = S.sel ? Number(S.sel) : null;
+    const modoEtq = S.etiquetas === 'auto' ? (rutas.length <= 12 ? 'todas' : 'foco') : S.etiquetas;
+    const ocupados = [];
+    cards.forEach(c => { const p = pos.get(Number(c.dataset.id)); if (p) ocupados.push({ l: p.left - 3, r: p.right + 3, t: p.top - 3, b: p.bottom + 3 }); });
+    const choca = (x, y, w, h) => {
+      const l = x - w / 2, r = x + w / 2, t = y - h / 2, b = y + h / 2;
+      return ocupados.some(q => l < q.r && r > q.l && t < q.b && b > q.t);
+    };
+    let etqHtml = '';
+    rutas.forEach(e => {
+      const enFocoSel = selId && (e.pred === selId || e.suc === selId);
+      const oculta = modoEtq === 'ocultas' || (modoEtq === 'foco' && !enFocoSel);
+      const wEst = Math.max(40, 24 + e.txt.length * 6.2), hEst = 18;
+      const candidatos = candidatosEtiqueta(e.pts);
+      let punto = candidatos[0] || { x: (e.pts[0].x + e.pts[e.pts.length - 1].x) / 2, y: (e.pts[0].y + e.pts[e.pts.length - 1].y) / 2 };
+      let sinPos = false;
+      if (!oculta) {
+        let hallado = null;
+        for (const c of candidatos) { if (!choca(c.x, c.y, wEst + 4, hEst + 4)) { hallado = c; break; } }
+        if (hallado) {
+          punto = hallado;
+          ocupados.push({ l: punto.x - wEst / 2 - 2, r: punto.x + wEst / 2 + 2, t: punto.y - hEst / 2 - 2, b: punto.y + hEst / 2 + 2 });
+        } else sinPos = true;
+      }
+      const claseOculta = oculta || sinPos;
+      etqHtml += '<button type="button" class="md-etq-rel req-' + e.req + (e.enCadena ? ' en-cadena' : '') + (claseOculta ? ' etq-oculta' : '') + (enFocoSel ? ' etq-foco' : '') + '" data-pred="' + e.pred + '" data-suc="' + e.suc + '" style="left:' + punto.x.toFixed(1) + 'px;top:' + punto.y.toFixed(1) + 'px;--rel-color:' + e.color + '" title="' + esc(e.full) + '" aria-label="' + esc(e.full) + '">' + esc(e.txt) + '</button>';
+    });
+
+    let defs = '<defs>';
+    rutas.forEach(e => {
+      defs += '<marker id="' + e.marker + '" markerWidth="7" markerHeight="7" refX="6.2" refY="3.5" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L7,3.5 L0,7 Z" fill="' + e.color + '"/></marker>';
+    });
+    defs += '</defs>';
+    let s = defs + '<g class="md-capa-base">';
+    // Primero todos los contornos, luego todas las líneas: así ningún contorno tapa el trazo
+    // de otra relación y el cruce se lee con claridad.
+    rutas.forEach(e => {
+      const cls = 'req-' + e.req + (e.enCadena ? ' en-cadena' : '');
+      s += '<path class="md-linea-casing ' + cls + '" data-pred="' + e.pred + '" data-suc="' + e.suc + '" d="' + e.d + '"/>';
+    });
+    rutas.forEach(e => {
+      const cls = 'req-' + e.req + (e.enCadena ? ' en-cadena' : '');
+      s += '<path class="md-linea ' + cls + '" data-pred="' + e.pred + '" data-suc="' + e.suc + '" style="--rel-color:' + e.color + '" d="' + e.d + '" marker-end="url(#' + e.marker + ')"/>';
+    });
+    rutas.forEach(e => {
+      s += '<circle class="md-puerto req-' + e.req + '" data-pred="' + e.pred + '" data-suc="' + e.suc + '" cx="' + (e.xInicio + 1.2).toFixed(1) + '" cy="' + e.yInicio.toFixed(1) + '" r="2.2" style="--rel-color:' + e.color + '"/>';
+    });
+    rutas.forEach(e => {
+      s += '<path class="md-linea-hit" data-pred="' + e.pred + '" data-suc="' + e.suc + '" d="' + e.d + '"/>';
+    });
+    s += '</g><g class="md-capa-foco" id="md-capa-foco"></g>';
     svg.innerHTML = s;
     etqs.innerHTML = etqHtml;
     svg.querySelectorAll('.md-linea-hit').forEach(p => {
@@ -535,52 +1051,161 @@
   }
   function resaltarRel(pred, suc, on) {
     const sel = '[data-pred="' + pred + '"][data-suc="' + suc + '"]';
-    document.querySelectorAll('#md-svg .md-linea' + sel + ', #md-svg .md-linea-hit' + sel + ', #md-etiquetas .md-etq-rel' + sel).forEach(el => el.classList.toggle('rel-hl', on));
+    HOVER_REL = on ? (Number(pred) + '-' + Number(suc)) : null;
+    document.querySelectorAll('#md-svg .md-linea' + sel + ', #md-svg .md-linea-casing' + sel + ', #md-svg .md-puerto' + sel + ', #md-svg .md-linea-hit' + sel + ', #md-etq-capa .md-etq-rel' + sel).forEach(el => el.classList.toggle('rel-hl', on));
     document.querySelectorAll('#md-carriles .md-card[data-id="' + pred + '"], #md-carriles .md-card[data-id="' + suc + '"]').forEach(el => el.classList.toggle('rel-fin', on));
+    const tab = $('md-tablero');
+    if (tab) tab.classList.toggle('rel-foco', on);
+    actualizarOverlay();
+  }
+  // Trazo activo por encima del resto: clona las rutas enfocadas en la capa superior y les
+  // añade un flujo discontinuo para seguir la dirección sin perderlas entre los cruces.
+  function pintarOverlay(keys) {
+    const capa = $('md-capa-foco'); if (!capa) return;
+    if (!keys || !keys.length) { capa.innerHTML = ''; return; }
+    const lista = keys.map(k => RUTAS_MAPA.get(k)).filter(Boolean);
+    let cs = '', ls = '', ps = '';
+    lista.forEach(e => {
+      cs += '<path class="md-linea-casing-foco" d="' + e.d + '"/>';
+    });
+    lista.forEach(e => {
+      ls += '<path class="md-linea-foco req-' + e.req + '" data-pred="' + e.pred + '" data-suc="' + e.suc + '" style="--rel-color:' + e.color + '" d="' + e.d + '" marker-end="url(#' + e.marker + ')"/>';
+      ps += '<circle class="md-puerto-foco" cx="' + (e.xInicio + 1.2).toFixed(1) + '" cy="' + e.yInicio.toFixed(1) + '" r="3.1" fill="' + e.color + '"/>';
+    });
+    capa.innerHTML = cs + ls + ps;
+  }
+  function clavesFocoSeleccion() {
+    if (!S.sel) return [];
+    const selId = Number(S.sel), modo = S.focoModo || 'vecindario';
+    if (modo === 'cadena') return [];
+    const set = idsFoco(selId, modo);
+    const keys = [];
+    RUTAS_MAPA.forEach((e, k) => {
+      const on = modo === 'vecindario'
+        ? (e.pred === selId || e.suc === selId)
+        : (set.has(e.pred) && set.has(e.suc));
+      if (on) keys.push(k);
+    });
+    return keys;
+  }
+  function actualizarOverlay() {
+    if (HOVER_REL) { pintarOverlay([HOVER_REL]); return; }
+    let keys = clavesFocoSeleccion();
+    if (!keys.length && HOVER_MAT) {
+      keys = [];
+      RUTAS_MAPA.forEach((e, k) => { if (e.pred === HOVER_MAT || e.suc === HOVER_MAT) keys.push(k); });
+    }
+    pintarOverlay(keys.length && keys.length <= 24 ? keys : []);
+  }
+  function idsFoco(id, modo) {
+    const idn = Number(id);
+    const set = new Set([idn]);
+    if (modo === 'cadena') {
+      const c = CAD.porId.get(idn);
+      if (c) c.ids.forEach(x => set.add(Number(x)));
+      return set;
+    }
+    if (modo === 'vecindario') {
+      relDe(idn).forEach(r => set.add(Number(r.pred)));
+      relA(idn).forEach(r => set.add(Number(r.suc)));
+      return set;
+    }
+    const recorrer = haciaPred => {
+      const vistos = new Set([idn]), pila = [idn];
+      while (pila.length) {
+        const x = pila.pop();
+        (haciaPred ? relDe(x) : relA(x)).forEach(r => {
+          const y = Number(haciaPred ? r.pred : r.suc);
+          if (!vistos.has(y)) { vistos.add(y); pila.push(y); set.add(y); }
+        });
+      }
+    };
+    if (modo === 'antes' || modo === 'ruta') recorrer(true);
+    if (modo === 'despues' || modo === 'ruta') recorrer(false);
+    return set;
   }
   function resaltar(id, on) {
-    const comp = CAD.porId.get(Number(id));
-    document.querySelectorAll('#md-carriles .md-card').forEach(c => {
+    const idn = Number(id);
+    HOVER_MAT = on ? idn : null;
+    const modo = S.focoModo || 'vecindario';
+    const comp = CAD.porId.get(idn);
+    const set = on ? idsFoco(idn, modo) : null;
+    document.querySelectorAll('#md-carriles .md-card, #md-movil .md-card, #md-sinconex-grid .md-card').forEach(c => {
       const cid = Number(c.dataset.id);
-      const en = comp ? !!(CAD.porId.get(cid) && CAD.porId.get(cid).key === comp.key) : cid === Number(id);
-      c.classList.toggle('hl', on && en);
-      c.classList.toggle('dim', on && !en);
+      if (!on) { c.classList.remove('hl', 'dim'); return; }
+      const en = modo === 'cadena'
+        ? !!(comp && CAD.porId.get(cid) && CAD.porId.get(cid).key === comp.key)
+        : !!(set && set.has(cid));
+      c.classList.toggle('hl', en);
+      c.classList.toggle('dim', !en);
     });
-    document.querySelectorAll('#md-svg .md-linea, #md-etiquetas .md-etq-rel').forEach(l => {
-      const c = CAD.porId.get(Number(l.dataset.pred));
-      const en = !!(comp && c && c.key === comp.key);
-      l.classList.toggle('hl', on && en);
-      l.classList.toggle('dim', on && !en);
+    document.querySelectorAll('#md-svg .md-linea, #md-svg .md-linea-casing, #md-svg .md-puerto, #md-etq-capa .md-etq-rel').forEach(l => {
+      if (!on) { l.classList.remove('hl', 'dim'); return; }
+      const pr = Number(l.dataset.pred), su = Number(l.dataset.suc);
+      let en;
+      if (modo === 'cadena') {
+        const c = CAD.porId.get(pr);
+        en = !!(comp && c && c.key === comp.key);
+      } else if (modo === 'vecindario') {
+        en = pr === idn || su === idn;
+      } else {
+        en = !!(set && set.has(pr) && set.has(su));
+      }
+      l.classList.toggle('hl', en);
+      l.classList.toggle('dim', !en);
     });
+    document.querySelectorAll('#md-etq-capa .md-etq-rel').forEach(b => {
+      const toca = Number(b.dataset.pred) === idn || Number(b.dataset.suc) === idn;
+      b.classList.toggle('etq-hover', on && toca);
+    });
+    actualizarOverlay();
   }
 
   // ---------- foco por selección (persistente) + hover ----------
-  // La selección atenúa lo que no pertenece a su cadena y destaca el material elegido y sus
-  // relaciones directas. El hover (resaltar/resaltarRel) es temporal y no borra estos estados.
+  // La selección enfoca el vecindario, la ruta o la cadena según S.focoModo y atenúa el resto.
   function aplicarFocoMapa() {
     const selId = S.sel ? Number(S.sel) : null;
+    const sinAtenuar = selId && S.ocultar === 'solo_deps';
+    const modo = S.focoModo || 'vecindario';
+    const set = selId ? idsFoco(selId, modo) : null;
     const compSel = selId ? CAD.porId.get(selId) : null;
-    const vecinos = new Set();
+    const directos = new Set();
     if (selId) {
-      relDe(selId).forEach(r => vecinos.add(Number(r.pred)));
-      relA(selId).forEach(r => vecinos.add(Number(r.suc)));
+      relDe(selId).forEach(r => directos.add(Number(r.pred)));
+      relA(selId).forEach(r => directos.add(Number(r.suc)));
     }
     document.querySelectorAll('#md-carriles .md-card, #md-movil .md-card, #md-sinconex-grid .md-card').forEach(c => {
       const id = Number(c.dataset.id);
       const esSel = selId === id;
       const comp = CAD.porId.get(id);
-      const enComp = !!(compSel && comp && comp.key === compSel.key);
+      const enFoco = modo === 'cadena'
+        ? !!(compSel && comp && comp.key === compSel.key)
+        : !!(set && set.has(id));
+      const vecino = enFoco && !esSel && (modo === 'cadena' ? directos.has(id) : true);
       c.classList.toggle('sel-foco', esSel);
-      c.classList.toggle('sel-vecino', !esSel && enComp && vecinos.has(id));
-      c.classList.toggle('sel-apagado', !!selId && !esSel && !enComp);
+      c.classList.toggle('sel-vecino', vecino);
+      c.classList.toggle('sel-apagado', !!selId && !esSel && !enFoco && !sinAtenuar);
     });
-    document.querySelectorAll('#md-svg .md-linea, #md-etiquetas .md-etq-rel').forEach(l => {
+    document.querySelectorAll('#md-svg .md-linea, #md-svg .md-linea-casing, #md-svg .md-puerto, #md-etq-capa .md-etq-rel').forEach(l => {
       const pr = Number(l.dataset.pred), su = Number(l.dataset.suc);
-      const comp = CAD.porId.get(pr);
-      const enComp = !!(compSel && comp && comp.key === compSel.key);
-      l.classList.toggle('sel-rel', !!selId && (pr === selId || su === selId));
-      l.classList.toggle('sel-apagado', !!selId && !enComp);
+      let relSel = false, enFoco = false;
+      if (selId) {
+        if (modo === 'cadena') {
+          const comp = CAD.porId.get(pr);
+          enFoco = !!(compSel && comp && comp.key === compSel.key);
+          relSel = pr === selId || su === selId;
+        } else if (modo === 'vecindario') {
+          relSel = pr === selId || su === selId;
+          enFoco = relSel;
+        } else {
+          relSel = !!(set && set.has(pr) && set.has(su));
+          enFoco = relSel;
+        }
+      }
+      l.classList.toggle('sel-rel', !!relSel);
+      l.classList.toggle('sel-apagado', !!selId && !enFoco && !sinAtenuar);
     });
+    actualizarOverlay();
   }
 
   // ---------- zoom y paneo del mapa (como el Editor) ----------
@@ -604,17 +1229,22 @@
     if (!W || !H || !vw || !vh) return null;
     return { sc, lienzo, W, H, vw, vh };
   }
-  function kAjuste(m) {
+  function kAjuste(m, modo) {
     m = m || medidasMapa(); if (!m) return 1;
     const margen = 16;
-    return Math.max(ZMIN, Math.min(1, (m.vw - margen * 2) / m.W, (m.vh - margen * 2) / m.H));
+    const tipo = modo || VISTA.ajuste || 'ancho';
+    if (tipo === 'todo') return Math.max(ZMIN, Math.min(1, (m.vw - margen * 2) / m.W, (m.vh - margen * 2) / m.H));
+    return Math.max(ZMIN, Math.min(1, (m.vw - margen * 2) / m.W));
   }
-  function ajustarVista() {
+  function ajustarVista(modo) {
+    if (modo === 'ancho' || modo === 'todo') VISTA.ajuste = modo;
     const m = medidasMapa(); if (!m) return;
-    const k = kAjuste(m);
+    const tipo = VISTA.ajuste || 'ancho';
+    const k = kAjuste(m, tipo);
     VISTA.k = k;
     VISTA.x = (m.vw - m.W * k) / 2;
-    VISTA.y = (m.vh - m.H * k) / 2;
+    const alto = m.H * k;
+    VISTA.y = (tipo === 'todo' || alto <= m.vh - 32) ? (m.vh - alto) / 2 : 16;
     VISTA.modo = 'auto';
     aplicarVista();
   }
@@ -635,7 +1265,7 @@
     zoomEn(r.left + r.width / 2, r.top + r.height / 2, k);
   }
   function dobleToque(cx, cy) {
-    const kf = kAjuste();
+    const kf = kAjuste(null, VISTA.ajuste);
     if (VISTA.k > kf * 1.25) { ajustarVista(); return; }
     zoomEn(cx, cy, Math.min(ZMAX, Math.max(VISTA.k * 2, 1)));
   }
@@ -649,10 +1279,11 @@
   }
   function iniciarMapa() {
     const sc = $('md-scroll'); if (!sc) return;
-    const btnMenos = $('md-zoom-menos'), btnMas = $('md-zoom-mas'), btnFit = $('md-zoom-fit');
+    const btnMenos = $('md-zoom-menos'), btnMas = $('md-zoom-mas'), btnFit = $('md-zoom-fit'), btnTodo = $('md-zoom-todo');
     if (btnMenos) btnMenos.addEventListener('click', () => zoomCentro(VISTA.k / 1.15));
     if (btnMas) btnMas.addEventListener('click', () => zoomCentro(VISTA.k * 1.15));
-    if (btnFit) btnFit.addEventListener('click', ajustarVista);
+    if (btnFit) btnFit.addEventListener('click', () => ajustarVista('ancho'));
+    if (btnTodo) btnTodo.addEventListener('click', () => ajustarVista('todo'));
 
     sc.addEventListener('wheel', ev => {
       if (!mapaVisible()) return;
@@ -750,24 +1381,33 @@
   }
 
   // ---------- vista móvil (cadenas verticales) ----------
-  function pintarMovil(comps) {
+  function pintarMovil(comps, ocultos = null) {
     const cont = $('md-movil');
     cont.innerHTML = '';
     comps.forEach(c => {
+      const visibles = new Set();
+      c.materiales.forEach(m => { if (!ocultos || !ocultos.has(Number(m.id))) visibles.add(Number(m.id)); });
+      if (!visibles.size) return;
+      const nivelesVis = c.niveles
+        .map(nv => ({ nivel: nv.nivel, materiales: nv.materiales.filter(m => visibles.has(Number(m.id))) }))
+        .filter(nv => nv.materiales.length);
       const sec = document.createElement('section');
       sec.className = 'md-movil-cadena'; sec.dataset.cadena = c.key;
       const aislada = S.aislar && S.aislarKey === c.key;
-      let html = '<div class="md-movil-cab"><div><span class="md-carril-eyebrow">Cadena ' + c.n + '</span><strong>' + esc(c.resumen) + '</strong>' +
-        (c.sub ? '<small class="text-muted">' + esc(c.sub) + '</small>' : '') + '</div><div class="md-movil-cab-acc"><span class="md-movil-cuenta">' + c.materiales.length + '</span>' +
+      const titCadMovil = c.titulo || c.resumen;
+      const subCadMovil = c.titulo ? ((c.resumen || '') + (c.sub ? ' · ' + c.sub : '')) : (c.sub || '');
+      let html = '<div class="md-movil-cab"><div><span class="md-carril-eyebrow">Cadena ' + c.n + '</span><strong>' + esc(titCadMovil) + '</strong>' +
+        (subCadMovil ? '<small class="text-muted">' + esc(subCadMovil) + '</small>' : '') + '</div><div class="md-movil-cab-acc"><span class="md-movil-cuenta">' + visibles.size + '</span>' +
+        (esEditor ? '<button type="button" class="md-movil-aislar" data-titular="' + c.key + '" title="' + esc(c.titulo ? 'Editar título de la cadena' : 'Poner título a esta cadena') + '" aria-label="' + esc(c.titulo ? 'Editar título de la cadena' : 'Poner título a esta cadena') + '"><i class="fa-solid fa-pen"></i></button>' : '') +
         (!aislada ? '<button type="button" class="md-movil-aislar" data-aislar="' + c.key + '" title="Ver solo esta cadena" aria-label="Aislar cadena"><i class="fa-solid fa-filter"></i></button>' : '') +
         '</div></div>';
-      c.niveles.forEach((nv, idx) => {
-        const sucIds = new Set(nv.materiales.map(m => m.id));
-        const relsNivel = c.rels.filter(r => sucIds.has(r.suc));
+      nivelesVis.forEach((nv, idx) => {
+        const sucIds = new Set(nv.materiales.map(m => Number(m.id)));
+        const relsNivel = c.rels.filter(r => sucIds.has(Number(r.suc)) && visibles.has(Number(r.pred)) && visibles.has(Number(r.suc)));
         if (idx > 0 && relsNivel.length) {
           html += '<div class="md-movil-conectores">';
           nv.materiales.forEach(m => {
-            const rs = relsNivel.filter(r => r.suc === m.id);
+            const rs = relsNivel.filter(r => Number(r.suc) === Number(m.id));
             if (!rs.length) return;
             html += '<div class="md-movil-conector"><span class="md-movil-conector-tit"><i class="fa-solid fa-arrow-down-long"></i> Para <b>' + esc(m.nombre) + '</b></span><div class="md-movil-rels">' +
               rs.map(r => {
@@ -782,7 +1422,7 @@
         html += '<div class="md-movil-nivel"><div class="md-movil-paso">Paso ' + (idx + 1) + '</div><div class="md-movil-cards" data-nivel="' + nv.nivel + '"></div></div>';
       });
       sec.innerHTML = html;
-      c.niveles.forEach(nv => {
+      nivelesVis.forEach(nv => {
         const contNv = sec.querySelector('.md-movil-cards[data-nivel="' + nv.nivel + '"]');
         if (contNv) nv.materiales.forEach(m => contNv.append(tarjeta(m, { movil: true })));
       });
@@ -812,12 +1452,20 @@
     const compSel = S.sel ? CAD.porId.get(Number(S.sel)) : null;
     if (compAislada) {
       el.hidden = false;
-      el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena aislada</span><strong><i class="fa-solid fa-filter"></i> ' + esc(compAislada.resumen) + '</strong></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-foco="todas"><i class="fa-solid fa-diagram-project"></i> Ver todas las cadenas</button>';
+      const nomA = compAislada.titulo || compAislada.resumen;
+      const subA = compAislada.titulo ? '<small class="text-muted">' + esc(compAislada.resumen) + '</small>' : '';
+      el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena aislada</span><strong><i class="fa-solid fa-filter"></i> ' + esc(nomA) + '</strong>' + subA + '</div>' +
+        '<div class="md-foco-acc">' +
+        (esEditor ? '<button type="button" class="btn btn-ghost btn-sm" data-foco="titular" data-cadena="' + compAislada.key + '"><i class="fa-solid fa-pen"></i> ' + (compAislada.titulo ? 'Editar título' : 'Poner título') + '</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-foco="todas"><i class="fa-solid fa-diagram-project"></i> Ver todas las cadenas</button></div>';
     } else if (!S.esMovil && compSel && compSel.ids.size > 1) {
       el.hidden = false;
-      el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena seleccionada</span><strong>' + esc(compSel.resumen) + '</strong></div>' +
-        '<button type="button" class="btn btn-ghost btn-sm" data-foco="aislar" data-cadena="' + compSel.key + '"><i class="fa-solid fa-filter"></i> Aislar cadena</button>';
+      const nomS = compSel.titulo || compSel.resumen;
+      const subS = compSel.titulo ? '<small class="text-muted">' + esc(compSel.resumen) + '</small>' : '';
+      el.innerHTML = '<div class="md-foco-txt"><span class="md-carril-eyebrow">Cadena seleccionada</span><strong>' + esc(nomS) + '</strong>' + subS + '</div>' +
+        '<div class="md-foco-acc">' +
+        (esEditor ? '<button type="button" class="btn btn-ghost btn-sm" data-foco="titular" data-cadena="' + compSel.key + '"><i class="fa-solid fa-pen"></i> ' + (compSel.titulo ? 'Editar título' : 'Poner título') + '</button>' : '') +
+        '<button type="button" class="btn btn-ghost btn-sm" data-foco="aislar" data-cadena="' + compSel.key + '"><i class="fa-solid fa-filter"></i> Aislar cadena</button></div>';
     } else { el.hidden = true; el.innerHTML = ''; }
   }
   function aislarCadena(key) {
@@ -837,7 +1485,8 @@
   function pintarLista() {
     $('md-tablero').hidden = true; $('md-lista').hidden = false;
     pintarFoco();
-    const lista = datos.materiales.filter(m => COINCIDE(m) && (!S.solo || m.requiere || m.requerido_por));
+    const ocultosLista = ocultosMapa();
+    const lista = datos.materiales.filter(m => COINCIDE(m) && (!S.solo || m.requiere || m.requerido_por) && (!ocultosLista || !ocultosLista.has(Number(m.id))));
     const cuerpo = $('md-lista-cuerpo');
     if (!lista.length) {
       cuerpo.innerHTML = '<tr><td colspan="9"><div class="md-lista-vacio"><i class="fa-solid fa-magnifying-glass"></i><p class="text-muted">No hay materiales que coincidan con los filtros.</p>' +
@@ -864,7 +1513,7 @@
     cuerpo.innerHTML = lista.map(m => {
       const e = estado(m);
       return '<tr data-id="' + m.id + '" class="' + (m.id === S.sel ? 'sel' : '') + '">' +
-        '<td><div class="md-lista-mat">' + foto(m) + '<span><strong>' + esc(m.nombre) + '</strong><small>' + esc(m.referencia || '') + '</small></span></div></td>' +
+        '<td><div class="md-lista-mat">' + foto(m) + '<span><strong>' + esc(m.nombre) + '</strong><small>' + esc(m.referencia || '') + '</small></span>' + restrMini(m) + '</div></td>' +
         '<td class="hide-m">' + esc(m.especialidad || '—') + '</td>' +
         '<td class="hide-m">' + pillCompra(m) + '</td>' +
         '<td class="hide-m">' + pillEntrega(m) + '</td>' +
@@ -876,6 +1525,7 @@
         '</tr>';
     }).join('');
     cuerpo.querySelectorAll('tr[data-id]').forEach(tr => tr.addEventListener('click', ev => {
+      if (ev.target.closest('a')) return;
       const ir = ev.target.closest('[data-ir]');
       if (ir) { ev.stopPropagation(); seleccionar(Number(ir.dataset.ir)); return; }
       seleccionar(Number(tr.dataset.id));
@@ -899,6 +1549,10 @@
     const bloqueo = m.bloqueado
       ? '<div class="md-panel-alerta"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>No se puede programar todavía</strong><span>' + esc(m.motivos.join(' · ') || 'Sin fecha de entrega') + '</span></div></div>'
       : '';
+    const restrPanel = (m.restricciones && m.restricciones.length)
+      ? '<div class="md-panel-alerta md-panel-restr"><i class="fa-solid fa-triangle-exclamation"></i><div><strong>Restricción activa de material</strong>' +
+        m.restricciones.map(r => '<a href="' + esc(r.url) + '">' + esc((r.tipo || 'Restricción') + (r.codigo ? ' ' + r.codigo : '') + (r.fecha_limite ? ' · límite ' + fmt(r.fecha_limite) : '')) + '</a><span>' + esc(r.descripcion || '') + '</span>').join('') + '</div></div>'
+      : '';
     const filaRel = (r, tipo) => {
       const otro = mat(tipo === 'req' ? r.pred : r.suc);
       if (!otro) return '';
@@ -918,12 +1572,12 @@
     const chipRuta = (r, tipo) => {
       const otro = mat(tipo === 'req' ? r.pred : r.suc); if (!otro) return '';
       const eo = estado(otro);
-      return '<button type="button" class="md-ruta-chip ' + eo.k + '" data-ir="' + otro.id + '" title="' + esc(otro.nombre + ' · ' + eo.t) + '"><i class="md-dot ' + eo.k + '"></i><span>' + esc(otro.nombre) + '</span></button>';
+      return '<button type="button" class="md-ruta-chip ' + eo.k + '" data-ir="' + otro.id + '" title="' + esc(otro.nombre + ' · ' + eo.t) + '">' + foto(otro) + '<i class="md-dot ' + eo.k + '"></i><span>' + esc(otro.nombre) + '</span></button>';
     };
     const rutaHtml = '<div class="md-ruta" aria-label="Ruta de dependencias de ' + esc(m.nombre) + '">' +
       '<div class="md-ruta-fila"><span class="md-ruta-rot">Necesita antes</span><div class="md-ruta-chips">' + (reqs.length ? reqs.map(r => chipRuta(r, 'req')).join('') : '<span class="md-ruta-vacio">Ninguno</span>') + '</div></div>' +
       '<div class="md-ruta-conector"><i class="fa-solid fa-arrow-down-long"></i></div>' +
-      '<div class="md-ruta-este"><i class="fa-solid fa-cube"></i><div><span>Este material</span><strong>' + esc(m.nombre) + '</strong></div></div>' +
+      '<div class="md-ruta-este">' + foto(m) + '<div><span>Este material</span><strong>' + esc(m.nombre) + '</strong></div></div>' +
       '<div class="md-ruta-conector"><i class="fa-solid fa-arrow-down-long"></i><span>Lo necesitan después</span></div>' +
       '<div class="md-ruta-fila"><span class="md-ruta-rot">Después</span><div class="md-ruta-chips">' + (deps.length ? deps.map(r => chipRuta(r, 'dep')).join('') : '<span class="md-ruta-vacio">Ninguno</span>') + '</div></div>' +
       '</div>';
@@ -939,6 +1593,7 @@
       '<div class="md-panel-cab">' + foto(m) + '<div><span class="md-carril-eyebrow">Ruta del material</span><h3>' + esc(m.nombre) + '</h3><small>' + esc(m.referencia || 'Sin referencia') + ' · ' + esc(m.especialidad || 'Sin especialidad') + '</small></div><button type="button" class="btn btn-ghost btn-sm md-panel-cerrar" id="md-panel-cerrar" aria-label="Cerrar panel"><i class="fa-solid fa-xmark"></i></button></div>' +
       '<div class="md-panel-estado"><span class="md-estado ' + e.k + '"><i class="md-dot ' + e.k + '"></i> ' + esc(e.t) + '</span>' + pillCompra(m) + pillEntrega(m) + '</div>' +
       bloqueo +
+      restrPanel +
       rutaHtml +
       '<div class="md-fechas">' + fecha('Disponible desde', m.disponible, diasTarde ? 'justo' : e.k) + fecha('Se necesita el', m.necesidad, '', avisoTarde) + fecha('Instalado', m.instalado, '') + '</div>' +
       (esEditor ? '<div class="md-panel-acciones"><button type="button" class="btn btn-sm btn-primary" id="md-panel-agregar"><i class="fa-solid fa-link"></i> Agregar prerrequisito</button><a class="btn btn-sm btn-ghost" href="/materiales/editar?proyecto=' + D.proyecto + '&id=' + m.id + '"><i class="fa-solid fa-pen"></i> Editar material</a></div>' : '') +
@@ -1004,7 +1659,7 @@
     $('md-mc-lista').innerHTML = lista.length
       ? lista.map(m => {
           const e = estado(m), ya = existentes.has(m.id), ciclo = ciclos.has(m.id);
-          return '<button type="button" class="md-mc-item' + (ciclo ? ' md-mc-ciclo' : '') + '" data-add="' + m.id + '"' + (ciclo ? ' disabled' : '') + ' title="' + (ciclo ? 'Crearía un ciclo de dependencias' : ya ? 'Ya conectado · pulsa para editar requisito o retraso' : 'Agregar como prerrequisito') + '">' + foto(m) +
+          return '<button type="button" class="md-mc-item' + (ya ? ' md-mc-conectado' : '') + (ciclo ? ' md-mc-ciclo' : '') + '" data-add="' + m.id + '"' + (ciclo ? ' disabled' : '') + ' title="' + (ciclo ? 'Crearía un ciclo de dependencias' : ya ? 'Ya conectado · pulsa para editar requisito o retraso' : 'Agregar como prerrequisito') + '">' + foto(m) +
             '<span class="md-mc-txt"><strong>' + esc(m.nombre) + '</strong><small>' + esc(m.especialidad || m.referencia || '') + '</small></span>' +
             '<span class="md-dot ' + e.k + '" title="' + esc(e.t) + '"></span>' + (ciclo ? '<span class="md-pill danger">Ciclo</span>' : ya ? '<span class="md-pill">Ya conectado</span>' : '<i class="fa-solid fa-plus"></i>') + '</button>';
         }).join('')
@@ -1207,6 +1862,30 @@
     }
   }
 
+  // ---------- título de la cadena ----------
+  function abrirTitulo(key) {
+    if (!esEditor) return;
+    const comp = CAD.comps.find(c => c.key === key); if (!comp) return;
+    S.tituloKey = key;
+    const inp = $('md-mt-input'); if (inp) inp.value = comp.titulo || '';
+    const res = $('md-mt-resumen'); if (res) res.textContent = 'Resumen automático: ' + (comp.resumen || '');
+    abrirModal('md-modal-titulo');
+    setTimeout(() => { if (inp) { inp.focus(); inp.select(); } }, 60);
+  }
+  async function guardarTitulo() {
+    const comp = CAD.comps.find(c => c.key === S.tituloKey); if (!comp) { cerrarModal('md-modal-titulo'); return; }
+    const inp = $('md-mt-input');
+    const titulo = (inp ? inp.value : '').trim();
+    if (!comp.claveCadena) { toast('No se pudo identificar la cadena para guardar el título', 'warn'); return; }
+    const d = await api('titulo', { clave: comp.claveCadena, titulo });
+    if (d) {
+      S.tituloKey = null;
+      cerrarModal('md-modal-titulo');
+      toast(titulo ? 'Título de la cadena guardado' : 'Título eliminado; se muestra el resumen automático');
+      pintar();
+    }
+  }
+
   // ---------- modales ----------
   function abrirModal(id) { const el = $(id); if (!el) return; el.classList.add('abierto'); el.setAttribute('aria-hidden', 'false'); document.body.classList.add('modal-abierto'); }
   function cerrarModal(id) { const el = $(id); if (!el) return; el.classList.remove('abierto'); el.setAttribute('aria-hidden', 'true'); if (!document.querySelector('.modal-overlay.abierto')) document.body.classList.remove('modal-abierto'); }
@@ -1216,6 +1895,19 @@
     const cerrar = ev.target.closest('[data-cerrar]');
     if (cerrar) { cerrarModal(cerrar.dataset.cerrar); return; }
     if (ev.target.classList.contains('modal-overlay')) cerrarModal(ev.target.id);
+    const selExp = ev.target.closest('#md-exportar-seleccion');
+    if (selExp && selExp.getAttribute('aria-disabled') === 'true') {
+      ev.preventDefault();
+      toast('Selecciona primero un material en el mapa', 'warn');
+      return;
+    }
+    const aMenu = ev.target.closest('.md-exportar-menu a');
+    if (aMenu && aMenu.getAttribute('aria-disabled') !== 'true') {
+      const det = aMenu.closest('details'); if (det) det.removeAttribute('open');
+    }
+    document.querySelectorAll('details.md-exportar[open]').forEach(det => {
+      if (!det.contains(ev.target)) det.removeAttribute('open');
+    });
   });
   document.addEventListener('keydown', ev => {
     if (ev.key === 'Escape') {
@@ -1226,6 +1918,10 @@
       if (S.aislar) { salirDeAislar(); return; }
     }
   });
+  const selEtq = $('md-etiquetas'); if (selEtq) selEtq.addEventListener('change', () => { S.etiquetas = selEtq.value; guardarPref('md-etiquetas', S.etiquetas); pintar(); });
+  const selFoco = $('md-foco-modo'); if (selFoco) selFoco.addEventListener('change', () => { S.focoModo = selFoco.value; guardarPref('md-foco-modo', S.focoModo); if (S.ocultar === 'foco') S.resetScroll = true; pintar(); });
+  const selDens = $('md-densidad'); if (selDens) selDens.addEventListener('change', () => { S.densidad = selDens.value; guardarPref('md-densidad', S.densidad); pintar(); });
+  const selOcultar = $('md-ocultar'); if (selOcultar) selOcultar.addEventListener('change', () => { S.ocultar = selOcultar.value; guardarPref('md-ocultar', S.ocultar); pintar(); });
   document.querySelectorAll('.md-modo').forEach(b => b.addEventListener('click', () => cambiarModo(b.dataset.modo)));
   document.querySelectorAll('.md-vista').forEach(b => b.addEventListener('click', () => {
     S.vista = b.dataset.vista;
@@ -1251,13 +1947,20 @@
   });
   const foco = $('md-foco'); if (foco) foco.addEventListener('click', ev => {
     const b = ev.target.closest('[data-foco]'); if (!b) return;
-    if (b.dataset.foco === 'todas') salirDeAislar();
+    if (b.dataset.foco === 'titular') abrirTitulo(b.dataset.cadena);
+    else if (b.dataset.foco === 'todas') salirDeAislar();
     else if (b.dataset.foco === 'aislar') aislarCadena(b.dataset.cadena);
   });
   const tablero = $('md-tablero'); if (tablero) tablero.addEventListener('click', ev => {
+    const bt = ev.target.closest('[data-titular]');
+    if (bt) { ev.preventDefault(); ev.stopPropagation(); abrirTitulo(bt.dataset.titular); return; }
     const b = ev.target.closest('[data-aislar]');
     if (b) { aislarCadena(b.dataset.aislar); return; }
     if (ev.target.closest('[data-cancelar-conectar]')) { cancelarConectar(); }
+  });
+  const mtGuardar = $('md-mt-guardar'); if (mtGuardar) mtGuardar.addEventListener('click', guardarTitulo);
+  const mtInput = $('md-mt-input'); if (mtInput) mtInput.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); guardarTitulo(); }
   });
   const movil = $('md-movil'); if (movil) movil.addEventListener('click', ev => {
     const ir = ev.target.closest('[data-ir]');

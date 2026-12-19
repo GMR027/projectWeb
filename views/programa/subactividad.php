@@ -150,12 +150,13 @@ $duracion = $subactividad->duracion($cal);
             include __DIR__ . '/_materiales-actividad.php';
             ?>
             <div class="campo campo-full">
-                <label for="icono">Icono de la subactividad</label>
-                <?php if (!empty($subactividad->icono)): ?>
-                    <p><img src="/build/img/actividades-iconos/<?php echo s(basename($subactividad->icono)); ?>" alt="" style="width:2.4rem;height:2.4rem;border-radius:50%;object-fit:cover"> <label class="campo-check"><input type="checkbox" name="quitar_icono" value="1"> Quitar icono</label></p>
-                <?php endif; ?>
-                <input type="file" id="icono" name="icono" accept="image/png,image/jpeg,image/webp,image/gif">
-                <small class="text-muted">Opcional: imagen pequeña que se muestra en el programa y la línea de tiempo.</small>
+                <?php
+                $entidadIcono = $subactividad;
+                $iconoEtiqueta = 'Icono de la subactividad';
+                $iconoAyuda = 'Opcional: imagen pequeña que se muestra en el programa y la línea de tiempo.';
+                $iconoDlgDescripcion = 'La foto del material se usará como icono de la subactividad.';
+                include __DIR__ . '/_actividad/icono.php';
+                ?>
             </div>
         </div>
         <div class="prg-form-pie">

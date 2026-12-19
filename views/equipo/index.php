@@ -105,7 +105,7 @@ $e = $editar;
         <tbody>
         <?php foreach ($lista as $x): ?>
             <tr>
-                <td><strong><?php echo s($x['nombre']); ?></strong><?php if ($x['marca'] || $x['modelo']): ?><br><small class="text-muted"><?php echo s(trim($x['marca'] . ' ' . $x['modelo'])); ?><?php echo $x['serie'] ? ' · ' . s($x['serie']) : ''; ?></small><?php endif; ?></td>
+                <td><strong><?php echo s($x['nombre']); ?></strong><?php if (!empty($restrEquipo[(int)$x['id']])): ?> <?php echo \Classes\Restricciones::insigniaVinculo($restrEquipo[(int)$x['id']]); ?><?php endif; ?><?php if ($x['marca'] || $x['modelo']): ?><br><small class="text-muted"><?php echo s(trim($x['marca'] . ' ' . $x['modelo'])); ?><?php echo $x['serie'] ? ' · ' . s($x['serie']) : ''; ?></small><?php endif; ?></td>
                 <td class="hide-m"><?php echo s($x['propietario'] ?: ($x['rentado'] ? 'Rentado' : 'Propio')); ?></td>
                 <td class="num mono"><?php echo $x['tarifa_hora'] ? '$' . number_format((float)$x['tarifa_hora'], 2) : '—'; ?></td>
                 <td class="num"><?php echo number_format((float)$x['horas'], 1); ?></td>

@@ -82,13 +82,19 @@ class AccionesRapidas
                   JOIN tipos_restriccion t ON t.id = r.tipo_id WHERE pa.proyecto_id = $pid AND r.estado = 'activa'";
         $secs[] = ['clave' => 'restr', 'titulo' => 'Restricciones activas', 'icono' => 'fa-triangle-exclamation', 'abierta' => false,
             'total' => $n("SELECT COUNT(*) $baseR"),
-            'items' => array_map(fn($f) => [
-                'titulo' => $f['tipo'] . ' · ' . $f['actividad'], 'wbs' => $f['wbs'],
-                'sub' => ($f['descripcion'] ? $cut(trim($f['descripcion']), 40) . ' · ' : '') . ($f['fecha'] ? 'liberar ' . $fecha($f['fecha']) : 'sin fecha'),
-                'chip' => $f['fecha'] && $f['fecha'] < date('Y-m-d') ? 'vencida' : '',
-                'url' => "/programa/actividades/editar$p&id=" . (int)$f['actividad_id'], 'rid' => (int)$f['rid'],
-            ], $q("SELECT r.id AS rid, a.codigo AS wbs, a.id AS actividad_id, t.nombre AS tipo, a.nombre AS actividad, r.descripcion, r.fecha $baseR ORDER BY (r.fecha IS NULL), r.fecha ASC, r.id ASC LIMIT $L")),
-            'ver' => "/programa$p"];
+            'items' => array_map(function ($f) use ($fecha, $cut, $p) {
+                $ref = $f['fecha_limite'] ?: $f['fecha'];
+                $vencida = $ref && $ref < date('Y-m-d');
+                return [
+                    'titulo' => $f['tipo'] . ' · ' . $f['actividad'], 'wbs' => $f['wbs'],
+                    'sub' => ($f['descripcion'] ? $cut(trim($f['descripcion']), 40) . ' · ' : '')
+                        . ($f['fecha_limite'] ? 'límite ' . $fecha($f['fecha_limite']) : ($f['fecha'] ? 'liberar ' . $fecha($f['fecha']) : 'sin fecha'))
+                        . ($f['responsable_texto'] ? ' · ' . $cut($f['responsable_texto'], 24) : ''),
+                    'chip' => $vencida ? 'vencida' : '',
+                    'url' => "/restricciones/ver$p&id=" . (int)$f['rid'], 'rid' => (int)$f['rid'],
+                ];
+            }, $q("SELECT r.id AS rid, a.codigo AS wbs, a.id AS actividad_id, t.nombre AS tipo, a.nombre AS actividad, r.descripcion, r.fecha, r.fecha_limite, r.responsable_texto $baseR ORDER BY (r.fecha_limite IS NULL), r.fecha_limite ASC, (r.fecha IS NULL), r.fecha ASC, r.id ASC LIMIT $L")),
+            'ver' => "/restricciones$p"];
 
         // --- Bitácora alta / crítica ---
         $baseB = "FROM bitacora WHERE proyecto_id = $pid AND importancia IN ('alta','critica')";

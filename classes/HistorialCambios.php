@@ -41,7 +41,7 @@ class HistorialCambios
      */
     public const HERRAMIENTAS = [
         'programa' => 'Programa', 'dependencias' => 'Dependencias de obra', 'lineatiempo' => 'Línea de tiempo activa',
-        'lookahead' => 'Lookahead', 'planificador' => 'Planificador', 'vplan' => 'Vplan', 'lastplanner' => 'Last Planner',
+        'lookahead' => 'Lookahead', 'planificador' => 'Planificador', 'restricciones' => 'Restricciones', 'vplan' => 'Vplan', 'lastplanner' => 'Last Planner',
         'recursos' => 'Recursos y cuadrillas', 'calendario' => 'Calendario', 'reportes' => 'Reporte diario',
         'bitacora' => 'Bitácora de obra', 'minutas' => 'Minutas', 'evidencias' => 'Evidencias',
         'curvas' => 'Curvas de productividad', 'seguridad' => 'Seguridad y permisos', 'punch' => 'Punch list',

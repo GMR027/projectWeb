@@ -504,6 +504,7 @@ class AjustesController
             'presupuesto' => 'conceptos',
             'rfi' => 'rfi',
             'submittal' => 'submittals',
+            'dependencias' => 'materiales',
             'reportes' => ([
                 'reporte' => 'reportes', 'bitacora' => 'bitacora', 'minuta' => 'minutas',
                 'submittal' => 'submittals', 'material' => 'materiales', 'evidencia' => 'evidencias',
@@ -584,7 +585,7 @@ class AjustesController
         $toolDe = ['prog_pdf' => 'programa', 'prog_xml' => 'programa', 'prog_pod' => 'programa',
             'presupuesto' => 'conceptos',
             'la_pdf' => 'lookahead', 'la_xlsx' => 'lookahead', 'msr_pdf' => 'msr', 'msr_xlsx' => 'msr',
-            'curvas' => 'curvas', 'vplan' => 'vplan'];
+            'curvas' => 'curvas', 'vplan' => 'vplan', 'dependencias' => 'materiales'];
         $quiere = fn(string $k) => ($incluir === null || in_array($k, $incluir, true)) && herramienta_permitida($toolDe[$k] ?? 'programa');
         if ($incluir === []) {
             header('Location: ' . $volverError('Marca al menos un formato para exportar'));
@@ -660,6 +661,10 @@ class AjustesController
             }
         } else {
             $omitidos[] = 'Curvas de productividad: el proyecto no tiene curvas';
+        }
+
+        if ($quiere('dependencias')) {
+            $agregar('07_Dependencias', 'Dependencias de materiales PDF', fn() => (new \Classes\Exportadores\DependenciasMaterialesPdfExporter($proyecto))->generar("Dependencias-materiales"));
         }
 
         if (!$quiere('vplan')) {
@@ -916,6 +921,16 @@ class AjustesController
                     $exporter = $salida === 'pdf'
                         ? (new \Classes\Exportadores\PresupuestoPdfExporter($proyecto))->setDatos($datos)->setFecha($fecha)
                         : (new \Classes\Exportadores\PresupuestoSheetExporter($proyecto))->setFormato($salida)->setDatos($datos);
+                    break;
+                case 'dependencias':
+                    $estadoDep = texto_param($_POST['estado'] ?? '');
+                    if (!in_array($estadoDep, ['bloqueado', 'listo', 'justo', 'sinrequisitos'], true)) $estadoDep = '';
+                    $exporter = (new \Classes\Exportadores\DependenciasMaterialesPdfExporter($proyecto))->setFiltros([
+                        'q' => texto_param($_POST['q'] ?? ''),
+                        'especialidad' => texto_param($_POST['especialidad'] ?? ''),
+                        'estado' => $estadoDep,
+                        'solo' => !empty($_POST['solo']),
+                    ]);
                     break;
                 case 'xml':
                     $exporter = (new \Classes\Exportadores\MspdiXmlExporter($proyecto))->setIncluirSubactividades($incluirSub);

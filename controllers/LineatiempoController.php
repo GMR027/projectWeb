@@ -513,8 +513,7 @@ class LineatiempoController
         if ($restriccion->estado !== 'activa') {
             json_respuesta(['success' => false, 'error' => 'La restricción ya estaba resuelta'], 409);
         }
-        $restriccion->estado = 'resuelta';
-        $restriccion->guardar();
+        \Classes\Restricciones::resolver($restriccion, '', usuario_actual() ?: []);
         json_respuesta(['success' => true]);
     }
 

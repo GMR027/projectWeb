@@ -18,6 +18,7 @@ use Controllers\TraductorController;
 use Controllers\EscritorioApiController;
 use Controllers\EnsambladorController;
 use Controllers\EnsambleController;
+use Controllers\RestriccionesController;
 use Controllers\AnalisisMaterialesController;
 use Controllers\CentroIAController;
 use Controllers\AppIAController;
@@ -258,6 +259,14 @@ $router->post('/programa/restricciones/editar', [ProgramaController::class, 'edi
 $router->post('/programa/restricciones/eliminar', [ProgramaController::class, 'eliminarRestriccion']);
 $router->post('/programa/restricciones/resolver', [ProgramaController::class, 'resolverRestriccion']);
 
+// Herramienta Restricciones (Planeación): tablero, lista, historial y reportes
+$router->get('/restricciones', [RestriccionesController::class, 'index']);
+$router->get('/restricciones/ver', [RestriccionesController::class, 'ver']);
+$router->get('/restricciones/archivo', [RestriccionesController::class, 'archivo']);
+$router->post('/restricciones/recordatorio/posponer', [RestriccionesController::class, 'posponer']);
+$router->get('/restricciones/exportar', [RestriccionesController::class, 'exportar']);
+$router->post('/api/restricciones/clima', [RestriccionesController::class, 'apiClima']);
+
 // ========== LOOKAHEAD 4WLA ==========
 $router->get('/lookahead', [LookaheadController::class, 'index']);
 $router->post('/api/actividad/pta', [LookaheadController::class, 'togglePta']);
@@ -276,11 +285,13 @@ $router->get('/materiales/ficha', [MaterialController::class, 'ficha']);
 
 // Dependencias de materiales (muchos a muchos): qué material requiere que otros estén disponibles
 $router->get('/materiales/dependencias', [MaterialDependenciasController::class, 'index']);
+$router->get('/materiales/dependencias/exportar', [MaterialDependenciasController::class, 'exportar']);
 $router->get('/api/materiales/dependencias/datos', [MaterialDependenciasController::class, 'datos']);
 $router->post('/api/materiales/dependencias/guardar', [MaterialDependenciasController::class, 'guardar']);
 $router->post('/api/materiales/dependencias/guardar-varios', [MaterialDependenciasController::class, 'guardarVarios']);
 $router->post('/api/materiales/dependencias/eliminar', [MaterialDependenciasController::class, 'eliminar']);
 $router->post('/api/materiales/dependencias/modo', [MaterialDependenciasController::class, 'modo']);
+$router->post('/api/materiales/dependencias/titulo', [MaterialDependenciasController::class, 'titulo']);
 $router->post('/api/materiales/dependencias/previa', [MaterialDependenciasController::class, 'previa']);
 $router->post('/api/materiales/dependencias/aplicar', [MaterialDependenciasController::class, 'aplicar']);
 $router->post('/api/materiales/dependencias/deshacer', [MaterialDependenciasController::class, 'deshacer']);
@@ -541,6 +552,7 @@ $router->get('/riesgos/pdf', [RiesgoController::class, 'pdf']);
 // Equipo y maquinaria
 $router->get('/equipo', [EquipoController::class, 'index']);
 $router->post('/equipo/guardar', [EquipoController::class, 'guardar']);
+$router->post('/equipo/api/guardar', [EquipoController::class, 'apiGuardar']);
 $router->post('/equipo/horas', [EquipoController::class, 'horas']);
 $router->post('/equipo/horas/eliminar', [EquipoController::class, 'eliminarHoras']);
 $router->post('/equipo/eliminar', [EquipoController::class, 'eliminar']);
@@ -1137,6 +1149,14 @@ if (is_admin() && \Classes\ResumenObra::pendiente()) {
         ignore_user_abort(true);
         if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
         try { \Classes\ResumenObra::ejecutarSiToca(); } catch (\Throwable $e) { error_log('Resumen de obra: ' . $e->getMessage()); }
+    });
+}
+// Recordatorios de restricciones sin cron: igual que el clima, solo si entra un admin pasada la hora
+if (is_admin() && \Classes\RestriccionesAvisos::pendiente()) {
+    register_shutdown_function(function () {
+        ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+        try { \Classes\RestriccionesAvisos::ejecutarSiToca(); } catch (\Throwable $e) { error_log('Recordatorios de restricciones: ' . $e->getMessage()); }
     });
 }
 // Respaldo diario sin cron: si el admin entra después de la hora programada y falta el de hoy, se hace al terminar la petición

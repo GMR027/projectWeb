@@ -211,13 +211,13 @@ $tiposLimite = [
                     <small><?php echo s(t('Posición dentro de la partida.')); ?></small>
                 </div>
                 <div class="campo act-col-9">
-                    <label for="icono"><?php echo s(t('Icono de la actividad')); ?></label>
-                    <?php if ($esEdicion && !empty($actividad->icono)): ?>
-                        <span class="prg-icono-vista"><img src="<?php echo s($actividad->urlIcono()); ?>" alt="<?php echo s(t('Icono actual')); ?>"></span>
-                        <label class="campo-check"><input type="checkbox" name="quitar_icono" value="1"> <?php echo s(t('Quitar el icono actual')); ?></label>
-                    <?php endif; ?>
-                    <input type="file" id="icono" name="icono" accept="image/png,image/jpeg,image/webp,image/gif">
-                    <small><?php echo s(t('Opcional: imagen circular sobre la barra en la Línea de tiempo.')); ?></small>
+                    <?php
+                    $entidadIcono = $actividad;
+                    $iconoEtiqueta = t('Icono de la actividad');
+                    $iconoAyuda = t('Opcional: imagen circular sobre la barra en la Línea de tiempo.');
+                    $iconoDlgDescripcion = t('La foto del material se usará como icono de la actividad.');
+                    include __DIR__ . '/icono.php';
+                    ?>
                 </div>
             </div>
         </details>

@@ -66,14 +66,86 @@ rediseño con referencias de Stitch se detalla en `docs/rediseno-dependencias-ma
 - KPIs en franja: relaciones y materiales bloqueados filtran la vista; actividades bloqueadas y
   atrasadas abren la vista previa de reprogramación (editores); días de atraso.
 - Vista **Cadenas**: un **carril por cadena** (componente conectado), niveles dentro del carril,
-  líneas SVG con flecha y etiqueta de requisito/retraso, tarjetas con los nombres de lo que
-  necesitan y de lo que los necesita, resaltado de la cadena completa al pasar el cursor y
+  líneas SVG ortogonales con flecha y etiqueta de requisito/retraso, tarjetas con los nombres de lo
+  que necesitan y de lo que los necesita, resaltado de la cadena completa al pasar el cursor y
   **Aislar cadena**. El mapa tiene ventana con **zoom y paneo** como el Editor: rueda/pellizco
   hacia el cursor, arrastre del fondo, `Espacio` + arrastrar o botón central, doble toque y
-  controles «− / % / + / Ajustar». El material seleccionado se destaca más y las cadenas y
-  materiales no conectados se atenúan. Los materiales sin relaciones van en una sección
-  plegable aparte. En móvil las cadenas se muestran en pasos verticales (también con botón
-  para aislar).
+  controles «− / % / + / Ajustar».
+- **Claridad en mapas densos:** las tarjetas se ordenan por sus vecinos (baricentro) para reducir
+  cruces; en cadenas grandes se reparten en **columnas equilibradas** moviendo los materiales con
+  holgura hacia la derecha (respetando siempre el orden de dependencias) para aprovechar el ancho
+  disponible. La densidad **Automática** elige **Cómodo**, **Compacto** o **Nodos** según la
+  cantidad de materiales: Nodos oculta foto y metadatos secundarios, achica columnas y pasillos y
+  deja nombre, estado, fecha y **grados de conexión** (`← N` necesita antes / `N →` lo necesitan),
+  conservando la **miniatura de la foto** del material para identificarlo; el panel «Ruta del
+  material» muestra también miniaturas en los chips «Necesita antes» / «Después» y en «Este
+  material», además de la cabecera y el listado de relaciones. **Ancho** ajusta el
+  mapa al ancho de la ventana (llenando el espacio horizontal y permitiendo desplazarse en
+  vertical) y **Todo** encuadra el mapa completo.
+- **Líneas legibles:** las relaciones salen de puertos (punto de color en la tarjeta origen)
+  distribuidos, usan corredores por pasillo y un corredor superior para las que saltan columnas;
+  las rutas largas **reutilizan pistas** si no comparten pasillo, así el corredor superior crece
+  solo lo necesario. Los contornos se dibujan en una capa separada de los trazos para que ningún
+  borde tape otra relación; línea continua para requisito entregado y discontinua para instalado.
+  En reposo las líneas son tenues para que destaquen las tarjetas; al pasar el cursor por una
+  relación o seleccionar un material, sus conexiones se dibujan **encima del resto** en una capa
+  activa con trazo animado que marca la dirección, puertos más visibles y el resto se atenúa. Cada
+  relación conserva un **color propio**, mientras que el estado del material (Disponible, Llega
+  tarde, Bloqueado, etc.) se muestra dentro de la tarjeta. Las etiquetas tienen modo **Automático
+  / Todas / Al foco / Ocultas** y anticolisión.
+- **Ocultar materiales (select «Ocultar»):** con un material seleccionado permite ocultar del mapa
+  los materiales **fuera del foco** (según el modo de Foco), los **dependientes** del material
+  (hacia adelante) o los **no seleccionados y dependientes** (`Solo material y dependencias`, deja
+  visible el material y todos sus prerrequisitos). Las tarjetas, columnas vacías, carriles vacíos,
+  líneas y etiquetas se recalculan para la nueva red visible y la vista se reencuadra; la opción se
+  recuerda en `localStorage` (`md-ocultar`). En «Solo material y dependencias» los materiales
+  visibles no se atenúan por el foco para poder leer toda la red.
+- **Foco y densidad:** al seleccionar o pasar el cursor por un material se puede enfocar su
+  **vecindario directo**, la **ruta completa**, solo lo que necesita, solo lo que depende de él o
+  toda la cadena; las tarjetas tienen modo **Cómodo / Compacto / Nodos**. El material seleccionado
+  se destaca más y las cadenas y materiales no conectados se atenúan. Los materiales sin relaciones
+  van en una sección plegable aparte. En móvil las cadenas se muestran en pasos verticales
+  (también con botón para aislar).
+- **Exportar PDF** (cabecera; visible si `puede_descargar()`, bloqueado en demo): `GET
+  /materiales/dependencias/exportar` genera un reporte tabloide horizontal con portada/KPIs e
+  índice de **materiales finales (punto B)**. Por cada red de materiales finales (hojas del grafo
+  que comparten exactamente los mismos prerrequisitos) dibuja una hoja de trazabilidad: los
+  prerrequisitos a la izquierda y el/los materiales finales a la derecha, con flechas de
+  prerrequisito→dependiente, la **ruta principal más larga resaltada en naranja**, nodos de la
+  ruta con fondo tenue y el objetivo con borde naranja. Al pie de la hoja se lee la ruta principal
+  completa (`A → B → … → punto B`); los objetivos que comparten red se agrupan en la misma hoja.
+  Cierra con anexos de materiales sin conexiones y tabla de relaciones (prerrequisito, dependiente,
+  requisito, retraso y nota). Respeta filtros (`q`, `esp`, `estado`, `solo`) y cadena aislada
+  (`aislar_material`); nombre con `generar_nombre_archivo()` y marca del proyecto.
+  Los nodos del mapa, el índice y los materiales sin conexiones muestran la **foto del material**
+  (miniatura JPEG en base64 con caché) para identificarlos visualmente. Las hojas siguen el estilo
+  del mapa web: tarjetas redondeadas con fondo y borde por estado, foto, referencia, grados
+  `← N` / `N →`, píldora de estado con punto, fecha y **halo en el material objetivo**; cada
+  relación usa su **color propio** con línea discontinua, contorno blanco, punto de origen, flecha
+  y **etiqueta tipo píldora** (`Entregado` / `Instalado` y retraso) colocada con anticolisión
+  (en redes densas se priorizan ruta principal y conexiones directas al objetivo; el anexo lista
+  todas).
+  Implementación: `Classes\Exportadores\DependenciasMaterialesPdfExporter` +
+  `views/exportar/pdf-dependencias-materiales.php`; `DependenciasMateriales::mapa()` /
+  `estadoMaterial()` en servidor y pruebas puras en `tests/run.php`.
+- **Exportar solo el material seleccionado**: el botón **Exportar PDF** es un menú con dos
+  opciones: reporte completo o **solo el material seleccionado + sus dependencias**
+  (`enfocar_material=<id>`). El mapa envía una instantánea compacta de su **vista actual**
+  (`vista_mapa`: columnas visibles, orden de tarjetas, `ocultar` y `foco_modo`), de modo que el PDF
+  reproduce exactamente la pantalla: mismas columnas/etiquetas (`Columna N` o `Nivel N`), mismos
+  materiales visibles, el material seleccionado con doble borde y halo y sus conexiones visibles
+  (incluidos los dependientes visibles, como el NVR). Si se llama sin instantánea (por ejemplo
+  desde un enlace antiguo), exporta el material con todos sus prerrequisitos. Las hojas de la
+  vista actual muestran «Vista actual del mapa · Material seleccionado» y su foco/ocultar.
+- **Título de cadena**: en cada carril y en la barra «Cadena seleccionada/aislada» hay un botón
+  para **poner o editar un título** (solo editores). Se guarda en
+  `material_dependencia_cadenas` (`database/migracion_dependencias_cadenas.sql`) con clave
+  `sha1` de los ids ordenados de la cadena; se muestra en el mapa, en el panel de cadena y en el
+  reporte PDF (portada y cabecera de la hoja). Si la composición de la cadena cambia, el título
+  deja de aplicar y vuelve el resumen automático. `POST /api/materiales/dependencias/titulo`.
+- **Centro de Exportación**: formato `dependencias` (`/exportar`), tarjeta propia con filtros de
+  especialidad, estado, búsqueda y «solo con relaciones», y opción en **Exportar todo** dentro de
+  `07_Dependencias/`.
 - Vista **Lista**: columnas «Necesita antes» y «Lo necesitan después» con chips clicables de nombres.
 - Panel **Ruta del material**: bloque Antes → Este material → Después con chips, fechas
   (disponible desde, se necesita el con «N días tarde», instalado), secciones Necesita antes / Lo

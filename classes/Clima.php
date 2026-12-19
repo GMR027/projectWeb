@@ -62,6 +62,111 @@ class Clima
         return null;
     }
 
+    /** Geocodifica un texto libre (lugar, dirección corta) y devuelve ['lugar','lat','lon'] o null */
+    public static function geocodificar(string $texto): ?array
+    {
+        $texto = trim($texto);
+        if ($texto === '') return null;
+        $r = self::pedir('https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&format=json&name=' . rawurlencode($texto));
+        $x = $r['results'][0] ?? null;
+        if (!$x) return null;
+        $lugar = trim(($x['name'] ?? $texto) . ', ' . ($x['admin1'] ?? '') . ', ' . ($x['country'] ?? ''), ', ');
+        return ['lugar' => $lugar, 'lat' => (float)$x['latitude'], 'lon' => (float)$x['longitude']];
+    }
+
+    /** Interpreta un texto manual: coordenadas «lat,lon» o un lugar para geocodificar */
+    public static function resolverLugarManual(string $texto): ?array
+    {
+        $texto = trim($texto);
+        if ($texto === '') return null;
+        if (preg_match('/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/', $texto, $m) && abs((float)$m[1]) <= 90 && abs((float)$m[2]) <= 180) {
+            return ['lugar' => 'Coordenadas manuales (' . (float)$m[1] . ', ' . (float)$m[2] . ')', 'lat' => (float)$m[1], 'lon' => (float)$m[2]];
+        }
+        return self::geocodificar($texto);
+    }
+
+    /**
+     * Clima de la ventana de 24 horas que termina el día indicado (hoy: a esta hora; otro día: al final del día).
+     * Usa el pronóstico (incluye horas recientes) o el archivo histórico si la fecha es antigua.
+     * @return array{ok:bool, error?:string, lugar:string, lat:float, lon:float, desde:string, hasta:string,
+     *   precip_mm:float, viento_kmh:float, tmax:?float, tmin:?float, condicion:string, detalle:array, resumen:string}|null
+     */
+    public static function ventana24(float $lat, float $lon, string $fecha, string $lugar = ''): ?array
+    {
+        $d = \DateTime::createFromFormat('Y-m-d', $fecha);
+        if (!$d || $d->format('Y-m-d') !== $fecha) $fecha = date('Y-m-d');
+        $tz = new \DateTimeZone(date_default_timezone_get() ?: 'UTC');
+        $hoy = date('Y-m-d');
+        if ($fecha === $hoy) {
+            $fin = new \DateTime('now', $tz);
+        } else {
+            $fin = new \DateTime($fecha . ' 23:59:59', $tz);
+        }
+        $inicio = (clone $fin)->modify('-24 hours');
+        // Un día extra a cada lado para que la API devuelva todas las horas de la ventana
+        $rangoIni = (clone $inicio)->modify('-1 day')->format('Y-m-d');
+        $rangoFin = (clone $fin)->modify('+1 day')->format('Y-m-d');
+        $dias = (int)floor((strtotime($fecha) - strtotime($hoy)) / 86400);
+        $hourly = 'temperature_2m,precipitation,wind_speed_10m';
+        if ($dias < -2) {
+            $url = 'https://archive-api.open-meteo.com/v1/archive?latitude=' . rawurlencode((string)$lat) . '&longitude=' . rawurlencode((string)$lon)
+                . '&start_date=' . $rangoIni . '&end_date=' . $rangoFin . '&hourly=' . $hourly . '&timezone=auto';
+        } else {
+            $url = 'https://api.open-meteo.com/v1/forecast?latitude=' . rawurlencode((string)$lat) . '&longitude=' . rawurlencode((string)$lon)
+                . '&start_date=' . $rangoIni . '&end_date=' . $rangoFin . '&hourly=' . $hourly . '&timezone=auto';
+        }
+        $r = self::pedir($url);
+        $h = $r['hourly'] ?? null;
+        if (!is_array($h) || empty($h['time'])) return null;
+        $pts = [];
+        $tmax = $tmin = null;
+        $precip = 0.0;
+        $viento = 0.0;
+        $iniTs = $inicio->getTimestamp();
+        $finTs = $fin->getTimestamp();
+        foreach ($h['time'] as $i => $tiempo) {
+            try {
+                $dt = new \DateTime((string)$tiempo, $tz);
+            } catch (\Throwable $e) {
+                continue;
+            }
+            $ts = $dt->getTimestamp();
+            if ($ts < $iniTs || $ts > $finTs) continue;
+            $temp = isset($h['temperature_2m'][$i]) && is_numeric($h['temperature_2m'][$i]) ? (float)$h['temperature_2m'][$i] : null;
+            $pp = isset($h['precipitation'][$i]) && is_numeric($h['precipitation'][$i]) ? (float)$h['precipitation'][$i] : 0.0;
+            $vv = isset($h['wind_speed_10m'][$i]) && is_numeric($h['wind_speed_10m'][$i]) ? (float)$h['wind_speed_10m'][$i] : 0.0;
+            $precip += $pp;
+            $viento = max($viento, $vv);
+            if ($temp !== null) {
+                $tmax = $tmax === null ? $temp : max($tmax, $temp);
+                $tmin = $tmin === null ? $temp : min($tmin, $temp);
+            }
+            $pts[] = ['t' => $dt->format('Y-m-d H:i'), 'temp' => $temp, 'precip' => $pp, 'viento' => $vv];
+        }
+        if (!$pts) return null;
+        $resumenArr = ['precip_mm' => round($precip, 1), 'viento_kmh' => round($viento, 1), 'tmax' => $tmax, 'tmin' => $tmin, 'prob' => null];
+        $cond = self::condicion($resumenArr);
+        $out = [
+            'ok' => true, 'lugar' => $lugar, 'lat' => $lat, 'lon' => $lon,
+            'desde' => $inicio->format('Y-m-d H:i:s'), 'hasta' => $fin->format('Y-m-d H:i:s'),
+            'precip_mm' => round($precip, 1), 'viento_kmh' => round($viento, 1),
+            'tmax' => $tmax, 'tmin' => $tmin, 'condicion' => $cond ?: '',
+            'detalle' => $pts,
+        ];
+        $out['resumen'] = self::resumenVentana($out);
+        return $out;
+    }
+
+    /** Texto corto de una ventana de 24 h */
+    public static function resumenVentana(array $d): string
+    {
+        $t = '24 h: ';
+        if (isset($d['tmax']) && $d['tmax'] !== null) $t .= 'máx ' . round((float)$d['tmax']) . '° / mín ' . round((float)($d['tmin'] ?? $d['tmax'])) . '° · ';
+        $t .= 'lluvia ' . rtrim(rtrim(number_format((float)($d['precip_mm'] ?? 0), 1, '.', ''), '0'), '.') . ' mm · viento ' . round((float)($d['viento_kmh'] ?? 0)) . ' km/h';
+        if (!empty($d['condicion'])) $t .= ' · ⚠ ' . $d['condicion'];
+        return $t;
+    }
+
     /** Lugar ya ubicado del proyecto (sin consultar nada), o null */
     public static function lugarGuardado(int $pid): ?string
     {

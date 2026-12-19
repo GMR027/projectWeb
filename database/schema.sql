@@ -290,20 +290,21 @@ CREATE TABLE actividades (
 CREATE TABLE tipos_restriccion (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(50) NOT NULL UNIQUE,
+    clave VARCHAR(30) NOT NULL DEFAULT 'otro',  -- comportamiento fijo: clima, contrato, ingenieria, rfi, etc.
     color VARCHAR(7) DEFAULT '#FF5A1F'
 ) ENGINE=InnoDB;
 
-INSERT INTO tipos_restriccion (nombre, color) VALUES
-('Clima', '#4CD6FB'),
-('Contrato', '#FFB59E'),
-('Ingeniería', '#B2C8E8'),
-('RFI', '#FF5A1F'),
-('Submittal', '#00B2D6'),
-('Material', '#F59E0B'),
-('Equipo', '#8B5CF6'),
-('Mano de Obra', '#10B981'),
-('Acceso', '#EF4444'),
-('Otro', '#6B7280');
+INSERT INTO tipos_restriccion (nombre, clave, color) VALUES
+('Clima', 'clima', '#4CD6FB'),
+('Contrato', 'contrato', '#FFB59E'),
+('Ingeniería', 'ingenieria', '#B2C8E8'),
+('RFI', 'rfi', '#FF5A1F'),
+('Submittal', 'submittal', '#00B2D6'),
+('Material', 'material', '#F59E0B'),
+('Equipo', 'equipo', '#8B5CF6'),
+('Mano de Obra', 'mano_obra', '#10B981'),
+('Acceso', 'acceso', '#EF4444'),
+('Otro', 'otro', '#6B7280');
 
 CREATE TABLE restricciones (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -312,13 +313,41 @@ CREATE TABLE restricciones (
     tipo_id INT NOT NULL,
     codigo VARCHAR(50) DEFAULT NULL,
     descripcion TEXT,
+    responsable_id INT NULL,
+    responsable_texto VARCHAR(150) NOT NULL DEFAULT '',
     fecha DATE DEFAULT NULL,
+    fecha_limite DATE NULL,
     estado ENUM('activa', 'resuelta', 'cancelada') DEFAULT 'activa',
+    nota_resolucion TEXT NULL,
+    resuelta_en DATETIME NULL,
+    resuelta_por VARCHAR(150) NULL,
+    contrato_id INT NULL,
+    contrato_numero VARCHAR(80) NOT NULL DEFAULT '',
+    contrato_motivo VARCHAR(500) NOT NULL DEFAULT '',
+    depende_de ENUM('usuario','cliente') NULL,
+    fecha_recordatorio DATE NULL,
+    fecha_aviso DATE NULL,
+    fecha_emision DATE NULL,
+    fecha_respuesta_esperada DATE NULL,
+    fecha_resolucion DATE NULL,
+    material_id INT NULL,
+    equipo_id INT NULL,
+    rfi_id INT NULL,
+    submittal_id INT NULL,
+    clima_lugar VARCHAR(200) NOT NULL DEFAULT '',
+    clima_lat DECIMAL(9,6) NULL,
+    clima_lon DECIMAL(9,6) NULL,
+    clima_resumen VARCHAR(500) NOT NULL DEFAULT '',
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    actualizado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (actividad_id) REFERENCES actividades(id) ON DELETE CASCADE,
     FOREIGN KEY (tipo_id) REFERENCES tipos_restriccion(id),
     KEY idx_restriccion_estado (actividad_id, estado),
-    KEY idx_restriccion_subactividad (subactividad_id)
+    KEY idx_restriccion_subactividad (subactividad_id),
+    KEY idx_restr_material (material_id),
+    KEY idx_restr_equipo (equipo_id),
+    KEY idx_restr_responsable (responsable_id),
+    KEY idx_restr_limite (fecha_limite)
 ) ENGINE=InnoDB;
 
 -- ============================================================
@@ -1161,6 +1190,17 @@ CREATE TABLE material_dependencias_cambios (
     proyecto_id INT NOT NULL,
     cambios_json LONGTEXT NOT NULL,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE material_dependencia_cadenas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    clave CHAR(40) NOT NULL,
+    titulo VARCHAR(160) NOT NULL DEFAULT '',
+    actualizado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_matdep_cadena (proyecto_id, clave),
+    KEY idx_matdep_cadena_proyecto (proyecto_id),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 -- Conexiones de IA que el admin usa desde la app de escritorio (Project Web Desktop). No se guardan API keys.
@@ -3423,4 +3463,111 @@ CREATE TABLE IF NOT EXISTS asistente_borradores (
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
     FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
     FOREIGN KEY (conversacion_id) REFERENCES asistente_conversaciones(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- RESTRICCIONES AVANZADAS (ver database/migracion_restricciones_avanzadas.sql)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS restriccion_recordatorios (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    restriccion_id INT NOT NULL,
+    origen ENUM('tipo','manual') NOT NULL DEFAULT 'manual',
+    clave VARCHAR(30) NOT NULL DEFAULT '',
+    fecha DATE NOT NULL,
+    mensaje VARCHAR(255) NOT NULL DEFAULT '',
+    plataforma TINYINT(1) NOT NULL DEFAULT 1,
+    telegram TINYINT(1) NOT NULL DEFAULT 1,
+    enviado TINYINT(1) NOT NULL DEFAULT 0,
+    enviado_en DATETIME NULL,
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_rr_restriccion (restriccion_id),
+    KEY idx_rr_fecha (fecha, enviado),
+    FOREIGN KEY (restriccion_id) REFERENCES restricciones(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS restriccion_archivos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    restriccion_id INT NOT NULL,
+    origen ENUM('subido','archivo') NOT NULL DEFAULT 'subido',
+    archivo_id INT NULL,
+    nombre VARCHAR(200) NOT NULL DEFAULT '',
+    nombre_original VARCHAR(255) NOT NULL DEFAULT '',
+    archivo_guardado VARCHAR(255) NOT NULL DEFAULT '',
+    mime VARCHAR(120) NOT NULL DEFAULT '',
+    tamano INT UNSIGNED NOT NULL DEFAULT 0,
+    subido_por VARCHAR(150) NOT NULL DEFAULT '',
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_ra_restriccion (restriccion_id),
+    KEY idx_ra_archivo (archivo_id),
+    FOREIGN KEY (restriccion_id) REFERENCES restricciones(id) ON DELETE CASCADE,
+    FOREIGN KEY (archivo_id) REFERENCES archivos(id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS restriccion_clima (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    restriccion_id INT NOT NULL,
+    fecha DATE NOT NULL,
+    desde DATETIME NULL,
+    hasta DATETIME NULL,
+    lugar VARCHAR(200) NOT NULL DEFAULT '',
+    lat DECIMAL(9,6) NULL,
+    lon DECIMAL(9,6) NULL,
+    precip_mm DECIMAL(7,1) NOT NULL DEFAULT 0,
+    viento_kmh DECIMAL(6,1) NOT NULL DEFAULT 0,
+    tmax DECIMAL(5,1) NULL,
+    tmin DECIMAL(5,1) NULL,
+    condicion VARCHAR(40) NOT NULL DEFAULT '',
+    detalle_json TEXT NULL,
+    manual TINYINT(1) NOT NULL DEFAULT 0,
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_clima_restr_fecha (restriccion_id, fecha),
+    FOREIGN KEY (restriccion_id) REFERENCES restricciones(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS restriccion_eventos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    restriccion_id INT NOT NULL,
+    proyecto_id INT NOT NULL,
+    usuario_id INT NULL,
+    usuario_nombre VARCHAR(150) NOT NULL DEFAULT '',
+    tipo VARCHAR(30) NOT NULL DEFAULT '',
+    descripcion VARCHAR(500) NOT NULL DEFAULT '',
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_re_proyecto (proyecto_id, restriccion_id),
+    KEY idx_re_restriccion (restriccion_id),
+    FOREIGN KEY (restriccion_id) REFERENCES restricciones(id) ON DELETE CASCADE,
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS restricciones_historial (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    restriccion_id INT NOT NULL,
+    actividad_id INT NULL,
+    actividad_codigo VARCHAR(50) NOT NULL DEFAULT '',
+    actividad_nombre VARCHAR(300) NOT NULL DEFAULT '',
+    subactividad_id INT NULL,
+    tipo_id INT NULL,
+    tipo_nombre VARCHAR(100) NOT NULL DEFAULT '',
+    tipo_clave VARCHAR(30) NOT NULL DEFAULT '',
+    codigo VARCHAR(50) NOT NULL DEFAULT '',
+    descripcion TEXT NULL,
+    fecha DATE NULL,
+    fecha_limite DATE NULL,
+    estado VARCHAR(20) NOT NULL DEFAULT '',
+    responsable VARCHAR(150) NOT NULL DEFAULT '',
+    resuelta_en DATETIME NULL,
+    resuelta_por VARCHAR(150) NULL,
+    nota_resolucion TEXT NULL,
+    eliminada_en DATETIME NOT NULL,
+    eliminada_por VARCHAR(150) NOT NULL DEFAULT '',
+    datos_json LONGTEXT NULL,
+    eventos_json LONGTEXT NULL,
+    archivos_json LONGTEXT NULL,
+    recordatorios_json LONGTEXT NULL,
+    clima_json LONGTEXT NULL,
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_rh_proyecto (proyecto_id, eliminada_en),
+    KEY idx_rh_restriccion (restriccion_id),
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

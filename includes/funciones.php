@@ -677,6 +677,56 @@ function guardar_imagen_subida(string $campo, string $carpeta, ?string &$error =
     }
 }
 
+/**
+ * Copia la foto de un material del catálogo como icono independiente en public/build/img/actividades-iconos/.
+ * La re-codifica (400 px) para que quede ligera y sin metadatos. Devuelve el nombre o null con $error.
+ */
+function guardar_icono_desde_material(string $imagenMaterial, ?string &$error = null): ?string
+{
+    $error = null;
+    $origen = \Classes\Imagenes::ruta($imagenMaterial);
+    if (!$origen) {
+        $error = 'La imagen del material elegido ya no está disponible.';
+        return null;
+    }
+    $destino = __DIR__ . '/../public/build/img/actividades-iconos';
+    if (!is_dir($destino) && !@mkdir($destino, 0775, true) && !is_dir($destino)) {
+        $error = 'No se pudo crear la carpeta de iconos en el servidor.';
+        error_log('Icono desde material: no se pudo crear ' . $destino);
+        return null;
+    }
+    if (!is_writable($destino)) {
+        $error = 'La carpeta de iconos no tiene permisos de escritura en el servidor.';
+        error_log('Icono desde material: carpeta no escribible ' . $destino);
+        return null;
+    }
+    try {
+        $r = \Classes\Imagenes::codificar($origen, 400, 88);
+        if (!$r) {
+            $error = 'No se pudo procesar la imagen del material.';
+            return null;
+        }
+        $nombre = \Classes\Imagenes::guardarBinario($destino, $r['bin'], $r['ext']);
+        if (!$nombre) {
+            $error = 'El servidor no pudo guardar el icono. Revisa los permisos de la carpeta de imágenes.';
+            return null;
+        }
+        return $nombre;
+    } catch (\Throwable $e) {
+        error_log('Icono desde material: ' . $e->getMessage());
+        $error = 'No se pudo guardar el icono. Inténtalo de nuevo.';
+        return null;
+    }
+}
+
+/** Borra el archivo de un icono de actividad o subactividad (siempre dentro de actividades-iconos) */
+function eliminar_icono_actividad(?string $nombre): void
+{
+    if (!$nombre) return;
+    $ruta = __DIR__ . '/../public/build/img/actividades-iconos/' . basename((string)$nombre);
+    if (is_file($ruta)) @unlink($ruta);
+}
+
 /** Texto seguro para nombres de archivo: sin acentos ni espacios ("Tubo Conduit 1/2" => "Tubo-Conduit-1-2") */
 function slug_archivo(string $texto): string
 {
@@ -744,7 +794,8 @@ function marca_subactividad(bool $visible = true): string
     static $html = null;
     if ($html === null) {
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path d="M3 1v6.5A2.5 2.5 0 0 0 5.5 10H11" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 7 12 10l-3.5 3" fill="none" stroke="#64748b" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        $html = '<img src="data:image/svg+xml;base64,' . base64_encode($svg) . '" class="marca-sub" alt="" aria-hidden="true" style="width:1.05em;height:1.05em;vertical-align:-0.15em;margin-right:0.22em">';
+        // display:inline-block gana al `img { display: block }` global: la flecha va en la misma línea que el nombre.
+        $html = '<img src="data:image/svg+xml;base64,' . base64_encode($svg) . '" class="marca-sub" alt="" aria-hidden="true" style="display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.15em;margin-right:0.22em">';
     }
     return $html;
 }
@@ -1240,6 +1291,7 @@ function css_paginas_de_vista(?string $vista): ?array
     $mapa = [
         // Herramientas con hoja propia
         'programa' => ['programa', 'programador'],
+        'restricciones' => ['restricciones'],
         'lineatiempo' => ['lineatiempo'],
         'planificador' => ['planificador'],
         'redactor' => ['redactor', 'documentos'],

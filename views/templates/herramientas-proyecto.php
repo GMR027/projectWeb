@@ -7,6 +7,7 @@ function ayudas_herramientas(): array
 {
     return [
         '/programa' => ['Tabla WBS con partidas y actividades, y su Gantt por semanas. Aquí se captura el avance y se calculan las fechas con el calendario del proyecto.', 'programa'],
+        '/restricciones' => ['Control de restricciones de obra: tablero de activas y vencidas, lista con filtros, historial permanente (resueltas y eliminadas), recordatorios y reportes.', 'restricciones'],
         '/planificador' => ['Acomoda las actividades en el tiempo y simula escenarios antes de cambiar el programa.', 'planificador'],
         '/dependencias' => ['Relaciones entre actividades (FS, SS, FF, SF) con holguras y ruta crítica.', 'dependencias'],
         '/lineatiempo' => ['Gantt diario de todos los meses del proyecto, agrupado por partida y con lo que se está ejecutando a la vista: arrastra las barras para reprogramar, la rueda del ratón amplía o reduce y su botón central permite arrastrar el diagrama; se guarda al instante.', 'lineatiempo'],
@@ -101,6 +102,7 @@ function herramientas_proyecto($proyecto): array
         ['Planeación', '/lineatiempo', 'fa-chart-gantt', 'Línea de tiempo activa'],
         ['Planeación', '/balance', 'fa-chart-column', 'Línea de balance'],
         ['Planeación', '/lookahead', 'fa-binoculars', 'Lookahead', true, ['/planificador']],
+        ['Planeación', '/restricciones', 'fa-ban', 'Restricciones'],
         ['Planeación', '/vplan', 'fa-sheet-plastic', 'Vplan'],
         ['Planeación', '/lastplanner', 'fa-note-sticky', 'Last Planner'],
         ['Planeación', '/calendario', 'fa-calendar-days', 'Calendario'],
@@ -161,7 +163,7 @@ function herramientas_proyecto($proyecto): array
     // Etiqueta corta para la barra compacta: el nombre completo sigue en el menú y en la ayuda.
     $cortos = [
         '/programa' => 'Programa', '/dependencias' => 'Dependencias', '/lineatiempo' => 'Línea tiempo',
-        '/balance' => 'Balance', '/lookahead' => 'Lookahead', '/vplan' => 'Vplan', '/lastplanner' => 'Last Planner',
+        '/balance' => 'Balance', '/lookahead' => 'Lookahead', '/restricciones' => 'Restricciones', '/vplan' => 'Vplan', '/lastplanner' => 'Last Planner',
         '/calendario' => 'Calendario', '/lineas-base' => 'L. base', '/plantillas' => 'Tipo obra',
         '/reportes' => 'Reporte', '/bitacora' => 'Bitácora', '/minutas' => 'Minutas', '/evidencias' => 'Evidencias',
         '/curvas' => 'Curvas', '/seguridad' => 'Seguridad', '/punch' => 'Punch', '/calidad' => 'Calidad', '/rfi' => 'RFI',

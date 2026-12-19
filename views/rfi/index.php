@@ -124,6 +124,7 @@ $pre = [
                 <td>
                     <span class="mono"><?php echo s($r['numero']); ?></span> <span class="cb-tag cb-tag-<?php echo s($r['prioridad']); ?>"><?php echo s(Rfi::PRIORIDADES[$r['prioridad']]); ?></span><br>
                     <strong><?php echo s($r['asunto']); ?></strong>
+                    <?php if (!empty($restrRfi[(int)$r['id']])): ?><br><?php echo \Classes\Restricciones::insigniaVinculo($restrRfi[(int)$r['id']]); ?><?php endif; ?>
                     <?php if (trim((string)$r['pregunta']) !== ''): ?><br><small class="text-muted"><?php echo s(mb_strimwidth($r['pregunta'], 0, 160, '…')); ?></small><?php endif; ?>
                     <?php if (trim((string)$r['respuesta']) !== ''): ?><br><small><i class="fa-solid fa-reply"></i> <?php echo s(mb_strimwidth($r['respuesta'], 0, 160, '…')); ?></small><?php endif; ?>
                     <?php if ((int)($r['laminas_n'] ?? 0)): ?><br><small class="text-muted"><i class="fa-solid fa-pen-ruler"></i> <?php echo (int)$r['laminas_n']; ?> lámina(s) adjunta(s)</small><?php endif; ?>

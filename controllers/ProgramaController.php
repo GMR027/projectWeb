@@ -15,6 +15,7 @@ use Classes\Calendario;
 use Classes\GanttRenderer;
 use Classes\Dependencias;
 use Classes\ProgramaColumnas;
+use Classes\Restricciones;
 use Classes\ProgramaFilas;
 use Classes\ProgramaResumen;
 use Classes\Cantidades;
@@ -1135,6 +1136,56 @@ class ProgramaController
         \Classes\Normativa::guardarManuales('actividad', $actividadId, $proyectoId, $_POST);   // normativa capturada a mano en el formulario
     }
 
+    /** ¿El formulario trae una imagen nueva válida en el input «icono»? */
+    private static function hayIconoSubido(): bool
+    {
+        return !empty($_FILES['icono']['tmp_name'])
+            && (int)($_FILES['icono']['error'] ?? UPLOAD_ERR_OK) === UPLOAD_ERR_OK
+            && is_uploaded_file($_FILES['icono']['tmp_name']);
+    }
+
+    /**
+     * Valida el material elegido como icono (campo icono_material_id). Solo aplica si no se subió un
+     * archivo nuevo ni se está quitando el icono actual. Devuelve el material o null; si no es válido deja $error.
+     */
+    private static function materialIconoDesdePost(int $proyectoId, ?string &$error = null): ?\Model\Material
+    {
+        $error = null;
+        if (self::hayIconoSubido() || !empty($_POST['quitar_icono'])) return null;
+        $id = filter_var($_POST['icono_material_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$id) return null;
+        $material = \Model\Material::find((int)$id);
+        if (!$material || (int)$material->proyecto_id !== $proyectoId) {
+            $error = 'El material elegido no pertenece a este proyecto.';
+            return null;
+        }
+        if (empty($material->imagen)) {
+            $error = 'El material elegido no tiene imagen. Elige otro o sube una imagen.';
+            return null;
+        }
+        if (!\Classes\Imagenes::ruta((string)$material->imagen)) {
+            $error = 'La imagen del material elegido ya no está disponible.';
+            return null;
+        }
+        return $material;
+    }
+
+    /** Aplica al guardar el icono enviado (quitar, archivo nuevo o foto de un material del catálogo) */
+    private static function aplicarIconoActividad(int $actividadId, ?string $anterior, ?\Model\Material $material): void
+    {
+        if (!empty($_POST['quitar_icono'])) {
+            Actividad::quitarIcono($actividadId, $anterior);
+            return;
+        }
+        if (self::hayIconoSubido()) {
+            Actividad::subirIcono($actividadId, $anterior);
+            return;
+        }
+        if ($material) {
+            Actividad::usarIconoDeMaterial($actividadId, $anterior, (string)$material->imagen);
+        }
+    }
+
     public static function crearActividad(Router $router)
     {
         redirigir_si_no_auth();
@@ -1166,6 +1217,9 @@ class ProgramaController
             $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
             $alertas = $actividad->validar();
             if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
+            $iconoMaterialError = null;
+            $iconoMaterial = self::materialIconoDesdePost((int)$proyecto->id, $iconoMaterialError);
+            if ($iconoMaterialError) $alertas['error'][] = $iconoMaterialError;
             // La partida elegida debe pertenecer a este proyecto
             $partidaElegida = Partida::find($actividad->partida_id);
             if (!$partidaElegida || (int)$partidaElegida->proyecto_id !== (int)$proyecto->id) {
@@ -1184,8 +1238,8 @@ class ProgramaController
 
                 $resultado = $actividad->guardar();
                 if ($resultado['resultado']) {
-                    // Icono subido en el formulario (opcional; el archivo queda en public/build/img/actividades-iconos/)
-                    Actividad::subirIcono((int)$resultado['id'], null);
+                    // Icono del formulario: archivo subido o foto de un material del catálogo (queda en public/build/img/actividades-iconos/)
+                    self::aplicarIconoActividad((int)$resultado['id'], null, $iconoMaterial);
                     \Classes\CamposPersonalizados::escribirValores((int)$proyectoId, 'actividad', (int)$resultado['id'], $cp['valores']);
                     // Recalcular fechas de partida
                     $partida = Partida::find($actividad->partida_id);
@@ -1475,6 +1529,9 @@ class ProgramaController
             $cp = \Classes\CamposPersonalizados::desdePost($camposCp, $_POST['cp'] ?? []);
             $alertas = $actividad->validar();
             if ($cp['errores']) $alertas['error'] = array_merge($alertas['error'] ?? [], $cp['errores']);
+            $iconoMaterialError = null;
+            $iconoMaterial = self::materialIconoDesdePost((int)$proyecto->id, $iconoMaterialError);
+            if ($iconoMaterialError) $alertas['error'][] = $iconoMaterialError;
 
             if (empty($alertas)) {
                 $duplicado = self::codigoActividadDuplicado($actividad, $proyecto);
@@ -1493,13 +1550,9 @@ class ProgramaController
                     $partida->recalcularFechas();
                     Cantidades::recalcularPartida((int)$proyecto->id, (int)$partida->id);
                     if ((int)$actividad->partida_id !== (int)$partida->id) Cantidades::recalcularPartida((int)$proyecto->id, (int)$actividad->partida_id);
-                    // Icono: imagen nueva (reemplaza la anterior) o casilla «Quitar el icono actual»
+                    // Icono: quitar, imagen nueva o foto de un material del catálogo (reemplaza la anterior)
                     $iconoAnterior = (string)($actividad->icono ?? '');
-                    if (!empty($_POST['quitar_icono'])) {
-                        Actividad::quitarIcono((int)$id, $iconoAnterior);
-                    } else {
-                        Actividad::subirIcono((int)$id, $iconoAnterior !== '' ? $iconoAnterior : null);
-                    }
+                    self::aplicarIconoActividad((int)$id, $iconoAnterior !== '' ? $iconoAnterior : null, $iconoMaterial);
                     \Classes\Dependencias::propagar($proyecto);   // modo automático: las sucesoras siguen a la actividad
                     self::guardarMaterialesActividad((int)$id, (int)$proyecto->id);
                     \Classes\DependenciasMateriales::propagar($proyecto);   // los materiales prerrequisito siguen a la actividad
@@ -1709,23 +1762,41 @@ class ProgramaController
         $sub->frente_id = filter_var($_POST['frente_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
         $sub->orden = (int)($_POST['orden'] ?? $sub->orden ?? 0);
 
+        // Icono: quitar, imagen nueva o foto de un material del catálogo (sustituye al anterior)
+        $iconoAnterior = (string)($sub->icono ?? '');
+        $iconoNuevo = $sub->icono ?? null;
+        $iconoError = null;
+        $materialIconoError = null;
         if (!empty($_POST['quitar_icono'])) {
-            $sub->icono = null;
-        } elseif (!empty($_FILES['icono']['tmp_name'])) {
-            $nuevo = guardar_imagen_subida('icono', 'actividades-iconos');
-            if ($nuevo) $sub->icono = $nuevo;
+            $iconoNuevo = null;
+        } elseif (self::hayIconoSubido()) {
+            $nuevo = guardar_imagen_subida('icono', 'actividades-iconos', $iconoError);
+            if ($nuevo) $iconoNuevo = $nuevo;
+        } else {
+            $materialIcono = self::materialIconoDesdePost((int)$proyecto->id, $materialIconoError);
+            if ($materialIcono) {
+                $nuevo = guardar_icono_desde_material((string)$materialIcono->imagen, $iconoError);
+                if ($nuevo) $iconoNuevo = $nuevo;
+            }
         }
+        $sub->icono = $iconoNuevo;
 
         $alertas = $sub->validar();
+        foreach (array_filter([$materialIconoError, $iconoError]) as $errorIcono) $alertas['error'][] = $errorIcono;
         if ($alertas) {
+            if ($iconoNuevo && $iconoNuevo !== $iconoAnterior) eliminar_icono_actividad($iconoNuevo);
+            $sub->icono = $iconoAnterior !== '' ? $iconoAnterior : null;
             self::renderSubactividadForm($router, $proyecto, $actividad, $sub, $alertas, texto_param($_POST['volver'] ?? 'programa'));
             return;
         }
         $r = \Classes\Subactividades::guardar($sub, $actividad);
         if (!$r['ok']) {
+            if ($iconoNuevo && $iconoNuevo !== $iconoAnterior) eliminar_icono_actividad($iconoNuevo);
+            $sub->icono = $iconoAnterior !== '' ? $iconoAnterior : null;
             self::renderSubactividadForm($router, $proyecto, $actividad, $sub, ['error' => $r['errores']], texto_param($_POST['volver'] ?? 'programa'));
             return;
         }
+        if ($iconoAnterior && $iconoAnterior !== $iconoNuevo) eliminar_icono_actividad($iconoAnterior);
 
         // Materiales propios de la subactividad (independientes de los de la actividad)
         try {
@@ -1967,6 +2038,21 @@ class ProgramaController
     }
 
     // ==================== RESTRICCIONES ====================
+    /** URL de regreso permitida según desde dónde se abrió la restricción */
+    private static function urlVolverRestriccion(Proyecto $proyecto, int $actividadId, ?int $subId, bool $modal, string $volver, string $volverFecha = ''): string
+    {
+        if ($modal) return programa_actividad_modal_url($actividadId, 'restricciones');
+        if ($volver === 'actividad') return '/programa/actividades/editar?id=' . $actividadId . '#restricciones';
+        if ($volver === 'lookahead') {
+            $u = '/lookahead?proyecto=' . (int)$proyecto->id;
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $volverFecha)) $u .= '&fecha=' . $volverFecha;
+            return $u;
+        }
+        if ($volver === 'restricciones') return '/restricciones?proyecto=' . (int)$proyecto->id;
+        if ($volver === '/acciones') return '/acciones?proyecto=' . (int)$proyecto->id . '#acc-restr';
+        return '/programa?proyecto=' . (int)$proyecto->id . ($subId ? '&sub=1&foco=s' . $subId : '');
+    }
+
     public static function crearRestriccion(Router $router)
     {
         redirigir_si_no_auth();
@@ -1981,42 +2067,47 @@ class ProgramaController
         $partida = Partida::find($actividad->partida_id);
         $proyecto = Proyecto::find($partida->proyecto_id);
         exigir_gestionar_proyecto($proyecto);
-        $volver = ($_GET['volver'] ?? $_POST['volver'] ?? '') === 'actividad' ? 'actividad' : '';
+        $volver = texto_param($_GET['volver'] ?? $_POST['volver'] ?? '');
+        $volverFecha = texto_param($_GET['volver_fecha'] ?? $_POST['volver_fecha'] ?? '');
         $volverModal = (($_GET['volver_modal'] ?? $_POST['volver_modal'] ?? '') === '1');
-        $volverUrl = $volverModal
-            ? programa_actividad_modal_url((int)$actividad->id, 'restricciones')
-            : ($volver === 'actividad'
-                ? '/programa/actividades/editar?id=' . (int)$actividad->id . '#restricciones'
-                : '/programa?proyecto=' . (int)$proyecto->id);
-        $tipos = TipoRestriccion::all('id ASC');
+        $volverUrl = self::urlVolverRestriccion($proyecto, (int)$actividad->id, $subId, $volverModal, $volver, $volverFecha);
+        if ($volverModal) $volverUrl = programa_actividad_modal_url((int)$actividad->id, 'restricciones');
+        $datosForm = Restricciones::datosFormulario($proyecto);
+        $tipos = $datosForm['tipos'];
 
         $alertas = [];
         $restriccion = new Restriccion(['actividad_id' => $actividadId, 'subactividad_id' => $subId, 'fecha' => date('Y-m-d')]);
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $restriccion->sincronizar($_POST);
-            $restriccion->id = null;
-            $restriccion->actividad_id = $actividadId;
-            $restriccion->subactividad_id = $subId;
-            if (!$restriccion->tipo_id) {
-                Restriccion::setAlerta('error', 'Debes seleccionar un tipo de restricción');
-            }
-            $alertas = Restriccion::getAlertas();
-            if (empty($alertas)) {
-                $resultado = $restriccion->guardar();
-                if ($resultado['resultado']) {
-                    if ($volverModal) {
-                        header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'creada']));
-                        exit;
-                    }
-                    if ($volver === 'actividad') {
-                        header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=creada#restricciones');
-                        exit;
-                    }
-                    header('Location: /programa?proyecto=' . $proyecto->id . ($subId ? '&sub=1&foco=s' . $subId : '&creado=restriccion'));
+            $res = Restricciones::guardar($proyecto, $restriccion, $_POST, $_FILES, usuario_actual() ?: [], puede_borrar_contenido($proyecto));
+            if ($res['ok']) {
+                $rid = (int)$res['id'];
+                if ($volverModal) {
+                    header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'creada']));
                     exit;
                 }
+                if ($volver === 'actividad') {
+                    header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=creada#restricciones');
+                    exit;
+                }
+                if ($volver === 'lookahead') {
+                    $u = '/lookahead?proyecto=' . (int)$proyecto->id;
+                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $volverFecha)) $u .= '&fecha=' . $volverFecha;
+                    header('Location: ' . $u . '&creado=restriccion');
+                    exit;
+                }
+                if ($volver === 'restricciones') {
+                    header('Location: /restricciones/ver?proyecto=' . (int)$proyecto->id . '&id=' . $rid . '&ok=creada');
+                    exit;
+                }
+                if ($volver === '/acciones') {
+                    header('Location: /acciones?proyecto=' . (int)$proyecto->id . '&ok=restriccion#acc-restr');
+                    exit;
+                }
+                header('Location: /programa?proyecto=' . $proyecto->id . ($subId ? '&sub=1&foco=s' . $subId : '&creado=restriccion'));
+                exit;
             }
+            $alertas = ['error' => $res['errores']];
         }
 
         $router->render('programa/crear-restriccion', [
@@ -2025,9 +2116,13 @@ class ProgramaController
             'actividad' => $actividad,
             'subactividad' => $subactividad,
             'tipos' => $tipos,
+            'datosForm' => $datosForm,
             'restriccion' => $restriccion,
             'alertas' => $alertas,
+            'archivosActuales' => [],
+            'recordatoriosActuales' => [],
             'volver' => $volver,
+            'volverFecha' => $volverFecha,
             'volverUrl' => $volverUrl
         ]);
     }
@@ -2044,42 +2139,42 @@ class ProgramaController
         $partida = Partida::find($actividad->partida_id);
         $proyecto = Proyecto::find($partida->proyecto_id);
         exigir_gestionar_proyecto($proyecto);
-        $tipos = TipoRestriccion::all('id ASC');
+        $datosForm = Restricciones::datosFormulario($proyecto);
+        $tipos = $datosForm['tipos'];
         $subactividad = $restriccion->subactividad_id ? Subactividad::find((int)$restriccion->subactividad_id) : null;
-        $volver = ($_GET['volver'] ?? $_POST['volver'] ?? '') === '/acciones' ? '/acciones' : '';
+        $volver = texto_param($_GET['volver'] ?? $_POST['volver'] ?? '');
+        $volverFecha = texto_param($_GET['volver_fecha'] ?? $_POST['volver_fecha'] ?? '');
         $volverModal = (($_GET['volver_modal'] ?? $_POST['volver_modal'] ?? '') === '1');
-        $volverUrl = $volverModal
-            ? programa_actividad_modal_url((int)$actividad->id, 'restricciones')
-            : ($volver === '/acciones'
-                ? '/acciones?proyecto=' . (int)$proyecto->id . '#acc-restr'
-                : '/programa/actividades/editar?id=' . (int)$actividad->id . '#restricciones');
+        $volverUrl = self::urlVolverRestriccion($proyecto, (int)$actividad->id, $restriccion->subactividad_id ? (int)$restriccion->subactividad_id : null, $volverModal, $volver, $volverFecha);
 
         $alertas = [];
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            $restriccion->tipo_id = filter_var($_POST['tipo_id'] ?? null, FILTER_VALIDATE_INT) ?: null;
-            $restriccion->codigo = trim(texto_param($_POST['codigo'] ?? ''));
-            $restriccion->descripcion = trim(texto_param($_POST['descripcion'] ?? ''));
-            $restriccion->fecha = $_POST['fecha'] ?? null;
-            if (!in_array($_POST['estado'] ?? '', ['activa', 'resuelta'], true)) {
-                $_POST['estado'] = $restriccion->estado;
-            }
-            $restriccion->estado = $_POST['estado'];
-            if (!$restriccion->tipo_id) {
-                Restriccion::setAlerta('error', 'Debes seleccionar un tipo de restricción');
-            }
-            $alertas = Restriccion::getAlertas();
-            if (empty($alertas)) {
-                $restriccion->guardar();
+            $res = Restricciones::guardar($proyecto, $restriccion, $_POST, $_FILES, usuario_actual() ?: [], puede_borrar_contenido($proyecto));
+            if ($res['ok']) {
                 if ($volverModal) {
                     header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'editada']));
                     exit;
                 }
-                $destino = $volver ? '/acciones?proyecto=' . $proyecto->id . '#acc-restr'
-                    : ($subactividad ? '/programa?proyecto=' . $proyecto->id . '&sub=1&foco=s' . (int)$subactividad->id
-                        : '/programa/actividades/editar?id=' . $actividad->id . '&restriccion=editada#restricciones');
+                if ($volver === '/acciones') {
+                    header('Location: /acciones?proyecto=' . $proyecto->id . '#acc-restr');
+                    exit;
+                }
+                if ($volver === 'restricciones') {
+                    header('Location: /restricciones/ver?proyecto=' . (int)$proyecto->id . '&id=' . (int)$restriccion->id . '&ok=editada');
+                    exit;
+                }
+                if ($volver === 'lookahead') {
+                    $u = '/lookahead?proyecto=' . (int)$proyecto->id;
+                    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $volverFecha)) $u .= '&fecha=' . $volverFecha;
+                    header('Location: ' . $u . '&editado=restriccion');
+                    exit;
+                }
+                $destino = $subactividad ? '/programa?proyecto=' . $proyecto->id . '&sub=1&foco=s' . (int)$subactividad->id
+                    : '/programa/actividades/editar?id=' . $actividad->id . '&restriccion=editada#restricciones';
                 header('Location: ' . $destino);
                 exit;
             }
+            $alertas = ['error' => $res['errores']];
         }
 
         $router->render('programa/crear-restriccion', [
@@ -2088,10 +2183,14 @@ class ProgramaController
             'actividad' => $actividad,
             'subactividad' => $subactividad,
             'tipos' => $tipos,
+            'datosForm' => $datosForm,
             'restriccion' => $restriccion,
             'alertas' => $alertas,
             'editando' => true,
+            'archivosActuales' => Restricciones::archivos((int)$restriccion->id),
+            'recordatoriosActuales' => Restricciones::recordatorios((int)$restriccion->id),
             'volver' => $volver,
+            'volverFecha' => $volverFecha,
             'volverUrl' => $volverUrl,
         ]);
     }
@@ -2102,26 +2201,36 @@ class ProgramaController
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
             $restriccion = Restriccion::find($id);
-            if ($restriccion) {
-                $actividad = Actividad::find($restriccion->actividad_id);
-                $partida = Partida::find($actividad->partida_id);
-                $proyectoId = $partida->proyecto_id;
-                exigir_gestionar_proyecto(Proyecto::find($proyectoId));
-                $volverFicha = !empty($_POST['volver_ficha']);
-                $volverModal = desde_modal_actividad();
-                $restriccion->eliminar();
-                if ($volverModal && $actividad) {
-                    header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'eliminada']));
-                    exit;
-                }
-                if ($volverFicha && $actividad) {
-                    header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=eliminada#restricciones');
-                    exit;
-                }
-                header('Location: ' . (self::volverA('/acciones', $proyectoId) ?? '/programa?proyecto=' . $proyectoId . '&eliminado=restriccion'));
+            if (!$restriccion) { header('Location: /proyectos'); exit; }
+            $actividad = Actividad::find($restriccion->actividad_id);
+            $partida = $actividad ? Partida::find($actividad->partida_id) : null;
+            if (!$actividad || !$partida) { header('Location: /proyectos'); exit; }
+            $proyectoId = (int)$partida->proyecto_id;
+            exigir_gestionar_proyecto(Proyecto::find($proyectoId));
+            $volverFicha = !empty($_POST['volver_ficha']);
+            $volverModal = desde_modal_actividad();
+            $volver = texto_param($_POST['volver'] ?? '');
+            $volverFecha = texto_param($_POST['volver_fecha'] ?? '');
+            Restricciones::eliminar($restriccion, usuario_actual() ?: []);
+            if ($volverModal && $actividad) {
+                header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'eliminada']));
                 exit;
             }
-            header('Location: /proyectos');
+            if ($volverFicha && $actividad) {
+                header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=eliminada#restricciones');
+                exit;
+            }
+            if ($volver === 'restricciones') {
+                header('Location: /restricciones?proyecto=' . $proyectoId . '&ok=eliminada');
+                exit;
+            }
+            if ($volver === 'lookahead') {
+                $u = '/lookahead?proyecto=' . $proyectoId;
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $volverFecha)) $u .= '&fecha=' . $volverFecha;
+                header('Location: ' . $u . '&eliminado=restriccion');
+                exit;
+            }
+            header('Location: ' . (self::volverA('/acciones', $proyectoId) ?? '/programa?proyecto=' . $proyectoId . '&eliminado=restriccion'));
             exit;
         }
     }
@@ -2134,21 +2243,28 @@ class ProgramaController
             $restriccion = Restriccion::find($id);
             if ($restriccion) {
                 $actividad = Actividad::find($restriccion->actividad_id);
-                $partida = Partida::find($actividad->partida_id);
-                exigir_gestionar_proyecto(Proyecto::find($partida->proyecto_id));
+                $partida = $actividad ? Partida::find($actividad->partida_id) : null;
+                if (!$partida) { header('Location: /proyectos'); exit; }
+                $proyectoId = (int)$partida->proyecto_id;
+                exigir_gestionar_proyecto(Proyecto::find($proyectoId));
                 $volverFicha = !empty($_POST['volver_ficha']);
                 $volverModal = desde_modal_actividad();
-                $restriccion->estado = 'resuelta';
-                $restriccion->guardar();
+                $volver = texto_param($_POST['volver'] ?? '');
+                $nota = texto_param($_POST['nota_resolucion'] ?? '');
+                Restricciones::resolver($restriccion, $nota, usuario_actual() ?: []);
                 if ($volverModal && $actividad) {
                     header('Location: ' . programa_actividad_modal_url((int)$actividad->id, 'restricciones', ['restriccion' => 'resuelta']));
+                    exit;
+                }
+                if ($volver === 'restricciones') {
+                    header('Location: /restricciones/ver?proyecto=' . $proyectoId . '&id=' . (int)$restriccion->id . '&ok=resuelta');
                     exit;
                 }
                 if ($volverFicha && $actividad) {
                     header('Location: /programa/actividades/editar?id=' . (int)$actividad->id . '&restriccion=resuelta#restricciones');
                     exit;
                 }
-                header('Location: ' . (self::volverA('/acciones', $partida->proyecto_id) ?? '/programa?proyecto=' . $partida->proyecto_id));
+                header('Location: ' . (self::volverA('/acciones', $proyectoId) ?? '/programa?proyecto=' . $proyectoId));
                 exit;
             }
             header('Location: /proyectos');
