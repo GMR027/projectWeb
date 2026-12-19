@@ -32,6 +32,7 @@ class Telegram
     public const COMANDOS = [
         ['ayuda', 'Qué puedo hacer aquí'],
         ['hoy', 'Actividades de hoy y atrasadas'],
+        ['reporte', 'Reporte ejecutivo del día (texto o PDF)'],
         ['avance', 'Reportar el avance de una actividad'],
         ['nota', 'Anotar algo en la bitácora'],
         ['salud', 'Estado del proyecto (semáforo)'],

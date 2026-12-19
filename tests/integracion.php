@@ -614,6 +614,72 @@ $ok('el resumen trae clima, actividades y semáforo', str_contains($sinEvento, '
 $vt = new Model\Proyecto(['codigo' => 'VACIO', 'nombre' => 'Sin actividades', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
 $vt->id = $vt->guardar()['id'];
 $ok('un proyecto sin nada relevante no manda resumen', Classes\ResumenObra::texto($vt) === '');
+
+// ---- /reporte ejecutivo: texto, botones, PDF y permisos ----
+echo "Reporte ejecutivo (/reporte)\n";
+$db->query("INSERT INTO punch_items (proyecto_id, titulo, severidad, estado, ubicacion, fecha_limite, fecha_emision) VALUES ({$proy->id}, 'Sellado pendiente en ventana', 'critica', 'abierto', 'Nivel 2', DATE_SUB('$hoy', INTERVAL 2 DAY), '$hoy')");
+$db->query("INSERT INTO ordenes_cambio (proyecto_id, numero, titulo, estado, fecha, impacto_dias) VALUES ({$proy->id}, 'OC-01', 'Cambio de cancelería', 'solicitada', '$hoy', 4)");
+$db->query("INSERT INTO contratos (proyecto_id, tipo, numero, contraparte, vencimiento, aviso_dias) VALUES ({$proy->id}, 'seguro', 'SEG-9', 'Aseguradora Prueba', DATE_ADD('$hoy', INTERVAL 5 DAY), 30)");
+$db->query("INSERT INTO equipo (proyecto_id, nombre, proximo_servicio) VALUES ({$proy->id}, 'Revolvedora', DATE_ADD('$hoy', INTERVAL 3 DAY))");
+$db->query("INSERT INTO materiales (proyecto_id, referencia, nombre) VALUES ({$proy->id}, 'MAT-1', 'Acero de refuerzo')");
+$matId = (int)$db->insert_id;
+$db->query("INSERT INTO msr_items (proyecto_id, material_id, status, fecha_envio_requerida) VALUES ({$proy->id}, $matId, 'P', DATE_SUB('$hoy', INTERVAL 3 DAY))");
+$db->query("INSERT INTO materiales (proyecto_id, referencia, nombre) VALUES ({$proy->id}, 'MAT-2', 'Cemento gris')");
+$matId2 = (int)$db->insert_id;
+$db->query("INSERT INTO msr_items (proyecto_id, material_id, status, fecha_entrega_prog) VALUES ({$proy->id}, $matId2, 'A', DATE_SUB('$hoy', INTERVAL 1 DAY))");
+$tipoMat = (int)$db->query("SELECT id FROM tipos_restriccion WHERE clave = 'material' LIMIT 1")->fetch_row()[0];
+$db->query("INSERT INTO restricciones (actividad_id, tipo_id, descripcion, estado, fecha_limite) VALUES ($act2, $tipoMat, 'Falta acero en obra', 'activa', DATE_ADD('$hoy', INTERVAL 2 DAY))");
+$restId = (int)$db->insert_id;
+$db->query("INSERT INTO restriccion_recordatorios (restriccion_id, origen, fecha, mensaje) VALUES ($restId, 'manual', '$hoy', 'Confirmar entrega del acero')");
+$db->query("INSERT INTO rfis (proyecto_id, numero, asunto, pregunta, prioridad, estado, fecha, fecha_limite) VALUES ({$proy->id}, 'RFI-003', 'Duda de nivel', '¿Cuál es la cota?', 'alta', 'abierto', '$hoy', DATE_SUB('$hoy', INTERVAL 1 DAY))");
+$db->query("INSERT INTO riesgos (proyecto_id, titulo, probabilidad, impacto, fecha_compromiso, estado) VALUES ({$proy->id}, 'Retraso por lluvias', 3, 3, DATE_ADD('$hoy', INTERVAL 2 DAY), 'identificado')");
+$db->query("INSERT INTO clima_dias (proyecto_id, fecha, precip_mm, prob, viento_kmh, tmax, tmin, tipo, actualizado) VALUES ({$proy->id}, '$hoy', 12, 90, 10, 24, 15, 'real', NOW())
+    ON DUPLICATE KEY UPDATE precip_mm = 12, prob = 90, viento_kmh = 10, tmax = 24, tmin = 15, tipo = 'real', actualizado = NOW()");
+
+TelegramBot::procesar($msg(1001, '/reporte'));
+$rep = $ultimo();
+$ok('/reporte trae el reporte ejecutivo completo del día', str_contains($rep, 'Reporte ejecutivo') && str_contains($rep, 'Muros interiores')
+    && str_contains($rep, 'lluvia 12 mm') && str_contains($rep, 'Restricciones activas')
+    && str_contains($rep, 'Falta acero en obra') && str_contains($rep, 'Recordatorios de restricciones') && str_contains($rep, 'Confirmar entrega del acero')
+    && str_contains($rep, 'Materiales') && str_contains($rep, 'Acero de refuerzo') && str_contains($rep, 'Cemento gris')
+    && str_contains($rep, 'Punch list') && str_contains($rep, 'Sellado pendiente en ventana')
+    && str_contains($rep, 'Órdenes de cambio') && str_contains($rep, 'OC-01') && str_contains($rep, 'RFI abierto')
+    && str_contains($rep, 'riesgo(s) alto(s)') && str_contains($rep, 'Retraso por lluvias')
+    && str_contains($rep, 'contrato(s)') && str_contains($rep, 'SEG-9') && str_contains($rep, 'Revolvedora')
+    && str_contains($rep, 'Semáforo'));
+$ok('/reporte ofrece los botones de PDF ejecutivo y ver en la web', in_array("rep:pdf:{$proy->id}", array_column($teclas(), 'callback_data'), true)
+    && count(array_filter($teclas(), fn($t) => str_contains((string)($t['url'] ?? ''), "/salud?proyecto={$proy->id}"))) === 1);
+
+$resumenCompleto = Classes\ResumenObra::texto($proy);
+$ok('el resumen matutino comparte el reporte ejecutivo completo', str_contains($resumenCompleto, 'Resumen de la mañana') && str_contains($resumenCompleto, 'Materiales')
+    && str_contains($resumenCompleto, 'Punch list') && str_contains($resumenCompleto, 'Órdenes de cambio') && str_contains($resumenCompleto, 'Recordatorios de restricciones')
+    && str_contains($resumenCompleto, 'riesgo(s) alto(s)') && str_contains($resumenCompleto, 'contrato(s)') && str_contains($resumenCompleto, 'Revolvedora'));
+
+$docs = [];
+$mockReporte = Telegram::$http;
+Telegram::$http = function (string $m, array $p) use (&$enviados, &$docs) {
+    if ($m === 'sendDocument') { $docs[] = $p; return ['ok' => true]; }
+    if ($m === 'sendMessage') { $enviados[] = $p; return ['ok' => true]; }
+    return ['ok' => true, 'result' => []];
+};
+TelegramBot::procesar($msg(1001, '/reporte pdf'));
+$ok('/reporte pdf manda el PDF ejecutivo al chat', count($docs) === 1 && $docs[0]['file_name'] === 'reporte-ejecutivo.pdf'
+    && str_starts_with((string)$docs[0]['bytes'], '%PDF') && str_contains((string)$docs[0]['caption'], 'Reporte ejecutivo')
+    && count(glob(sys_get_temp_dir() . '/tgreporte*.pdf') ?: []) === 0);
+$docs = [];
+TelegramBot::procesar($cb(1001, "rep:pdf:{$proy->id}"));
+$ok('el botón del PDF ejecutivo lo manda al chat', count($docs) === 1 && $docs[0]['file_name'] === 'reporte-ejecutivo.pdf'
+    && str_starts_with((string)$docs[0]['bytes'], '%PDF'));
+$docs = [];
+$cliSin = new Model\Usuario(['nombre' => 'Cliente sin obra', 'email' => 'cliente-sin-obra@ci.local', 'rol' => 'cliente', 'confirmado' => 1]);
+$cliSin->password = password_hash('x', PASSWORD_DEFAULT);
+$cliSinId = (int)$cliSin->guardar()['id'];
+$cs = Telegram::crearCodigo($cliSinId, 'usuario');
+TelegramBot::procesar($msg(4001, "/start $cs"));
+TelegramBot::procesar($cb(4001, "rep:pdf:{$proy->id}"));
+$ok('un cliente sin acceso no puede descargar el PDF ejecutivo de otro proyecto', count($docs) === 0 && str_contains($ultimo(), 'No encuentro ese proyecto'));
+Telegram::$http = $mockReporte;
+
 Classes\ResumenObra::cambiarActivo((int)$proy->id, false);
 Telegram::$http = null;
 

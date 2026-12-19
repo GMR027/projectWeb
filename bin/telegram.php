@@ -29,6 +29,7 @@ if ($arg === '--info') {
     exit($ok ? 0 : 1);
 } elseif ($arg === '--sondeo') {
     Telegram::api('deleteWebhook', ['drop_pending_updates' => false]);
+    Telegram::registrarComandos();   // actualiza el menú «/» de Telegram (incluye /reporte)
     echo "Escuchando @" . Telegram::usuarioBot() . " (Ctrl+C para salir)…\n";
     $offset = 0;
     while (true) {

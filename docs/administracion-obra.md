@@ -86,7 +86,7 @@ El **proyecto DEMO** trae ejemplos claros: 6 planes de calidad (uno por cada est
 
 - Las escrituras usan `proyecto_de_peticion(true)` (admin o cliente propietario o con el proyecto asignado).
 - Las cuatro claves están en `Model\Usuario::HERRAMIENTAS` y en el menú (`views/templates/herramientas-proyecto.php`), así que el visitante solo las ve si se le habilitan.
-- **Resumen matutino:** si el proyecto tiene activado el resumen de la obra (Integraciones → Telegram), `Classes\ResumenObra` incluye los contratos/fianzas por vencer, los equipos con servicio próximo y los riesgos altos abiertos. Dentro de cada herramienta también se ven siempre.
+- **Resumen matutino:** si el proyecto tiene activado el resumen de la obra (Integraciones → Telegram), `Classes\ResumenObra` delega el texto en `Classes\ReporteEjecutivo` (el mismo de `/reporte`), que incluye los contratos/fianzas por vencer, los equipos con servicio próximo y los riesgos altos abiertos. Dentro de cada herramienta también se ven siempre.
 
 ## Subcontratos (`Classes\Subcontratos`)
 

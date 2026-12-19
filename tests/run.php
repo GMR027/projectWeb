@@ -1140,6 +1140,8 @@ use Classes\Telegram;
 use Classes\TelegramBot;
 use Classes\ClimaAuto;
 $ok('el comando se separa de su texto y del @bot', TelegramBot::comando('/Avance@pw_bot muro 3') === ['avance', 'muro 3'] && TelegramBot::comando('/hoy') === ['hoy', ''] && TelegramBot::comando('hola /x') === null);
+$ok('el comando /reporte acepta pdf y queda en el menú «/»', TelegramBot::comando('/reporte@pw_bot pdf') === ['reporte', 'pdf']
+    && in_array('reporte', array_column(Telegram::COMANDOS, 0), true) && method_exists(\Classes\ReporteEjecutivo::class, 'texto') && method_exists(\Classes\ReporteEjecutivo::class, 'pdf'));
 $ok('el texto de Telegram se escapa', Telegram::h('a <b> & "c"') === 'a &lt;b&gt; &amp; "c"');
 $m = Telegram::mensajeEvento(1, 'rfi.creado', ['numero' => 'RFI-7', 'asunto' => 'Muro <A>', 'prioridad' => 'critica', 'fecha_limite' => '2026-12-01']);
 $ok('el aviso de RFI lleva número, asunto escapado, prioridad y fecha límite', str_contains($m, 'RFI-7') && str_contains($m, 'Muro &lt;A&gt;') && str_contains($m, '🔴') && str_contains($m, '01/12/2026'));
@@ -1162,7 +1164,7 @@ $ok('el aviso de submittal ofrece Aprobado, A/AN y Resubmitar', count(array_filt
 $ok('un evento sin id (clima) no ofrece acciones, solo el enlace', count(Telegram::botonesEvento(1, 'clima.alerta', [], true)[0]) === 1 && Telegram::botonesEvento(1, 'clima.alerta', [], true)[0][0]['url'] !== '');
 $ok('el resumen matutino tiene su mensaje en el catálogo', Telegram::mensajeEvento(1, 'resumen.matutino', ['texto' => 'Buenos días']) === 'Buenos días' && Telegram::mensajeEvento(1, 'resumen.matutino', []) === null);
 $ok('el resumen matutino no es un aviso inicial (es opt-in)', !in_array('resumen.matutino', Telegram::INICIALES, true));
-$ok('el menú «/» trae los comandos del bot, incluidos /salud y /pdf', in_array('salud', array_column(Telegram::COMANDOS, 0), true) && in_array('pdf', array_column(Telegram::COMANDOS, 0), true));
+$ok('el menú «/» trae los comandos del bot, incluidos /reporte, /salud y /pdf', in_array('reporte', array_column(Telegram::COMANDOS, 0), true) && in_array('salud', array_column(Telegram::COMANDOS, 0), true) && in_array('pdf', array_column(Telegram::COMANDOS, 0), true));
 $ok('la URL de la web sale de APP_URL o del servidor', str_starts_with(Telegram::urlApp('/punch'), 'http'));
 $ok('los errores saneados ocultan el token de la API', Telegram::sanearError('fallo en https://api.telegram.org/bot123456:AAEsecret_x/sendMessage') === 'fallo en https://api.telegram.org/bot***/sendMessage'
     && Telegram::sanearError('sin token en el texto') === 'sin token en el texto');
@@ -1397,8 +1399,8 @@ $ok('las rutas del registro están registradas', (function () {
 })());
 $ok('la herramienta riesgos está declarada y agrupada para el visitante', isset(\Model\Usuario::HERRAMIENTAS['riesgos'])
     && in_array('riesgos', \Model\Usuario::HERRAMIENTAS_GRUPOS['Planeación'], true));
-$ok('la salud y el resumen matutino leen el registro de riesgos', str_contains((string)@file_get_contents(__DIR__ . '/../classes/Salud.php'), 'Riesgos::resumen(')
-    && str_contains((string)@file_get_contents(__DIR__ . '/../classes/ResumenObra.php'), 'Riesgos::rojosAbiertos('));
+$ok('la salud y el reporte ejecutivo leen el registro de riesgos', str_contains((string)@file_get_contents(__DIR__ . '/../classes/Salud.php'), 'Riesgos::resumen(')
+    && str_contains((string)@file_get_contents(__DIR__ . '/../classes/ReporteEjecutivo.php'), 'Riesgos::rojosAbiertos('));
 $ok('la página de riesgos tiene matriz, formulario y conversión a restricción', (function () {
     $v = (string)@file_get_contents(__DIR__ . '/../views/riesgos/index.php');
     return str_contains($v, 'rg-matriz') && str_contains($v, '/riesgos/materializar') && str_contains($v, 'rg-sev-resultado');

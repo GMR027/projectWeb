@@ -1299,8 +1299,9 @@ HTML],
 <p>El avance cambia igual que en el programa: 0 % queda sin iniciar, 100 % completada y lo demás en proceso. Con <code>/hoy</code> ves qué toca hoy.</p>
 <h4>Mandar fotos</h4>
 <p>Manda la foto al bot. Si ya elegiste una actividad con <code>/avance</code>, se guarda en ella; si no, el bot te pregunta a cuál pertenece con botones. La foto queda como <strong>evidencia</strong> (sección Evidencias) y lo que escribas como pie de foto será su descripción. Puedes mandar varias a la vez.</p>
-<h4>Consultas: salud y PDF</h4>
+<h4>Consultas: reporte ejecutivo, salud y PDF</h4>
 <ul>
+<li><code>/reporte</code> — reporte ejecutivo del día: actividades de hoy, atrasadas, restricciones activas con su detalle, recordatorios, materiales (envíos de submittal vencidos, submittals rechazados y entregas vencidas), punch list, órdenes de cambio por decidir, RFI, riesgos altos, contratos y equipo por vencer, clima guardado y semáforo. Trae botones para descargar el <strong>PDF ejecutivo</strong> o abrir la web. Con <code>/reporte pdf</code> lo manda directo en PDF.</li>
 <li><code>/salud</code> — semáforo del proyecto: actividades atrasadas, restricciones, submittals con problema, punch, RFI, recursos, costos, seguridad y actividades en riesgo, solo los que no están en verde.</li>
 <li><code>/pdf</code> — manda al chat el <strong>PDF del programa</strong> (Gantt) o del <strong>punch list</strong> para descargarlo o compartirlo desde el celular.</li>
 <li><code>/clima</code> — pronóstico de hoy y mañana. <code>/proyecto</code> cambia de proyecto si tienes varios.</li>
@@ -1313,7 +1314,7 @@ HTML],
 <h4>Clima automático</h4>
 <p>En Integraciones, <strong>Clima automático</strong> → <em>Activar</em>. El proyecto necesita su <em>ubicación</em> (ciudad o «lat,lon») en Ajustes del proyecto. Cada tarde (después de las 6 pm) se anota en la bitácora el clima del día (temperaturas, lluvia y viento) y, si mañana habrá lluvia o viento fuerte, el bot avisa con las actividades de exterior que caen ese día para reprogramarlas. <em>Probar ahora</em> lo ejecuta en el momento. Los datos vienen de Open-Meteo (gratis); solo se envía el nombre del lugar.</p>
 <h4>Resumen de la obra cada mañana</h4>
-<p>En Integraciones, <strong>Resumen de la obra</strong> → <em>Activar</em>. Después de las 6 am (o la hora configurada en el servidor) el bot manda a tus chats el resumen del día: clima, actividades de hoy, atrasadas, restricciones urgentes, punch grave, RFI y el semáforo. Si no hay nada relevante, no se manda nada; cada proyecto lo manda una vez al día. Para elegir quién lo recibe, marca la casilla <em>«Resumen de la obra cada mañana»</em> en los avisos de cada destino. <em>Probar ahora</em> lo manda en el momento.</p>
+<p>En Integraciones, <strong>Resumen de la obra</strong> → <em>Activar</em>. Después de las 6 am (o la hora configurada en el servidor) el bot manda a tus chats el reporte ejecutivo del día: clima, actividades de hoy, atrasadas, restricciones activas, materiales (envíos vencidos y submittals rechazados), punch list, órdenes de cambio, RFI, riesgos, contratos/equipo por vencer y el semáforo. Es el mismo contenido de <code>/reporte</code>. Si no hay nada relevante, no se manda nada; cada proyecto lo manda una vez al día. Para elegir quién lo recibe, marca la casilla <em>«Resumen de la obra cada mañana»</em> en los avisos de cada destino. <em>Probar ahora</em> lo manda en el momento.</p>
 HTML],
 
 ['id' => 'personalizacion', 'titulo' => 'Personalizar el proyecto', 'icono' => 'fa-sliders', 'roles' => $todos, 'herr' => null, 'cuerpo' => <<<'HTML'

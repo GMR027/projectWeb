@@ -10,8 +10,10 @@ use Model\Proyecto;
 /**
  * Conversación del bot de Telegram (chat privado con una persona ya vinculada):
  *   /avance [texto]  elegir actividad con botones y fijar su avance (o escribir el %)     /hoy   actividades de hoy y atrasadas
+ *   /reporte [pdf]   reporte ejecutivo del día (texto con botones o PDF)                 /salud semáforo del proyecto
  *   foto             se guarda como evidencia de la actividad elegida                    /nota  anota en la bitácora
  *   /clima           pronóstico de hoy y mañana                                          /proyecto  cambiar de proyecto
+ *   /pdf [tipo]      PDF del programa o del punch list
  * Las reglas son las de la web: Actividad::sincronizarStatus(), Almacenamiento::cabe(), permisos de Telegram::puedeGestionar().
  * En grupos el bot solo atiende el código de vinculación y manda avisos; no recibe órdenes.
  */
@@ -90,6 +92,7 @@ class TelegramBot
                 case 'proyecto': self::elegirProyecto($chat, $u); return;
                 case 'avance': self::avance($chat, $v, $u, $cmd[1]); return;
                 case 'hoy': self::hoy($chat, $v, $u); return;
+                case 'reporte': case 'ejecutivo': self::reporte($chat, $v, $u, $cmd[1]); return;
                 case 'nota': self::nota($chat, $v, $u, $cmd[1]); return;
                 case 'clima': self::clima($chat, $v, $u); return;
                 case 'salud': self::salud($chat, $v, $u); return;
@@ -110,7 +113,7 @@ class TelegramBot
             self::rfiGuardarRespuesta($chat, $u, (int)($e['datos']['r'] ?? 0), $t);
             return;
         }
-        self::decir($chat, "No entendí 🤔. Usa /avance para reportar avance, manda una foto para guardarla como evidencia, o /ayuda.");
+        self::decir($chat, "No entendí 🤔. Usa /avance para reportar avance, /reporte para el reporte ejecutivo, manda una foto para guardarla como evidencia, o /ayuda.");
     }
 
     /** «/avance@bot muro» → ['avance', 'muro'] */
@@ -125,6 +128,8 @@ class TelegramBot
         self::decir($chat, "🏗 <b>ProjectWeb en Telegram</b>\n\n"
             . "/avance — reportar el avance de una actividad\n"
             . "/hoy — actividades de hoy y atrasadas\n"
+            . "/reporte — reporte ejecutivo del día (hoy, atrasos, restricciones, materiales, punch, semáforo)\n"
+            . "/reporte pdf — descargar el reporte ejecutivo en PDF\n"
             . "📷 Manda una <b>foto</b> y la guardo como evidencia de la actividad que elijas\n"
             . "/nota <i>texto</i> — anotar en la bitácora (ej. <code>/nota alta: falta concreto</code>)\n"
             . "/salud — semáforo del proyecto (atrasos, restricciones, punch, RFI…)\n"
@@ -349,6 +354,46 @@ class TelegramBot
         self::decir($chat, $t);
     }
 
+    // ---------- reporte ejecutivo ----------
+
+    /** /reporte [pdf] — reporte ejecutivo del proyecto activo (texto con botones o PDF directo) */
+    private static function reporte(int $chat, array $v, array $u, string $arg): void
+    {
+        $p = self::activo($chat, $v, $u, false);
+        if (!$p) return;
+        if (strtolower(trim($arg)) === 'pdf') { self::enviarReportePdf($chat, $p); return; }
+        $botones = [[
+            ['text' => '📄 PDF ejecutivo', 'callback_data' => 'rep:pdf:' . (int)$p->id],
+            ['text' => '🌐 Ver en la web', 'url' => Telegram::urlApp('/salud?proyecto=' . (int)$p->id)],
+        ]];
+        self::decir($chat, ReporteEjecutivo::texto($p), $botones);
+    }
+
+    /** Genera el PDF ejecutivo y lo manda al chat; lo borra después (como /pdf) */
+    private static function enviarReportePdf(int $chat, Proyecto $p): void
+    {
+        self::decir($chat, 'Generando el PDF…');
+        $ruta = null;
+        try {
+            $tmp = tempnam(sys_get_temp_dir(), 'tgreporte');
+            if ($tmp === false) throw new \RuntimeException('No se pudo crear el temporal');
+            $ruta = $tmp . '.pdf';
+            @unlink($tmp);
+            file_put_contents($ruta, ReporteEjecutivo::pdf($p));
+        } catch (\Throwable $e) {
+            error_log('Telegram /reporte pdf: ' . $e->getMessage());
+            if ($ruta) @unlink($ruta);
+            self::decir($chat, 'No pude generar el PDF del reporte. Inténtalo desde la web.');
+            return;
+        }
+        try {
+            [$ok, $err] = Telegram::enviarArchivo($chat, $ruta, 'reporte-ejecutivo.pdf', '📊 <b>Reporte ejecutivo</b> · ' . Telegram::h($p->nombre));
+            if (!$ok) self::decir($chat, 'No pude enviar el PDF' . ($err ? ' (error de Telegram ' . (int)$err . ')' : '') . '. Inténtalo desde la web.');
+        } finally {
+            @unlink($ruta);
+        }
+    }
+
     // ---------- salud y PDF ----------
 
     /** Semáforo del proyecto (Salud): indicadores que no están en verde, con su detalle */
@@ -429,6 +474,12 @@ class TelegramBot
         if (!$v || !$u || $u['rol'] === 'visitante') return;
         // Acciones sobre avisos (punch, RFI, submittal) y descarga de PDF: se revalida el permiso en cada una
         if (preg_match('/^doc:(programa|punch)$/', $data, $x)) { self::enviarPdf($chat, $v, $u, $x[1]); return; }
+        if (preg_match('/^rep:pdf:(\d+)$/', $data, $x)) {
+            $p = Proyecto::find((int)$x[1]);
+            if (!$p || !Telegram::puedeVer($u, $p)) { self::decir($chat, 'No encuentro ese proyecto.'); return; }
+            self::enviarReportePdf($chat, $p);
+            return;
+        }
         if (preg_match('/^pu:(\d+):([a-z_]+)$/', $data, $x)) { self::punchEstado($chat, $u, (int)$x[1], $x[2]); return; }
         if (preg_match('/^rs:(\d+)$/', $data, $x)) { self::rfiResponder($chat, $u, (int)$x[1]); return; }
         if (preg_match('/^su:(\d+):([a-z_]+)$/', $data, $x)) { self::submittalEstatus($chat, $u, (int)$x[1], $x[2]); return; }
@@ -440,7 +491,7 @@ class TelegramBot
                 $p = Proyecto::find($id);
                 if (!$p || !Telegram::puedeVer($u, $p)) { self::decir($chat, 'No encuentro ese proyecto.'); return; }
                 Telegram::proyectoActivo($chat, $id);
-                self::decir($chat, 'Proyecto activo: <b>' . Telegram::h($p->nombre) . "</b>\nUsa /avance, /hoy, /nota o manda una foto.");
+                self::decir($chat, 'Proyecto activo: <b>' . Telegram::h($p->nombre) . "</b>\nUsa /avance, /hoy, /reporte, /nota o manda una foto.");
                 return;
             case 'a':   // eligió actividad: botones de porcentaje; lo siguiente que escriba o mande se aplica a ella
                 [$f, $err] = self::actividadGestionable($id, $u);
