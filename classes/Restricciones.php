@@ -636,9 +636,9 @@ class Restricciones
         if ($existe) {
             $db->query("UPDATE restriccion_clima SET desde='$desde', hasta='$hasta', lugar='$lugar', lat=$lat, lon=$lon,
                 precip_mm=" . (float)$w['precip_mm'] . ", viento_kmh=" . (float)$w['viento_kmh'] . ", tmax=$tmax, tmin=$tmin,
-                condicion='$cond', detalle_json='$detalle', manual=$manual WHERE id = " . (int)$existe['id']);
+                condicion='$cond', detalle_json='$detalle', `manual`=$manual WHERE id = " . (int)$existe['id']);
         } else {
-            $db->query("INSERT INTO restriccion_clima (restriccion_id, fecha, desde, hasta, lugar, lat, lon, precip_mm, viento_kmh, tmax, tmin, condicion, detalle_json, manual)
+            $db->query("INSERT INTO restriccion_clima (restriccion_id, fecha, desde, hasta, lugar, lat, lon, precip_mm, viento_kmh, tmax, tmin, condicion, detalle_json, `manual`)
                 VALUES ($rid, '" . self::esc($fecha) . "', '$desde', '$hasta', '$lugar', $lat, $lon, " . (float)$w['precip_mm'] . ", " . (float)$w['viento_kmh'] . ", $tmax, $tmin, '$cond', '$detalle', $manual)");
         }
         $db->query("UPDATE restricciones SET clima_resumen = '" . self::esc($resumen) . "' WHERE id = $rid");

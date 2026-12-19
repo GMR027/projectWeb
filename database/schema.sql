@@ -3518,7 +3518,7 @@ CREATE TABLE IF NOT EXISTS restriccion_clima (
     tmin DECIMAL(5,1) NULL,
     condicion VARCHAR(40) NOT NULL DEFAULT '',
     detalle_json TEXT NULL,
-    manual TINYINT(1) NOT NULL DEFAULT 0,
+    `manual` TINYINT(1) NOT NULL DEFAULT 0,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY uq_clima_restr_fecha (restriccion_id, fecha),
     FOREIGN KEY (restriccion_id) REFERENCES restricciones(id) ON DELETE CASCADE
