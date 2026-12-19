@@ -886,9 +886,10 @@ TXT;
                 $db->query("UPDATE materiales SET compra = 'comprado' WHERE id = " . (int)$x['material_id']);
                 return [true, 'Material marcado como comprado', ['accion' => $accion, 'material_id' => (int)$x['material_id'], 'compra' => $f['compra']]];
             case 'resolver_restriccion':
-                $f = self::filas('SELECT estado FROM restricciones WHERE id = ' . (int)$x['restriccion_id'])[0] ?? null;
+                $f = self::filas('SELECT estado, actividad_id, subactividad_id FROM restricciones WHERE id = ' . (int)$x['restriccion_id'])[0] ?? null;
                 if (!$f) return [false, 'Restricción no encontrada', null];
                 $db->query("UPDATE restricciones SET estado = 'resuelta' WHERE id = " . (int)$x['restriccion_id']);
+                try { VplanRestricciones::sincronizarPorNodo($pid, (int)$f['actividad_id'], $f['subactividad_id'] ? (int)$f['subactividad_id'] : null, (int)$x['restriccion_id']); } catch (\Throwable $e) { error_log('Vplan restricciones (inconsistencias): ' . $e->getMessage()); }
                 return [true, 'Restricción marcada como resuelta', ['accion' => $accion, 'restriccion_id' => (int)$x['restriccion_id'], 'estado' => $f['estado']]];
             case 'ajustar_duracion':
                 $a = Actividad::find($x['actividad_id']);
@@ -1026,7 +1027,11 @@ TXT;
                 $db->query("UPDATE materiales SET compra = '" . $db->real_escape_string($a['compra']) . "' WHERE id = " . (int)$a['material_id'] . " AND proyecto_id = $pid");
                 return [true, ''];
             case 'resolver_restriccion':
+                $fr = self::filas('SELECT actividad_id, subactividad_id FROM restricciones WHERE id = ' . (int)$a['restriccion_id'])[0] ?? null;
                 $db->query("UPDATE restricciones SET estado = '" . $db->real_escape_string($a['estado']) . "' WHERE id = " . (int)$a['restriccion_id']);
+                if ($fr) {
+                    try { VplanRestricciones::sincronizarPorNodo($pid, (int)$fr['actividad_id'], $fr['subactividad_id'] ? (int)$fr['subactividad_id'] : null, (int)$a['restriccion_id']); } catch (\Throwable $e) { error_log('Vplan restricciones (revertir): ' . $e->getMessage()); }
+                }
                 return [true, ''];
             case 'agregar_dependencia':
                 if ($a['previa']) $db->query("UPDATE actividad_dependencias SET tipo = '" . $db->real_escape_string($a['previa']['tipo']) . "', retraso = " . (int)$a['previa']['retraso'] . " WHERE proyecto_id = $pid AND predecesora_id = " . (int)$a['pred'] . ' AND sucesora_id = ' . (int)$a['suc']);

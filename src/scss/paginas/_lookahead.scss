@@ -439,6 +439,11 @@ $vp-rojo: var(--danger);
   .vp-b-simbologia .vp-img img, .vp-b-schedule .vp-img img { object-position: left bottom; }
   .vp-plano-ajuste { position: absolute; }
   .vp-plano-ajuste img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  // Rombos de restricción vinculados: capa dinámica sobre el plano (no se hornean en marcas_png)
+  .vp-marcas-vivas { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .vp-mv { position: absolute; display: grid; place-items: center; }
+  .vp-mv i { position: absolute; inset: 14.65%; display: block; box-sizing: border-box; border: 1px solid #991b1b; transform: rotate(45deg); }
+  .vp-mv b { position: relative; z-index: 1; font-weight: 700; line-height: 1; color: #fff; font-family: Helvetica, Arial, sans-serif; }
   .vp-vacio-blk { margin: 0; padding: .6em; color: #666; font-size: 1.2rem; text-align: center; }
   // Zona para soltar o elegir el plano cuando el bloque está vacío (solo en pantalla, nunca en el PDF)
   .vp-plano-drop { display: grid; place-content: center; justify-items: center; gap: .5rem; width: 100%; height: 100%; min-height: 10rem; padding: 1rem;
@@ -581,9 +586,17 @@ $vp-rojo: var(--danger);
   // Desplegable «Más formas»
   .ve-mas { position: relative; }
   .ve-mas-btn { display: inline-flex; align-items: center; gap: .3rem; height: 4rem; padding: 0 .6rem; border: 1px solid var(--border); background: transparent; color: var(--text); border-radius: .8rem; cursor: pointer;
-    &:hover, &[aria-expanded=true] { background: rgba(255, 255, 255, .08); } }
+    &:hover, &[aria-expanded=true] { background: rgba(255, 255, 255, .08); }
+    &.activo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); } }
   .ve-mas-panel { position: absolute; z-index: 60; top: calc(100% + .6rem); left: 0; display: grid; grid-template-columns: repeat(6, 4rem); gap: .3rem; padding: .8rem; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 1rem; box-shadow: var(--shadow-lg);
     &[hidden] { display: none; } }
+  // Desplegable «Más marcadores»: lista con icono + nombre
+  .ve-mas-panel.ve-mas-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(42rem, calc(100vw - 2rem)); gap: .4rem;
+    .ve-mk-item[data-tool] { justify-content: flex-start; gap: .7rem; width: 100%; min-width: 0; height: 4.2rem; padding: 0 .8rem; border: 1px solid transparent; border-radius: .8rem; font: inherit; font-size: 1.2rem; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden;
+      span { overflow: hidden; text-overflow: ellipsis; }
+      .ve-mk-ico { display: inline-flex; flex: none; }
+      &:hover { background: rgba(255, 255, 255, .08); border-color: var(--border); } }
+  }
   // Marcador para editar un gráfico colocado en el plano (esquina superior izquierda)
   .ve-editar-gr { position: absolute; z-index: 20; display: none; align-items: center; gap: .6rem; padding: .5rem 1rem; border: 0; border-radius: 99rem; background: var(--primary); color: var(--on-primary); font-size: 1.2rem; font-weight: 600; cursor: pointer; box-shadow: 0 .2rem 1rem rgba(0, 0, 0, .5); }
   .ve-barra { gap: 1rem; }
@@ -777,6 +790,7 @@ body.gr-editor-page {
     .ve-barra-pest > .ve-solo-ampliado { position: sticky; right: 0; z-index: 5; background: var(--surface); }
     // El desplegable «Más formas» quedaría recortado por el desplazamiento horizontal.
     .ve-mas-panel { position: fixed; left: 50%; right: auto; top: auto; bottom: 2rem; transform: translateX(-50%); width: min(34rem, calc(100vw - 2rem)); grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); max-height: 55dvh; overflow-y: auto; z-index: 2000; }
+    .ve-mas-panel.ve-mas-lista { width: min(42rem, calc(100vw - 2rem)); grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .gr-renombrar { flex: 1 1 100%; input { width: 100%; min-width: 0; } }
     .ve-hoja:not(.ve-ampliado) .ve-lienzo { height: 60dvh; }   // respaldo: el JS lo ajusta al alto real de la ventana
   }
@@ -820,6 +834,7 @@ body.gr-editor-page {
 
 // Estilo de texto, alinear y distribuir
 .ve-estilo-txt { display: flex; gap: .4rem; button { width: 3.4rem; height: 3.2rem; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text); border-radius: .5rem; cursor: pointer; font-size: 1.4rem; padding: 0; &:hover { border-color: var(--text-muted); } &.activo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); } } }
+.ve-campos .btn.activo, .ve-alinear .btn.activo { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
 .ve-alinear { h4 { margin-bottom: 1rem; small { font-weight: 400; font-size: 1.2rem; } } label { display: block; font-size: 1.1rem; margin-bottom: .3rem; } select { width: 100%; } .ve-btns { display: flex; gap: .6rem; margin-top: 1rem; } .ve-solo-multi[hidden] { display: none; } }
 .ve-al-fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.6rem, 1fr)); gap: .4rem; margin: .8rem 0;
   button { height: 3.4rem; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border); background: var(--bg-tertiary); color: var(--text); border-radius: .5rem; cursor: pointer; padding: 0; &:hover:not(:disabled) { border-color: var(--primary); background: rgba(0, 112, 192, .18); } &:disabled { opacity: .3; cursor: default; } svg { width: 1.8rem; height: 1.8rem; } } }

@@ -770,6 +770,17 @@ $herr: 'body[data-vista]';
     border: 1px solid var(--ws-line-soft);
     border-radius: .9rem;
     box-shadow: 0 12px 30px -24px rgba(2, 6, 23, .7);
+  }
+
+  // La barra del editor de marcas (Vplan / Editor) no lleva backdrop-filter: crea un
+  // contexto de apilamiento y deja los desplegables («Más formas», «Más marcadores»)
+  // detrás del lienzo o recortados por el scroll horizontal en móvil.
+  .ve-barra {
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+  }
+
+  .vp-barra-pest,
+  .vp-dis-barra {
     backdrop-filter: blur(10px);
   }
 

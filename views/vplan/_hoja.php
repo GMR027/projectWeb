@@ -75,8 +75,26 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
                 <div class="vp-plano-esq no-print"><a href="/vplan/editor?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>" class="vp-plano-editar" data-lz-modo="dibujar" data-lz-url="/vplan/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>&modo=dibujar" title="Dibujar sobre este plano (líneas, formas, textos, materiales)"><i class="fa-solid fa-pen-ruler"></i> Dibujar en el plano</a></div>
             <?php endif;
             if ($fit): ?>
+                <?php $mv = $marcasDinamicas ?? []; $mvW = (float)($mv['w'] ?? 0); $mvH = (float)($mv['h'] ?? 0); $mvMarks = $mv['marcas'] ?? []; ?>
                 <div class="vp-plano-ajuste" style="left:<?php echo round((100 - $fit[0]) / 2, 3); ?>%;top:<?php echo round((100 - $fit[1]) / 2, 3); ?>%;width:<?php echo $fit[0]; ?>%;height:<?php echo $fit[1]; ?>%">
                     <?php if ($enlaces): ?><div class="vp-lk-wrap"><?php endif; ?><img src="/uploads/vplan/<?php echo s($planoImg); ?>" alt="Plano"><?php if ($enlaces): echo \Classes\EnlacesLamina::html($enlaces, $lkW, $lkH); ?></div><?php endif; ?>
+                    <?php if ($mvMarks && $mvW > 0 && $mvH > 0): ?>
+                    <div class="vp-marcas-vivas" aria-hidden="true">
+                        <?php foreach ($mvMarks as $m):
+                            $mw = round(2 * (float)$m['size'] / $mvW * 100, 4);
+                            $mh = round(2 * (float)$m['size'] / $mvH * 100, 4);
+                            $mfs = round((0.95 * (float)$m['size'] / $mvW) * ((float)$b->w / 100) * ($fit[0] / 100) * 100, 4);
+                            $mrot = (float)($m['rotation'] ?? 0);
+                            $mop = max(0, min(1, (float)($m['opacity'] ?? 1)));
+                            $mfill = \Classes\VplanRestricciones::rgba((string)$m['fill'], (float)($m['fillAlpha'] ?? 1));
+                        ?>
+                        <div class="vp-mv" style="left:<?php echo round((float)$m['x'] / $mvW * 100, 4); ?>%;top:<?php echo round((float)$m['y'] / $mvH * 100, 4); ?>%;width:<?php echo $mw; ?>%;height:<?php echo $mh; ?>%;transform:translate(-50%,-50%) rotate(<?php echo $mrot; ?>deg);opacity:<?php echo $mop; ?>;">
+                            <i style="background:<?php echo s($mfill); ?>;border-color:<?php echo s((string)$m['stroke']); ?>"></i>
+                            <b style="font-size:<?php echo $mfs; ?>cqw"><?php echo (int)$m['n']; ?></b>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                    <?php endif; ?>
                 </div>
             <?php elseif ($puedeEditar): ?>
                 <button type="button" class="vp-plano-drop no-print" data-plano-drop>

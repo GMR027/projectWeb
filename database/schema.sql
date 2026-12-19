@@ -751,6 +751,7 @@ CREATE TABLE vplan_tablas (
     nombre_interno VARCHAR(150) DEFAULT NULL,   -- nombre en el catálogo (el título es el que se imprime)
     tipo ENUM('punch','restricciones','secundarias','otro','punchlist','materiales') NOT NULL DEFAULT 'punchlist',
     columnas_json TEXT,
+    auto_generada TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = tabla de restricciones creada/gestionada por el sistema
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

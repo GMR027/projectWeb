@@ -1098,6 +1098,7 @@ TXT;
                 $r = new \Model\Restriccion(['actividad_id' => (int)$d['actividad_id'], 'tipo_id' => (int)$d['tipo_id'], 'descripcion' => $d['descripcion'], 'fecha' => $d['fecha'] ?: null, 'estado' => 'activa']);
                 $res = $r->guardar();
                 if (!is_array($res) || empty($res['id'])) throw new \RuntimeException('No se pudo crear la restricción');
+                try { VplanRestricciones::sincronizarPorNodo($pid, (int)$d['actividad_id'], null, (int)$res['id']); } catch (\Throwable $e) { error_log('Vplan restricciones (ensamblador): ' . $e->getMessage()); }
                 return ['restriccion_id' => (int)$res['id']];
             }
             case 'submittal': {
@@ -1292,7 +1293,11 @@ TXT;
                 return 'Fecha contractual eliminada';
             case 'restriccion': {
                 $rid = (int)$a['restriccion_id'];
+                $fr = self::filas("SELECT actividad_id, subactividad_id FROM restricciones WHERE id = $rid AND estado = 'activa'")[0] ?? null;
                 $db->query("DELETE FROM restricciones WHERE id = $rid AND estado = 'activa'");
+                if ($fr) {
+                    try { VplanRestricciones::sincronizarPorNodo($pid, (int)$fr['actividad_id'], $fr['subactividad_id'] ? (int)$fr['subactividad_id'] : null, $rid); } catch (\Throwable $e) { error_log('Vplan restricciones (ensamblador eliminar): ' . $e->getMessage()); }
+                }
                 return 'Restricción eliminada';
             }
             case 'submittal': {

@@ -227,7 +227,7 @@ class Vplan
         $ids = array_values(array_unique(array_map('intval', $idsActividad)));
         if (!$ids) return ['lista' => [], 'porAct' => []];
         $filas = [];
-        foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.actividad_id IN (" . implode(',', $ids) . ") AND r.estado = 'activa' ORDER BY r.id") as $r) {
+        foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.actividad_id IN (" . implode(',', $ids) . ") AND r.subactividad_id IS NULL AND r.estado = 'activa' ORDER BY r.id") as $r) {
             $filas[(int)$r->actividad_id][] = $r;
         }
         $lista = [];
@@ -246,7 +246,7 @@ class Vplan
     /**
      * Restricciones activas de las actividades y subactividades de la lámina, numeradas 1..n en el
      * orden en que se leen las filas. $nodos = ['a12', 's34', …] (a = actividad, s = subactividad).
-     * @return array{lista: array, porNodo: array<string,int[]>}
+     * @return array{lista: array, porNodo: array<string,int[]>, porId: array<int,array>}
      */
     public static function restriccionesDeNodos(int $proyectoId, array $nodos): array
     {
@@ -261,19 +261,24 @@ class Vplan
 
         $porAct = [];
         if ($idsAct) {
-            foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.actividad_id IN (" . implode(',', array_keys($idsAct)) . ") AND r.estado = 'activa' ORDER BY r.id") as $r) {
+            foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.actividad_id IN (" . implode(',', array_keys($idsAct)) . ") AND r.subactividad_id IS NULL AND r.estado = 'activa' ORDER BY r.id") as $r) {
                 $porAct[(int)$r->actividad_id][] = $r;
             }
         }
         $porSub = [];
         if ($idsSub) {
-            foreach (Restriccion::activasSubactividadesPorProyecto($proyectoId) as $sid => $lista) {
-                if (isset($idsSub[(int)$sid])) $porSub[(int)$sid] = $lista;
+            try {
+                foreach (Restriccion::consultarSQL("SELECT r.* FROM restricciones r WHERE r.subactividad_id IN (" . implode(',', array_keys($idsSub)) . ") AND r.estado = 'activa' ORDER BY r.id") as $r) {
+                    $porSub[(int)$r->subactividad_id][] = $r;
+                }
+            } catch (\Throwable $e) {
+                $porSub = [];
             }
         }
 
         $lista = [];
         $porNodo = [];
+        $porId = [];
         $vistos = [];
         $n = 0;
         foreach ($nodos as $nodo) {
@@ -285,10 +290,33 @@ class Vplan
             foreach ($rest as $r) {
                 $n++;
                 $porNodo[$nodo][] = $n;
-                $lista[] = ['n' => $n, 'descripcion' => trim((string)$r->descripcion) ?: (trim((string)$r->codigo) ?: 'Restricción')];
+                $item = [
+                    'n' => $n, 'id' => (int)$r->id, 'actividad_id' => (int)$r->actividad_id,
+                    'subactividad_id' => $r->subactividad_id ? (int)$r->subactividad_id : null,
+                    'estado' => (string)($r->estado ?? 'activa'),
+                    'descripcion' => trim((string)$r->descripcion) ?: (trim((string)$r->codigo) ?: 'Restricción'),
+                ];
+                $lista[] = $item;
+                $porId[(int)$r->id] = $item;
             }
         }
-        return ['lista' => $lista, 'porNodo' => $porNodo];
+        return ['lista' => $lista, 'porNodo' => $porNodo, 'porId' => $porId];
+    }
+
+    /**
+     * Nodos que muestra una lámina en orden de lectura: 'a<id>' para actividades y 's<id>' para subactividades
+     * (solo cuando el bloque de tareas las incluye). Es la misma lista que numera las restricciones.
+     */
+    public static function nodosDeLamina(VplanLamina $lamina, Proyecto $proyecto, ?array $bloques = null): array
+    {
+        $bloques ??= $lamina->bloques();
+        $nodos = [];
+        foreach (self::tareasEnOrden($bloques) as $b) {
+            foreach (self::tareasDeBloque($b, $proyecto)['grupos'] as $g) {
+                foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
+            }
+        }
+        return $nodos;
     }
 
     /** Bloques de tareas ordenados como se leen en la hoja (arriba→abajo, izquierda→derecha) */
@@ -300,37 +328,12 @@ class Vplan
     }
 
     /**
-     * Si las actividades de la lámina tienen restricciones activas, agrega por defecto la tabla de
-     * restricciones a la lámina (una sola vez: si luego se quita a mano, no se vuelve a agregar).
-     * Lo decide el sistema al abrir la lámina, así que no se anota en el historial de cambios.
+     * Compatibilidad: la lámina mantiene sola su rombo y su tabla de restricciones.
+     * (Antes solo agregaba la tabla una vez por lámina; ahora lo gestiona VplanRestricciones.)
      */
     public static function asegurarRestricciones(VplanLamina $lamina, Proyecto $proyecto): void
     {
-        HistorialCambios::silenciar(function () use ($lamina, $proyecto) {
-            if ((int)$lamina->restr_auto === 1 || !$lamina->id) return;
-            $nodos = [];
-            foreach (self::tareasEnOrden($lamina->bloques()) as $b) {
-                foreach (self::tareasDeBloque($b, $proyecto)['grupos'] as $g) {
-                    foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
-                }
-            }
-            if (!self::restriccionesDeNodos((int)$proyecto->id, $nodos)['lista']) return;   // sin restricciones todavía: se vuelve a evaluar en la siguiente visita
-
-            // Si la lámina ya tiene una tabla de restricciones (p. ej. con renglones manuales), no se duplica;
-            // si no, se crea una propia de la lámina para que los renglones manuales no se compartan con otras láminas.
-            foreach ($lamina->tablas() as $t) {
-                if ($t->tipo === 'restricciones') {
-                    $lamina->restr_auto = 1;
-                    $lamina->guardar();
-                    return;
-                }
-            }
-            $tabla = new \Model\VplanTabla(['proyecto_id' => $proyecto->id, 'titulo' => 'RESTRICCIONES', 'nombre_interno' => 'Restricciones · ' . $lamina->titulo, 'tipo' => 'restricciones']);
-            $tabla->id = $tabla->guardar()['id'];
-            $lamina->agregarTabla((int)$tabla->id);
-            $lamina->restr_auto = 1;
-            $lamina->guardar();
-        });
+        VplanRestricciones::sincronizarLamina($lamina, $proyecto);
     }
 
     public static function textoFecha(?string $fecha = null): string
@@ -464,6 +467,7 @@ class Vplan
         return [
             'partida' => $partida, 'bloques' => $bloques, 'porBloque' => $porBloque, 'tareas' => array_values($tareas),
             'nRec' => $nRec, 'restricciones' => $listaRestr,
+            'marcasDinamicas' => VplanRestricciones::marcasDinamicas($lamina, $listaRestr),
             'tablas' => $tablas, 'tablasPorId' => $tablasPorId, 'hash' => md5(implode('|', $hash)),
             'colorTabla' => $primero ? $primero['color'] : self::colorTabla($partida ? $partida->color_bg : null),
         ];

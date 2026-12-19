@@ -112,6 +112,7 @@ class EditorController
             'urlSimbolos' => '/simbolos?proyecto=' . $proyecto->id,
             'sheetflow' => \Model\SheetflowHoja::resumen((int)$proyecto->id), 'cajetines' => Cajetin::paraEditor((int)$proyecto->id), 'proyectoNombre' => $proyecto->nombre, 'usuario' => (string)($_SESSION['nombre'] ?? ''),
             'destinos' => EnlacesLamina::destinos((int)$proyecto->id),
+            'vivos' => \Classes\MarcadoresVivos::datos((int)$proyecto->id),
             'urls' => ['descargar' => '/graficos/descargar?' . $q],
             'actividades' => [], 'restricciones' => [], 'hash' => '', 'auto' => false,
             'modo' => 'grafico', 'guardado' => 'png',

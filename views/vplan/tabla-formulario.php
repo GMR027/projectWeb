@@ -100,7 +100,7 @@ $contratistasPunch = \Classes\Punch::contratistas((int)$proyecto->id);
                 <button type="button" class="btn btn-ghost btn-sm" id="vp-agregar">+ Agregar renglón</button>
             </div>
             <?php if ($tabla->tipo === 'restricciones'): ?>
-                <p class="text-muted text-sm">Aquí solo se capturan restricciones manuales. Las restricciones activas del programa se agregan solas, numeradas, en cada lámina.</p>
+                <p class="text-muted text-sm">Aquí solo se capturan restricciones manuales. Las restricciones activas del programa se agregan solas, numeradas, en cada lámina; la tabla automática se crea al aparecer una restricción y se quita cuando ya no quedan activas (se conserva si tiene renglones manuales).</p>
             <?php endif; ?>
             <?php
             // Un campo del renglón: $i = índice (o __I__ en la plantilla), $f = datos

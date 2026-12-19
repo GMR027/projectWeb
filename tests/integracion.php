@@ -810,6 +810,9 @@ $gRest = new \Classes\GanttRenderer($proy);
 $gRest->setIncluirSubactividades(true);
 $filaRest = array_values(array_filter($gRest->getFilas(), fn($f) => $f['tipo'] === 'subactividad' && (int)$f['id'] === (int)$s0a->id))[0] ?? null;
 $ok('el Gantt marca la restricción en la fila hija', $filaRest && $filaRest['tiene_restriccion'] && count($filaRest['restricciones']) === 1);
+$rvSub = \Classes\Vplan::restriccionesDeNodos((int)$pidH, ['a' . (int)$as0->id, 's' . (int)$s0a->id]);
+$ok('Vplan: la restricción de la subactividad no se duplica en la actividad padre', count($rvSub['lista']) === 1
+    && (int)($rvSub['lista'][0]['subactividad_id'] ?? 0) === (int)$s0a->id && (int)$rvSub['lista'][0]['n'] === 1);
 
 // Last Planner con plantilla (estampa): el elemento «actividades del día» incluye las subactividades si se pide
 $ctxSub = new \Classes\EstampaContexto($proy, null, ['corte' => '2026-11-10', 'partida' => (int)$ps0->id, 'sub' => true, 'max' => 10]);
@@ -1487,6 +1490,83 @@ if ($pidR > 0) {
         && (int)$db->query("SELECT COUNT(*) FROM restriccion_archivos WHERE restriccion_id = " . (int)$resI['id'])->fetch_row()[0] === 0);
     $ok('el historial se consulta desde el listado de la herramienta', count(\Classes\Restricciones::listado($pidR)['eliminadas']) === 1);
     @unlink($pdfTmp);
+
+    // ---------- Vplan: restricciones automáticas en rombos y tabla ----------
+    echo "Vplan: rombos y tabla de restricciones automáticos\n";
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partR, 'R1.2', 'Actividad Vplan 2', '2026-11-02', 3, '2026-11-04', 2, 0)");
+    $actV2 = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso) VALUES ($partR, 'R1.3', 'Actividad Vplan 3', '2026-11-05', 3, '2026-11-09', 3, 0)");
+    $actV3 = (int)$db->insert_id;
+    $planoCi = 'ci_vplan_' . bin2hex(random_bytes(4)) . '.png';
+    @copy(__DIR__ . '/../public/build/img/pwa/icon-192.png', \Classes\Imagenes::CARPETA_VPLAN . '/' . $planoCi);
+    $lamA = 0; $lamB = 0; $lamC = 0;
+    foreach ([['Lámina CI A', [$actV2, $actV3]], ['Lámina CI B', [$actV2]], ['Lámina CI C', [$actV3]]] as $i => [$titulo, $acts]) {
+        $db->query("INSERT INTO vplan_laminas (proyecto_id, titulo, plano, orden) VALUES ($pidR, '$titulo', '$planoCi', " . ($i + 1) . ")");
+        $lid = (int)$db->insert_id;
+        if ($i === 0) $lamA = $lid; elseif ($i === 1) $lamB = $lid; else $lamC = $lid;
+        $cfgL = json_encode(['fuentes' => [['partida' => $partR, 'actividades' => $acts]], 'seq' => 'continuo', 'subactividades' => false], JSON_UNESCAPED_UNICODE);
+        $db->query("INSERT INTO vplan_bloques (lamina_id, tipo, x, y, w, h, z, config_json) VALUES ($lid, 'tareas', 5, 5, 90, 40, 0, '" . $db->real_escape_string($cfgL) . "')");
+        $db->query("INSERT INTO vplan_bloques (lamina_id, tipo, x, y, w, h, z, config_json) VALUES ($lid, 'plano', 5, 50, 90, 45, 1, '{}')");
+    }
+    $restriccionesDeLamina = fn(int $lid): array => array_values(array_filter(Model\VplanLamina::find($lid)->tablas(), fn($t) => $t->tipo === 'restricciones'));
+    $rombosDeLamina = function (int $lid): array {
+        $d = json_decode((string)Model\VplanLamina::find($lid)->marcas_json, true) ?: [];
+        return array_values(array_filter($d['shapes'] ?? [], fn($s) => is_array($s) && ($s['type'] ?? '') === 'restr' && !empty($s['restr_id'])));
+    };
+    $rv1 = new Model\Restriccion(['actividad_id' => $actV2, 'fecha' => date('Y-m-d')]);
+    $resV1 = \Classes\Restricciones::guardar($proyR, $rv1, ['tipo_id' => $tipoMat, 'descripcion' => 'Vplan R1', 'material_id' => $matR], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $idRV1 = (int)($resV1['id'] ?? 0);
+    $ok('alta de restricción agrega rombo y tabla automática en todas las láminas que muestran la actividad', $resV1['ok'] && $idRV1 > 0
+        && count($rombosDeLamina($lamA)) === 1 && count($rombosDeLamina($lamB)) === 1 && count($rombosDeLamina($lamC)) === 0
+        && count($restriccionesDeLamina($lamA)) === 1 && count($restriccionesDeLamina($lamB)) === 1 && count($restriccionesDeLamina($lamC)) === 0);
+    $ok('el rombo automático queda vinculado y numerado como la tabla', (function () use ($lamA, $idRV1, $proyR) {
+        $r = $GLOBALS['db']->query("SELECT marcas_json FROM vplan_laminas WHERE id = $lamA")->fetch_assoc();
+        $shapes = json_decode((string)$r['marcas_json'], true)['shapes'] ?? [];
+        return count($shapes) === 1 && (int)$shapes[0]['restr_id'] === $idRV1 && (int)$shapes[0]['n'] === 1 && !empty($shapes[0]['restr_auto'])
+            && count(\Classes\Vplan::datos(Model\VplanLamina::find($lamA), $proyR)['marcasDinamicas']['marcas']) === 1;
+    })());
+    $ok('la tabla automática queda marcada como del sistema', (int)($restriccionesDeLamina($lamB)[0]->auto_generada ?? 0) === 1);
+    $tbB = $restriccionesDeLamina($lamB)[0];
+    $tbB->guardarFilas([['descripcion' => 'Renglón manual Vplan']]);
+
+    $rv2 = new Model\Restriccion(['actividad_id' => $actV3, 'fecha' => date('Y-m-d')]);
+    $resV2 = \Classes\Restricciones::guardar($proyR, $rv2, ['tipo_id' => $tipoMat, 'descripcion' => 'Vplan R2', 'material_id' => $matR], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $idRV2 = (int)($resV2['id'] ?? 0);
+    $numsA = array_map(fn($s) => (int)$s['n'], $rombosDeLamina($lamA));
+    sort($numsA);
+    $ok('la numeración de los rombos por lámina coincide con sus restricciones activas', $resV2['ok'] && $numsA === [1, 2] && count($rombosDeLamina($lamC)) === 1 && count($restriccionesDeLamina($lamC)) === 1);
+    $htmlV = (function () use ($lamA, $proyR) {
+        $datosV = \Classes\Vplan::datos(Model\VplanLamina::find($lamA), $proyR);
+        extract($datosV + ['proyecto' => $proyR, 'lamina' => Model\VplanLamina::find($lamA), 'puedeEditar' => false, 'modoDiseno' => false]);
+        ob_start();
+        include __DIR__ . '/../views/vplan/_hoja.php';
+        return (string)ob_get_clean();
+    })();
+    $ok('la vista de la lámina dibuja los rombos vinculados como capa dinámica', str_contains($htmlV, 'vp-marcas-vivas') && substr_count($htmlV, 'class="vp-mv"') === 2);
+
+    $rV1 = Model\Restriccion::find($idRV1);
+    \Classes\Restricciones::resolver($rV1, 'Resuelta en prueba', ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $r1A = $rombosDeLamina($lamA);
+    $ok('resolver retira el rombo y renumera; la tabla con renglón manual se conserva', count($r1A) === 1 && (int)$r1A[0]['restr_id'] === $idRV2 && (int)$r1A[0]['n'] === 1
+        && count($rombosDeLamina($lamB)) === 0 && count($restriccionesDeLamina($lamB)) === 1
+        && count($restriccionesDeLamina($lamA)) === 1);
+
+    $rV1 = Model\Restriccion::find($idRV1);
+    $resReabrir = \Classes\Restricciones::guardar($proyR, $rV1, ['tipo_id' => $tipoMat, 'descripcion' => 'Vplan R1', 'material_id' => $matR, 'estado' => 'activa'], [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('reabrir la restricción vuelve a poner su rombo', $resReabrir['ok'] && count($rombosDeLamina($lamB)) === 1 && count($rombosDeLamina($lamA)) === 2);
+    $pdfV = (new \Classes\Exportadores\VplanPdfExporter($proyR))->setLaminas([$lamB])->generar('Vplan-ci');
+    $ok('Vplan: el PDF de una lámina con rombos dinámicos se genera', is_file($pdfV) && str_starts_with((string)file_get_contents($pdfV), '%PDF'));
+    @unlink($pdfV);
+
+    $rV1 = Model\Restriccion::find($idRV1);
+    \Classes\Restricciones::resolver($rV1, '', ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $rV2 = Model\Restriccion::find($idRV2);
+    \Classes\Restricciones::eliminar($rV2, ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('eliminar la última restricción quita rombos y la tabla automática vacía (la lámina con fila manual la conserva)', count($rombosDeLamina($lamA)) === 0
+        && count($restriccionesDeLamina($lamA)) === 0 && count($restriccionesDeLamina($lamC)) === 0
+        && count($restriccionesDeLamina($lamB)) === 1 && count(Model\VplanLamina::find($lamB)->tablas()[0]->filas()) === 1);
+    @unlink(\Classes\Imagenes::CARPETA_VPLAN . '/' . $planoCi);
+
     $db->query("DELETE FROM proyectos WHERE id = $pidR");
 }
 

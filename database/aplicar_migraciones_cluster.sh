@@ -49,6 +49,8 @@ for c in "direccion VARCHAR(250) NOT NULL DEFAULT ''" "rfc VARCHAR(13) NOT NULL 
   col personal_contacto "${c%% *}" "ALTER TABLE personal_contacto ADD COLUMN $c;"
 done
 col vplan_tablas punch_config "ALTER TABLE vplan_tablas ADD COLUMN punch_config TEXT NULL;"
+col vplan_tablas auto_generada "ALTER TABLE vplan_tablas ADD COLUMN auto_generada TINYINT(1) NOT NULL DEFAULT 0 AFTER punch_config;"
+echo "UPDATE vplan_tablas t JOIN vplan_lamina_tablas lt ON lt.tabla_id = t.id JOIN vplan_laminas l ON l.id = lt.lamina_id SET t.auto_generada = 1 WHERE t.auto_generada = 0 AND t.tipo = 'restricciones' AND t.titulo = 'RESTRICCIONES' AND t.nombre_interno = CONCAT('Restricciones · ', l.titulo) AND l.restr_auto = 1;" | sql   # idempotente: reconoce las tablas automáticas anteriores
 col permisos_trabajo nombre_permiso "ALTER TABLE permisos_trabajo ADD COLUMN nombre_permiso VARCHAR(150) NOT NULL DEFAULT '' AFTER tipo;"
 col usuarios novedades_vistas "ALTER TABLE usuarios ADD COLUMN novedades_vistas DATETIME NULL;"
 col proyectos registros_por_pagina "ALTER TABLE proyectos ADD COLUMN registros_por_pagina SMALLINT NOT NULL DEFAULT 10;"

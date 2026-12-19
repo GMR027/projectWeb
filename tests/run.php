@@ -2046,6 +2046,31 @@ $ok('la configuración conserva tamaño de etiqueta y cota de líneas', $cfgEtq[
 $ok('el Anotador tiene controles de cota, tamaño y ortogonal', str_contains($asset('views/anotador/index.php'), 'id="ant-prop-cota"') && str_contains($asset('views/anotador/index.php'), 'id="ant-etq-tam"') && str_contains($asset('views/anotador/index.php'), 'id="ant-orto"') && str_contains($asset('public/vendor/anotador.js'), 'esLineaCota') && str_contains($asset('public/vendor/anotador.js'), 'ortoTemporal'));
 $ok('el motor dibuja la cota de las líneas y escala las etiquetas', str_contains($asset('public/vendor/anotaciones.js'), 'cajaCota') && str_contains($asset('public/vendor/anotaciones.js'), 'etqEscala') && str_contains($asset('public/vendor/anotaciones.js'), 'sh.cota'));
 $ok('el Editor tiene cota en líneas y tamaño de etiqueta', str_contains($asset('views/vplan/_editor-lienzo.php'), 'id="p-cota"') && str_contains($asset('views/vplan/_editor-lienzo.php'), 'id="t-cota"') && str_contains($asset('public/vendor/vplan-editor.js'), 'nodoConCota') && str_contains($asset('public/vendor/vplan-editor.js'), 'e.evt.ctrlKey'));
+$edVp = $asset('public/vendor/vplan-editor.js');
+$ok('Vplan: imágenes y símbolos se pueden espejar en horizontal y vertical', str_contains($asset('views/vplan/_editor-lienzo.php'), 'id="b-espejo-h"') && str_contains($asset('views/vplan/_editor-lienzo.php'), 'id="b-espejo-v"')
+    && str_contains($edVp, 'function espejar(eje)') && str_contains($edVp, "t.type === 'image'") && str_contains($edVp, 'flipX') && str_contains($edVp, 'if (sx < 0) t.flipX = !t.flipX')
+    && str_contains($edVp, "d.type === 'image' ? [['flip-h'") && str_contains($edVp, "k === 'h' || k === 'v'"));
+$ok('Vplan: el espejo múltiple refleja el conjunto y solo afecta imágenes', str_contains($edVp, "elegidas().filter(i => (forma(i) || {}).type === 'image')") && str_contains($edVp, '2 * cx - c0.x') && str_contains($edVp, '2 * cy - c0.y') && str_contains($asset('views/vplan/_editor-lienzo.php'), 'id="ve-al-espejo"'));
+$lienzoVp = $asset('views/vplan/_editor-lienzo.php');
+$ok('Vplan: «Más marcadores» incluye nube, nota, detalle, sección, eje, sello, área, norte, escala y vivo', (function () use ($lienzoVp) {
+    if (!str_contains($lienzoVp, 'id="ve-mas-marcadores"')) return false;
+    foreach (['revision', 'nota', 'detalle', 'seccion', 'eje', 'sello', 'area', 'norte', 'escala', 'vivo'] as $t) {
+        if (!str_contains($lienzoVp, "['" . $t . "', '")) return false;
+    }
+    return true;
+})());
+$ok('Vplan: los marcadores nuevos tienen casos de dibujo y propiedades', str_contains($edVp, "case 'revision'") && str_contains($edVp, "case 'nota'") && str_contains($edVp, "case 'detalle'") && str_contains($edVp, "case 'seccion'") && str_contains($edVp, "case 'eje'") && str_contains($edVp, "case 'sello'") && str_contains($edVp, "case 'area'") && str_contains($edVp, "case 'norte'") && str_contains($edVp, "case 'escala'") && str_contains($edVp, "case 'vivo'")
+    && str_contains($edVp, 'function puntosNube') && str_contains($edVp, 'function textoArea') && str_contains($edVp, 'function vivoInfo')
+    && str_contains($lienzoVp, 'id="p-mk-label"') && str_contains($lienzoVp, 'id="p-mk-preset"') && str_contains($lienzoVp, 'id="p-mk-perim"') && str_contains($lienzoVp, 'id="p-mk-largo"') && str_contains($lienzoVp, 'id="p-mk-ref"'));
+$ok('Vplan: los datos de marcadores vivos se envían al editor del Vplan y del Editor', is_file(__DIR__ . '/../classes/MarcadoresVivos.php') && str_contains($asset('controllers/VplanController.php'), 'MarcadoresVivos::datos') && str_contains($asset('controllers/EditorController.php'), 'MarcadoresVivos::datos'));
+$ok('Vplan: restricciones activas mantienen rombos y tabla automáticamente', is_file(__DIR__ . '/../classes/VplanRestricciones.php')
+    && str_contains($asset('classes/VplanRestricciones.php'), 'function sincronizarPorNodo') && str_contains($asset('classes/VplanRestricciones.php'), 'function marcasDinamicas')
+    && str_contains($asset('classes/Vplan.php'), 'subactividad_id IS NULL') && str_contains($asset('classes/Vplan.php'), 'function nodosDeLamina')
+    && str_contains($asset('classes/Vplan.php'), 'marcasDinamicas') && str_contains($asset('classes/Restricciones.php'), 'sincronizarVplan')
+    && str_contains($asset('database/migracion_vplan_restricciones.sql'), 'auto_generada') && str_contains($asset('database/schema.sql'), 'auto_generada')
+    && str_contains($asset('views/vplan/_hoja.php'), 'vp-marcas-vivas') && str_contains($asset('views/exportar/pdf-vplan.php'), 'marcasDinamicas')
+    && str_contains($edVp, 'sinVinculadas') && str_contains($asset('src/scss/paginas/_lookahead.scss'), '.vp-mv')
+    && str_contains($asset('public/vendor/vplan-editor.js'), "C.modo === 'vplan' && window.TABLAS_VIVO") && str_contains($asset('public/vendor/vplan-editor.js'), 'TABLAS_VIVO.refrescar'));
 
 echo "Símbolos: subida de imágenes\n";
 $tmpImg = tempnam(sys_get_temp_dir(), 'sim');

@@ -124,7 +124,29 @@ foreach ($paginas as $pi => $d):
             endif;
             break;
         case 'plano': ?>
-            <div class="blk" style="<?php echo $caja; ?>"><?php echo $ajustar($l->marcas_png ?: $l->plano, (string)$d['plano'], $bw, $bh, 0.5, 0.5, 'border:0.8pt solid #444;'); ?></div>
+            <div class="blk" style="<?php echo $caja; ?>">
+                <?php
+                $archivoPlano = $l->marcas_png ?: $l->plano;
+                echo $ajustar($archivoPlano, (string)$d['plano'], $bw, $bh, 0.5, 0.5, 'border:0.8pt solid #444;');
+                // Rombos de restricción vinculados: capa dinámica sobre el plano (no horneados en marcas_png)
+                $mv = $d['marcasDinamicas'] ?? [];
+                $mvW = (float)($mv['w'] ?? 0); $mvH = (float)($mv['h'] ?? 0); $mvMarks = $mv['marcas'] ?? [];
+                $rutaPlanPdf = $archivoPlano ? \Classes\Imagenes::CARPETA_VPLAN . '/' . basename((string)$archivoPlano) : null;
+                $dimPlanPdf = $rutaPlanPdf && is_file($rutaPlanPdf) ? @getimagesize($rutaPlanPdf) : false;
+                if ($mvMarks && $mvW > 0 && $mvH > 0 && $dimPlanPdf && $dimPlanPdf[0] > 0 && $dimPlanPdf[1] > 0) {
+                    $kPdf = min($bw / $dimPlanPdf[0], $bh / $dimPlanPdf[1]);
+                    $iwPdf = $dimPlanPdf[0] * $kPdf; $ihPdf = $dimPlanPdf[1] * $kPdf;
+                    $oxPdf = ($bw - $iwPdf) * 0.5; $oyPdf = ($bh - $ihPdf) * 0.5;
+                    foreach ($mvMarks as $m) {
+                        $wpt = 2 * (float)$m['size'] / $mvW * $iwPdf;
+                        $hpt = 2 * (float)$m['size'] / $mvH * $ihPdf;
+                        $left = $oxPdf + (float)$m['x'] / $mvW * $iwPdf - $wpt / 2;
+                        $top = $oyPdf + (float)$m['y'] / $mvH * $ihPdf - $hpt / 2;
+                        echo '<img src="' . \Classes\Exportadores\VplanPdfExporter::rombo((int)$m['n'], (string)$m['fill']) . '" style="position:absolute;left:' . round($left, 2) . 'pt;top:' . round($top, 2) . 'pt;width:' . round($wpt, 2) . 'pt;height:' . round($hpt, 2) . 'pt">';
+                    }
+                }
+                ?>
+            </div>
             <?php break;
         case 'simbologia': ?>
             <div class="blk" style="<?php echo $caja; ?>"><?php echo $ajustar($l->simbologia, (string)$d['simb'], $bw, $bh, 0, 1); ?></div>

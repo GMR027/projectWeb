@@ -483,7 +483,19 @@ class Restricciones
             self::db()->query('DELETE FROM restriccion_recordatorios WHERE restriccion_id = ' . (int)$rid);
         }
 
+        // Vplan: alta/baja/reapertura de la restricción actualiza rombos y tabla de restricciones.
+        self::sincronizarVplan($pid, $rid, (int)$r->actividad_id, $r->subactividad_id ? (int)$r->subactividad_id : null);
+
         return ['ok' => true, 'id' => $rid, 'errores' => [], 'aviso' => $aviso];
+    }
+
+    private static function sincronizarVplan(int $pid, int $rid, int $actividadId, ?int $subactividadId = null): void
+    {
+        try {
+            if ($pid > 0 && $actividadId > 0) VplanRestricciones::sincronizarPorNodo($pid, $actividadId, $subactividadId, $rid ?: null);
+        } catch (\Throwable $e) {
+            error_log('Vplan restricciones (guardar): ' . $e->getMessage());
+        }
     }
 
     private static function aplicarAnexos(Restriccion $r, Proyecto $p, array $actuales, array $quitar, array $enlazar, array $subidas, array $usuario): void
@@ -690,6 +702,7 @@ class Restricciones
         if (!$ok) return false;
         self::db()->query('DELETE FROM restriccion_recordatorios WHERE restriccion_id = ' . $rid);
         self::evento($rid, $pid, 'resuelta', 'Restricción resuelta' . ($nota !== '' ? ': ' . self::corto($nota, 180) : ''), $usuario);
+        self::sincronizarVplan($pid, $rid, (int)$r->actividad_id, $r->subactividad_id ? (int)$r->subactividad_id : null);
         return true;
     }
 
@@ -767,7 +780,9 @@ class Restricciones
         $db->query('DELETE FROM restriccion_recordatorios WHERE restriccion_id = ' . $rid);
         $db->query('DELETE FROM restriccion_archivos WHERE restriccion_id = ' . $rid);
         $db->query('DELETE FROM restriccion_clima WHERE restriccion_id = ' . $rid);
-        return (bool)$r->eliminar();
+        $ok = (bool)$r->eliminar();
+        if ($ok) self::sincronizarVplan($pid, $rid, (int)$r->actividad_id, $r->subactividad_id ? (int)$r->subactividad_id : null);
+        return $ok;
     }
 
     // ==================== lectura auxiliar ====================

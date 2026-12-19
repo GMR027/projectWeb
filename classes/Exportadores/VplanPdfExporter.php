@@ -209,6 +209,7 @@ class VplanPdfExporter extends BaseExporter
 
         $paginas = [];
         foreach ($laminas as $l) {
+            try { \Classes\VplanRestricciones::sincronizarLamina($l, $proyecto); } catch (\Throwable $e) { error_log('Vplan restricciones (PDF): ' . $e->getMessage()); }
             $d = Vplan::datos($l, $proyecto);
             $d['lamina'] = $l;
             $d['plano'] = Imagenes::vplanBase64($l->marcas_png ?: $l->plano, 2200);

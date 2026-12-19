@@ -791,6 +791,16 @@ window.TABLAS_VIVO.refrescar = async function () {
         t.innerHTML = d.html.trim();
         const nueva = t.content.querySelector('#vp-sheet');
         if (!sheet || !nueva) return false;
+        // Mantener el modelo del modo diseño listo para cuando se entre en «Acomodar» (el editor de marcas puede
+        // haber guardado/quitado una tabla de restricciones automática o recalcular bloques).
+        if (window.VP_DISENO) {
+            if (Array.isArray(d.bloques)) window.VP_DISENO.bloques = d.bloques.map(b => ({ ...b, config: { ...(b.config || {}) }, clave: String(b.id) }));
+            if (d.recovery) window.VP_DISENO.recovery.n = d.recovery.n;
+            if (d.catalogo) window.VP_DISENO.catalogo = d.catalogo;
+            if (d.tablas) window.VP_DISENO.tablas = d.tablas;
+            if (d.guias) window.VP_DISENO.guias = d.guias;
+            if (d.tamano) window.VP_DISENO.tamano = { preset: d.tamano.preset, ancho_mm: d.tamano.ancho_mm, alto_mm: d.tamano.alto_mm };
+        }
         const enDiseno = sheet.classList.contains('vp-diseno');
         Array.from(nueva.attributes).forEach(a => { if (a.name !== 'class') sheet.setAttribute(a.name, a.value); });
         sheet.innerHTML = nueva.innerHTML;

@@ -167,6 +167,7 @@ class VplanController
         $l = self::laminaDe($proyecto);
         if ($l) {
             $copia = $l->duplicar();
+            Vplan::asegurarRestricciones($copia, $proyecto);
             header('Location: /vplan/ver?proyecto=' . $proyecto->id . '&id=' . $copia->id . '&diseno=1');
             exit;
         }
@@ -371,7 +372,7 @@ class VplanController
             header('Location: /vplan?proyecto=' . $proyecto->id);
             exit;
         }
-        if (puede_gestionar_proyecto($proyecto)) Vplan::asegurarRestricciones($l, $proyecto);   // láminas anteriores a esta regla
+        Vplan::asegurarRestricciones($l, $proyecto);   // mantiene al día la tabla y los rombos vinculados (también tras resolver/eliminar)
         $paquete = $l->paquete_id ? VplanPaquete::find($l->paquete_id) : null;
         $hermanas = $paquete ? $paquete->laminas(!puede_gestionar_proyecto($proyecto)) : [];
         $datos = Vplan::datos($l, $proyecto);
@@ -437,6 +438,7 @@ class VplanController
             exit;
         }
         $l->guardar();
+        Vplan::asegurarRestricciones($l, $proyecto);   // si la lámina ya tenía restricciones, el plano nuevo recibe sus rombos
         echo json_encode(['success' => true, 'archivo' => $l->$campo] + self::cargaHoja($proyecto, $l, true), JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -530,6 +532,7 @@ class VplanController
             'urlSimbolos' => '/simbolos?proyecto=' . $proyecto->id,
             'cajetines' => \Model\Cajetin::paraEditor((int)$proyecto->id), 'proyectoNombre' => $proyecto->nombre, 'usuario' => (string)($_SESSION['nombre'] ?? ''),
             'destinos' => \Classes\EnlacesLamina::destinos((int)$proyecto->id),
+            'vivos' => \Classes\MarcadoresVivos::datos((int)$proyecto->id),
             'materiales' => \Classes\MaterialesLamina::config($proyecto, $l),
             'hash' => $datos['hash'],
             'auto' => $auto,
@@ -600,6 +603,9 @@ class VplanController
         $l->marcas_json = $json;
         $l->marcas_estados_hash = Vplan::datos($l, $proyecto)['hash'];
         $l->guardar();
+        // Reconciliación tras guardar el cliente: retira rombos de restricciones ya resueltas/eliminadas y
+        // agrega los de restricciones nuevas sin tocar la posición de los existentes.
+        Vplan::asegurarRestricciones($l, $proyecto);
         $nuevoTam = (int)@filesize(Imagenes::CARPETA_VPLAN . '/' . $nuevo);
         \Classes\Almacenamiento::sumarCuentaProyecto($proyecto, $nuevoTam - $anterior);
         // La tabla de instalación de materiales se mantiene sola: si la lámina ya tiene una,

@@ -222,6 +222,7 @@ class VplanLamina extends ActiveRecord
                 $nt = $t->duplicar();
                 $nt->nombre_interno = mb_substr($t->etiqueta(), 0, 120) . ' · ' . mb_substr((string)$copia->titulo, 0, 60);
                 $nt->guardar();
+                if ($t->esAutoGenerada()) $nt->marcarAutoGenerada(true);
                 self::$db->query("INSERT INTO vplan_lamina_tablas (lamina_id, tabla_id, orden) VALUES (" . (int)$copia->id . ", " . (int)$nt->id . ", " . (int)$b->z . ")");
                 $cfg['tabla_id'] = (int)$nt->id;
             }

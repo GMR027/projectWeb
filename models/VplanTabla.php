@@ -8,6 +8,8 @@ class VplanTabla extends ActiveRecord
     protected static $columnasDB = ['id', 'proyecto_id', 'titulo', 'nombre_interno', 'tipo', 'columnas_json', 'sheetflow_id', 'punch_config'];
 
     public $id, $proyecto_id, $titulo, $nombre_interno, $tipo, $columnas_json, $sheetflow_id, $punch_config;
+    /** Solo lectura: 1 = tabla de restricciones creada/gestionada por el sistema (no va en columnasDB para no romper BD sin migrar) */
+    public $auto_generada = 0;
 
     public const TIPOS = [
         'punchlist' => 'Punch list (conectado al módulo Punch)',
@@ -35,6 +37,23 @@ class VplanTabla extends ActiveRecord
         $this->columnas_json = $args['columnas_json'] ?? null;
         $this->sheetflow_id = $args['sheetflow_id'] ?? null;
         $this->punch_config = $args['punch_config'] ?? null;
+        $this->auto_generada = (int)($args['auto_generada'] ?? 0);
+    }
+
+    /** Marca/desmarca la tabla como generada por el sistema (columna auto_generada; tolera BD sin migrar) */
+    public function marcarAutoGenerada(bool $auto = true): void
+    {
+        $this->auto_generada = $auto ? 1 : 0;
+        if (!$this->id) return;
+        try {
+            self::$db->query('UPDATE vplan_tablas SET auto_generada = ' . ($auto ? 1 : 0) . ' WHERE id = ' . (int)$this->id);
+        } catch (\Throwable $e) {
+        }
+    }
+
+    public function esAutoGenerada(): bool
+    {
+        return (int)($this->auto_generada ?? 0) === 1;
     }
 
     public function validar(): array

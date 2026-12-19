@@ -91,6 +91,18 @@ $ic = [
     'link' => '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     'v360' => '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
     'image' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M3 18l6-5 4 3 3-3 5 4"/>',
+    'flip-h' => '<path d="M12 3v18" stroke-dasharray="3 3"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5z" fill="currentColor" fill-opacity=".2"/>',
+    'flip-v' => '<path d="M3 12h18" stroke-dasharray="3 3"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5z" fill="currentColor" fill-opacity=".2"/>',
+    'revision' => '<path d="M6.5 18a3.5 3.5 0 0 1-.6-6.95 5 5 0 0 1 9.4-2.25 4 4 0 0 1 4.2 5.6A3.5 3.5 0 0 1 17.5 18z"/>',
+    'nota' => '<path d="M4 20l6-6"/><path d="M13 4h7v6h-5l-2 2z"/><path d="M4 20l1-4"/>',
+    'detalle' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M9 8h6M10 16h4"/>',
+    'seccion' => '<path d="M5 12h14"/><path d="M5 7v10M19 7v10"/><path d="M8 9l-3 3 3 3M16 9l3 3-3 3"/>',
+    'eje' => '<circle cx="12" cy="12" r="9"/><path d="M9 17l3-10 3 10M10.200 14h3.600"/>',
+    'sello' => '<path d="M7 4h10v4a3 3 0 0 1-2 3H9a3 3 0 0 1-2-3z"/><path d="M5 14h14v5H5z"/>',
+    'area' => '<path d="M4 8l7-4 9 5-3 9-9 1z"/><path d="M8 11h6M11 8v6"/>',
+    'norte' => '<circle cx="12" cy="12" r="9"/><path d="M12 5l3 7-3 7-3-7z" fill="currentColor" fill-opacity=".2"/><path d="M12 2v2M12 20v2"/>',
+    'escala' => '<path d="M3 9h18v6H3z"/><path d="M7 9v3M11 9v2M15 9v3M19 9v2"/>',
+    'vivo' => '<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
     'undo' => '<path d="M8 4L4 8l4 4"/><path d="M4 8h10a6 6 0 0 1 0 12h-4"/>',
     'redo' => '<path d="M16 4l4 4-4 4"/><path d="M20 8H10a6 6 0 0 0 0 12h4"/>',
     'fit' => '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -133,6 +145,25 @@ $tool = fn(string $t, string $titulo) => '<button type="button" data-tool="' . $
     <div class="ve-grupo" data-pan="insertar" data-nombre="Texto y marcadores">
         <?php foreach ([['text', 'Texto'], ['textbox', 'Caja de texto: el texto baja a la siguiente línea dentro del ancho de la caja (no se desborda a la derecha); ajusta el ancho con las asas laterales o en Propiedades'], ['table', 'Tabla: arrastra para dibujarla; doble clic en una celda para escribir (Tab pasa a la siguiente)'], ['restr', 'Rombo de restricción numerado'], ['pin', 'Círculo numerado'], ['image', 'Insertar imagen'], ['link', 'Hipervínculo: dibuja un área sobre el plano y asígnale un enlace externo o una sección del proyecto'], ['v360', 'Vista 360: carga una foto 360 (equirectangular, 2:1), dibuja el área en el plano y se abrirá como vista interactiva en View360']] as [$t, $ti]) echo $tool($t, $ti); ?>
         <button type="button" id="ve-simbolos-btn" title="Símbolos: abre la biblioteca (cámaras, extintores, simbologías, cajetines…) para insertarlos de un clic" aria-label="Insertar símbolo"><?php echo $svg('<path d="M12 3l2.6 5.600 6.100.700-4.500 4.200 1.200 6L12 16.500 6.600 19.500l1.200-6L3.300 9.300l6.100-.7z"/>'); ?></button>
+        <div class="ve-mas">
+            <button type="button" id="ve-mas-marcadores" class="ve-mas-btn" title="Más marcadores: nube de revisión, nota con puntero, detalles, secciones, ejes, sellos, cota de área, norte, barra de escala y marcadores vivos" aria-label="Más marcadores" aria-haspopup="true" aria-expanded="false"><?php echo $svg($ic['detalle']); ?><svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <div class="ve-mas-panel ve-mas-lista" id="ve-mas-marcadores-panel" hidden>
+                <?php foreach ([
+                    ['revision', 'Nube de revisión', 'Nube de revisión: arrastra para rodear una zona modificada. Etiqueta y número de revisión opcionales'],
+                    ['nota', 'Nota con puntero', 'Nota con puntero: arrastra desde el punto señalado hasta donde quieras el texto; la flecha queda unida'],
+                    ['detalle', 'Globo de detalle', 'Globo de detalle: número de detalle y lámina o referencia'],
+                    ['seccion', 'Marca de sección', 'Marca de sección o corte: arrastra entre los dos extremos y escribe la letra'],
+                    ['eje', 'Globo de eje', 'Globo de eje o retícula: letra o número del eje'],
+                    ['sello', 'Sello de estado', 'Sello de estado: aprobado, rechazado, pendiente, en revisión, as-built o para construcción'],
+                    ['area', 'Cota de área', 'Cota de área y perímetro: clic en cada vértice y doble clic para cerrar; usa la escala calibrada'],
+                    ['norte', 'Flecha de norte', 'Flecha de norte: gírala con las asas para indicar la orientación'],
+                    ['escala', 'Barra de escala', 'Barra de escala: se calcula con la calibración del plano; ajusta largo y divisiones en Propiedades'],
+                    ['vivo', 'Marcador vivo', 'Marcador vivo: restricción, actividad, punch o RFI del proyecto, con su estado real y enlace'],
+                ] as [$t, $nom, $ti]): ?>
+                <button type="button" class="ve-mk-item" data-tool="<?php echo $t; ?>" title="<?php echo s($ti); ?>" aria-label="<?php echo s($nom); ?>"><span class="ve-mk-ico"><?php echo $svg($ic[$t]); ?></span><span><?php echo s($nom); ?></span></button>
+                <?php endforeach; ?>
+            </div>
+        </div>
         <input type="file" id="ve-archivo" accept="image/*" hidden>
         <input type="file" id="ve-archivo-360" accept="image/jpeg,image/png,image/webp" hidden>
     </div>
@@ -273,6 +304,12 @@ $tool = fn(string $t, string $titulo) => '<button type="button" data-tool="' . $
             <div class="ve-f"><label>Tamaño de la imagen (ancho × alto, px)</label>
                 <div class="ve-par"><input type="number" id="p-iw" min="8" aria-label="Ancho"> <span>×</span> <input type="number" id="p-ih" min="8" aria-label="Alto"></div>
                 <small class="text-muted">Mantiene la proporción; también puedes arrastrar las esquinas.</small></div>
+            <div class="ve-f" id="p-espejo"><label>Espejo</label>
+                <div class="ve-btns">
+                    <button type="button" id="b-espejo-h" class="btn btn-sm btn-ghost" aria-pressed="false" title="Espejar horizontalmente (Mayús + H)"><?php echo $svg($ic['flip-h']); ?> Horizontal</button>
+                    <button type="button" id="b-espejo-v" class="btn btn-sm btn-ghost" aria-pressed="false" title="Espejar verticalmente (Mayús + V)"><?php echo $svg($ic['flip-v']); ?> Vertical</button>
+                </div>
+                <small class="text-muted">También puedes cruzar un asa de esquina al lado opuesto. Con varias imágenes elegidas se refleja el conjunto.</small></div>
             <div class="ve-f"><label class="ve-chk"><input type="checkbox" id="p-bg-on"> Fondo del texto</label></div>
             <div class="ve-f"><label>Color del fondo</label><input type="color" id="p-bg"></div>
             <div class="ve-f"><label>Filas y columnas</label>
@@ -304,6 +341,27 @@ $tool = fn(string $t, string $titulo) => '<button type="button" data-tool="' . $
                         <div class="ve-f"><label>Número de restricción</label>
                 <input type="number" id="p-n" min="1" max="99" list="lista-restr">
                 <datalist id="lista-restr"><?php foreach ($config['restricciones'] as $r): ?><option value="<?php echo (int)$r['n']; ?>"><?php echo s($r['descripcion']); ?></option><?php endforeach; ?></datalist></div>
+            <div class="ve-f" id="p-restr-vinculo-f"><label>Restricción vinculada <small class="text-muted">(opcional)</small></label>
+                <select id="p-restr-vinculo"></select>
+                <p class="text-muted text-sm" id="p-restr-info" style="margin-top:.4rem"></p></div>
+            <div class="ve-f" id="p-mk-label-f"><label id="p-mk-label-l">Texto</label>
+                <input type="text" id="p-mk-label" maxlength="120" autocomplete="off"></div>
+            <div class="ve-f" id="p-mk-sub-f"><label id="p-mk-sub-l">Lámina / referencia</label>
+                <input type="text" id="p-mk-sub" maxlength="60" autocomplete="off"></div>
+            <div class="ve-f" id="p-mk-preset-f"><label>Estado del sello</label>
+                <select id="p-mk-preset"><option value="aprobado">Aprobado</option><option value="rechazado">Rechazado</option><option value="pendiente">Pendiente</option><option value="revision">En revisión</option><option value="asbuilt">As-built</option><option value="construccion">Para construcción</option><option value="custom">Personalizado</option></select></div>
+            <div class="ve-f" id="p-mk-fecha-f"><label class="ve-chk"><input type="checkbox" id="p-mk-fecha"> Incluir la fecha de hoy</label></div>
+            <div class="ve-f" id="p-mk-perim-f"><label class="ve-chk"><input type="checkbox" id="p-mk-perim"> Mostrar el perímetro</label></div>
+            <div class="ve-f" id="p-mk-largo-f"><label>Largo de la barra</label>
+                <div class="ve-par"><input type="number" id="p-mk-largo" min="0.01" step="any"> <span id="p-mk-unidad">m</span></div></div>
+            <div class="ve-f" id="p-mk-div-f"><label>Divisiones de la barra</label>
+                <input type="number" id="p-mk-div" min="1" max="20" step="1"></div>
+            <div class="ve-f" id="p-mk-tipo-f"><label>Marcador vivo</label>
+                <select id="p-mk-tipo"><option value="restr">Restricción</option><option value="act">Actividad</option><option value="punch">Punch list</option><option value="rfi">RFI</option></select></div>
+            <div class="ve-f" id="p-mk-ref-f"><label>Elemento</label>
+                <select id="p-mk-ref"></select>
+                <p class="text-muted text-sm" id="p-mk-ref-info" style="margin-top:.4rem"></p></div>
+            <div class="ve-f" id="p-mk-abrir-f"><a id="p-mk-abrir" class="btn btn-sm btn-ghost" href="#" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir en el proyecto</a></div>
             <div class="ve-f ve-enlace" id="p-lk-360"><label>Foto 360</label>
                 <img class="block" id="p-lk-360-img" alt="Foto 360" style="width:100%; border-radius:.6rem; border:1px solid var(--border); margin-bottom:.6rem">
                 <button type="button" id="p-lk-360-cambiar" class="btn btn-sm btn-ghost"><i class="fa-solid fa-image"></i> Cambiar foto 360</button>
@@ -361,6 +419,10 @@ $tool = fn(string $t, string $titulo) => '<button type="button" data-tool="' . $
         <div class="ve-btns">
             <button type="button" id="b-agrupar" class="btn btn-sm btn-ghost" title="Ctrl+G">Agrupar</button>
             <button type="button" id="b-desagrupar" class="btn btn-sm btn-ghost" title="Ctrl+Mayús+G">Desagrupar</button>
+        </div>
+        <div class="ve-btns" id="ve-al-espejo" hidden>
+            <button type="button" id="al-espejo-h" class="btn btn-sm btn-ghost" title="Espejar horizontalmente las imágenes y símbolos elegidos"><?php echo $svg($ic['flip-h']); ?> Espejo horizontal</button>
+            <button type="button" id="al-espejo-v" class="btn btn-sm btn-ghost" title="Espejar verticalmente las imágenes y símbolos elegidos"><?php echo $svg($ic['flip-v']); ?> Espejo vertical</button>
         </div>
     </aside>
     <p class="text-muted text-sm" id="ve-alinear-vacio">Selecciona una o más marcas en el lienzo con la herramienta de selección (Mayús o Ctrl + clic para sumar). Aquí podrás alinearlas, distribuirlas y agruparlas.</p>

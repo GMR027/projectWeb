@@ -241,6 +241,7 @@ class Riesgos
         $rid = (int)self::db()->insert_id;
         self::db()->query("UPDATE riesgos SET estado = 'materializado', restriccion_id = $rid WHERE id = $id AND proyecto_id = $pid");
         self::auditar($pid, 'materializar_riesgo', 'editar', 'Materializó el riesgo «' . mb_substr((string)$r['titulo'], 0, 160) . '» como restricción de la actividad ' . $aid, $id);
+        try { VplanRestricciones::sincronizarPorNodo($pid, $aid, null, $rid); } catch (\Throwable $e) { error_log('Vplan restricciones (riesgo): ' . $e->getMessage()); }
         return [true, 'Riesgo materializado y convertido en restricción'];
     }
 
