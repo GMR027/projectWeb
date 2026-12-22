@@ -67,3 +67,6 @@
 
 # Miniaturas de los archivos del Archivo (se regeneran solas)
 /storage/miniaturas/
+
+# Guía comercial interna (precios y negociación): el repositorio y la imagen son públicos
+/docs/guia-comercial.md

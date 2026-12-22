@@ -1,374 +1,172 @@
-/* Landing pública de ProjectWeb · servicios de administración de obra. Sin dependencias. */
+// Landing: menú móvil, modelo que se construye, comparador plano/modelo, hechos de obra y recorrido por pestañas, y formulario de contacto. Sin dependencias.
 (function () {
     'use strict';
-
-    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var IVA = 0.16;
-
-    function mxn(n) {
-        return '$' + Math.round(n).toLocaleString('es-MX');
-    }
-
-    function esc(s) {
-        return String(s == null ? '' : s).replace(/[<>&"]/g, function (c) {
-            return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c];
-        });
-    }
-
-    // ---------- aparición suave ----------
-    (function () {
-        var els = Array.prototype.slice.call(document.querySelectorAll('.lp-rev'));
-        if (!els.length) return;
-        if (!('IntersectionObserver' in window) || reduce) {
-            els.forEach(function (e) { e.classList.add('in'); });
-            return;
-        }
-        var io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                    entry.target.classList.add('in');
-                    io.unobserve(entry.target);
-                }
-            });
-        }, { threshold: 0.1, rootMargin: '0px 0px -30px 0px' });
-        els.forEach(function (e) { io.observe(e); });
-    })();
+    var $ = function (id) { return document.getElementById(id); };
 
     // ---------- menú móvil ----------
-    (function () {
-        var chk = document.getElementById('lp-menu');
-        if (!chk) return;
-        document.querySelectorAll('.lp-links a').forEach(function (a) {
-            a.addEventListener('click', function () { chk.checked = false; });
-        });
+    var burger = $('lp-burger'), links = $('lp-links');
+    if (burger && links) {
+        var menu = function (abrir) {
+            links.classList.toggle('abierto', abrir);
+            burger.setAttribute('aria-expanded', String(abrir));
+            burger.setAttribute('aria-label', abrir ? 'Cerrar menú' : 'Abrir menú');
+        };
+        burger.addEventListener('click', function () { menu(!links.classList.contains('abierto')); });
+        links.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') chk.checked = false;
+            if (e.key === 'Escape' && links.classList.contains('abierto')) { menu(false); burger.focus(); }
         });
-    })();
+    }
 
-    // ---------- cotizador de servicios ----------
+    // ---------- portada: el programa mueve el modelo ----------
+    // Los fotogramas se piden después de cargar la página; hasta entonces (y sin JS) queda la imagen de «hoy».
     (function () {
-        var root = document.getElementById('cotizador');
-        var sel = document.getElementById('lp-cot-nivel');
-        if (!root || !sel) return;
+        var obra = $('lp-obra'), rango = $('lp-tiempo');
+        if (!obra || !rango) return;
+        var N = 20, HOY = 60, SEMANAS = 58;
+        var fases = [[19, 'Zapatas, dados y losa de cimentación.'], [35, 'Columnas y armaduras, eje por eje.'], [57, 'Cubierta y muros prefabricados.'],
+            [66, 'Se monta el muro cortina y avanza la ductería.'], [73, 'Equipos de azotea y patio en su lugar.'], [94, 'Piso técnico y racks en la sala blanca.'], [101, 'Obra terminada, lista para pruebas y entrega.']];
+        var img = obra.querySelector('.lp-4d img'), lienzo = obra.querySelector('canvas'), ctx = lienzo.getContext('2d'), aviso = obra.querySelector('.lp-aviso');
+        var play = $('lp-play'), calma = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var cuadros = [], listo = false, cuadro = 0, tocado = false, p = HOY;
 
-        var chks = Array.prototype.slice.call(document.querySelectorAll('input.lp-mod-chk[data-modulo]'));
-        var waNumero = (root.dataset.waNumero || '').replace(/\D+/g, '');
-        var waLink = document.getElementById('lp-cot-wa');
-        var contactoBtn = document.getElementById('lp-cot-contacto');
-        var aviso = document.getElementById('lp-cot-aviso');
-        var avisoTxt = document.getElementById('lp-cot-aviso-txt');
-        var aplicarBtn = document.getElementById('lp-cot-aplicar');
-        var incluidosEl = document.getElementById('lp-cot-incluidos');
-        var extraEl = document.getElementById('lp-cot-extra');
-        var baseNombre = document.getElementById('lp-cot-base-nombre');
-        var basePrecio = document.getElementById('lp-cot-base-precio');
-        var subtotalEl = document.getElementById('lp-cot-subtotal');
-        var ivaEl = document.getElementById('lp-cot-iva');
-        var totalEl = document.getElementById('lp-cot-total');
-
-        var modulos = {};
-        chks.forEach(function (chk) {
-            var card = chk.closest ? chk.closest('.lp-mod-card') : null;
-            modulos[chk.dataset.modulo] = {
-                clave: chk.dataset.modulo,
-                nombre: chk.dataset.nombre || chk.dataset.modulo,
-                precio: parseInt(chk.dataset.precio, 10) || 0,
-                chk: chk,
-                card: card
-            };
-        });
-
-        var candidato = null;
-
-        function opcionPorValor(valor) {
-            for (var i = 0; i < sel.options.length; i++) {
-                if (sel.options[i].value === valor) return sel.options[i];
-            }
-            return null;
+        function pintar(v) {
+            p = v;
+            var semana = Math.max(1, Math.round(v / 100 * SEMANAS)), texto = fases.filter(function (f) { return v < f[0]; })[0][1];
+            obra.style.setProperty('--p', v);
+            rango.value = Math.round(v);
+            rango.setAttribute('aria-valuetext', 'Semana ' + semana + ' de ' + SEMANAS + '. ' + texto);
+            $('lp-sem').textContent = 'Semana ' + semana + ' de ' + SEMANAS;
+            if ($('lp-fase').textContent !== texto) $('lp-fase').textContent = texto;
+            aviso.style.opacity = v >= 57 && v < 66 ? 1 : 0;
+            if (!listo) return;
+            var f = v / 100 * N, a = Math.floor(f), mezcla = f - a;
+            ctx.globalAlpha = 1;
+            ctx.drawImage(cuadros[a], 0, 0, lienzo.width, lienzo.height);
+            if (mezcla > 0.02 && a < N) { ctx.globalAlpha = mezcla; ctx.drawImage(cuadros[a + 1], 0, 0, lienzo.width, lienzo.height); }
         }
-        function opcionActual() { return sel.options[sel.selectedIndex]; }
-        function incluidosDe(op) {
-            return (op.dataset.modulos || '').split(',').filter(function (x) { return x && modulos[x]; });
-        }
-        function seleccionados() {
-            return chks.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.modulo; });
-        }
-
-        function sincronizarModulos(conservarExtras) {
-            var op = opcionActual();
-            if (!op) return;
-            var incl = incluidosDe(op);
-            chks.forEach(function (chk) {
-                var k = chk.dataset.modulo;
-                var m = modulos[k];
-                var dentro = incl.indexOf(k) !== -1;
-                if (m.card) m.card.classList.toggle('incl', dentro);
-                if (dentro) {
-                    chk.checked = true;
-                    chk.disabled = true;
-                } else {
-                    chk.disabled = false;
-                    if (!conservarExtras) chk.checked = false;
-                }
-            });
-            calcular();
-        }
-
-        function calcular() {
-            var op = opcionActual();
-            if (!op) return;
-            var key = sel.value;
-            var base = parseInt(op.dataset.precio, 10) || 0;
-            var incl = incluidosDe(op);
-            var marcados = seleccionados();
-            var extras = marcados.filter(function (k) { return incl.indexOf(k) === -1; });
-            var extraTotal = extras.reduce(function (sum, k) { return sum + (modulos[k] ? modulos[k].precio : 0); }, 0);
-            var total = base + extraTotal;
-            var iva = Math.round(total * IVA);
-            var totalIva = total + iva;
-            var desde = op.dataset.desde === '1';
-
-            if (baseNombre) baseNombre.textContent = op.dataset.nombre || '';
-            if (basePrecio) basePrecio.textContent = (desde ? 'desde ' : '') + mxn(base);
-            if (subtotalEl) subtotalEl.innerHTML = (desde ? '<span class="lp-cot-desde">desde </span>' : '') + esc(mxn(total)) + ' <small>MXN</small>';
-            if (ivaEl) ivaEl.innerHTML = esc(mxn(iva)) + ' <small>MXN</small>';
-            if (totalEl) totalEl.innerHTML = (desde ? '<span class="lp-cot-desde">desde </span>' : '') + esc(mxn(totalIva)) + ' <small>MXN</small>';
-
-            // chips de módulos incluidos
-            if (incluidosEl) {
-                incluidosEl.innerHTML = '';
-                if (!incl.length) {
-                    var none = document.createElement('span');
-                    none.className = 'lp-chip lp-chip-none';
-                    none.textContent = 'Sin módulos incluidos';
-                    incluidosEl.appendChild(none);
-                } else {
-                    incl.forEach(function (k) {
-                        var m = modulos[k];
-                        if (!m) return;
-                        var chip = document.createElement('span');
-                        chip.className = 'lp-chip';
-                        var ic = document.createElement('i');
-                        ic.className = 'fa-solid fa-check';
-                        chip.appendChild(ic);
-                        chip.appendChild(document.createTextNode(' ' + m.nombre));
-                        incluidosEl.appendChild(chip);
-                    });
-                }
-            }
-
-            // filas de módulos adicionales elegidos
-            if (extraEl) {
-                extraEl.innerHTML = '';
-                if (extras.length) {
-                    extras.forEach(function (k) {
-                        var m = modulos[k];
-                        if (!m) return;
-                        var row = document.createElement('div');
-                        row.className = 'lp-quote-extra-row';
-                        var nom = document.createElement('span');
-                        nom.textContent = '+ ' + m.nombre;
-                        var pre = document.createElement('b');
-                        pre.textContent = '+' + mxn(m.precio) + '/mes';
-                        row.appendChild(nom);
-                        row.appendChild(pre);
-                        extraEl.appendChild(row);
-                    });
-                    extraEl.hidden = false;
-                } else {
-                    extraEl.hidden = true;
-                }
-            }
-
-            // mejor alternativa de paquete (Nivel 2 o Nivel 3)
-            candidato = null;
-            if (key !== 'n4') {
-                var mejor = null;
-                ['n2', 'n3'].forEach(function (candKey) {
-                    var candOp = opcionPorValor(candKey);
-                    if (!candOp) return;
-                    var candIncl = incluidosDe(candOp);
-                    var candPrecio = parseInt(candOp.dataset.precio, 10) || 0;
-                    var faltantes = marcados.filter(function (k) { return candIncl.indexOf(k) === -1; });
-                    var costo = candPrecio + faltantes.reduce(function (sum, k) { return sum + (modulos[k] ? modulos[k].precio : 0); }, 0);
-                    if (costo < total && (!mejor || costo < mejor.costo)) {
-                        mejor = { clave: candKey, costo: costo, ahorro: total - costo, nombre: candOp.dataset.nombre || candKey };
-                    }
-                });
-                candidato = mejor;
-            }
-
-            if (aviso && avisoTxt && aplicarBtn) {
-                if (candidato) {
-                    var nivelCorto = (candidato.nombre.split(' · ')[0] || candidato.nombre);
-                    avisoTxt.innerHTML = 'Con <strong>' + esc(candidato.nombre) + '</strong> pagas <strong>' + esc(mxn(candidato.costo)) + ' + IVA</strong> al mes y ahorras ' + esc(mxn(candidato.ahorro)) + '.';
-                    aplicarBtn.textContent = 'Aplicar ' + nivelCorto;
-                    aviso.hidden = false;
-                } else {
-                    aviso.hidden = true;
-                }
-            }
-
-            // enlace de WhatsApp con el resumen actualizado
-            if (waLink && waNumero) {
-                waLink.href = 'https://wa.me/' + waNumero + '?text=' + encodeURIComponent(resumen(key, op, incl, extras, total, iva, totalIva, desde));
-            }
-        }
-
-        function resumen(key, op, incl, extras, total, iva, totalIva, desde) {
-            var nombre = op.dataset.nombre || '';
-            var partes = [nombre];
-            if (extras.length) {
-                partes.push('módulos ' + extras.map(function (k) { return modulos[k] ? modulos[k].nombre : k; }).join(', '));
-            }
-            var txt = 'Configuración: ' + partes.join(' + ') + '. ';
-            txt += (desde ? 'Desde ' : '') + mxn(total) + ' MXN/mes + IVA (16%) ' + mxn(iva) + ' = ' + mxn(totalIva) + ' MXN con IVA. Facturación incluida.';
-            if (key === 'n4') txt += ' Incluye 3 obras: Nivel 3 en la principal + Nivel 1 en dos adicionales.';
-            return txt;
-        }
-
-        function planContacto(key, op, extras) {
-            if (key === 'n4') return op.dataset.plan || 'Nivel 4 · Portafolio';
-            if (extras.length) return 'Módulos adicionales / a medida';
-            return op.dataset.plan || '';
-        }
-
-        function aplicarAlFormulario() {
-            var op = opcionActual();
-            if (!op) return;
-            var key = sel.value;
-            var incl = incluidosDe(op);
-            var extras = seleccionados().filter(function (k) { return incl.indexOf(k) === -1; });
-            var base = parseInt(op.dataset.precio, 10) || 0;
-            var total = base + extras.reduce(function (sum, k) { return sum + (modulos[k] ? modulos[k].precio : 0); }, 0);
-            var iva = Math.round(total * IVA);
-            var plan = planContacto(key, op, extras);
-            var selPlan = document.getElementById('lp-plan');
-            if (selPlan) {
-                var existe = Array.prototype.some.call(selPlan.options, function (o) { return o.value === plan; });
-                if (existe) selPlan.value = plan;
-            }
-            var msg = document.getElementById('lp-mensaje');
-            if (msg) {
-                if (!msg.value.trim() || msg.dataset.auto === '1') {
-                    msg.value = resumen(key, op, incl, extras, total, iva, total + iva, op.dataset.desde === '1');
-                    msg.dataset.auto = '1';
-                }
-            }
-        }
-
-        sel.addEventListener('change', function () {
-            sincronizarModulos(false);
-        });
-        chks.forEach(function (chk) {
-            chk.addEventListener('change', calcular);
-        });
-        if (aplicarBtn) {
-            aplicarBtn.addEventListener('click', function () {
-                if (!candidato) return;
-                sel.value = candidato.clave;
-                sincronizarModulos(true);
+        // Tramos [desde, hasta, ms]; se cancela en cuanto alguien toca el control
+        function animar(tramos) {
+            window.cancelAnimationFrame(cuadro);
+            var i = 0, t0 = null;
+            cuadro = window.requestAnimationFrame(function paso(t) {
+                if (t0 === null) t0 = t;
+                var tr = tramos[i], k = Math.min(1, (t - t0) / tr[2]);
+                pintar(tr[0] + (tr[1] - tr[0]) * k);
+                if (k === 1) { i++; t0 = null; }
+                if (i < tramos.length) cuadro = window.requestAnimationFrame(paso);
             });
         }
-        if (contactoBtn) {
-            contactoBtn.addEventListener('click', aplicarAlFormulario);
-        }
-        document.querySelectorAll('[data-cot-nivel]').forEach(function (a) {
-            a.addEventListener('click', function () {
-                var key = a.dataset.cotNivel;
-                if (opcionPorValor(key)) {
-                    sel.value = key;
-                    sincronizarModulos(false);
-                }
+        var pendiente = null;
+        function cargar() {
+            if (pendiente) return pendiente;
+            var ancho = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2) > 1100 ? 1600 : 900;
+            lienzo.width = ancho; lienzo.height = Math.round(ancho * 0.525);
+            var lista = [];
+            for (var i = 0; i <= N; i++) {
+                lista.push(new Promise(function (bien, mal) {
+                    var im = new Image();
+                    im.onload = function () { bien(im); };
+                    im.onerror = mal;
+                    im.src = '/build/img/landing/obra4d-' + ('0' + i).slice(-2) + '-' + ancho + '.webp';
+                }));
+            }
+            pendiente = Promise.all(lista).then(function (r) {
+                cuadros = r; listo = true;
+                pintar(p);
+                lienzo.hidden = false; img.style.visibility = 'hidden';
             });
+            pendiente.catch(function () { pendiente = null; });   // sin red queda la imagen fija y se reintenta al usar el control
+            return pendiente;
+        }
+        rango.hidden = false; play.hidden = false;
+        rango.addEventListener('input', function () { tocado = true; window.cancelAnimationFrame(cuadro); pintar(+rango.value); cargar(); });
+        play.addEventListener('click', function () { tocado = true; cargar().then(function () { animar([[0, 100, 9000]]); }); });
+        // Entrada: se desarma y se construye hasta hoy, una sola vez y solo si la portada está a la vista
+        var ahorro = navigator.connection && navigator.connection.saveData;
+        if (ahorro) return;
+        window.addEventListener('load', function () {
+            window.setTimeout(function () {
+                cargar().then(function () {
+                    if (!calma && !tocado && window.scrollY < 200) animar([[HOY, 0, 900], [0, HOY, 5200]]);
+                }).catch(function () {});
+            }, 600);
         });
-
-        // Permite abrir la landing con ?nivel=n2 preseleccionado.
-        try {
-            var q = new URLSearchParams(window.location.search);
-            var pre = q.get('nivel');
-            if (pre && opcionPorValor(pre)) sel.value = pre;
-        } catch (_) {}
-        sincronizarModulos(false);
     })();
 
-    // ---------- formulario de contacto ----------
-    (function () {
-        var f = document.getElementById('lp-form');
-        if (!f) return;
-        var t0 = Date.now();
-        var err = document.getElementById('lp-err');
-        var btn = document.getElementById('lp-send');
-        var selPlan = document.getElementById('lp-plan');
-        var msg = document.getElementById('lp-mensaje');
+    // ---------- comparador plano / modelo ----------
+    document.querySelectorAll('.lp-comp').forEach(function (c) {
+        var r = c.querySelector('input');
+        r.hidden = false;
+        r.addEventListener('input', function () { c.style.setProperty('--x', r.value); });
+    });
 
-        if (msg) {
-            msg.addEventListener('input', function () { msg.dataset.auto = '0'; });
+    // ---------- gráficos que se animan al aparecer (sin JS se ven terminados) ----------
+    if ('IntersectionObserver' in window) {
+        document.documentElement.classList.add('lp-js');
+        var ob = new IntersectionObserver(function (es) {
+            es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); ob.unobserve(e.target); } });
+        }, { threshold: 0.15 });
+        document.querySelectorAll('.lp-informe, .lp-efectos').forEach(function (n) { ob.observe(n); });
+    }
+
+    // ---------- recorrido (patrón ARIA de pestañas: flechas, Inicio y Fin) ----------
+    document.querySelectorAll('[role=tablist]').forEach(function (barra) {
+        var tabs = Array.prototype.slice.call(barra.querySelectorAll('[role=tab]'));
+        function activar(tab, enfocar) {
+            tabs.forEach(function (t) {
+                var activa = t === tab;
+                t.setAttribute('aria-selected', String(activa));
+                t.tabIndex = activa ? 0 : -1;
+                $(t.getAttribute('aria-controls')).hidden = !activa;
+            });
+            // solo se desplaza la barra, nunca la página
+            barra.scrollLeft = tab.offsetLeft - barra.offsetLeft - (barra.clientWidth - tab.offsetWidth) / 2;
+            if (enfocar) tab.focus({ preventScroll: true });
         }
-
-        document.querySelectorAll('[data-plan]').forEach(function (a) {
-            a.addEventListener('click', function () {
-                if (!selPlan || !a.dataset.plan) return;
-                var existe = Array.prototype.some.call(selPlan.options, function (o) { return o.value === a.dataset.plan; });
-                if (existe) selPlan.value = a.dataset.plan;
+        tabs.forEach(function (tab, i) {
+            tab.addEventListener('click', function () { activar(tab); });
+            tab.addEventListener('keydown', function (e) {
+                var n = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+                if (n === undefined) return;
+                e.preventDefault();
+                activar(tabs[(n + tabs.length) % tabs.length], true);
             });
         });
+    });
 
-        if (selPlan) {
-            try {
-                var q = new URLSearchParams(window.location.search);
-                var pre = q.get('plan') || '';
-                if (!pre && q.get('interes') === 'servicio') pre = 'Nivel 1 · Control de Programa';
-                if (pre && Array.prototype.some.call(selPlan.options, function (o) { return o.value === pre; })) {
-                    selPlan.value = pre;
-                }
-            } catch (_) {}
-        }
+    // ---------- formulario ----------
+    var f = $('lp-form');
+    if (!f) return;
+    var inicio = Date.now(), err = $('lp-err'), btn = $('lp-send'), sel = $('lp-plan'), ok = $('lp-ok');
 
-        f.addEventListener('submit', function (e) {
-            e.preventDefault();
-            if (err) err.hidden = true;
-            var t = document.getElementById('lp-t');
-            if (t) t.value = String(t0);
-            if (!f.checkValidity()) { f.reportValidity(); return; }
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando…';
-            }
-            fetch('/contacto', { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' } })
-                .then(function (r) { return r.json(); })
-                .then(function (d) {
-                    if (d.success) {
-                        f.hidden = true;
-                        var ok = document.getElementById('lp-ok');
-                        if (ok) ok.hidden = false;
-                        return;
-                    }
-                    if (err) {
-                        err.innerHTML = (d.errores || ['No se pudo enviar. Intenta de nuevo.']).map(function (x) {
-                            return '<div>' + esc(x) + '</div>';
-                        }).join('');
-                        err.hidden = false;
-                    }
-                })
-                .catch(function () {
-                    if (err) { err.textContent = 'No se pudo enviar. Revisa tu conexión e intenta de nuevo.'; err.hidden = false; }
-                })
-                .finally(function () {
-                    if (btn) {
-                        btn.disabled = false;
-                        btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Solicitar propuesta';
-                    }
-                });
-        });
+    function elegir(valor) {
+        if (sel && valor && Array.prototype.some.call(sel.options, function (o) { return o.value === valor; })) sel.value = valor;
+    }
+    document.querySelectorAll('[data-interes]').forEach(function (a) {
+        a.addEventListener('click', function () { elegir(a.dataset.interes); });
+    });
+    function exito() { f.hidden = true; ok.hidden = false; ok.focus({ preventScroll: true }); }
+    function fallo(lista) { err.textContent = lista.join(' '); err.hidden = false; }
 
-        try {
-            if (new URLSearchParams(window.location.search).get('contacto') === 'ok') {
-                f.hidden = true;
-                var ok = document.getElementById('lp-ok');
-                if (ok) ok.hidden = false;
-            }
-        } catch (_) {}
-    })();
+    var estado = new URLSearchParams(window.location.search).get('contacto');
+    if (estado === 'ok') exito();
+    if (estado === 'error') fallo(['No pudimos enviar tu mensaje. Revisa los datos e intenta de nuevo.']);
+
+    f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        err.hidden = true;
+        if (!f.checkValidity()) { f.reportValidity(); return; }
+        $('lp-t').value = String(inicio);
+        btn.disabled = true;
+        btn.textContent = 'Enviando…';
+        fetch('/contacto', { method: 'POST', body: new FormData(f), headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.success) exito();
+                else fallo(d.errores && d.errores.length ? d.errores : ['No se pudo enviar. Intenta de nuevo.']);
+            })
+            .catch(function () { fallo(['No se pudo enviar. Revisa tu conexión e intenta de nuevo.']); })
+            .finally(function () { btn.disabled = false; btn.textContent = 'Solicitar propuesta'; });
+    });
 })();

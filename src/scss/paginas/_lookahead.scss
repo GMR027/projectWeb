@@ -155,7 +155,7 @@
   .h-navy { background: #17365D; } .h-negro { background: #0C0C0C; } .h-gris { background: #7F7F7F; }
   .h-azul { background: var(--primary); } .h-azulosc { background: #1F497D; }
   .msr-seccion td { background: #3F3F3F; color: #fff; font-weight: 700; font-size: 1rem; text-align: center; }
-  .msr-prov { text-align: center; color: #7fb2e5; }
+  .msr-prov { text-align: center; color: var(--link); }
   .msr-img { width: 7rem; text-align: center; img { max-width: 6rem; max-height: 6rem; background: #fff; border-radius: .3rem; } }
   .msr-desc { min-width: 28rem; }
   .msr-dias { text-align: center; font-weight: 700; }
@@ -172,7 +172,7 @@
 .msr-st-P { background: #FFEB9C; }
 .msr-st-RA { background: #F79646; }
 td.msr-crit, b.msr-crit { background: #FF99FF; color: #111; padding: .3rem .6rem; border-radius: .3rem; }
-td.msr-atraso, b.msr-atraso { background: rgba(220, 38, 38, .35); color: #fff; padding: .3rem .6rem; border-radius: .3rem; }
+td.msr-atraso, b.msr-atraso { background: rgba(220, 38, 38, .35); color: var(--text); font-weight: 700; padding: .3rem .6rem; border-radius: .3rem; }
 
 // ============================================================
 // Curvas de productividad

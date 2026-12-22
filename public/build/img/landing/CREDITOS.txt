@@ -9,3 +9,8 @@
 - campo.jpg, grua.jpg y planos.jpg: Unsplash (Unsplash License), ya incluidas en esta carpeta.
 - Logos «Aurora» y «Horizonte»: marcas ficticias dibujadas con GD; no representan a ninguna empresa real.
 - Documentos de Normativa, Redactor y SheetFlow del demo: texto propio de ejemplo.
+
+== Landing ==
+- obra4d-*, bim-*, og-obra.jpg: renders propios (design/landing_bim).
+- lamina-teatro-*: Sailors' Snug Harbor Music Hall, HABS NY-6116, Library of Congress, dominio público.
+- foto-grua.webp y foto-concreto.webp: CC0 (enlaces en docs/web-extras.md).

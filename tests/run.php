@@ -339,15 +339,9 @@ $ok('la ficha completa vuelve al Programa filtrado', (function () {
 
 echo "Contacto\n";
 $planesContacto = \Model\Contacto::planesValidos();
-$ok('el contacto agrupa niveles de servicio, módulos y clientes actuales', in_array('Nivel 1 · Control de Programa', $planesContacto, true)
-    && in_array('Nivel 2 · Control Operativo', $planesContacto, true)
-    && in_array('Nivel 3 · Administración Total', $planesContacto, true)
-    && in_array('Nivel 4 · Portafolio', $planesContacto, true)
-    && in_array('Diagnóstico de obra', $planesContacto, true)
-    && in_array('Módulos adicionales / a medida', $planesContacto, true)
-    && in_array('Quiero sumar el servicio a mi plan actual', $planesContacto, true)
-    && !in_array('Piloto de 30 días', $planesContacto, true)
-    && !in_array('Plan Pro', $planesContacto, true));
+$ok('el contacto ofrece el servicio, la plataforma y sumar el servicio a quien ya es cliente', $planesContacto === [
+    \Classes\OfertaServicios::INTERES_PLATAFORMA, \Classes\OfertaServicios::INTERES_SERVICIO,
+    \Classes\OfertaServicios::INTERES_CLIENTE, \Classes\OfertaServicios::INTERES_BIM, \Classes\OfertaServicios::INTERES_DUDA]);
 $ok('la landing no vuelve a ofrecer piloto ni planes de software', !preg_match('/piloto/i', $asset('views/landing/index.php'))
     && !preg_match('/#planes|Plan Pro|Plan Obra|Plataforma \+ piloto/i', $asset('views/landing/index.php')));
 
@@ -2434,7 +2428,7 @@ $ok('el token se guarda como SHA-256, nunca en claro', strlen(\Classes\Sesiones:
 $ok('las rutas de sesiones están registradas', str_contains($asset('public/index.php'), "/cuenta/sesiones") && str_contains($asset('public/index.php'), "/cuenta/sesiones/cerrar-otras") && str_contains($asset('public/index.php'), "/sistema/sesiones/cerrar"));
 $ok('la cuenta es una ruta general para visitantes', str_contains($asset('models/Usuario.php'), "'/cuenta'"));
 
-echo "Landing: catálogo y ahorro\n";
+echo "Landing: catálogo, oferta y ahorro\n";
 $frentesLanding = \Classes\LandingContenido::frentes();
 $ok('el catálogo público tiene cinco frentes', count($frentesLanding) === 5);
 $ok('cada frente tiene al menos cinco herramientas', count(array_filter($frentesLanding, fn($f) => count($f['herramientas']) >= 5)) === 5);
@@ -2444,42 +2438,27 @@ putenv('CONTACT_WHATSAPP=526122913090');
 $ok('el WhatsApp se arma en formato internacional', \Classes\LandingContenido::whatsappEnlace('Hola') === 'https://wa.me/526122913090?text=Hola');
 $ok('el WhatsApp se muestra con lada y separadores', \Classes\LandingContenido::whatsappFormateado() === '+52 612 291 3090');
 putenv('CONTACT_WHATSAPP');
-$nivelesOferta = \Classes\OfertaServicios::niveles();
-$modulosOferta = \Classes\OfertaServicios::modulos();
-$ok('los niveles de servicio tienen los precios aprobados', $nivelesOferta['n1']['precio'] === 10000
-    && $nivelesOferta['n2']['precio'] === 17900 && $nivelesOferta['n3']['precio'] === 25900 && $nivelesOferta['n4']['precio'] === 39900);
-$ok('los niveles 2 y 3 muestran su ahorro contra módulos por separado', $nivelesOferta['n2']['precio_lista'] === 19500 && $nivelesOferta['n2']['ahorro'] === 1600
-    && $nivelesOferta['n3']['precio_lista'] === 29500 && $nivelesOferta['n3']['ahorro'] === 3600);
-$ok('los módulos adicionales tienen los precios aprobados', $modulosOferta['abasto']['precio'] === 3500 && $modulosOferta['campo']['precio'] === 3500
-    && $modulosOferta['documentos']['precio'] === 2500 && $modulosOferta['costos']['precio'] === 6000 && $modulosOferta['calidad']['precio'] === 4000);
-$ok('el IVA es 16% y el total con IVA cuadra en niveles y módulos', $nivelesOferta['n1']['iva'] === 1600 && $nivelesOferta['n1']['total_con_iva'] === 11600
-    && $nivelesOferta['n2']['iva'] === 2864 && $nivelesOferta['n2']['total_con_iva'] === 20764
-    && $nivelesOferta['n3']['iva'] === 4144 && $nivelesOferta['n3']['total_con_iva'] === 30044
-    && $nivelesOferta['n4']['iva'] === 6384 && $nivelesOferta['n4']['total_con_iva'] === 46284
-    && $modulosOferta['costos']['iva'] === 960 && $modulosOferta['costos']['total_con_iva'] === 6960);
-$diagnosticoOferta = \Classes\OfertaServicios::diagnostico();
-$ok('el diagnóstico cuesta $4,900 + IVA y se acredita al primer mes', $diagnosticoOferta['precio'] === 4900 && $diagnosticoOferta['iva'] === 784
-    && $diagnosticoOferta['total_con_iva'] === 5684 && \Classes\OfertaServicios::precioObraExtra() === 7000);
-$asignadas = \Classes\OfertaServicios::herramientasAsignadas();
-$catalogoNombres = array_column(\Classes\LandingContenido::todos(), 'nombre');
-$ok('las 54 herramientas del catálogo están asignadas exactamente una vez a la oferta', count($asignadas) === 54
-    && count($catalogoNombres) === 54 && count(array_unique($catalogoNombres)) === 54
-    && !array_diff($catalogoNombres, array_keys($asignadas)) && !array_diff(array_keys($asignadas), $catalogoNombres));
-$ok('las etiquetas de niveles coinciden con el formulario de contacto', (function () use ($planesContacto) {
-    foreach (['n1', 'n2', 'n3', 'n4'] as $clave) {
-        if (!in_array(\Classes\OfertaServicios::etiquetaNivel($clave), $planesContacto, true)) return false;
-    }
-    return true;
+$ok('cada puerta de la oferta lleva a una opción válida del formulario', count(\Classes\OfertaServicios::PUERTAS) === 3
+    && !array_diff(array_column(\Classes\OfertaServicios::PUERTAS, 'interes'), $planesContacto));
+$ok('las opciones del formulario caben en sus columnas', max(array_map('mb_strlen', $planesContacto)) <= 40
+    && max(array_map('mb_strlen', \Model\Contacto::PROYECTOS)) <= 40);
+$landingHtml = (function () {
+    $render = function (string $vista, array $datos): string { extract($datos); ob_start(); include __DIR__ . '/../views/' . $vista; return (string)ob_get_clean(); };
+    $datos = ['demoDisponible' => true, 'whatsappUrl' => 'https://wa.me/1', 'whatsapp' => '+52', 'contacto' => 'a@b.mx'];
+    return $render('layout-landing.php', ['contenido' => $render('landing/index.php', $datos)]);
+})();
+$ok('la landing no publica precios ni en metadatos', !preg_match('/\$\s?\d|\bMXN\b|\+ ?IVA|priceRange|"price"/u', $landingHtml));
+$ok('la landing no presume un equipo que no existe', !preg_match('/nuestro equipo|nuestros especialistas/iu', $landingHtml));
+$ok('la landing pone la plataforma antes que el servicio y el BIM al final como adicional', (function () use ($landingHtml) {
+    $pos = array_map(fn($id) => strpos($landingHtml, 'id="' . $id . '"'), ['problema', 'plataforma', 'recorrido', 'ventajas', 'servicio', 'bim']);
+    $orden = $pos; sort($orden);
+    return !in_array(false, $pos, true) && $pos === $orden && str_contains($landingHtml, 'Servicio adicional')
+        && array_key_first(\Classes\OfertaServicios::PUERTAS) === 'plataforma' && !empty(\Classes\OfertaServicios::PUERTAS['bim']['adicional']);
 })());
-$ok('los precios de la oferta respetan el override de entorno', (function () {
-    putenv('LANDING_NIVEL_1_PRECIO=12000');
-    putenv('LANDING_MOD_ABASTO_PRECIO=4000');
-    $ok = \Classes\OfertaServicios::precioNivel('n1') === 12000
-        && \Classes\OfertaServicios::precioModulo('abasto') === 4000
-        && \Classes\OfertaServicios::nivel('n2')['precio_lista'] === 22000;
-    putenv('LANDING_NIVEL_1_PRECIO');
-    putenv('LANDING_MOD_ABASTO_PRECIO');
-    return $ok;
+$ok('las capturas de la landing existen', (function () use ($landingHtml) {
+    preg_match_all('#/build/img/landing/[\w.-]+#', $landingHtml, $m);
+    foreach (array_unique($m[0]) as $f) if (!is_file(__DIR__ . '/../public' . $f)) return false;
+    return count(array_unique($m[0])) >= 18;
 })());
 $cAhorro = \Classes\Ahorro::calcular(['direccion' => 1, 'residente' => 2, 'administracion' => 1, 'campo' => 2], 3);
 $ok('el escenario medio recomienda el Plan Pro', $cAhorro['plan']['clave'] === 'pro');

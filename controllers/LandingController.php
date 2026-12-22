@@ -3,7 +3,6 @@
 namespace Controllers;
 
 use Classes\LandingContenido;
-use Classes\OfertaServicios;
 use MVC\Router;
 use Model\Proyecto;
 use Model\Usuario;
@@ -34,40 +33,28 @@ class LandingController
             'landingLayout' => true,
             'actualizado' => '14 de octubre de 2026',
             'descripcion' => 'Términos y condiciones de uso de ProjectWeb, servicio de administración de obra y plataforma de programas de obra.',
-            'ogImage' => '/build/img/landing/hero.jpg',
+            'ogImage' => '/build/img/landing/og-obra.jpg',
         ]);
     }
 
-    /** La página de servicios se integró en la landing: /servicios redirige a los niveles. */
+    /** La página de servicios se integró en la landing: /servicios redirige a la oferta. */
     public static function servicios()
     {
-        header('Location: /#niveles', true, 301);
+        header('Location: /#servicio', true, 301);
         exit;
     }
 
     private static function render(Router $router): void
     {
         $router->render('landing/index', [
-            'titulo' => 'Administración de obra en México',
-            'descripcion' => 'Administramos tu programa de obra, Vplan, Lookahead, MSR y curvas de productividad. Niveles desde $10,000 MXN/mes + IVA (16%). Facturación incluida. Diagnóstico de obra acreditable al primer mes.',
-            'ogImage' => '/build/img/landing/hero.jpg',
+            'titulo' => 'Plataforma de control de obra en México',
+            'descripcion' => 'Programa, planos, materiales y reportes de campo conectados en una sola plataforma. Úsala con tu gente o deja que llevemos el control de tu obra a distancia. Conoce el demo.',
+            'ogImage' => '/build/img/landing/og-obra.jpg',
             'landingLayout' => true,
             'demoDisponible' => (bool)self::proyectoDemo(),
             'contacto' => LandingContenido::contacto(),
             'whatsapp' => LandingContenido::whatsappFormateado(),
-            'whatsappNumero' => LandingContenido::whatsappNumero(),
             'whatsappUrl' => LandingContenido::whatsappEnlace(),
-            'niveles' => OfertaServicios::niveles(),
-            'modulos' => OfertaServicios::modulos(),
-            'nucleo' => OfertaServicios::NUCLEO,
-            'transversales' => OfertaServicios::TRANSVERSALES,
-            'totalHerramientas' => LandingContenido::total(),
-            'diagnostico' => OfertaServicios::diagnostico(),
-            'obraExtra' => [
-                'precio' => OfertaServicios::precioObraExtra(),
-                'iva' => OfertaServicios::iva(OfertaServicios::precioObraExtra()),
-                'total_con_iva' => OfertaServicios::totalConIva(OfertaServicios::precioObraExtra()),
-            ],
         ]);
     }
 

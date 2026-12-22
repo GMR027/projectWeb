@@ -1,22 +1,17 @@
 <?php
-$descripcion = $descripcion ?? 'ProjectWeb: administración de obra en México. Programa, Vplan, Lookahead, MSR y curvas de productividad al día. Niveles desde $10,000 MXN/mes + IVA (16%). Facturación incluida.';
-$ogImage = $ogImage ?? '/build/img/landing/hero.jpg';
+$descripcion = $descripcion ?? 'ProjectWeb: plataforma de control de obra para constructoras en México, con servicio de seguimiento a distancia.';
+$ogImage = $ogImage ?? '/build/img/landing/og-obra.jpg';
 $appUrl = rtrim((string)(getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '')), '/');
 $rutaActual = strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?');
 $canonical = $appUrl !== '' ? $appUrl . $rutaActual : $rutaActual;
 $ogAbsoluta = $appUrl !== '' && !preg_match('#^https?://#', $ogImage) ? $appUrl . $ogImage : $ogImage;
-$tituloCompleto = 'ProjectWeb · ' . ($titulo ?? 'Administración de obra');
-$nivelesJsonLd = \Classes\OfertaServicios::niveles();
-$preciosNiveles = array_column($nivelesJsonLd, 'precio');
+$tituloCompleto = 'ProjectWeb · ' . ($titulo ?? 'Control de obra a distancia');
 $ofertasJsonLd = [];
-foreach ($nivelesJsonLd as $n) {
+foreach (\Classes\OfertaServicios::PUERTAS as $puerta) {
     $ofertasJsonLd[] = [
         '@type' => 'Offer',
-        'name' => \Classes\OfertaServicios::etiquetaNivel($n['clave']),
-        'price' => (string)$n['precio'],
-        'priceCurrency' => 'MXN',
-        'description' => trim(($n['desde'] ? 'Desde ' : '') . \Classes\OfertaServicios::mxn($n['precio']) . ' MXN/mes + IVA (16%). ' . $n['lema']),
-        'url' => $canonical . '#niveles',
+        'itemOffered' => ['@type' => 'Service', 'name' => $puerta['nombre'], 'description' => $puerta['para']],
+        'url' => $canonical . '#servicio',
     ];
 }
 $jsonLd = [
@@ -27,8 +22,7 @@ $jsonLd = [
     'url' => $canonical,
     'image' => $ogAbsoluta,
     'areaServed' => ['@type' => 'Country', 'name' => 'México'],
-    'serviceType' => 'Administración de proyectos de construcción',
-    'priceRange' => '$' . number_format(min($preciosNiveles), 0, '.', ',') . ' - $' . number_format(max($preciosNiveles), 0, '.', ',') . ' MXN/mes + IVA (16%)',
+    'serviceType' => ['Plataforma de control de obra', 'Control y programación de obra a distancia', 'Modelado BIM'],
     'offers' => $ofertasJsonLd,
 ];
 ?>
@@ -41,7 +35,7 @@ $jsonLd = [
     <title><?php echo s($tituloCompleto); ?></title>
     <meta name="description" content="<?php echo s($descripcion); ?>">
     <meta name="robots" content="index,follow">
-    <meta name="theme-color" content="#0a122a">
+    <meta name="theme-color" content="#0c1626">
     <link rel="canonical" href="<?php echo s($canonical); ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="ProjectWeb">

@@ -8,20 +8,15 @@ class Contacto extends ActiveRecord
     protected static $tabla = 'contactos';
     protected static $columnasDB = ['id', 'nombre', 'empresa', 'puesto', 'correo', 'telefono', 'plan', 'proyectos_aprox', 'preferencia', 'origen', 'mensaje', 'ip', 'leido'];
 
-    /** Agrupados para el selector: niveles de servicio, módulos y clientes que ya usan la plataforma. */
+    /** Opciones del selector «¿Qué te interesa?» (los textos viven en Classes\OfertaServicios). */
     public const PLANES = [
-        'Servicios de administración' => [
-            'Nivel 1 · Control de Programa',
-            'Nivel 2 · Control Operativo',
-            'Nivel 3 · Administración Total',
-            'Nivel 4 · Portafolio',
-            'Diagnóstico de obra',
-            'Módulos adicionales / a medida',
-        ],
-        'Ya soy cliente' => ['Quiero sumar el servicio a mi plan actual'],
-        'Aún no lo sé' => ['Aún no lo sé'],
+        \Classes\OfertaServicios::INTERES_PLATAFORMA,
+        \Classes\OfertaServicios::INTERES_SERVICIO,
+        \Classes\OfertaServicios::INTERES_CLIENTE,
+        \Classes\OfertaServicios::INTERES_BIM,
+        \Classes\OfertaServicios::INTERES_DUDA,
     ];
-    public const PROYECTOS = ['1 a 10', '11 a 70', '71 a 500', 'Más de 500'];
+    public const PROYECTOS = ['1 obra', '2 a 3 obras', '4 a 10 obras', 'Más de 10 obras'];
     public const PREFERENCIAS = ['correo' => 'Correo electrónico', 'telefono' => 'Llamada telefónica', 'whatsapp' => 'WhatsApp'];
     public const ORIGENES = ['Búsqueda en internet', 'Recomendación', 'Redes sociales', 'Evento o expo', 'Otro'];
 
@@ -38,10 +33,10 @@ class Contacto extends ActiveRecord
         $this->leido = (int)($args['leido'] ?? 0);
     }
 
-    /** Lista plana de las opciones, para validar lo que llega del formulario. */
+    /** Opciones válidas del formulario. */
     public static function planesValidos(): array
     {
-        return array_merge(...array_values(self::PLANES));
+        return self::PLANES;
     }
 
     public function validar(): array

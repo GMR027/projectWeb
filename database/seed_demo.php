@@ -114,7 +114,7 @@ $proyecto->guardar();
 $pid = (int)$db->insert_id;
 $proyecto = Proyecto::find($pid);
 $proyecto->inicializarJornadaDefault();
-$q("UPDATE proyectos SET tema_modo = 'usuario', tema_paleta = 'cian' WHERE id = $pid");
+$q("UPDATE proyectos SET tema_modo = 'claro', tema_paleta = 'cian' WHERE id = $pid");
 $q("INSERT INTO calendario_festivos (proyecto_id, fecha, motivo, tipo) VALUES
     ($pid, '" . $ymd((clone $hoy)->modify('monday this week')->modify('-3 weeks')->modify('+2 days')) . "', 'Día festivo', 'festivo'),
     ($pid, '" . $ymd((clone $hoy)->modify('monday this week')->modify('+2 weeks')->modify('+1 day')) . "', 'Paro técnico por maniobra de transformador', 'paro_tecnico')");

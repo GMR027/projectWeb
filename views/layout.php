@@ -35,6 +35,7 @@ if ($proyectoSidebar) {
     $menuModoProyecto = \Classes\TemaProyecto::normMenu($proyectoSidebar->menu_superior ?? 'clasico');
     $ayudaBurbujas = \Classes\TemaProyecto::ayudasVisibles($proyectoSidebar->ayuda_burbujas ?? 1);
 }
+if (es_demo() && !$proyectoSidebar) $temaModoProyecto = 'light';   // el demo público se ve completo en claro
 $menuGlobal = menu_global_nav();
 $gruposHerramientasProyecto = $proyectoSidebar ? herramientas_proyecto($proyectoSidebar) : [];
 $navActiva = nav_activa($gruposHerramientasProyecto);
@@ -99,7 +100,7 @@ if (!$ayudaBurbujas) $clasesHtml[] = 'sin-ayuda-burbujas';
         <div class="demo-banner">
             <span><i class="fa-solid fa-eye"></i> Estás viendo el <strong>demo</strong> con datos de ejemplo · solo lectura · sesión de 60 min</span>
             <span class="demo-banner-acciones">
-                <a href="/inicio#niveles">Ver niveles y precios</a>
+                <a href="/inicio#contacto">Quiero esto en mi obra</a>
                 <form method="POST" action="/logout" class="form-inline"><button type="submit" class="demo-banner-salir enlace-boton">Salir del demo</button></form>
             </span>
         </div>

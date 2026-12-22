@@ -1,23 +1,21 @@
 <?php
 // Barra superior de la landing. $base = '' en la landing (anclas locales) o '/' desde otras páginas.
 $base = $base ?? '';
-$whatsappUrl = $whatsappUrl ?? '';
+$demoDisponible = !empty($demoDisponible);
 ?>
 <a class="lp-skip" href="#contenido">Saltar al contenido</a>
 <header class="lp-nav" id="top">
     <div class="lp-wrap lp-nav-in">
         <a href="/" class="lp-logo" aria-label="ProjectWeb · inicio"><span class="lp-logo-i"><i class="fa-solid fa-helmet-safety"></i></span> ProjectWeb</a>
-        <input type="checkbox" id="lp-menu" class="lp-menu-chk" aria-label="Abrir o cerrar menú">
-        <?php if ($whatsappUrl): ?><a href="<?php echo s($whatsappUrl); ?>" class="lp-btn lp-btn-wa lp-btn-sm lp-nav-wa-movil" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> <span>WhatsApp</span></a><?php endif; ?>
-        <label for="lp-menu" class="lp-burger" aria-hidden="true"><i class="fa-solid fa-bars"></i></label>
-        <nav class="lp-links" aria-label="Secciones de la página">
-            <a href="<?php echo $base; ?>#servicio">Servicio</a>
-            <a href="<?php echo $base; ?>#niveles">Niveles</a>
-            <a href="<?php echo $base; ?>#modulos">Módulos</a>
-            <a href="<?php echo $base; ?>#proceso">Cómo funciona</a>
-            <a href="<?php echo $base; ?>#contacto">Contacto</a>
-            <?php if ($whatsappUrl): ?><a href="<?php echo s($whatsappUrl); ?>" class="lp-btn lp-btn-wa lp-btn-sm" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a><?php endif; ?>
-            <a href="/login" class="lp-btn lp-btn-primary lp-btn-sm"><i class="fa-solid fa-arrow-right-to-bracket"></i> Iniciar sesión</a>
+        <button type="button" class="lp-burger" id="lp-burger" aria-expanded="false" aria-controls="lp-links" aria-label="Abrir menú"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+        <nav class="lp-links" id="lp-links" aria-label="Secciones de la página">
+            <a href="<?php echo $base; ?>#plataforma">La plataforma</a>
+            <a href="<?php echo $base; ?>#ventajas">Ventajas</a>
+            <a href="<?php echo $base; ?>#laminas">Láminas</a>
+            <a href="<?php echo $base; ?>#servicio">Servicios</a>
+            <a href="<?php echo $base; ?>#faq">Preguntas</a>
+            <a href="/login">Iniciar sesión</a>
+            <a href="<?php echo $base; ?>#contacto" class="lp-btn lp-btn-primary lp-btn-sm">Solicitar propuesta</a>
         </nav>
     </div>
 </header>

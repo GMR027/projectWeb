@@ -61,6 +61,9 @@
   }
 }
 
+// Conmutadores (Galería/Lista…): el botón fantasma activo toma los colores del primario
+.btn.btn-ghost.btn-primary { background: $primary; color: $on-primary; }
+
 .btn-success {
   background-color: var(--success);
   color: var(--on-success);

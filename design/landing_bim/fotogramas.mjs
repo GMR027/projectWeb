@@ -1,0 +1,2 @@
+const cam="{tipo:'orto',alto:68,pos:[-52,112,146],mira:[36,3,8]}";const f=(T,x='')=>({cfg:`{w:2400,h:1300,cam:${cam},T:${T},fantasma:true,centro:[38,2,20],radio:72${x}}`});
+const o={};for(let i=0;i<=20;i++)o['f'+String(i).padStart(2,'0')]=f(+(i/20*.98+.02).toFixed(3));export default o;export{cam};

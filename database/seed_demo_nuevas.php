@@ -776,7 +776,7 @@ $q("UPDATE vplan_tablas SET nombre_interno = 'Demo · Control de colados' WHERE 
 $l1 = $nueva('PLANTA ARQUITECTÓNICA · SALA BLANCA', 'Arquitectura', $imgSala, 0, 0, $partidaId('9.0'));
 $cab($l1, "NEXO DATA CAMPUS\nPLANTA ARQUITECTÓNICA · SALA BLANCA");
 $blk($l1, 'plano', 1.0, 3.8, 28.0, 18.3, [], 5);
-$blk($l1, 'texto', 30.0, 3.8, 12.2, 7.5, ['texto' => "ALCANCE DE LA LÁMINA\n• Sala blanca de 48 racks en 4 pods.\n• Pasillos fríos con suministro por piso técnico.\n• Retorno por plenum y CRAC N+1.\n• Salas eléctrica, UPS, telecom y almacén.", 'tamano' => 8, 'color' => '#334155', 'alinear' => 'izquierda'], 10);
+$blk($l1, 'texto', 30.0, 3.8, 12.2, 7.5, ['texto' => "ALCANCE DE LA LÁMINA\n• Sala blanca de 304 racks en 4 pods.\n• Pasillos fríos con suministro por piso técnico.\n• Retorno por plenum y CRAC N+1.\n• Salas eléctrica, UPS, telecom y almacén.", 'tamano' => 8, 'color' => '#334155', 'alinear' => 'izquierda'], 10);
 $blk($l1, 'tabla', 30.0, 12.0, 12.2, 7.5, ['tabla_id' => $tPunch], 11);
 $unir($l1, $tPunch);
 $blk($l1, 'schedule', 30.0, 20.2, 12.2, 4.5, [], 12);

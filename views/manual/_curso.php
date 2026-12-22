@@ -849,7 +849,7 @@ HTML,
 <li><strong>15–25 min:</strong> reporte diario desde el celular, con foto y PDF. Es el momento “ajá” del residente.</li>
 <li><strong>25–35 min:</strong> materiales/submittals y una restricción que bloquea una actividad.</li>
 <li><strong>35–42 min:</strong> acceso del cliente en solo lectura y salud del proyecto.</li>
-<li><strong>42–45 min:</strong> siguiente paso: llamada de alcance, diagnóstico de obra ($4,900 + IVA, acreditable al primer mes) y nivel de servicio (Nivel 1 a 4).</li>
+<li><strong>42–45 min:</strong> siguiente paso: propuesta por escrito con el arranque (pago único) y el seguimiento mensual, o solo la plataforma. Agenda la fecha de decisión.</li>
 </ol>
 <p>Nunca muestres una herramienta que el cliente no vaya a usar en su primera semana.</p>
 HTML,
@@ -882,7 +882,7 @@ HTML,
 <thead><tr><th>Objeción</th><th>Respuesta</th></tr></thead>
 <tbody>
 <tr><td>“Ya uso MS Project”</td><td>“Perfecto: lo importamos y sigues exportando. Lo que no te da es campo, materiales y acceso del cliente.”</td></tr>
-<tr><td>“Es caro”</td><td>“El Nivel 1 cuesta $10,000 MXN + IVA al mes. Un día de atraso en una obra de $30M con penalización del 0.5 % son $150,000: el servicio cuesta menos que eso al mes.”</td></tr>
+<tr><td>“Es caro”</td><td>“¿Cuánto te cuesta una semana de atraso, entre renta, cuadrillas y penalización?” Compáralo con la mensualidad de su propuesta. Si no alcanza, reduce el alcance, no el precio por hora.</td></tr>
 <tr><td>“Mi gente no lo va a usar”</td><td>“Por eso el servicio incluye junta semanal y acompañamiento. Tú te enfocas en ejecutar; nosotros mantenemos el programa, el Vplan, el Lookahead, el MSR y las curvas al día.”</td></tr>
 <tr><td>“Mis datos”</td><td>“Son tuyos: exportas todo en PDF, Excel, XML y te llevas los archivos originales.”</td></tr>
 <tr><td>“No tengo tiempo”</td><td>“La implementación la hacemos nosotros: cargamos tu programa y capacitamos a tu equipo.”</td></tr>
@@ -899,10 +899,10 @@ HTML,
             'cuerpo' => <<<'HTML'
 <p>El servicio arranca con una llamada de alcance, un diagnóstico de obra y una implementación de 10–15 días hábiles.</p>
 <ol>
-<li><strong>Antes de arrancar:</strong> patrocinador, campeón, obra, nivel contratado y módulos adicionales.</li>
-<li><strong>Día 0:</strong> llamada de alcance, diagnóstico de obra ($4,900 + IVA, acreditable al primer mes) y firma del alcance.</li>
+<li><strong>Antes de arrancar:</strong> patrocinador, campeón, obra y alcance contratado (servicio completo o solo plataforma).</li>
+<li><strong>Día 0:</strong> firma del alcance, pago inicial del arranque y entrega de programa, planos y lista de materiales.</li>
 <li><strong>Semana 1:</strong> programa, calendario, Vplan y Lookahead montados; primera junta semanal.</li>
-<li><strong>Semana 2:</strong> MSR, curvas de productividad e informe ejecutivo; módulos contratados (Abasto, Campo, Documentos, Costos y cambios o Calidad y cierre).</li>
+<li><strong>Semana 2:</strong> MSR, curvas de productividad e informe ejecutivo.</li>
 <li><strong>Semana 3:</strong> revisión de restricciones, cambios y ajustes al tablero.</li>
 <li><strong>Semana 4:</strong> informe ejecutivo del mes, ROI y junta de decisión.</li>
 <li><strong>Cierre:</strong> continuidad mensual, cambio de nivel o cierre ordenado con entrega de la información.</li>

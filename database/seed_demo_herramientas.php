@@ -28,16 +28,13 @@ use Classes\CamposPersonalizados;
 use Classes\HistorialCambios;
 use Classes\Imagenes;
 use Classes\ListaDiseno;
-use Classes\MapaAvance;
 use Classes\PunchVista;
-use Classes\Vplan;
 use Model\Actividad;
 use Model\Ensamble;
 use Model\Proyecto;
 use Model\RedactorDocumento;
 use Model\Subactividad;
 use Model\SubactividadHoja;
-use Model\VplanLamina;
 
 global $db;
 $proyecto = Proyecto::where('codigo', 'DEMO');
@@ -400,59 +397,8 @@ if ($laminas && $tabla('vplan_notas')) {
     }
 }
 if ($tabla('mapa_avance_capas') && $tabla('mapa_avance_instantaneas')) {
-    $mk = fn(string $id, string $type, array $extra) => ['id' => $id, 'type' => $type, 'opacity' => 100, 'rotation' => 0] + $extra;
-    $marcas = [
-        'estructura' => [
-            'layers' => [['id' => 'estructura', 'name' => 'Estructura · cubierta Nave A', 'num' => 1]],
-            'shapes' => [
-                $mk('me1', 'rect', ['x' => 180, 'y' => 220, 'w' => 420, 'h' => 260, 'fill' => '#22c55e', 'fillAlpha' => 90, 'stroke' => '#22c55e', 'strokeWidth' => 2, 'layer' => 'estructura']),
-                $mk('me2', 'rect', ['x' => 640, 'y' => 220, 'w' => 390, 'h' => 260, 'fill' => '#eab308', 'fillAlpha' => 90, 'stroke' => '#eab308', 'strokeWidth' => 2, 'layer' => 'estructura']),
-                $mk('me3', 'rect', ['x' => 1080, 'y' => 220, 'w' => 300, 'h' => 260, 'fill' => '#ef4444', 'fillAlpha' => 90, 'stroke' => '#ef4444', 'strokeWidth' => 2, 'layer' => 'estructura']),
-                $mk('me4', 'line', ['x' => 0, 'y' => 0, 'points' => [180, 540, 1380, 540], 'stroke' => '#22c55e', 'strokeWidth' => 6, 'layer' => 'estructura']),
-            ],
-        ],
-        'fachada' => [
-            'layers' => [['id' => 'fachada', 'name' => 'Patio de equipos', 'num' => 1]],
-            'shapes' => [
-                $mk('mf1', 'rect', ['x' => 260, 'y' => 300, 'w' => 280, 'h' => 170, 'fill' => '#22c55e', 'fillAlpha' => 90, 'stroke' => '#22c55e', 'strokeWidth' => 2, 'layer' => 'fachada']),
-                $mk('mf2', 'rect', ['x' => 580, 'y' => 300, 'w' => 280, 'h' => 170, 'fill' => '#eab308', 'fillAlpha' => 90, 'stroke' => '#eab308', 'strokeWidth' => 2, 'layer' => 'fachada']),
-                $mk('mf3', 'rect', ['x' => 900, 'y' => 300, 'w' => 280, 'h' => 170, 'fill' => '#ef4444', 'fillAlpha' => 90, 'stroke' => '#ef4444', 'strokeWidth' => 2, 'layer' => 'fachada']),
-                $mk('mf4', 'line', ['x' => 0, 'y' => 0, 'points' => [260, 520, 1180, 520], 'stroke' => '#eab308', 'strokeWidth' => 5, 'layer' => 'fachada']),
-            ],
-        ],
-    ];
-    $mapa = [];
-    foreach ([4 => 'estructura', 3 => 'fachada'] as $idx => $capa) {
-        if (!isset($laminas[$idx])) continue;
-        $lid = (int)$laminas[$idx]['id'];
-        $json = json_encode(['v' => 2, 'w' => 1920, 'h' => 1080, 'shapes' => $marcas[$capa]['shapes'], 'layers' => $marcas[$capa]['layers'], 'escala' => null], JSON_UNESCAPED_UNICODE);
-        $lamina = VplanLamina::find($lid);
-        $hash = $lamina ? (string)(Vplan::datos($lamina, $proyecto)['hash'] ?? '') : '';
-        $sql("UPDATE vplan_laminas SET marcas_json = {$S($json)}, marcas_estados_hash = {$S($hash)} WHERE id = $lid AND proyecto_id = $pid");
-        $mapa[] = [$lid, $capa];
-    }
     $sql("REPLACE INTO mapa_avance_ajustes (proyecto_id, rojo, amarillo, verde) VALUES ($pid, 0, 55, 100)");
-    foreach ($mapa as [$lid, $capa]) {
-        foreach (['3.4', '3.5'] as $cod) {
-            $a = $actId($cod);
-            if ($a) $sql("INSERT IGNORE INTO mapa_avance_capas (proyecto_id, lamina_id, capa_id, actividad_id) VALUES ($pid, $lid, '$capa', $a)");
-        }
-    }
-    $calc = MapaAvance::calcular($proyecto);
-    if ($calc['actividades']) {
-        MapaAvance::instantanea($proyecto, $calc, $dia(0));
-        foreach ([-1, -2, -3] as $atras) {
-            foreach ($calc['actividades'] as $aid => $x) {
-                foreach ($x['laminas'] as $l) {
-                    if ($l['pct'] === null) continue;
-                    $pct = max(0, min(100, round((float)$l['pct'] - $atras * 1.5, 2)));
-                    $detalle = json_encode(['rojo' => $l['rojo'], 'amarillo' => $l['amarillo'], 'verde' => $l['verde']], JSON_UNESCAPED_UNICODE);
-                    $sql("REPLACE INTO mapa_avance_instantaneas (proyecto_id, lamina_id, actividad_id, fecha, porcentaje, peso, detalle_json)
-                        VALUES ($pid, " . (int)$l['lamina'] . ', ' . (int)$aid . ", '{$dia(-$atras)}', $pct, " . round((float)$l['peso'], 2) . ", {$S($detalle)})");
-                }
-            }
-        }
-    }
+    require __DIR__ . '/seed_demo_vplan.php';   // planos, zonas por estado, mapa de avance y teatro histórico
 }
 
 // ---------------------------------------------------------------- Lookahead configurable

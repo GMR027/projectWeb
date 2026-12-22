@@ -159,7 +159,7 @@ class LandingContenido
     }
 
     /** Enlace de WhatsApp con mensaje precargado. */
-    public static function whatsappEnlace(string $mensaje = 'Hola, quiero información sobre el servicio de administración de obra de ProjectWeb.'): string
+    public static function whatsappEnlace(string $mensaje = 'Hola, quiero información sobre ProjectWeb para mi obra.'): string
     {
         $n = self::whatsappNumero();
         if ($n === '') return '';
@@ -181,7 +181,7 @@ class LandingContenido
     }
 
     /*
-     * La oferta de servicios (niveles, módulos y precios + IVA) vive en
+     * La oferta (servicio y plataforma, sin precios) vive en
      * Classes\OfertaServicios. Aquí queda solo el catálogo de herramientas,
      * el contacto y los formatos de moneda/WhatsApp.
      */
