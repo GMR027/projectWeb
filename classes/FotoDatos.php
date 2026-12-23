@@ -20,6 +20,7 @@ class FotoDatos
         'actividades' => [['id'], 'partida_id IN (SELECT id FROM partidas WHERE proyecto_id = {pid})', 'actividad'],
         'subactividades' => [['id'], self::DE_ACTIVIDAD, 'subactividad'],
         'restricciones' => [['id'], self::DE_ACTIVIDAD, 'restricción'],
+        'restriccion_recordatorios' => [['id'], 'restriccion_id IN (SELECT r.id FROM restricciones r JOIN actividades a ON a.id = r.actividad_id JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = {pid})', 'recordatorio'],
         'actividad_dependencias' => [['id'], 'proyecto_id = {pid}', 'relación'],
         'subactividad_dependencias' => [['id'], 'proyecto_id = {pid}', 'relación'],
         'actividad_materiales' => [['actividad_id', 'material_id'], self::DE_ACTIVIDAD, 'vínculo de material'],

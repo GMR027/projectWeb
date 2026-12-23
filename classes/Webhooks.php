@@ -35,9 +35,34 @@ class Webhooks
         'submittals' => ['creada' => 'submittal.creado', 'actualizada' => 'submittal.actualizado'],
     ];
 
+    private static ?array $retenidos = null;
+
+    /**
+     * Ejecuta $fn guardando los avisos que genere en lugar de enviarlos: una simulación los tira y un cambio en transacción los
+     * manda solo si se confirmó (ver `soltar()`).
+     * @return array{0: mixed, 1: list<array>} resultado de $fn y avisos retenidos
+     */
+    public static function retener(callable $fn): array
+    {
+        $previos = self::$retenidos;
+        self::$retenidos = [];
+        try {
+            $r = $fn();
+            return [$r, self::$retenidos];
+        } finally {
+            self::$retenidos = $previos;
+        }
+    }
+
+    public static function soltar(array $avisos): void
+    {
+        foreach ($avisos as [$pid, $evento, $datos]) self::emitir($pid, $evento, $datos);
+    }
+
     /** Reparte el evento: avisa a los suscriptores (hasta ahora, solo el bot de Telegram) */
     public static function emitir(int $pid, string $evento, array $datos): void
     {
+        if (self::$retenidos !== null) { self::$retenidos[] = [$pid, $evento, $datos]; return; }
         Telegram::aviso($pid, $evento, $datos);
     }
 

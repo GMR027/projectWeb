@@ -134,6 +134,25 @@ class Asistente
         return (int)self::db()->insert_id;
     }
 
+    /**
+     * Crea una nota de bitácora (borradores del asistente y órdenes del chat de escritorio)
+     * @return array{0: bool, 1: string, 2: int} resultado, mensaje e id
+     */
+    public static function crearNota(int $pid, array $datos): array
+    {
+        $bit = new Bitacora([
+            'proyecto_id' => $pid,
+            'fecha' => (string)($datos['fecha'] ?? date('Y-m-d')),
+            'departamento' => (string)($datos['departamento'] ?? ''),
+            'descripcion' => (string)($datos['descripcion'] ?? ''),
+            'importancia' => (string)($datos['importancia'] ?? 'media'),
+        ]);
+        if ($bit->validar()) return [false, 'El borrador de bitácora está incompleto.', 0];
+        $r = $bit->guardar();
+        if (empty($r['resultado'])) return [false, 'No se pudo guardar la bitácora.', 0];
+        return [true, 'Nota de bitácora creada.', (int)($r['id'] ?? $bit->id)];
+    }
+
     /** @return array{ok:bool,mensaje:string,entidad_id:int} */
     public static function aplicarBorrador(int $id, int $usuarioId, bool $admin = false): array
     {
@@ -159,19 +178,8 @@ class Asistente
             $entidad = (int)Rfi::$ultimoId;
             $msg = 'RFI creado.';
         } elseif ($tipo === 'bitacora') {
-            $bit = new Bitacora([
-                'proyecto_id' => $pid,
-                'fecha' => (string)($datos['fecha'] ?? date('Y-m-d')),
-                'departamento' => (string)($datos['departamento'] ?? ''),
-                'descripcion' => (string)($datos['descripcion'] ?? ''),
-                'importancia' => (string)($datos['importancia'] ?? 'media'),
-            ]);
-            $alertas = $bit->validar();
-            if ($alertas) return ['ok' => false, 'mensaje' => 'El borrador de bitácora está incompleto.', 'entidad_id' => 0];
-            $r = $bit->guardar();
-            if (empty($r['resultado'])) return ['ok' => false, 'mensaje' => 'No se pudo guardar la bitácora.', 'entidad_id' => 0];
-            $entidad = (int)($r['id'] ?? $bit->id);
-            $msg = 'Nota de bitácora creada.';
+            [$ok, $msg, $entidad] = self::crearNota($pid, $datos);
+            if (!$ok) return ['ok' => false, 'mensaje' => $msg, 'entidad_id' => 0];
         }
         self::db()->query("UPDATE asistente_borradores SET estado = 'aplicado', aplicado_en = NOW(), entidad_id = " . ($entidad ?: 'NULL') . " WHERE id = " . (int)$id);
         return ['ok' => true, 'mensaje' => $msg ?: 'Borrador aplicado.', 'entidad_id' => $entidad];

@@ -1129,6 +1129,87 @@ $ok('la salud de la revisión calcula precisión y separa accionables de observa
 $db->query("DELETE FROM actividades WHERE partida_id = {$pi->id}");
 $db->query("DELETE FROM partidas WHERE id = {$pi->id}");
 
+// ---------- Órdenes del asistente: preparar no toca nada, confirmar aplica una vez y deshacer deja todo igual ----------
+echo "Órdenes del asistente\n";
+$sesAntes = $_SESSION;
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$po = new Model\Proyecto(['codigo' => 'ORD-1', 'nombre' => 'Órdenes CI', 'fecha_inicio' => date('Y-m-d'), 'fecha_fin' => date('Y-m-d', strtotime('+200 days')), 'usuario_id' => (int)$u->id]);
+$po->id = $po->guardar()['id'];
+$po->inicializarJornadaDefault();
+$po = Model\Proyecto::find((int)$po->id);
+$po->modo_dependencias = 'automatico';
+$po->guardar();
+$oid = (int)$po->id;
+$pto = new Model\Partida(['proyecto_id' => $oid, 'codigo' => '1', 'nombre' => 'Obra civil', 'orden' => 1]);
+$pto->id = $pto->guardar()['id'];
+$base = date('Y-m-d', strtotime('next monday +2 weeks'));
+$calO = new Classes\Calendario($oid);
+$acts = [];
+foreach (['Trazo', 'Zapatas', 'Muros'] as $k => $nom) {
+    $x = new Model\Actividad(['partida_id' => $pto->id, 'codigo' => '1.' . ($k + 1), 'nombre' => $nom, 'fecha_inicio' => $base, 'fecha_fin' => $calO->calcularFechaFin($base, 5), 'duracion_dias' => 5, 'progreso' => 0, 'status' => 'no_iniciada', 'hito' => 0, 'fecha_fija' => 0]);
+    $acts[$k] = (int)$x->guardar()['id'];
+    $base = $calO->sumarHabiles((string)$x->fecha_fin, 1);
+}
+foreach ([[0, 1], [1, 2]] as [$pr, $su]) $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($oid, {$acts[$pr]}, {$acts[$su]}, 'FS', 0)");
+$db->query("INSERT INTO materiales (proyecto_id, nombre, marca, cantidad) VALUES ($oid, 'Cemento gris', 'Tolteca', 40)");
+$matO = (int)$db->insert_id;
+$db->query("INSERT INTO actividad_materiales (actividad_id, material_id) VALUES ({$acts[1]}, $matO)");
+$db->query("INSERT INTO restricciones (actividad_id, descripcion, estado, tipo_id) VALUES ({$acts[1]}, 'Falta cimbra', 'activa', (SELECT MIN(id) FROM tipos_restriccion))");
+$db->query("INSERT INTO punch_items (proyecto_id, titulo, estado) VALUES ($oid, 'Fisura en muro', 'abierto')");
+$fotoO = fn() => Classes\FotoDatos::tomar($oid);
+$igual = fn(array $a, array $b) => !Classes\FotoDatos::diferencia($a, $b);
+$ordenO = function (string $t, bool $soloMarcados = false) use ($po) {
+    $c = Classes\OrdenesIA::contexto($po, $t);
+    if ($c['tipo'] !== 'orden') return ['id' => 0, 'pasos' => [], 'tipo' => $c['tipo']];
+    return Classes\OrdenesIA::preparar($po, $t, $c['intenciones'], false);
+};
+$todosN = fn(array $o) => array_column(array_filter($o['pasos'], fn($s) => $s['estado'] === 'lista'), 'n');
+$malas = [];
+foreach (['recorre 5 días la 1.1', 'pon la 1.1 al 40%', 'pon duración de la 1.1 a 9 días', 'renombra la 1.3 a Muros de block', 'resuelve la restricción de la 1.2 y ponla al 30%', 'la 1.3 depende de la 1.1 con 2 días de espera',
+    'quita la dependencia entre 1.1 y 1.2', 'marca como comprado el cemento', 'marca como entregado el cemento', 'cambia la marca del cemento a Cemex', 'vincula el cemento a la 1.3', 'quita el material cemento de la 1.2',
+    'agrega una restricción de otro a la 1.3: falta permiso', 'crea punch de severidad alta en la 1.3: muro desplomado', 'cierra el punch de fisura en muro', 'crea un rfi: ¿Qué f\'c lleva la zapata?', 'agrega nota en bitácora: llegó el cemento',
+    'marca el ' . date('d/m/Y', strtotime('next wednesday +3 weeks')) . ' como no hábil por mantenimiento'] as $t) {
+    $f0 = $fotoO();
+    $o = $ordenO($t);
+    $f1 = $fotoO();
+    $r = $o['id'] ? Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o)) : ['success' => false];
+    $f2 = $fotoO();
+    $d = $o['id'] ? Classes\OrdenesIA::deshacer($po, $o['id']) : ['success' => false];
+    if (!$igual($f0, $f1) || empty($r['success']) || $igual($f0, $f2) || empty($d['success']) || !$igual($f0, $fotoO())) $malas[] = $t . ' ' . json_encode([$igual($f0, $f1), $r['success'] ?? 0, !$igual($f0, $f2), $d['success'] ?? 0, $igual($f0, $fotoO())]) . ' ' . ($o['pasos'][0]['mensaje'] ?? ($o['tipo'] ?? ''));
+}
+$ok('18 órdenes: preparar no cambia nada, confirmar aplica y deshacer regresa todo' . ($malas ? "\n         " . implode("\n         ", $malas) : ''), !$malas);
+$f0 = $fotoO();
+$o = $ordenO('recorre 5 días la 1.1');
+$ok('mover en modo automático avisa a cuántas sucesoras arrastra', str_contains($o['pasos'][0]['impacto'] . $o['impacto'], '1.2'));
+$finAntes = $db->query("SELECT fecha_fin FROM actividades WHERE id = {$acts[2]}")->fetch_row()[0];
+$r = Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o));
+$ok('las sucesoras se recorren al confirmar', !empty($r['success']) && $db->query("SELECT fecha_fin FROM actividades WHERE id = {$acts[2]}")->fetch_row()[0] > $finAntes);
+$f1 = $fotoO();
+$r = Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o));
+$ok('confirmar dos veces no aplica dos veces', empty($r['success']) && $igual($f1, $fotoO()));
+Classes\OrdenesIA::deshacer($po, $o['id']);
+$ok('deshacer regresa también las sucesoras', $igual($f0, $fotoO()));
+$o = $ordenO('pon la 1.1 al 40% y marca como comprado el cemento');
+$db->query("UPDATE actividades SET progreso = 15 WHERE id = {$acts[0]}");
+$r = Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o));
+$ok('un dato que cambió después de preparar no se pisa; lo demás sí se aplica', (int)$db->query("SELECT progreso FROM actividades WHERE id = {$acts[0]}")->fetch_row()[0] === 15 && $db->query("SELECT compra FROM materiales WHERE id = $matO")->fetch_row()[0] === 'comprado');
+$db->query("UPDATE materiales SET compra = 'pendiente', proveedor = 'Otro' WHERE id = $matO");
+$d = Classes\OrdenesIA::deshacer($po, $o['id']);
+$ok('deshacer no pisa lo que alguien cambió después', empty($d['success']) && $db->query("SELECT proveedor FROM materiales WHERE id = $matO")->fetch_row()[0] === 'Otro');
+$o = $ordenO('cambia la marca del cemento a Moctezuma');
+Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o));
+$m = $db->query("SELECT marca, proveedor, cantidad FROM materiales WHERE id = $matO")->fetch_assoc();
+$ok('editar solo la marca conserva el resto de la ficha', $m['marca'] === 'Moctezuma' && $m['proveedor'] === 'Otro' && (float)$m['cantidad'] === 40.0);
+$o = $ordenO('pon la 1.2 al 50%');
+$ok('una restricción activa sigue bloqueando el avance', ($o['pasos'][0]['estado'] ?? '') === 'bloqueada' && !$o['id']);
+$o = $ordenO('pon la 1.3 al 20%');
+$db->query("UPDATE ia_ordenes SET creado = NOW() - INTERVAL 45 MINUTE WHERE id = " . (int)$o['id']);
+$r = Classes\OrdenesIA::confirmar($po, $o['id'], $todosN($o));
+$ok('una orden preparada hace más de 30 minutos ya no se aplica', empty($r['success']) && (int)$db->query("SELECT progreso FROM actividades WHERE id = {$acts[2]}")->fetch_row()[0] === 0);
+$ok('el resumen de IA de Inicio se calcula', is_array(Classes\ResumenIA::datos($po)));
+$db->query("DELETE FROM proyectos WHERE id = $oid");
+$_SESSION = $sesAntes;
+
 // ---------- Catálogo de conceptos y presupuesto ----------
 echo "Catálogo de conceptos\n";
 $_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => $u->rol];

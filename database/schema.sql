@@ -1274,7 +1274,7 @@ CREATE TABLE IF NOT EXISTS inconsistencias (
     solucion_json TEXT NOT NULL,                  -- {texto, accion, params, esperado, evidencia}
     estado ENUM('pendiente','aceptada','rechazada','obsoleta') NOT NULL DEFAULT 'pendiente',
     motivo_rechazo VARCHAR(60) NOT NULL DEFAULT '',-- por qué se rechazó (para medir precisión por regla)
-    antes_json TEXT NULL,                         -- valores previos a aplicar la solución (para revertir)
+    antes_json MEDIUMTEXT NULL,                         -- valores previos a aplicar la solución (para revertir)
     modelo VARCHAR(150) NOT NULL DEFAULT '',
     detectado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     vigente_hasta DATETIME NULL,                  -- pasado este momento el hallazgo deja de aplicarse
@@ -1336,7 +1336,7 @@ CREATE TABLE IF NOT EXISTS analisis_materiales_hallazgos (
     solucion_json TEXT NOT NULL,                  -- {texto, accion, params, esperado, evidencia}
     estado ENUM('pendiente','aceptada','rechazada','obsoleta') NOT NULL DEFAULT 'pendiente',
     motivo_rechazo VARCHAR(60) NOT NULL DEFAULT '',-- por qué se rechazó (para medir precisión por regla)
-    antes_json TEXT NULL,                         -- valores previos a aplicar la solución (para revertir)
+    antes_json MEDIUMTEXT NULL,                         -- valores previos a aplicar la solución (para revertir)
     modelo VARCHAR(150) NOT NULL DEFAULT '',
     detectado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     vigente_hasta DATETIME NULL,                  -- pasado este momento el hallazgo deja de aplicarse
@@ -1455,6 +1455,27 @@ CREATE TABLE IF NOT EXISTS ia_ajustes (
     vigilancia_ultima DATETIME NULL,
     vigilancia_origen VARCHAR(12) NOT NULL DEFAULT '',  -- cron | web
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Órdenes del asistente de escritorio: preparar → confirmar → deshacer (Classes\OrdenesIA)
+CREATE TABLE IF NOT EXISTS ia_ordenes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    usuario_id INT NULL,
+    texto VARCHAR(600) NOT NULL,                      -- lo que escribió el usuario
+    modelo VARCHAR(150) NOT NULL DEFAULT '',          -- vacío = se entendió sin IA
+    estado ENUM('preparada','aplicada','deshecha') NOT NULL DEFAULT 'preparada',
+    pasos_json LONGTEXT NOT NULL,                     -- pasos ensayados: valores, avisos y resultado
+    cambios_json LONGTEXT NULL,                       -- diferencia completa de filas para «Deshacer» (Classes\FotoDatos)
+    aplicados INT NOT NULL DEFAULT 0,
+    aplicada_por VARCHAR(150) NOT NULL DEFAULT '',
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    aplicada_en DATETIME NULL,
+    deshecha_en DATETIME NULL,
+    KEY idx_ia_ordenes (proyecto_id, estado, aplicada_en),
+    KEY idx_ia_ordenes_creado (creado),
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS ia_uso (

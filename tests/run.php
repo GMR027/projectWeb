@@ -2640,5 +2640,32 @@ $ok('la herramienta tiene pestaña Reporte de impacto y el export incluye el res
     && str_contains($asset('views/restricciones/index.php'), 'Desfase general del programa')
     && str_contains($asset('views/restricciones/ver.php'), 'Tiempo de resolución e impacto en la actividad'));
 
+// ---------- Órdenes del asistente: lo directo se entiende sin IA y una pregunta nunca es una orden ----------
+$ot = fn(string $t) => \Classes\OrdenesTexto::interpretar($t, '2026-12-22');
+$in = fn(string $t) => $ot($t)['intenciones'] ?? null;
+$ok('orden directa de avance, con código y con varias en la misma frase',
+    $in('pon la 3.5 al 80%') == [['accion' => 'avance', 'actividad' => '3.5', 'valor' => 80]]
+    && array_column($in('pon la 3.2 al 80 y la 3.5 al 60') ?? [], 'valor') == [80, 60]);
+$ok('orden directa de fechas: días, semanas y fecha exacta',
+    ($in('recorre 5 días la 4.3')[0]['dias'] ?? 0) === 5 && ($in('adelanta la 8.2 una semana')[0]['dias'] ?? 0) === -1 && ($in('adelanta la 8.2 una semana')[0]['unidad'] ?? '') === 'semanas'
+    && ($in('mueve la 4.4 al 15 de enero')[0]['accion'] ?? '') === 'mover');
+$ok('«la restricción de la 3.2 … y ponla al 80» usa la misma actividad', array_column($in('resuelve la restricción de la 3.2 y ponla al 80 %') ?? [], 'actividad') == ['3.2', '3.2']);
+$ok('borrar y aprobar quedan fuera con explicación', ($ot('elimina la partida 9')['tipo'] ?? '') === 'fuera' && ($ot('aprueba todos los submittals pendientes')['tipo'] ?? '') === 'fuera');
+$noOrden = array_filter(['¿qué actividades están atrasadas?', 'actividades atrasadas', 'resumen del proyecto', 'cuánto falta para terminar la 5.3', 'explícame por qué la 4.4 está detenida', 'qué pasa si muevo la 4.4 una semana', 'hola, buenos días', 'ya se compró el chiller?'], fn($t) => \Classes\OrdenesTexto::pareceOrden($t));
+$ok('las preguntas no se toman como órdenes' . ($noOrden ? ' (' . implode(' | ', $noOrden) . ')' : ''), !$noOrden);
+$siOrden = array_filter(['ya nos entregaron la fibra óptica', 'la 8.3 va a durar 20 días', 'hay una fuga en la 6.4, levanta el punch', 'la 10.2 va después de la 10.1', '¿puedes mover la 4.4 una semana?'], fn($t) => !\Classes\OrdenesTexto::pareceOrden($t));
+$ok('contar un cambio sí llega a las órdenes' . ($siOrden ? ' (' . implode(' | ', $siOrden) . ')' : ''), !$siOrden);
+$repara = (new ReflectionMethod(\Classes\OrdenesIA::class, 'reparar'));
+$repara->setAccessible(true);
+$rp = fn(array $x, string $t) => $repara->invoke(null, $x, \Classes\Voz::normalizar($t));
+$ok('lo que responde el modelo se corrige con el mensaje: compra ≠ entrega, días ≠ avance, semanas',
+    $rp(['accion' => 'comprado', 'material' => 'gabinete'], 'ya recibimos el gabinete')[0]['accion'] === 'entregado'
+    && $rp(['accion' => 'avance', 'actividad' => '9.2', 'valor' => '22'], 'deja la 9.2 en 22 días')[0]['accion'] === 'duracion'
+    && $rp(['accion' => 'mover', 'actividad' => '5.6', 'dias' => 14, 'unidad' => 'habiles'], 'la 5.6 se retrasa dos semanas')[0] == ['accion' => 'mover', 'actividad' => '5.6', 'dias' => 2, 'unidad' => 'semanas']);
+$ok('las órdenes del asistente son solo del admin y van por POST',
+    str_contains($asset('controllers/OrdenesIAController.php'), '$p = proyecto_api();') && str_contains($asset('includes/funciones.php'), "proyecto_api(string \$nivel = 'admin')")
+    && substr_count($asset('public/index.php'), "\$router->post('/api/ia/orden/") === 4
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_ia_ordenes'));
+
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

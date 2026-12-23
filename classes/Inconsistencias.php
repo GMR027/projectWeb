@@ -560,7 +560,9 @@ TXT;
                 if ((int)$act['progreso'] === 0 && $f < date('Y-m-d') && empty($p['permitir_pasado'])) return null;
                 // Corregir el histórico de una actividad ya iniciada/terminada exige confirmación explícita.
                 if ((int)$act['progreso'] > 0 && empty($p['confirmar_historico'])) return null;
-                return ['actividad_id' => $a, 'inicio' => $i, 'fin' => $f,
+                // «dur»: al recorrer sin estirar se conserva la duración capturada (medir entre fechas la cambia si hay sábados de media jornada)
+                $dur = (int)($p['dur'] ?? 0);
+                return ['actividad_id' => $a, 'inicio' => $i, 'fin' => $f] + ($dur > 0 && $dur <= 3650 ? ['dur' => $dur] : []) + [
                     'confirmar_historico' => (int)$act['progreso'] > 0 ? 1 : 0, 'permitir_pasado' => !empty($p['permitir_pasado']) ? 1 : 0];
             case 'sincronizar_status':
                 $a = (int)($p['actividad_id'] ?? 0);
@@ -790,7 +792,7 @@ TXT;
         try {
             $a->fecha_inicio = $i;
             $a->fecha_fin = $f;
-            if (!(int)$a->hito) $a->duracion_dias = max(1, (int)round((new Calendario($pid))->calcularDuracion($i, $f)));
+            if (!(int)$a->hito) $a->duracion_dias = max(1, (int)round((new Calendario($pid, (int)($a->calendario_id ?? 0)))->calcularDuracion($i, $f)));
             $a->guardar();
             if ($pa = Partida::find((int)$a->partida_id)) $pa->recalcularFechas();
             $movidas = \Classes\Dependencias::aplicar($p, false);
@@ -842,7 +844,7 @@ TXT;
                 $foto = FotoDatos::tomar($pid, FotoDatos::PROGRAMA);
                 $a->fecha_inicio = $x['inicio'];
                 $a->fecha_fin = $x['fin'];
-                if (!(int)$a->hito) $a->duracion_dias = max(1, (int)round((new Calendario($pid))->calcularDuracion($x['inicio'], $x['fin'])));
+                if (!(int)$a->hito) $a->duracion_dias = $x['dur'] ?? max(1, (int)round((new Calendario($pid, (int)($a->calendario_id ?? 0)))->calcularDuracion($x['inicio'], $x['fin'])));
                 $a->guardar();
                 self::refrescar($pid, [$a->partida_id]);
                 // Si el proyecto tiene dependencias automáticas, las sucesoras se mueven con ella.
@@ -900,7 +902,7 @@ TXT;
                 $antes = ['accion' => $accion, 'actividad_id' => (int)$a->id, 'inicio' => $a->fecha_inicio, 'fin' => $a->fecha_fin, 'dur' => (int)$a->duracion_dias];
                 $foto = FotoDatos::tomar($pid, FotoDatos::PROGRAMA);
                 $a->duracion_dias = $x['dur'];
-                $a->fecha_fin = (int)$a->hito ? $a->fecha_inicio : (new Calendario($pid))->calcularFechaFin($a->fecha_inicio, $x['dur']);
+                $a->fecha_fin = (int)$a->hito ? $a->fecha_inicio : (new Calendario($pid, (int)($a->calendario_id ?? 0)))->calcularFechaFin($a->fecha_inicio, $x['dur']);
                 $a->guardar();
                 self::refrescar($pid, [$a->partida_id]);
                 $movidas = \Classes\Dependencias::propagar($p);

@@ -311,6 +311,23 @@ abstract class HallazgosIA
         return [true, static::TXT_RECHAZADO . ': no se volverá a mostrar'];
     }
 
+    // ---------- acciones sueltas (sin hallazgo): las usan las órdenes del asistente ----------
+
+    /** Parámetros de una acción validados contra el proyecto, o null si no procede */
+    public static function validarAccion(int $pid, string $accion, array $params): ?array
+    {
+        return isset(static::ACCIONES[$accion]) ? static::paramsValidos($pid, $accion, $params) : null;
+    }
+
+    /**
+     * Ejecuta una acción ya validada con las mismas reglas que «Aceptar». Quien llama pone la transacción, la auditoría y cómo se deshace.
+     * @return array{0: bool, 1: string, 2: ?array}
+     */
+    public static function aplicarAccion(Proyecto $p, string $accion, array $params): array
+    {
+        return static::ejecutarAccion($p, $accion, $params);
+    }
+
     /** Vuelve a dejar pendiente algo rechazado, o revierte lo aplicado si la acción lo permite */
     public static function reabrir(Proyecto $p, int $id): array
     {
