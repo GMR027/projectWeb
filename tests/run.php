@@ -651,6 +651,36 @@ $ok('Los proyectos nuevos nacen en modo de dependencias automático',
     (new Model\Proyecto())->modo_dependencias === 'automatico'
     && str_contains($asset('database/schema.sql'), "modo_dependencias ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'automatico'"));
 
+echo "Recorrido automático\n";
+$recCls = $asset('classes/RecorridoAutomatico.php');
+$recForm = $asset('views/programa/_actividad/general.php');
+$recCtl = $asset('controllers/RecorridoController.php');
+$recAviso = $asset('views/templates/recorrido-aviso.php');
+$ok('el interruptor nace apagado y está en la ficha de la actividad',
+    (new Model\Actividad())->recorrido_automatico === 0
+    && str_contains($recForm, 'name="recorrido_automatico"')
+    && str_contains($asset('controllers/ProgramaController.php'), "\$actividad->recorrido_automatico = !empty(\$_POST['recorrido_automatico']) ? 1 : 0")
+    && str_contains($asset('database/schema.sql'), 'recorrido_automatico TINYINT(1) NOT NULL DEFAULT 0'));
+$ok('el recorrido tiene migración, tabla de ejecuciones y tarea programada',
+    is_file(__DIR__ . '/../database/migracion_recorrido_automatico.sql')
+    && str_contains($asset('database/migracion_recorrido_automatico.sql'), 'CREATE TABLE IF NOT EXISTS recorridos_automaticos')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE recorridos_automaticos')
+    && is_file(__DIR__ . '/../bin/recorrido_programado.php')
+    && str_contains($asset('public/index.php'), 'RecorridoAutomatico::ejecutarSiToca'));
+$ok('el motor solo toca nodos sin iniciar y respeta fecha fija y límites de fechas',
+    str_contains($recCls, 'function sinIniciar') && str_contains($recCls, "['no_despues', 'terminar_antes']")
+    && str_contains($recCls, "(\$p->modo_dependencias ?? 'apagado') === 'automatico'")
+    && str_contains($recCls, 'Ya inició o tiene avance y no se movió'));
+$ok('el aviso permite deshacer el último recorrido y no pisa fechas cambiadas después',
+    str_contains($recCtl, 'RecorridoAutomatico::deshacer') && str_contains($recAviso, 'action="/recorrido/deshacer"')
+    && str_contains($recCls, 'function deshacer') && str_contains($recCls, 'las fechas del recorrido ya cambiaron después')
+    && str_contains($asset('public/index.php'), "'/recorrido/deshacer'")
+    && str_contains($asset('views/programa/index.php'), 'recorrido-aviso.php')
+    && str_contains($asset('views/lineatiempo/index.php'), 'recorrido-aviso.php'));
+$ok('la plantilla de proyecto conserva el interruptor y el manual explica el recorrido',
+    str_contains($asset('classes/PlantillaProyecto.php'), "'recorrido_automatico'")
+    && str_contains($asset('views/manual/_secciones.php'), 'Recorrido automático de actividades vencidas'));
+
 // Ruta crítica con calendario L-V de prueba: regla estándar (solo empuja si se incumple)
 $calPrueba = new class {
     public function esHabil(string $d): bool { return (int)date('N', strtotime($d)) <= 5; }

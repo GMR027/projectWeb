@@ -127,6 +127,7 @@ $duracion = $subactividad->duracion($cal);
             <div class="campo campo-full">
                 <label class="campo-check"><input type="checkbox" name="pta" value="1"<?php echo (int)($subactividad->pta ?? 1) === 1 ? ' checked' : ''; ?>> PTA revisada (Lookahead)</label>
                 <label class="campo-check"><input type="checkbox" name="fecha_fija" value="1"<?php echo (int)($subactividad->fecha_fija ?? 0) === 1 ? ' checked' : ''; ?>> Fecha fija (las dependencias no la mueven)</label>
+                <small class="text-muted">El recorrido automático se activa en la actividad y se aplica a sus subactividades que sigan sin iniciar.</small>
             </div>
             <div class="campo">
                 <label for="libre_texto">Campo libre (texto)</label>

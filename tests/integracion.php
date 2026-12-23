@@ -48,6 +48,9 @@ $ok('tabla material_dependencias_cambios', (bool)$GLOBALS['db']->query("SHOW TAB
 $ok('columna rol en actividad_materiales', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM actividad_materiales LIKE 'rol'")->fetch_row());
 $ok('columna modo_dependencias_materiales en proyectos', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM proyectos LIKE 'modo_dependencias_materiales'")->fetch_row());
 $ok('tabla curva_materiales', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE 'curva_materiales'")->fetch_row());
+$ok('columna recorrido_automatico en actividades', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM actividades LIKE 'recorrido_automatico'")->fetch_row());
+$ok('columna recorrido_ultimo en proyectos', (bool)$GLOBALS['db']->query("SHOW COLUMNS FROM proyectos LIKE 'recorrido_ultimo'")->fetch_row());
+$ok('tabla recorridos_automaticos', (bool)$GLOBALS['db']->query("SHOW TABLES LIKE 'recorridos_automaticos'")->fetch_row());
 
 // ---------- planes y organizaciones ----------
 echo "Planes y organizaciones (esquema)\n";
@@ -1764,6 +1767,156 @@ if ($pidR > 0) {
     $ok('rechazar guarda el motivo', $okX && $db->query("SELECT motivo_rechazo m FROM inconsistencias WHERE id = $idM")->fetch_assoc()['m'] === 'dato_correcto');
     $db->query("DELETE FROM proyectos WHERE id = $pidQ");
 }
+// ---------- Recorrido automático de actividades vencidas sin iniciar ----------
+echo "Recorrido automático\n";
+$hoyRec = '2026-11-10';
+$proyRec = new Model\Proyecto(['codigo' => 'CI-REC', 'nombre' => 'Recorrido automático', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id, 'modo_dependencias' => 'automatico']);
+$proyRec->id = (int)$proyRec->guardar()['id'];
+$proyRec->inicializarJornadaDefault();
+$partRec = new Model\Partida(['proyecto_id' => $proyRec->id, 'codigo' => 'REC.1', 'nombre' => 'Partida recorrido', 'orden' => 980]);
+$partRec->id = (int)$partRec->guardar()['id'];
+$mkActRec = function (string $codigo, string $nombre, string $ini, string $fin, int $dur, array $extra = []) use ($partRec) {
+    $a = new Model\Actividad(array_merge([
+        'partida_id' => $partRec->id, 'codigo' => $codigo, 'nombre' => $nombre,
+        'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'duracion_dias' => $dur, 'progreso' => 0,
+    ], $extra));
+    $a->sincronizarStatus();
+    $a->id = (int)$a->guardar()['id'];
+    return Model\Actividad::find($a->id);
+};
+
+// Interruptor apagado por defecto (no se mueve), aunque esté vencida
+$aOff = $mkActRec('REC.1.1', 'Apagada vencida', '2026-11-02', '2026-11-04', 3);
+// Actividad encendida y vencida sin iniciar: se recorre conservando duración
+$aOn = $mkActRec('REC.1.2', 'Encendida vencida', '2026-11-02', '2026-11-04', 3, ['recorrido_automatico' => 1]);
+// Encendida pero ya iniciada: no se mueve
+$aStarted = $mkActRec('REC.1.3', 'Encendida iniciada', '2026-11-02', '2026-11-04', 3, ['recorrido_automatico' => 1, 'progreso' => 25]);
+// Encendida con inicio real registrado y avance 0: tampoco se mueve
+$aReal = $mkActRec('REC.1.4', 'Inicio real registrado', '2026-11-02', '2026-11-04', 3, ['recorrido_automatico' => 1, 'fecha_inicio_real' => '2026-11-03']);
+// Encendida pero futura: no se mueve
+$aFut = $mkActRec('REC.1.5', 'Futura encendida', '2026-11-20', '2026-11-24', 3, ['recorrido_automatico' => 1]);
+
+// Actividad con subactividades: hija iniciada se queda, hija vencida sin iniciar se recorre y hija futura se queda
+$aPadre = $mkActRec('REC.1.6', 'Actividad con subactividades', '2026-11-02', '2026-11-19', 14, ['recorrido_automatico' => 1]);
+$subIni = new Model\Subactividad(['actividad_id' => $aPadre->id, 'nombre' => 'Hija iniciada', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-11-06', 'progreso' => 30, 'orden' => 1]);
+$subIni->id = (int)$subIni->guardar()['id'];
+$subVen = new Model\Subactividad(['actividad_id' => $aPadre->id, 'nombre' => 'Hija vencida', 'fecha_inicio' => '2026-11-04', 'fecha_fin' => '2026-11-05', 'progreso' => 0, 'orden' => 2]);
+$subVen->id = (int)$subVen->guardar()['id'];
+$subFut = new Model\Subactividad(['actividad_id' => $aPadre->id, 'nombre' => 'Hija futura', 'fecha_inicio' => '2026-11-18', 'fecha_fin' => '2026-11-19', 'progreso' => 0, 'orden' => 3]);
+$subFut->id = (int)$subFut->guardar()['id'];
+$aPadre->recalcularDesdeSubactividades();
+
+// Cadena con dependencia: la predecesora se recorre y la sucesora (con interruptor apagado) también por dependencia
+$aPred = $mkActRec('REC.1.10', 'Cableado', '2026-11-02', '2026-11-03', 2, ['recorrido_automatico' => 1]);
+$aSucc = $mkActRec('REC.1.11', 'Cámara', '2026-11-04', '2026-11-05', 2);
+$aSuccFija = $mkActRec('REC.1.12', 'Sucesora con fecha fija', '2026-11-04', '2026-11-05', 2, ['fecha_fija' => 1]);
+$mkActRec('REC.1.13', 'Después de la fija', '2026-11-06', '2026-11-09', 2);
+\Classes\Dependencias::guardar((int)$proyRec->id, 'a' . $aPred->id, 'a' . $aSucc->id, 'FS', 0);
+\Classes\Dependencias::guardar((int)$proyRec->id, 'a' . $aPred->id, 'a' . $aSuccFija->id, 'FS', 0);
+
+// Sucesora ya iniciada: no se mueve y se avisa
+$aPred2 = $mkActRec('REC.1.20', 'Predecesora con sucesora iniciada', '2026-11-02', '2026-11-03', 2, ['recorrido_automatico' => 1]);
+$aSuccIni = $mkActRec('REC.1.21', 'Sucesora ya iniciada', '2026-11-04', '2026-11-05', 2, ['progreso' => 40]);
+\Classes\Dependencias::guardar((int)$proyRec->id, 'a' . $aPred2->id, 'a' . $aSuccIni->id, 'FS', 0);
+
+// Sucesora con subactividades: se desplazan sus hijas sin iniciar y el padre recalcula su envolvente
+$aPred3 = $mkActRec('REC.1.30', 'Predecesora de bloque', '2026-11-02', '2026-11-03', 2, ['recorrido_automatico' => 1]);
+$aBloque = $mkActRec('REC.1.31', 'Bloque sucesor', '2026-11-04', '2026-11-05', 2);
+$b1 = new Model\Subactividad(['actividad_id' => $aBloque->id, 'nombre' => 'Tramo 1', 'fecha_inicio' => '2026-11-04', 'fecha_fin' => '2026-11-04', 'progreso' => 0, 'orden' => 1]);
+$b1->id = (int)$b1->guardar()['id'];
+$b2 = new Model\Subactividad(['actividad_id' => $aBloque->id, 'nombre' => 'Tramo 2', 'fecha_inicio' => '2026-11-05', 'fecha_fin' => '2026-11-05', 'progreso' => 0, 'orden' => 2]);
+$b2->id = (int)$b2->guardar()['id'];
+$aBloque->recalcularDesdeSubactividades();
+\Classes\Dependencias::guardar((int)$proyRec->id, 'a' . $aPred3->id, 'a' . $aBloque->id, 'FS', 0);
+
+// Límite de fechas: si el nuevo fin lo supera, no se mueve y se avisa
+$aLimite = $mkActRec('REC.1.40', 'Con límite de fin', '2026-11-02', '2026-11-04', 3, ['recorrido_automatico' => 1, 'restriccion_tipo' => 'no_despues', 'restriccion_fecha' => '2026-11-11']);
+
+// Proyecto en modo no automático: se recorre la propia pero no la sucesora
+$proyRecInf = new Model\Proyecto(['codigo' => 'CI-REC2', 'nombre' => 'Recorrido informativo', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id, 'modo_dependencias' => 'informativo']);
+$proyRecInf->id = (int)$proyRecInf->guardar()['id'];
+$proyRecInf->inicializarJornadaDefault();
+$partRec2 = new Model\Partida(['proyecto_id' => $proyRecInf->id, 'codigo' => 'REC2.1', 'nombre' => 'Partida informativa', 'orden' => 1]);
+$partRec2->id = (int)$partRec2->guardar()['id'];
+$mkActRec2 = function (string $codigo, string $ini, string $fin, int $dur, array $extra = []) use ($partRec2) {
+    $a = new Model\Actividad(array_merge(['partida_id' => $partRec2->id, 'codigo' => $codigo, 'nombre' => $codigo, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'duracion_dias' => $dur, 'progreso' => 0], $extra));
+    $a->id = (int)$a->guardar()['id'];
+    return Model\Actividad::find($a->id);
+};
+$e1 = $mkActRec2('REC2.1.1', '2026-11-02', '2026-11-03', 2, ['recorrido_automatico' => 1]);
+$e2 = $mkActRec2('REC2.1.2', '2026-11-04', '2026-11-05', 2);
+\Classes\Dependencias::guardar((int)$proyRecInf->id, 'a' . $e1->id, 'a' . $e2->id, 'FS', 0);
+
+$resRec = \Classes\RecorridoAutomatico::ejecutarAhora($proyRec, 'prueba', $hoyRec);
+$aOff = Model\Actividad::find($aOff->id); $aOn = Model\Actividad::find($aOn->id); $aStarted = Model\Actividad::find($aStarted->id);
+$aReal = Model\Actividad::find($aReal->id); $aFut = Model\Actividad::find($aFut->id);
+$aPred = Model\Actividad::find($aPred->id); $aSucc = Model\Actividad::find($aSucc->id); $aSuccFija = Model\Actividad::find($aSuccFija->id);
+$despuesFija = Model\Actividad::where('codigo', 'REC.1.13');
+$aPred2 = Model\Actividad::find($aPred2->id); $aSuccIni = Model\Actividad::find($aSuccIni->id);
+$aPred3 = Model\Actividad::find($aPred3->id); $aBloque = Model\Actividad::find($aBloque->id);
+$b1 = Model\Subactividad::find($b1->id); $b2 = Model\Subactividad::find($b2->id);
+$aLimite = Model\Actividad::find($aLimite->id);
+$subIni = Model\Subactividad::find($subIni->id); $subVen = Model\Subactividad::find($subVen->id); $subFut = Model\Subactividad::find($subFut->id);
+$aPadre = Model\Actividad::find($aPadre->id);
+
+$ok('interruptor apagado por defecto: no se mueve', $aOff->fecha_inicio === '2026-11-02');
+$ok('actividad encendida vencida sin iniciar se recorre a hoy y conserva su duración', $aOn->fecha_inicio === '2026-11-10' && $aOn->fecha_fin === '2026-11-12' && (int)$aOn->duracion_dias === 3);
+$ok('actividad iniciada o con inicio real no se mueve', $aStarted->fecha_inicio === '2026-11-02' && $aReal->fecha_inicio === '2026-11-02');
+$ok('actividad futura encendida no se mueve', $aFut->fecha_inicio === '2026-11-20');
+$ok('subactividades: la iniciada y la futura se quedan, la vencida sin iniciar se recorre', $subIni->fecha_inicio === '2026-11-02' && $subVen->fecha_inicio === '2026-11-10' && $subVen->fecha_fin === '2026-11-11' && $subFut->fecha_inicio === '2026-11-18');
+$ok('el padre recalcula su envolvente tras recorrer solo la hija pendiente', $aPadre->fecha_inicio === '2026-11-02' && $aPadre->fecha_fin === '2026-11-19');
+$ok('la cascada mueve a la sucesora aunque su interruptor esté apagado', $aPred->fecha_inicio === '2026-11-10' && $aPred->fecha_fin === '2026-11-11' && $aSucc->fecha_inicio === '2026-11-12' && $aSucc->fecha_fin === '2026-11-13');
+$ok('la sucesora con fecha fija no se mueve y la siguiente tampoco se empuja', $aSuccFija->fecha_inicio === '2026-11-04' && $despuesFija && $despuesFija->fecha_inicio === '2026-11-06');
+$ok('la sucesora ya iniciada no se mueve', $aSuccIni->fecha_inicio === '2026-11-04');
+$ok('la cascada a un bloque con subactividades desplaza a sus hijas y recalcula el padre', $aBloque->fecha_inicio === '2026-11-12' && $aBloque->fecha_fin === '2026-11-13' && $b1->fecha_inicio === '2026-11-12' && $b2->fecha_inicio === '2026-11-13');
+$ok('si el nuevo fin supera el límite de fechas no se mueve', $aLimite->fecha_inicio === '2026-11-02');
+$avisosRec = array_column($resRec['avisos'], 'motivo');
+$ok('se avisa de la fecha fija, la sucesora iniciada y el límite de fechas', count(array_filter($avisosRec, fn($m) => str_contains($m, 'fecha fija'))) >= 1
+    && count(array_filter($avisosRec, fn($m) => str_contains($m, 'Ya inició'))) >= 1
+    && count(array_filter($avisosRec, fn($m) => str_contains($m, 'límite de fechas'))) >= 1);
+$ok('el recorrido queda registrado para el aviso', ($resRec['id'] ?? 0) > 0 && ($avisoRec = \Classes\RecorridoAutomatico::ultimoAviso((int)$proyRec->id)) !== null
+    && $avisoRec['id'] === $resRec['id'] && count($avisoRec['cambios']) >= 7 && count($avisoRec['avisos']) >= 3);
+$ok('la comprobación diaria no repite el trabajo el mismo día', \Classes\RecorridoAutomatico::ejecutarSiToca((int)$proyRec->id, false, 'prueba', $hoyRec) === 0
+    && (string)Model\Proyecto::find((int)$proyRec->id)->recorrido_ultimo === $hoyRec);
+
+$resInf = \Classes\RecorridoAutomatico::ejecutarAhora($proyRecInf, 'prueba', $hoyRec);
+$e1 = Model\Actividad::find($e1->id); $e2 = Model\Actividad::find($e2->id);
+$ok('en dependencias no automático solo se recorre la actividad encendida', $e1->fecha_inicio === '2026-11-10' && $e2->fecha_inicio === '2026-11-04' && ($resInf['id'] ?? 0) > 0);
+
+// Deshacer: restaura todas las fechas del último recorrido
+$okRec = \Classes\RecorridoAutomatico::deshacer($proyRec, (int)$resRec['id'], (int)$u->id);
+$aOn = Model\Actividad::find($aOn->id); $aPred = Model\Actividad::find($aPred->id); $aSucc = Model\Actividad::find($aSucc->id);
+$subVen = Model\Subactividad::find($subVen->id); $aBloque = Model\Actividad::find($aBloque->id); $b1 = Model\Subactividad::find($b1->id); $b2 = Model\Subactividad::find($b2->id);
+$ok('deshacer restaura actividades, subactividades y el envolvente de su padre', $okRec['ok'] && $okRec['restauradas'] === count($resRec['cambios']) && $okRec['omitidas'] === 0
+    && $aOn->fecha_inicio === '2026-11-02' && $aPred->fecha_inicio === '2026-11-02' && $aSucc->fecha_inicio === '2026-11-04'
+    && $subVen->fecha_inicio === '2026-11-04' && $aBloque->fecha_inicio === '2026-11-04' && $b1->fecha_inicio === '2026-11-04' && $b2->fecha_inicio === '2026-11-05');
+$ok('el recorrido deshecho ya no aparece como aviso', \Classes\RecorridoAutomatico::ultimoAviso((int)$proyRec->id) === null);
+
+// Deshacer no pisa una fecha que cambió después: la omite y restaura el resto
+$resRec2 = \Classes\RecorridoAutomatico::ejecutarAhora($proyRec, 'prueba', $hoyRec);
+$aPred = Model\Actividad::find($aPred->id);
+$aPred->fecha_inicio = '2026-11-16'; $aPred->fecha_fin = '2026-11-17'; $aPred->guardar();
+$okRec2 = \Classes\RecorridoAutomatico::deshacer($proyRec, (int)$resRec2['id'], (int)$u->id);
+$aPred = Model\Actividad::find($aPred->id); $aSucc = Model\Actividad::find($aSucc->id);
+$ok('deshacer omite la fecha cambiada después y restaura las demás', $okRec2['ok'] && $okRec2['omitidas'] === 1 && $okRec2['restauradas'] === count($resRec2['cambios']) - 1
+    && $aPred->fecha_inicio === '2026-11-16' && $aSucc->fecha_inicio === '2026-11-04');
+
+// El aviso se pinta con el detalle y el botón de deshacer
+\Classes\RecorridoAutomatico::ejecutarAhora($proyRec, 'prueba', $hoyRec);
+$_SESSION = ['id' => (int)$u->id, 'rol' => 'admin', 'nombre' => 'Admin CI', 'email' => 'admin@po.local'];
+$proyRecVista = Model\Proyecto::find((int)$proyRec->id);
+$_GET = [];
+$_SERVER['REQUEST_URI'] = '/programa?proyecto=' . (int)$proyRec->id;
+$proyecto = $proyRecVista;
+ob_start();
+include __DIR__ . '/../views/templates/recorrido-aviso.php';
+$htmlAvisoRec = (string)ob_get_clean();
+$ok('el aviso muestra el detalle, los cambios y el botón para deshacer', str_contains($htmlAvisoRec, 'data-rec-aviso=') && str_contains($htmlAvisoRec, 'Recorrido automático aplicado')
+    && str_contains($htmlAvisoRec, 'Encendida vencida') && str_contains($htmlAvisoRec, 'action="/recorrido/deshacer"') && str_contains($htmlAvisoRec, 'Deshacer'));
+$_GET = [];
+
+$db->query("DELETE FROM proyectos WHERE id = " . (int)$proyRec->id);
+$db->query("DELETE FROM proyectos WHERE id = " . (int)$proyRecInf->id);
 
 $_SESSION = [];
 

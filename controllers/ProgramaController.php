@@ -1208,6 +1208,7 @@ class ProgramaController
             $actividad->sincronizar($_POST);
             $actividad->hito = !empty($_POST['hito']) ? 1 : 0;   // casilla: sin marcar no viaja en el POST
             $actividad->sin_material = !empty($_POST['sin_material']) ? 1 : 0;
+            $actividad->recorrido_automatico = !empty($_POST['recorrido_automatico']) ? 1 : 0;
             $actividad->id = null;
             self::normalizarFechasActividad($actividad);
             $actividad->calendario_id = self::calendarioValido($proyectoId, (int)($actividad->calendario_id ?? 0));
@@ -1247,6 +1248,7 @@ class ProgramaController
                     Cantidades::recalcularPartida((int)$proyectoId, (int)$partida->id);   // una actividad nueva sin valuar puede volver manual la partida
                     self::guardarMaterialesActividad((int)$resultado['id'], (int)$proyectoId);
                     \Classes\DependenciasMateriales::propagar($proyecto);
+                    try { \Classes\RecorridoAutomatico::ejecutarAhora($proyecto, 'guardado'); } catch (\Throwable $e) { error_log('Recorrido automático: ' . $e->getMessage()); }
                     $destino = es_modal()
                         ? '/programa?proyecto=' . $proyectoId . '&creado=actividad&foco=a' . (int)$resultado['id']
                         : '/programa/actividades/editar?id=' . (int)$resultado['id'] . '&nueva=1'
@@ -1515,6 +1517,7 @@ class ProgramaController
             $actividad->sincronizar($_POST);
             $actividad->hito = !empty($_POST['hito']) ? 1 : 0;
             $actividad->sin_material = !empty($_POST['sin_material']) ? 1 : 0;
+            $actividad->recorrido_automatico = !empty($_POST['recorrido_automatico']) ? 1 : 0;
             $actividad->id = $id;
             self::normalizarFechasActividad($actividad);
             $actividad->calendario_id = self::calendarioValido((int)$proyecto->id, (int)($actividad->calendario_id ?? 0));
@@ -1556,6 +1559,7 @@ class ProgramaController
                     \Classes\Dependencias::propagar($proyecto);   // modo automático: las sucesoras siguen a la actividad
                     self::guardarMaterialesActividad((int)$id, (int)$proyecto->id);
                     \Classes\DependenciasMateriales::propagar($proyecto);   // los materiales prerrequisito siguen a la actividad
+                    try { \Classes\RecorridoAutomatico::ejecutarAhora($proyecto, 'guardado'); } catch (\Throwable $e) { error_log('Recorrido automático: ' . $e->getMessage()); }
                     $destino = (!es_modal() && $volver !== '')
                         ? programa_url_con_foco($volver, 'a' . (int)$id, ['editado' => 'actividad'])
                         : '/programa?proyecto=' . $proyecto->id . '&editado=actividad&foco=a' . (int)$id;

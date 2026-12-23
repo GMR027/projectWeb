@@ -20,7 +20,7 @@ class PlantillaProyecto
     /** Columnas del proyecto que viajan en la plantilla (nombre, código, fechas y logos son de cada obra) */
     private const CAMPOS_PROYECTO = ['descripcion', 'color', 'modo_dependencias', 'modo_dependencias_materiales', 'registros_por_pagina', 'tema_modo', 'tema_paleta', 'nombres_herramientas', 'menu_superior', 'ayuda_burbujas', 'msr_umbral_critico',
         'programa_nombre', 'programa_columnas_json', 'programa_indicador_json', 'marca_activa', 'marca_nombre', 'marca_color', 'marca_color2', 'marca_alcance_json'];
-    private const ACTIVIDAD = ['codigo', 'nombre', 'descripcion', 'duracion_dias', 'prioridad', 'hito', 'sin_material', 'orden', 'fecha_fija', 'responsable', 'libre_texto', 'libre_numero'];
+    private const ACTIVIDAD = ['codigo', 'nombre', 'descripcion', 'duracion_dias', 'prioridad', 'hito', 'sin_material', 'orden', 'fecha_fija', 'recorrido_automatico', 'responsable', 'libre_texto', 'libre_numero'];
     private const FECHAS_ACTIVIDAD = ['fecha_inicio', 'fecha_fin', 'rec_inicio', 'rec_fin', 'libre_fecha'];
     /** tabla con proyecto_id → columnas que se copian tal cual */
     private const SIMPLES = [
@@ -180,7 +180,7 @@ class PlantillaProyecto
                 $ref++;
                 $dur = max(1, min(365, (int)$dur));
                 $d['actividades'][] = ['ref' => $ref, 'partida' => $refPartida, 'codigo' => $prefijo . '.' . ($j + 1), 'nombre' => $an, 'descripcion' => '',
-                    'duracion_dias' => $dur, 'prioridad' => 'media', 'hito' => 0, 'sin_material' => 0, 'orden' => $j + 1, 'fecha_fija' => 0, 'responsable' => '',
+                    'duracion_dias' => $dur, 'prioridad' => 'media', 'hito' => 0, 'sin_material' => 0, 'orden' => $j + 1, 'fecha_fija' => 0, 'recorrido_automatico' => 0, 'responsable' => '',
                     'libre_texto' => '', 'libre_numero' => null,
                     'fecha_inicio' => null, 'fecha_fin' => null, 'rec_inicio' => null, 'rec_fin' => null, 'libre_fecha' => null];
                 if ($prevAct !== null) $d['dependencias'][] = ['pred' => $prevAct, 'suc' => $ref, 'tipo' => 'FS', 'retraso' => 0];
@@ -226,6 +226,7 @@ class PlantillaProyecto
                 'nombre' => $nom, 'descripcion' => mb_substr(trim(strip_tags((string)($a['descripcion'] ?? ''))), 0, 1000),
                 'duracion_dias' => $dur, 'prioridad' => in_array($a['prioridad'] ?? '', ['baja', 'media', 'alta', 'critica'], true) ? $a['prioridad'] : 'media',
                 'hito' => !empty($a['hito']) ? 1 : 0, 'sin_material' => !empty($a['sin_material']) ? 1 : 0, 'orden' => (int)($a['orden'] ?? ($i + 1)), 'fecha_fija' => !empty($a['fecha_fija']) ? 1 : 0,
+                'recorrido_automatico' => !empty($a['recorrido_automatico']) ? 1 : 0,
                 'responsable' => mb_substr(trim(strip_tags((string)($a['responsable'] ?? ''))), 0, 150), 'libre_texto' => '', 'libre_numero' => null,
                 'fecha_inicio' => null, 'fecha_fin' => null, 'rec_inicio' => null, 'rec_fin' => null, 'libre_fecha' => null];
         }

@@ -67,6 +67,7 @@ use Controllers\RedactorController;
 use Controllers\SheetflowController;
 use Controllers\IdiomaController;
 use Controllers\DependenciasController;
+use Controllers\RecorridoController;
 use Controllers\LineatiempoController;
 use Controllers\EvidenciaController;
 use Controllers\ReporteController;
@@ -190,6 +191,7 @@ $router->post('/api/dependencias/modo', [DependenciasController::class, 'modo'])
 $router->post('/api/dependencias/previa', [DependenciasController::class, 'previa']);
 $router->post('/api/dependencias/aplicar', [DependenciasController::class, 'aplicar']);
 $router->post('/api/dependencias/deshacer', [DependenciasController::class, 'deshacer']);
+$router->post('/recorrido/deshacer', [RecorridoController::class, 'deshacer']);
 // Línea de tiempo activa (Gantt diario del mes, barras arrastrables)
 $router->get('/lineatiempo', [LineatiempoController::class, 'index']);
 $router->get('/lineatiempo/exportar', [LineatiempoController::class, 'exportar']);
@@ -1183,5 +1185,14 @@ if (is_auth() && \Classes\RespaldoProyecto::pendiente()) {
         if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
         try { \Classes\RespaldoProyecto::ejecutarSiToca(); } catch (\Throwable $e) { error_log('Respaldo de proyectos: ' . $e->getMessage()); }
     });
+}
+// Recorrido automático de actividades vencidas sin iniciar: se ejecuta antes de pintar la página
+// del proyecto para que las fechas y el aviso ya salgan al día, una sola vez al día por proyecto.
+if (is_auth() && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    $rutaRec = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $pidRec = filter_var($_GET['proyecto'] ?? 0, FILTER_VALIDATE_INT);
+    if ($pidRec && !str_starts_with($rutaRec, '/api/') && !isset($_GET['recorrido'])) {
+        try { \Classes\RecorridoAutomatico::ejecutarSiToca((int)$pidRec, false, 'web'); } catch (\Throwable $e) { error_log('Recorrido automático web: ' . $e->getMessage()); }
+    }
 }
 $router->comprobarRutas();

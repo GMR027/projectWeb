@@ -8,7 +8,7 @@ class Actividad extends ActiveRecord
     public const PRIORIDADES = ['baja' => 'Baja', 'media' => 'Media', 'alta' => 'Alta', 'critica' => 'Crítica'];
 
     protected static $tabla = 'actividades';
-    protected static $columnasDB = ['id', 'partida_id', 'calendario_id', 'frente_id', 'codigo', 'nombre', 'descripcion', 'fecha_inicio', 'duracion_dias', 'fecha_fin', 'fecha_inicio_real', 'fecha_fin_real', 'duracion_restante', 'restriccion_tipo', 'restriccion_fecha', 'restriccion_motivo', 'progreso', 'prioridad', 'status', 'pta', 'hito', 'sin_material', 'fecha_fija', 'orden'];
+    protected static $columnasDB = ['id', 'partida_id', 'calendario_id', 'frente_id', 'codigo', 'nombre', 'descripcion', 'fecha_inicio', 'duracion_dias', 'fecha_fin', 'fecha_inicio_real', 'fecha_fin_real', 'duracion_restante', 'restriccion_tipo', 'restriccion_fecha', 'restriccion_motivo', 'progreso', 'prioridad', 'status', 'pta', 'hito', 'sin_material', 'fecha_fija', 'recorrido_automatico', 'orden'];
 
     public $id;
     public $partida_id;
@@ -33,6 +33,7 @@ class Actividad extends ActiveRecord
     public $hito;
     public $sin_material;
     public $fecha_fija;
+    public $recorrido_automatico;
     public $orden;
     // Campos del programa configurable: se leen con la fila (property_exists) y se escriben con Classes\ProgramaColumnas::guardarCampo(), no con guardar()
     public $responsable;
@@ -73,6 +74,7 @@ class Actividad extends ActiveRecord
         $this->hito = (int)($args['hito'] ?? 0);
         $this->sin_material = (int)($args['sin_material'] ?? 0);
         $this->fecha_fija = (int)($args['fecha_fija'] ?? 0);
+        $this->recorrido_automatico = (int)($args['recorrido_automatico'] ?? 0);
         $this->orden = $args['orden'] ?? 0;
     }
 

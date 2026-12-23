@@ -282,6 +282,14 @@ HTML],
 <p>En <strong>Editar actividad</strong> puedes capturar el <strong>inicio real</strong>, el <strong>fin real</strong> y la <strong>duración restante</strong>. Si la actividad tiene parte diario, el sistema sugiere la primera y la última fecha trabajada. Con eso el Programa calcula el <strong>fin proyectado</strong> y muestra <em>Tarde</em> si se pasa de la fecha planeada.</p>
 <p>El <strong>calendario</strong> de la actividad puede ser el general del proyecto o uno propio (por cuadrilla o subcontratista), con su jornada y sus días no laborables. Se crean en <em>Ajustes → Calendarios por cuadrilla o subcontratista</em>.</p>
 <p>Las <strong>restricciones de fecha</strong> son tres: <em>no antes de</em>, <em>no después de</em> y <em>debe terminar antes de</em>, con su motivo. Si se incumplen, la actividad muestra un aviso y Salud la cuenta.</p>
+<h4>Recorrido automático de actividades vencidas</h4>
+<p>En <strong>Editar actividad → Programación y avance</strong> está el interruptor <strong>Recorrido automático</strong> (viene apagado). Si lo activas y la fecha de inicio ya pasó sin que la actividad haya empezado, el sistema la mueve al <strong>primer día hábil desde hoy</strong> según su calendario, conservando su duración. Se repite cada día mientras siga sin iniciar. No se mueven las actividades con avance, inicio real, estado en proceso o completadas, las de fecha fija ni las que superarían un límite de fechas.</p>
+<ul>
+<li><strong>Con subactividades:</strong> el interruptor de la actividad también aplica a sus hijas. Las que siguen sin iniciar y ya vencieron se recorren; las que ya empezaron se quedan y la actividad recalcula su envolvente.</li>
+<li><strong>Dependencias:</strong> si el proyecto está en modo <strong>Automático</strong>, el movimiento se propaga por las relaciones aunque la sucesora tenga su interruptor apagado. Solo se desplazan nodos sin iniciar y sin fecha fija; si una sucesora ya empezó o tiene fecha fija, conserva su fecha y aparece como aviso.</li>
+<li><strong>Aviso y deshacer:</strong> en Programa, Línea de tiempo y Dependencias se muestra un aviso con las fechas anteriores y nuevas y el motivo. Desde ahí puedes <strong>Deshacer</strong> el último recorrido; si una fecha se cambió después, no se pisa y se indica.</li>
+</ul>
+<p>La comprobación corre automáticamente una vez al día por proyecto (<code>bin/recorrido_programado.php</code> si hay cron, o en la primera visita del día) y también al guardar una actividad con el interruptor activado.</p>
 <h4>Cerrar una partida</h4>
 <p>El botón del candado en cada partida la marca como <strong>cerrada</strong>. Si tiene pendientes de severidad <strong>alta o crítica</strong> en el Punch list, el cierre se bloquea: primero hay que resolverlos. El <strong>administrador o el dueño</strong> pueden cerrarla con una <strong>excepción firmada</strong> (motivo obligatorio). Desde la misma fila se puede <strong>reabrir</strong>.</p>
 HTML],
