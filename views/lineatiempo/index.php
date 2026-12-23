@@ -31,6 +31,8 @@ $qLT = http_build_query(array_filter([
     </div>
 </div>
 
+<?php include __DIR__ . '/../templates/recorrido-aviso.php'; ?>
+
 <div class="suite-kpis">
     <div class="suite-kpi">
         <span class="suite-kpi-icono"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>

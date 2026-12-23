@@ -18,6 +18,8 @@ $modos = [
     <a href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i> <?php echo s(t('Programa')); ?></a>
 </div>
 
+<?php include __DIR__ . '/../templates/recorrido-aviso.php'; ?>
+
 <div class="dep-modos" role="radiogroup" aria-label="Modo de dependencias">
     <?php foreach ($modos as $k => [$ic, $nom, $desc]): ?>
         <button type="button" class="dep-modo" data-modo="<?php echo $k; ?>" role="radio" aria-checked="false"<?php echo $puedeEditar ? '' : ' disabled'; ?>>

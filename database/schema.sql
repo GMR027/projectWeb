@@ -186,6 +186,7 @@ CREATE TABLE proyectos (
     usuario_id INT NOT NULL,
     modo_dependencias ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'automatico',
     modo_dependencias_materiales ENUM('apagado','informativo','automatico') NOT NULL DEFAULT 'apagado',
+    recorrido_ultimo DATE NULL,                    -- última comprobación diaria del recorrido automático
     mostrar_subactividades TINYINT(1) NOT NULL DEFAULT 0,   -- programa y vistas de planeación (Ajustes → General)
     registros_por_pagina SMALLINT NOT NULL DEFAULT 10,
     tema_modo ENUM('usuario','claro','oscuro') NOT NULL DEFAULT 'usuario',
@@ -271,6 +272,7 @@ CREATE TABLE actividades (
     hito TINYINT(1) NOT NULL DEFAULT 0, -- 1 = hito (duración 0, inicio = fin)
     sin_material TINYINT(1) NOT NULL DEFAULT 0, -- 1 = la actividad no requiere material
     fecha_fija TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = el modo automático de dependencias no la mueve
+    recorrido_automatico TINYINT(1) NOT NULL DEFAULT 0,   -- 1 = recorrer si vence su inicio sin iniciar (incluye subactividades)
     responsable VARCHAR(150) NULL,
     rec_inicio DATE NULL,                       -- fechas de recuperación de la actividad
     rec_fin DATE NULL,
@@ -1147,6 +1149,21 @@ CREATE TABLE dependencias_cambios (
     proyecto_id INT NOT NULL,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     cambios_json LONGTEXT NOT NULL,
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Recorrido automático de actividades con el inicio vencido: una fila por ejecución con cambios
+CREATE TABLE recorridos_automaticos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    fecha DATE NOT NULL,
+    origen VARCHAR(20) NOT NULL DEFAULT 'web',
+    cambios_json LONGTEXT NOT NULL,
+    avisos_json LONGTEXT NULL,
+    deshecho_en DATETIME NULL,
+    deshecho_por INT NULL,
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_recorrido_proyecto (proyecto_id, id),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

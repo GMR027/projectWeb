@@ -13,6 +13,7 @@ $mostrarSub = !empty($mostrarSub);
 ?>
 <div class="prg">
     <?php include __DIR__ . '/_hero.php'; ?>
+    <?php include __DIR__ . '/../templates/recorrido-aviso.php'; ?>
     <?php include __DIR__ . '/_barra.php'; ?>
     <?php if ($vista !== 'gantt') include __DIR__ . '/_tabla.php'; ?>
     <?php if ($vista !== 'tabla') include __DIR__ . '/_gantt.php'; ?>

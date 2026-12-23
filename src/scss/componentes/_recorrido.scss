@@ -1,0 +1,153 @@
+// Aviso del recorrido automático de actividades vencidas sin iniciar
+.rec-aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: 1.2rem;
+    margin: 0 0 1.6rem;
+    padding: 1.2rem 1.4rem;
+    border: 1px solid var(--primary-line, var(--border));
+    border-left: 4px solid var(--primary);
+    border-radius: .9rem;
+    background: var(--primary-soft, var(--surface));
+    color: var(--text);
+
+    &[hidden] { display: none; }
+}
+
+.rec-aviso--ok {
+    border-color: var(--border);
+    border-left-color: #16a34a;
+    background: var(--surface);
+}
+
+.rec-aviso--error {
+    border-color: var(--border);
+    border-left-color: #dc2626;
+    background: var(--surface);
+}
+
+.rec-aviso-ico {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 3.6rem;
+    height: 3.6rem;
+    border-radius: 50%;
+    background: var(--primary);
+    color: var(--on-primary, #fff);
+    font-size: 1.5rem;
+
+    .rec-aviso--ok & { background: #16a34a; color: #fff; }
+    .rec-aviso--error & { background: #dc2626; color: #fff; }
+}
+
+.rec-aviso-cuerpo {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    strong { display: block; font-size: 1.25rem; }
+    p { margin: .25rem 0 0; font-size: 1.15rem; color: var(--text-muted); }
+}
+
+.rec-aviso-alerta {
+    color: #b45309 !important;
+
+    i { margin-right: .35rem; }
+}
+
+.rec-aviso-detalle {
+    margin-top: .6rem;
+
+    summary {
+        cursor: pointer;
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: var(--primary);
+    }
+}
+
+.rec-aviso-lista {
+    list-style: none;
+    margin: .7rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: .45rem;
+
+    li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .35rem .7rem;
+        padding: .55rem .7rem;
+        border: 1px solid var(--border);
+        border-radius: .55rem;
+        background: var(--surface);
+        font-size: 1.05rem;
+    }
+}
+
+.rec-aviso-cod {
+    flex: none;
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.rec-aviso-nom { font-weight: 600; }
+
+.rec-aviso-fechas {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .35rem;
+    color: var(--text-muted);
+
+    strong { color: var(--text); font-weight: 700; }
+    i { font-size: .85rem; }
+}
+
+.rec-aviso-motivo {
+    flex-basis: 100%;
+    color: var(--text-dim, var(--text-muted));
+    font-size: 1rem;
+}
+
+.rec-aviso-no-movidas {
+    margin-top: .9rem;
+
+    > strong { color: #b45309; font-size: 1.05rem; }
+}
+
+.rec-aviso-acciones {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+
+    form { margin: 0; }
+}
+
+.rec-aviso-cerrar {
+    display: grid;
+    place-items: center;
+    width: 3.2rem;
+    height: 3.2rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+
+    &:hover { background: var(--bg-tertiary); color: var(--text); }
+}
+
+@media (max-width: 48rem) {
+    .rec-aviso {
+        flex-wrap: wrap;
+        padding: 1rem;
+        gap: .8rem;
+    }
+
+    .rec-aviso-cuerpo { flex-basis: calc(100% - 4.8rem); }
+    .rec-aviso-acciones { width: 100%; justify-content: flex-end; }
+}

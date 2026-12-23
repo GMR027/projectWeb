@@ -127,6 +127,15 @@ $tiposLimite = [
                     </select>
                     <small><?php echo s(t('Frente de la línea de balance, si aplica.')); ?></small>
                 </div>
+                <div class="campo act-col-12">
+                    <span class="act-campo-label" id="act-recorrido-etiqueta"><?php echo s(t('Recorrido automático')); ?></span>
+                    <label class="act-switch" for="recorrido_automatico" aria-describedby="act-recorrido-ayuda">
+                        <input type="checkbox" id="recorrido_automatico" name="recorrido_automatico" value="1" aria-labelledby="act-recorrido-etiqueta"<?php echo (int)($actividad->recorrido_automatico ?? 0) === 1 ? ' checked' : ''; ?>>
+                        <span class="act-switch-pista" aria-hidden="true"></span>
+                        <span class="act-switch-texto"><?php echo s(t('Recorrer si vence su inicio sin iniciar')); ?></span>
+                    </label>
+                    <small id="act-recorrido-ayuda"><?php echo s(t('Si la fecha de inicio ya pasó y no ha empezado, se mueve al primer día hábil desde hoy conservando su duración; en actividades con subactividades se recorren solo las que siguen sin iniciar. En dependencias Automático las sucesoras se mueven por dependencia. Lo que ya inició o tiene fecha fija no se mueve.')); ?></small>
+                </div>
             </div>
         </div>
 
