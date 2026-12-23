@@ -218,7 +218,7 @@ class Inconsistencias extends HallazgosIA
         // restricciones activas: una por restricción (grupo «rest_activa») para poder resolverlas desde el aviso
         foreach (self::filas("SELECT r.id, r.descripcion, r.tipo_id, a.id AS aid, a.codigo, a.nombre, a.progreso FROM restricciones r JOIN actividades a ON a.id = r.actividad_id JOIN partidas pa ON pa.id = a.partida_id WHERE pa.proyecto_id = $pid AND r.estado = 'activa'") as $f) {
             $out[] = self::hallazgo('rest_activa:' . $f['id'], 'restricciones', (int)$f['progreso'] >= 100 ? 'media' : 'alta', 'Restricción activa: ' . $f['codigo'] . ' ' . self::corto($f['nombre'], 60),
-                "«{$f['nombre']}» tiene una restricción sin resolver: " . self::corto($f['descripcion'], 140) . ((int)$f['progreso'] >= 100 ? ' (y ya está al 100 %)' : '') . '. Mientras siga activa no se puede cambiar su avance.', [(int)$f['aid']],
+                "«{$f['nombre']}» tiene una restricción sin resolver: " . rtrim(self::corto($f['descripcion'], 140), '. ') . ((int)$f['progreso'] >= 100 ? ' (y ya está al 100 %)' : '') . '. Mientras siga activa no se puede cambiar su avance.', [(int)$f['aid']],
                 'Marcar la restricción como resuelta (después podrás corregir el avance).', 'resolver_restriccion', ['restriccion_id' => (int)$f['id']]);
         }
 
@@ -694,6 +694,7 @@ TXT;
             $resp = $ok && isset($l['respuesta']) ? mb_substr(json_encode($l['respuesta'], JSON_UNESCAPED_UNICODE), 0, 60000) : '';
             $db->query("INSERT INTO inconsistencias_lotes (proyecto_id, corrida_id, orden, titulo, estado, error, actividades_json, hallazgos_json, respuesta_json) VALUES ($pid, $corrida, " . ($orden + 1) . ", '" . $esc(self::corto($l['titulo'] ?? 'Lote ' . ($orden + 1), 150)) . "', '" . ($ok ? 'ok' : 'error') . "', '" . $esc(self::corto($l['error'] ?? '', 500)) . "', '"
                 . $esc(json_encode($cubiertas, JSON_UNESCAPED_UNICODE)) . "', '" . $esc(json_encode($hallazgos, JSON_UNESCAPED_UNICODE)) . "', '" . $esc($resp) . "')");
+            self::anotarHuella((int)$db->insert_id, $l, $ok);
             $n++;
         }
         return $n;

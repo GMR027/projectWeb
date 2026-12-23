@@ -213,10 +213,15 @@ const Centro = (() => {
       actual = null; lote.corriendo = false;
       const ok = TEMAS.filter(([k]) => lote.estados[k] === 'listo').length;
       lote.fin = { ok, total: TEMAS.length, cancelado: paro, hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) };
-      cambiar(); dibujar();
+      cambiar(); cola.recargar(); dibujar();
       try { if (window.Notification && Notification.permission !== 'denied') { const avisa = () => new Notification('Análisis inteligente', { body: paro ? 'Análisis cancelado (' + ok + '/' + TEMAS.length + ' temas).' : 'Terminó de analizar (' + ok + '/' + TEMAS.length + ' temas).' }); Notification.permission === 'granted' ? avisa() : Notification.requestPermission().then(r => r === 'granted' && avisa()); } } catch (_) {}
       if (!conexion) aviso(cont, 'Sin conexión de IA guardada: solo se recargaron los datos de cada tema.', true);
     };
+    // Arriba, los pendientes para resolver de corrido; se dibujan aparte para no perder el lugar al recargar un tema
+    const zonaCola = el('div', null, 'cola');
+    const cola = Cola.montar(zonaCola, { pid, api, el, boton, err, SEV, abrirWeb: (...a) => abrirWeb(...a), alCambiar: () => {
+      cambiar(); ['inconsistencias', 'materiales', 'normativa'].forEach(k => cargarTema(k, pid).then(dibujar).catch(() => {}));
+    } });
     const dibujar = () => {
       const partes = TEMAS.map(([k, n, c], i) => ({ clave: k, etiqueta: n, valor: estado.datos[k]?.total || 0, color: c, num: i + 1 })), listos = TEMAS.filter(([k]) => estado.datos[k]).length, total = partes.reduce((a, p) => a + p.valor, 0);
       const elegir = k => { estado.abierto = k; estado.seg = null; dibujar(); };
@@ -237,7 +242,7 @@ const Centro = (() => {
         pie.append(el('small', s ? (USO[s.uso.estado] || '') + (s.uso.ejecutada ? ' · ' + String(s.uso.ejecutada).slice(0, 10) : '') : ''), re);
         t.append(ab, pie); tarjetas.append(t);
       }
-      const partesDom = [resumen, tarjetas];
+      const partesDom = [zonaCola, el('h3', 'Por tema'), resumen, tarjetas];
       const s = estado.datos[estado.abierto];
       if (s) partesDom.push(detalle(s));
       else partesDom.push(el('p', 'Elige un tema (en el círculo o en las tarjetas) para ver su detalle.', 'nota'));
@@ -252,7 +257,7 @@ const Centro = (() => {
       const items = estado.items[s.clave];
       if (items) {
         const vis = items.filter(i => !estado.seg || i.severidad === estado.seg);
-        d.append(...(vis.length ? vis.map(it => hallazgo(it, estado.pid, d, () => { cambiar(); cargarTema(s.clave, estado.pid).then(dibujar); })) : [el('p', s.total ? 'Nada con este filtro.' : '✔ Sin propuestas pendientes.', 'nota')]));
+        d.append(...(vis.length ? vis.map(it => hallazgo(it, estado.pid, d, () => { cambiar(); cola.recargar(); cargarTema(s.clave, estado.pid).then(dibujar); })) : [el('p', s.total ? 'Nada con este filtro.' : '✔ Sin propuestas pendientes.', 'nota')]));
       } else {
         const vis = s.items.filter(i => !estado.seg || (i.tipos || []).includes(estado.seg) || i.sev === estado.seg);
         d.append(...(vis.length ? vis.slice(0, 80).map(i => { const h = el('div', null, 'hallazgo sev-' + (i.sev || 'baja')), t = el('div'); t.append(el('strong', i.titulo), el('small', i.meta + ' · ' + i.etiqueta), el('small', i.texto, 'sol')); h.append(t); return h; }) : [el('p', 'Sin elementos en este tema.', 'nota')]));

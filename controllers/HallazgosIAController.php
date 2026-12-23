@@ -58,7 +58,7 @@ abstract class HallazgosIAController
         $p = proyecto_api();
         $m = static::MODELO;
         $sistema = $m::detectarSistema($p);
-        json_respuesta(['success' => true, 'csrf' => csrf_token(), 'proyecto' => $p->nombre, 'del_sistema' => count($sistema), 'lotes' => $m::lotes($p, $sistema)]);
+        json_respuesta(['success' => true, 'csrf' => csrf_token(), 'proyecto' => $p->nombre, 'del_sistema' => count($sistema), 'lotes' => $m::marcarReutilizables((int)$p->id, $m::lotes($p, $sistema), texto_param($_GET['modelo'] ?? ''), !empty($_GET['todo']))]);
     }
 
     /** Recibe las respuestas de la IA ({modelo, respuestas:[...]}), las suma a lo que detecta el sistema y las guarda */
@@ -69,9 +69,12 @@ abstract class HallazgosIAController
         $cuerpo = json_decode(texto_param($_POST['datos'] ?? ''), true);
         if (!is_array($cuerpo) || !is_array($cuerpo['respuestas'] ?? null)) json_respuesta(['success' => false, 'error' => 'Datos no válidos'], 422);
         $sistema = $m::detectarSistema($p);
+        $modelo = texto_param($cuerpo['modelo'] ?? '');
+        $lotes = is_array($cuerpo['lotes'] ?? null) ? $cuerpo['lotes'] : null;
+        if ($lotes) [$cuerpo['respuestas'], $lotes] = $m::completarOmitidos((int)$p->id, $cuerpo['respuestas'], $lotes, $modelo);
         $ia = $m::normalizarIA($p, $cuerpo['respuestas']);
-        $r = $m::guardar($p, array_merge($sistema, $ia), (string)($cuerpo['modelo'] ?? ''), ['del_sistema' => count($sistema), 'de_la_ia' => count($ia)]);
-        $lotes = is_array($cuerpo['lotes'] ?? null) ? $m::guardarLotes($p, $r['corrida'], $cuerpo['lotes']) : 0;
+        $r = $m::guardar($p, array_merge($sistema, $ia), $modelo, ['del_sistema' => count($sistema), 'de_la_ia' => count($ia)]);
+        $lotes = $lotes ? $m::guardarLotes($p, $r['corrida'], $lotes) : 0;
         json_respuesta(['success' => true, 'del_sistema' => count($sistema), 'de_la_ia' => count($ia), 'lotes' => $lotes] + $r);
     }
 

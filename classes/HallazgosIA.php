@@ -92,6 +92,74 @@ abstract class HallazgosIA
         return $out;
     }
 
+    // ---------- analizar solo lo que cambió ----------
+
+    /**
+     * Huella de lo que ve el modelo en un paquete, sin lo que cambia solo con el paso de los días (la fecha de hoy y lo que el sistema ya detectó).
+     * Incluye las instrucciones: si cambian, se vuelve a analizar.
+     */
+    public static function huellaLote(string $prompt): string
+    {
+        $t = preg_replace(['/^Hoy: \d{4}-\d\d-\d\d/m', '/\n## YA DETECTADO POR EL SISTEMA.*?(?=\n\n## )/s', '/\|ya:[^\n]*/'], '', $prompt);
+        return sha1(static::HERRAMIENTA . "\n" . $t);
+    }
+
+    /** Respuesta guardada de un paquete idéntico que este mismo modelo ya analizó bien y sigue vigente, o null */
+    protected static function loteReutilizable(int $pid, string $huella, string $modelo): ?array
+    {
+        if (!preg_match('/^[0-9a-f]{40}$/', $huella) || $modelo === '') return null;
+        $db = self::db();
+        try {
+            $f = self::filas('SELECT l.respuesta_json, l.analizado FROM ' . static::TABLA_LOTES . ' l JOIN ' . static::TABLA_CORRIDAS . " c ON c.id = l.corrida_id
+                WHERE l.proyecto_id = $pid AND l.huella = '$huella' AND l.estado = 'ok' AND c.modelo = '" . $db->real_escape_string(self::corto($modelo, 150)) . "'
+                  AND l.analizado > NOW() - INTERVAL " . self::VIGENCIA_DIAS . ' DAY ORDER BY l.analizado DESC, l.id DESC LIMIT 1')[0] ?? null;
+        } catch (\Throwable $e) {
+            return null;   // sin la migración se analiza todo, como antes
+        }
+        $r = $f ? json_decode((string)$f['respuesta_json'], true) : null;
+        return is_array($r) ? ['respuesta' => $r, 'analizado' => $f['analizado']] : null;   // una respuesta recortada no se puede reutilizar
+    }
+
+    /** Agrega a cada paquete su huella y si se puede omitir */
+    public static function marcarReutilizables(int $pid, array $lotes, string $modelo, bool $todo = false): array
+    {
+        foreach ($lotes as &$l) {
+            $l['huella'] = static::huellaLote($l['prompt']);
+            $l['omitir'] = !$todo && static::loteReutilizable($pid, $l['huella'], $modelo) !== null;
+            if ($l['omitir']) $l['prompt'] = '';
+        }
+        return $lotes;
+    }
+
+    /**
+     * Los paquetes omitidos vuelven con su respuesta anterior: así sus propuestas pendientes pasan al análisis nuevo y no se pierden al rotar los viejos.
+     * @return array{0: list<array>, 1: list<array>} respuestas a normalizar y lotes completos
+     */
+    public static function completarOmitidos(int $pid, array $respuestas, array $lotes, string $modelo): array
+    {
+        foreach ($lotes as &$l) {
+            if (!is_array($l) || empty($l['omitido'])) continue;
+            $previo = static::loteReutilizable($pid, (string)($l['huella'] ?? ''), $modelo);
+            $l['estado'] = $previo ? 'ok' : 'error';
+            if ($previo) { $l['respuesta'] = $previo['respuesta']; $l['analizado'] = $previo['analizado']; $respuestas[] = $previo['respuesta']; }
+            else $l['error'] = 'El análisis anterior ya no está disponible: vuelve a analizar.';
+        }
+        return [$respuestas, $lotes];
+    }
+
+    /** Guarda la huella de un lote recién registrado */
+    protected static function anotarHuella(int $id, array $l, bool $ok): void
+    {
+        $h = (string)($l['huella'] ?? '');
+        if (!$ok || !preg_match('/^[0-9a-f]{40}$/', $h)) return;
+        $a = !empty($l['omitido']) && !empty($l['analizado']) ? "'" . self::db()->real_escape_string((string)$l['analizado']) . "'" : 'NOW()';
+        try {
+            self::db()->query('UPDATE ' . static::TABLA_LOTES . " SET huella = '$h', analizado = $a WHERE id = $id");
+        } catch (\Throwable $e) {
+            // sin la migración no se guarda: el siguiente análisis será completo
+        }
+    }
+
     // ---------- listado ----------
 
     public static function listar(int $pid, array $f = []): array
@@ -348,22 +416,34 @@ abstract class HallazgosIA
         return [true, $revirtio ? 'Cambio revertido; vuelve a estar pendiente' . ($msg !== '' ? '. ' . $msg : '') : 'Vuelve a estar pendiente'];
     }
 
-    public static function aceptar(Proyecto $p, int $id): array
+    /**
+     * ¿Se puede aplicar ahora la solución de un hallazgo pendiente? Mismas comprobaciones para aceptar y para calcular su impacto.
+     * @return array{0: ?array, 1: string, 2: array, 3: string} [hallazgo o null, motivo si no, params validados, acción]
+     */
+    public static function aplicable(Proyecto $p, int $id): array
     {
         $pid = (int)$p->id;
         $h = self::obtener($pid, $id);
-        if (!$h || $h['estado'] !== 'pendiente') return [false, static::TXT_ESTE . ' ya no está pendiente'];
+        if (!$h || $h['estado'] !== 'pendiente') return [null, static::TXT_ESTE . ' ya no está pendiente', [], ''];
         $s = json_decode($h['solucion_json'], true) ?: [];
         $accion = $s['accion'] ?? 'nota';
         $params = static::paramsValidos($pid, $accion, (array)($s['params'] ?? []));
-        if ($params === null || !isset(static::ACCIONES[$accion])) return [false, 'La solución ya no es aplicable (los datos cambiaron). Rechaza o resuelve a mano.'];
+        if ($params === null || !isset(static::ACCIONES[$accion])) return [null, 'La solución ya no es aplicable (los datos cambiaron). Rechaza o resuelve a mano.', [], ''];
         // Una propuesta que mueve el programa caduca: si el análisis es viejo, se vuelve a revisar.
         // Las fechas relativas («desde hoy») se recalculan al aplicar y por eso no caducan.
         $relativa = ($params['modo'] ?? '') === 'desde_hoy';
         if (!$relativa && !empty($h['vigente_hasta']) && strtotime((string)$h['vigente_hasta']) < time() && !self::accionSegura($accion)) {
-            return [false, 'Este hallazgo venció el ' . date('d/m/Y', strtotime((string)$h['vigente_hasta'])) . '. Vuelve a analizar o corrígelo a mano desde «Corregir aquí».'];
+            return [null, 'Este hallazgo venció el ' . date('d/m/Y', strtotime((string)$h['vigente_hasta'])) . '. Vuelve a analizar o corrígelo a mano desde «Corregir aquí».', [], ''];
         }
-        if (!empty($s['esperado']) && static::esperadoDe($pid, $accion, $params) !== $s['esperado']) return [false, static::TXT_CAMBIO];
+        if (!empty($s['esperado']) && static::esperadoDe($pid, $accion, $params) !== $s['esperado']) return [null, static::TXT_CAMBIO, [], ''];
+        return [$h, '', $params, $accion];
+    }
+
+    public static function aceptar(Proyecto $p, int $id): array
+    {
+        $pid = (int)$p->id;
+        [$h, $motivo, $params, $accion] = self::aplicable($p, $id);
+        if (!$h) return [false, $motivo];
         $db = self::db();
         $db->begin_transaction();
         try {

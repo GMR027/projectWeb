@@ -38,3 +38,26 @@ test('ejecutar: respeta la cancelación y el error de sesión', async () => {
   await assert.rejects(ejecutar({ servidor: 'http://127.0.0.1:' + web2.address().port, proyectoId: 1, conexion: {}, sesion: (u, o) => fetch(u, o), cancelado: () => true, alAvanzar() {} }), /cancelado/);
   web2.close();
 });
+
+test('ejecutar: lo que no cambió no se manda al modelo, y «Analizar todo» lo fuerza', async () => {
+  let llamadas = 0, guardado = null; const pedidas = [];
+  const ia = await servidor(async (req, res) => { await leer(req); llamadas++; json(res, { message: { content: '{"hallazgos":[]}' } }); });
+  const web = await servidor(async (req, res) => {
+    if (req.url.startsWith('/api/inconsistencias/contexto')) {
+      const q = new URL(req.url, 'http://x').searchParams; pedidas.push([q.get('modelo'), q.get('todo')]);
+      return json(res, { success: true, csrf: 't', proyecto: 'P', lotes: [{ titulo: 'Igual', prompt: q.get('todo') ? 'p' : '', huella: 'a'.repeat(40), omitir: !q.get('todo') }, { titulo: 'Nuevo', prompt: 'p', huella: 'b'.repeat(40), omitir: false }] });
+    }
+    guardado = JSON.parse(new URLSearchParams(await leer(req)).get('datos'));
+    json(res, { success: true, del_sistema: 0, de_la_ia: 0, nuevos: 0, ya_resueltos: 0 });
+  });
+  const opc = { servidor: 'http://127.0.0.1:' + web.address().port, proyectoId: 5, clave: '', sesion: (u, o) => fetch(u, o), cancelado: () => false, alAvanzar() {}, conexion: { nombre: 'Local', tipo: 'ollama', url: 'http://127.0.0.1:' + ia.address().port, modelo: 'm' } };
+  const r = await ejecutar(opc);
+  assert.strictEqual(llamadas, 1);
+  assert.deepStrictEqual([r.resumen.sin_cambios, r.resumen.paquetes], [1, 2]);
+  assert.deepStrictEqual(guardado.lotes.map(l => [!!l.omitido, l.huella[0]]), [[true, 'a'], [false, 'b']]);
+  assert.strictEqual(guardado.respuestas.length, 1);
+  await ejecutar({ ...opc, todo: true });
+  assert.strictEqual(llamadas, 3);
+  assert.deepStrictEqual(pedidas, [['Local · m', null], ['Local · m', '1']]);
+  ia.close(); web.close();
+});

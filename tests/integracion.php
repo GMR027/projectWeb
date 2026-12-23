@@ -1655,6 +1655,70 @@ if ($pidR > 0) {
     $db->query("DELETE FROM proyectos WHERE id = $pidR");
 }
 
+// Resolver pendientes de corrido: colas, impacto ensayado, lote elegido, rechazo con motivo, reabrir y «solo lo que cambió»
+{
+    $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin) VALUES ({$u->id}, 'Cola CI', 'COLA-CI', '2031-01-06', '2031-12-19')");
+    $pidQ = (int)$db->insert_id;
+    $proyQ = Model\Proyecto::find($pidQ);
+    $proyQ->inicializarJornadaDefault();
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden, fecha_inicio, fecha_fin) VALUES ($pidQ, '1', 'Cimentación', 1, '2031-02-03', '2031-02-21')");
+    $paQ = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, fecha_fin, duracion_dias, progreso, status, orden) VALUES
+        ($paQ, '1.1', 'Excavación', '2031-02-03', '2031-02-07', 5, 100, 'en_proceso', 1), ($paQ, '1.2', 'Armado', '2031-02-10', '2031-02-14', 5, 0, 'no_iniciada', 2)");
+    $aQ = (int)$db->insert_id;
+    $bQ = $aQ + 1;
+    $C = \Classes\CentroIA::class;
+    $I = \Classes\Inconsistencias::class;
+    $rQ = $C::revisarReglas($proyQ);
+    $colaQ = fn() => $C::pendientes($proyQ)['items'];
+    $deQ = fn(string $cola) => array_values(array_filter($colaQ(), fn($x) => $x['cola'] === $cola));
+    $segQ = $deQ('segura');
+    $stQ = array_values(array_filter($segQ, fn($x) => $x['accion'] === 'sincronizar_status'));
+    $ok('«Revisar ahora» encuentra con reglas lo que no cuadra, sin cambiar datos', $rQ['nuevos'] > 0 && count($stQ) === 1 && Model\Actividad::find($aQ)->status === 'en_proceso');
+    $ok('las observaciones van aparte y lo que mueve fechas nunca es «seguro»', !array_filter($segQ, fn($x) => $x['accion'] === 'nota' || $x['riesgo'] !== 'simple') && !array_filter($deQ('observacion'), fn($x) => $x['accion'] !== 'nota'));
+
+    $propQ = fn(string $t, string $accion, array $params) => ['titulo' => $t, 'descripcion' => 'd', 'categoria' => 'fechas', 'severidad' => 'alta', 'actividades' => [$params['actividad_id'] ?? $bQ], 'solucion' => ['texto' => $t, 'accion' => $accion, 'params' => $params]];
+    $promptQ = $I::lotes($proyQ, $I::detectarSistema($proyQ));
+    $modQ = 'Local · prueba';
+    $marcQ = $I::marcarReutilizables($pidQ, $promptQ, $modQ);
+    $ok('la primera vez se analizan todos los paquetes', $marcQ && !array_filter($marcQ, fn($l) => $l['omitir']) && !array_filter($marcQ, fn($l) => strlen($l['huella']) !== 40));
+    $respQ = [$propQ('Mover Armado', 'ajustar_fechas', ['actividad_id' => $bQ, 'inicio' => '2031-02-17', 'fin' => '2031-02-21'])];
+    $iaQ = $I::normalizarIA($proyQ, [['hallazgos' => $respQ]]);
+    $gQ = $I::guardar($proyQ, array_merge($I::detectarSistema($proyQ), $iaQ), $modQ, []);
+    $I::guardarLotes($proyQ, $gQ['corrida'], array_map(fn($l, $i) => ['titulo' => $l['titulo'], 'ids' => $l['ids'], 'huella' => $l['huella'], 'estado' => 'ok', 'respuesta' => ['hallazgos' => $i ? [] : $respQ]], $marcQ, array_keys($marcQ)));
+    $otraQ = $I::marcarReutilizables($pidQ, $I::lotes($proyQ, $I::detectarSistema($proyQ)), $modQ);
+    $ok('sin cambios se omiten todos y no se manda el texto', !array_filter($otraQ, fn($l) => !$l['omitir'] || $l['prompt'] !== ''));
+    $ok('con otro modelo o con «Analizar todo» no se omite nada', !array_filter($I::marcarReutilizables($pidQ, $promptQ, 'Otro'), fn($l) => $l['omitir']) && !array_filter($I::marcarReutilizables($pidQ, $promptQ, $modQ, true), fn($l) => $l['omitir']));
+    $ok('la huella no depende de la fecha de hoy', $I::huellaLote("Hoy: 2026-01-01\nX") === $I::huellaLote("Hoy: 2026-01-02\nX") && $I::huellaLote("Hoy: 2026-01-01\nX") !== $I::huellaLote("Hoy: 2026-01-01\nY"));
+    [$respR, $lotR] = $I::completarOmitidos($pidQ, [], array_map(fn($l) => ['titulo' => $l['titulo'], 'ids' => $l['ids'], 'huella' => $l['huella'], 'omitido' => true], $otraQ), $modQ);
+    $gQ2 = $I::guardar($proyQ, array_merge($I::detectarSistema($proyQ), $I::normalizarIA($proyQ, $respR)), $modQ, []);
+    $I::guardarLotes($proyQ, $gQ2['corrida'], $lotR);
+    $movQ = fn() => array_values(array_filter($colaQ(), fn($x) => $x['titulo'] === 'Mover Armado'));
+    $ok('la propuesta de un paquete omitido sigue pendiente en el análisis nuevo', count($movQ()) === 1 && (int)$db->query("SELECT COUNT(*) n FROM inconsistencias_lotes WHERE corrida_id = {$gQ2['corrida']} AND huella <> '' AND estado = 'ok'")->fetch_assoc()['n'] === count($otraQ));
+    [, $sinQ] = $I::completarOmitidos($pidQ, [], [['titulo' => 'x', 'omitido' => true, 'huella' => str_repeat('0', 40)]], $modQ);
+    $ok('un paquete «omitido» sin respaldo queda como error, no como analizado', $sinQ[0]['estado'] === 'error');
+
+    $fotoQ = json_encode(\Classes\FotoDatos::tomar($pidQ));
+    $impQ = $C::impacto($proyQ, 'inconsistencias', $movQ()[0]['id']);
+    $ok('el impacto dice qué cambia y no toca los datos', $movQ()[0]['cola'] === 'revisar' && $impQ['ok'] && count($impQ['cambios']) >= 2 && json_encode(\Classes\FotoDatos::tomar($pidQ)) === $fotoQ);
+    $r0 = $C::aceptarLote($proyQ, ['ids' => ['inconsistencias:' . $movQ()[0]['id']]]);
+    $ok('un lote no aplica lo que pide permiso aunque se le mande', $r0['aplicadas'] === 0 && Model\Actividad::find($bQ)->fecha_inicio === '2031-02-10');
+    $stQ = array_values(array_filter($deQ('segura'), fn($x) => $x['accion'] === 'sincronizar_status'));
+    $r1 = $C::aceptarLote($proyQ, ['ids' => ['inconsistencias:' . $stQ[0]['id']]]);
+    $ok('el lote aplica solo lo elegido', $r1['aplicadas'] === 1 && !$r1['fallos'] && Model\Actividad::find($aQ)->status === 'completada');
+    $idM = $movQ()[0]['id'];
+    [$okM] = $C::aceptar($proyQ, 'inconsistencias', $idM);
+    $trasM = Model\Actividad::find($bQ)->fecha_inicio;
+    [$okRe] = $C::reabrir($proyQ, 'inconsistencias', $idM);
+    $ok('aceptar y «Deshacer la última» devuelven la fecha y la dejan pendiente', $okM && $trasM === '2031-02-17' && $okRe && Model\Actividad::find($bQ)->fecha_inicio === '2031-02-10' && count($movQ()) === 1);
+    $db->query("UPDATE actividades SET fecha_inicio = '2031-02-11' WHERE id = $bQ");
+    $ok('si el dato cambió, el impacto lo avisa igual que «Aceptar»', !$C::impacto($proyQ, 'inconsistencias', $idM)['ok'] && !$C::aceptar($proyQ, 'inconsistencias', $idM)[0]);
+    $ok('al cambiar un dato el paquete se vuelve a analizar', (bool)array_filter($I::marcarReutilizables($pidQ, $I::lotes($proyQ, $I::detectarSistema($proyQ)), $modQ), fn($l) => !$l['omitir']));
+    [$okX] = $C::rechazar($proyQ, 'inconsistencias', $idM, 'dato_correcto');
+    $ok('rechazar guarda el motivo', $okX && $db->query("SELECT motivo_rechazo m FROM inconsistencias WHERE id = $idM")->fetch_assoc()['m'] === 'dato_correcto');
+    $db->query("DELETE FROM proyectos WHERE id = $pidQ");
+}
+
 $_SESSION = [];
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nIntegración OK\n";

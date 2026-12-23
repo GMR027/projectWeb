@@ -32,6 +32,13 @@ class Novedades
 
     private const ENTRADAS = [
         [
+            'fecha'  => '2026-12-22 19:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'El asistente de la app de escritorio ya hace cambios contigo',
+            'texto'  => 'Escribe lo que necesitas («recorre 5 días la 7.3 y pon la 7.5 al 20 %») y el asistente prepara el cambio, te enseña qué se movería y lo aplica cuando lo confirmas; también se puede deshacer. En Análisis inteligente, los pendientes se resuelven de corrido: lo seguro por grupo y lo demás uno por uno con su impacto. Repetir un análisis solo revisa lo que cambió. Todo funciona con el modelo de tu equipo.',
+            'roles'  => ['admin'],
+        ],
+        [
             'fecha'  => '2026-10-27 10:00',
             'tipo'   => 'nuevo',
             'titulo' => 'Línea de tiempo activa e historial de cambios',

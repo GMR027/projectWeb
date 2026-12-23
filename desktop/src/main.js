@@ -166,8 +166,9 @@ app.whenReady().then(() => {
   };
   const tarea = t => registrarTarea({ ipc: ipcMain, emitir: (canal, p) => win?.webContents.send(canal, p), contexto: contextoTarea }, { ...t, hacer: ctx => prov.conSenal(ctx.senal, () => t.hacer(ctx)) });
   tarea({ nombre: 'prog', hacer: programador.ejecutar });
-  tarea({ nombre: 'inc', hacer: inconsistencias.ejecutar });
-  tarea({ nombre: 'mat', hacer: analisisMateriales.ejecutar });
+  const leerAnalisis = ([proyectoId, provId, todo]) => ({ proyectoId, provId, extra: { todo: !!todo } });
+  tarea({ nombre: 'inc', leer: leerAnalisis, hacer: inconsistencias.ejecutar });
+  tarea({ nombre: 'mat', leer: leerAnalisis, hacer: analisisMateriales.ejecutar });
   tarea({ nombre: 'gen', hacer: informes.ejecutar, ocupado: 'Ya hay una tarea en curso.',
     leer: ([herramienta, proyectoId, provId, parametros, sinIA]) => ({ proyectoId, provId, sinConexion: !!sinIA, extra: { herramienta: String(herramienta), parametros: parametros && typeof parametros === 'object' ? parametros : {}, sinIA: !!sinIA } }) });
   ipcMain.handle('prog:proyectos', async () => {
@@ -260,7 +261,7 @@ app.whenReady().then(() => {
   const conexionPrincipalMI = () => cfg.conexionPara('rapida');
   // Centro de IA dentro de la app: resultados guardados, espacio, pendientes y auditoría (solo rutas conocidas; el servidor exige sesión de administrador)
   const API_IA_GET = new Set(['/api/ia/centro', '/api/ia/pendientes', '/api/ia/analisis', '/api/ia/auditoria', '/api/ia/dias-sin-reporte', '/api/ia/informe']);
-  const API_IA_POST = new Set(['/api/ia/biblioteca', '/propuestas-ia/aceptar', '/propuestas-ia/rechazar', '/api/ia/informe-resolver']);
+  const API_IA_POST = new Set(['/api/ia/biblioteca', '/propuestas-ia/aceptar', '/propuestas-ia/rechazar', '/propuestas-ia/aceptar-lote', '/propuestas-ia/reabrir', '/propuestas-ia/impacto', '/propuestas-ia/revisar', '/api/ia/informe-resolver']);
   // Comprobación ligera de que el servidor responde y de que hay sesión de administrador (indicador de conexión)
   ipcMain.handle('srv:ping', async () => {
     const t0 = Date.now();

@@ -52,8 +52,26 @@ class CentroIAController
     public static function rechazar()
     {
         $p = proyecto_api('admin');
-        [$ok, $msg] = CentroIA::rechazar($p, texto_param($_POST['herramienta'] ?? ''), (int)($_POST['id'] ?? 0));
+        [$ok, $msg] = CentroIA::rechazar($p, texto_param($_POST['herramienta'] ?? ''), (int)($_POST['id'] ?? 0), texto_param($_POST['motivo'] ?? 'no_aplica'));
         json_respuesta(['success' => $ok, 'mensaje' => $msg], $ok ? 200 : 422);
+    }
+
+    public static function reabrir()
+    {
+        [$ok, $msg] = CentroIA::reabrir(proyecto_api('admin'), texto_param($_POST['herramienta'] ?? ''), (int)($_POST['id'] ?? 0));
+        json_respuesta(['success' => $ok, 'mensaje' => $msg], $ok ? 200 : 422);
+    }
+
+    /** Impacto de aceptar una propuesta, sin aplicarla */
+    public static function impacto()
+    {
+        json_respuesta(['success' => true] + CentroIA::impacto(proyecto_api('admin'), texto_param($_POST['herramienta'] ?? ''), (int)($_POST['id'] ?? 0)));
+    }
+
+    /** «Revisar ahora»: reglas del sistema de las dos herramientas, sin IA */
+    public static function revisarReglas()
+    {
+        json_respuesta(['success' => true] + CentroIA::revisarReglas(proyecto_api('admin')));
     }
 
     /** Acepta de una vez las de bajo riesgo que cumplen los filtros de la bandeja */
@@ -62,6 +80,7 @@ class CentroIAController
         $p = proyecto_api('admin');
         $f = [];
         foreach (['herramienta', 'severidad', 'origen', 'partida'] as $k) $f[$k] = trim((string)($_POST[$k] ?? ''));
+        if (($ids = trim(texto_param($_POST['ids'] ?? ''))) !== '') $f['ids'] = explode(',', $ids);
         $r = CentroIA::aceptarLote($p, $f);
         $txt = $r['aplicadas'] . ' propuesta(s) de bajo riesgo aplicada(s)' . ($r['fallos'] ? ' · ' . count($r['fallos']) . ' no se pudieron aplicar' : '') . ($r['omitidas'] ? ' · ' . $r['omitidas'] . ' quedan para otra tanda' : '');
         json_respuesta(['success' => true, 'mensaje' => $txt] + $r);

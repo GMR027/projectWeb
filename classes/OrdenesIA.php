@@ -934,6 +934,51 @@ class OrdenesIA
     }
 
     /** Antes → después del dato pedido, lo que se mueve con él y los valores con los que se comprobará al confirmar */
+    /**
+     * Qué cambiaría una solución de Inconsistencias o Análisis de materiales, ensayada con los datos de ahora y cancelada.
+     * @param string $clase Inconsistencias::class | AnalisisMateriales::class
+     * @return array{ok: bool, mensaje: string, cambios: list<array>, impacto: string}
+     */
+    public static function ensayarSolucion(Proyecto $p, string $clase, string $accion, array $params): array
+    {
+        $pid = (int)$p->id;
+        $x = $clase::validarAccion($pid, $accion, $params);
+        if ($x === null) return ['ok' => false, 'mensaje' => 'Ya no se puede aplicar: los datos cambiaron desde el análisis.', 'cambios' => [], 'impacto' => ''];
+        if ($accion === 'nota') return ['ok' => true, 'mensaje' => 'Solo informa: no cambia datos.', 'cambios' => [], 'impacto' => ''];
+        $db = self::db();
+        $r = ['ok' => false, 'mensaje' => 'No se pudo calcular el impacto.', 'cambios' => [], 'impacto' => ''];
+        $db->begin_transaction();
+        try {
+            // Con funciones normales y no flecha: las flecha copian $r y el resultado se perdería
+            $ensayo = function () use ($p, $pid, $clase, $accion, $x, &$r) {
+                $antes = FotoDatos::tomar($pid);
+                [$ok, $msg] = $clase::aplicarAccion($p, $accion, $x);
+                if (!$ok) { $r['mensaje'] = $msg; return; }
+                $despues = FotoDatos::tomar($pid);
+                $dif = FotoDatos::diferencia($antes, $despues);
+                $r = ['ok' => true, 'mensaje' => $dif ? '' : 'No cambia nada: ya está así.', 'cambios' => [], 'impacto' => ''];
+                // La fila propia es la que nombra la solución; el resto es arrastre
+                $propia = '';
+                foreach (['actividad_id' => 'actividades', 'material_id' => 'materiales', 'restriccion_id' => 'restricciones', 'partida_id' => 'partidas'] as $k => $t) if (!empty($x[$k])) { $propia = $t . '#' . (int)$x[$k]; break; }
+                foreach ($dif as $d) {
+                    if ($propia !== '' ? $d['t'] . '#' . $d['k'] !== $propia : in_array($d['t'], ['actividades', 'partidas', 'actividad_avance'], true)) continue;
+                    foreach ($d['despues'] ?? [] as $col => $v) {
+                        if (!isset(self::ETIQUETAS[$col]) || ($d['antes'] === null && ($v === null || $v === '' || $v === '0'))) continue;
+                        $r['cambios'][] = ['campo' => self::ETIQUETAS[$col], 'antes' => $d['antes'] === null ? '' : self::valor($col, $d['antes'][$col]), 'despues' => self::valor($col, $v)];
+                    }
+                }
+                $r['cambios'] = array_slice($r['cambios'], 0, 12);
+                $r['impacto'] = self::impacto($dif, $antes, $despues, isset($x['actividad_id']) ? (string)(int)$x['actividad_id'] : '');
+            };
+            Webhooks::retener(fn() => HistorialCambios::silenciar($ensayo));
+        } catch (\Throwable $e) {
+            error_log('OrdenesIA::ensayarSolucion: ' . $e->getMessage());
+        } finally {
+            $db->rollback();
+        }
+        return $r;
+    }
+
     private static function describir(array &$s, array $dif, array $inicial, array $antes, array $despues): void
     {
         $obj = self::objetivo($s);

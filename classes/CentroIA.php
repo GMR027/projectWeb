@@ -64,6 +64,9 @@ class CentroIA
         }
         foreach ($out as &$x) {
             $x['riesgo'] = RiesgoIA::nivel($pid, $x['accion']);
+            $x['accion_texto'] = RiesgoIA::etiqueta($x['accion']);
+            // Para resolver de corrido: lo que solo informa no estorba; lo simple se aplica por grupo; lo demás, una por una con su impacto
+            $x['cola'] = $x['accion'] === 'nota' ? 'observacion' : ($x['resoluble'] && $x['riesgo'] === 'simple' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true) ? 'segura' : 'revisar');
             $x['partidas'] = [];
             foreach ($x['detalle']['actividades'] ?? [] as $a) $x['partidas'][$a['partida_codigo']] = $a['partida'];
         }
@@ -101,7 +104,8 @@ class CentroIA
     public static function aceptarLote(Proyecto $p, array $f, int $max = 200): array
     {
         $f['riesgo'] = 'simple';
-        $items = array_filter(self::pendientes($p, $f)['items'], fn($x) => $x['resoluble'] && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true));
+        $solo = isset($f['ids']) && is_array($f['ids']) ? array_flip($f['ids']) : null;   // solo las que el usuario vio: «herramienta:id»
+        $items = array_filter(self::pendientes($p, $f)['items'], fn($x) => $x['resoluble'] && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true) && ($solo === null || isset($solo[$x['herramienta'] . ':' . $x['id']])));
         $res = ['aplicadas' => 0, 'fallos' => [], 'omitidas' => max(0, count($items) - $max)];
         foreach (array_slice($items, 0, $max) as $x) {
             [$ok, $msg] = self::aceptar($p, $x['herramienta'], $x['id']);
@@ -111,14 +115,41 @@ class CentroIA
         return $res;
     }
 
-    public static function rechazar(Proyecto $p, string $herramienta, int $id): array
+    public static function rechazar(Proyecto $p, string $herramienta, int $id, string $motivo = 'no_aplica'): array
     {
         return match ($herramienta) {
-            'inconsistencias' => Inconsistencias::rechazar((int)$p->id, $id),
-            'materiales' => AnalisisMateriales::rechazar((int)$p->id, $id),
+            'inconsistencias' => Inconsistencias::rechazar((int)$p->id, $id, $motivo),
+            'materiales' => AnalisisMateriales::rechazar((int)$p->id, $id, $motivo),
             'normativa' => Normativa::resolver($p, $id, 'rechazada'),
             default => [false, 'Esta herramienta se resuelve desde su propia pantalla'],
         };
+    }
+
+    /** Vuelve a dejar pendiente una propuesta ya resuelta (si se aplicó, revierte el cambio) */
+    public static function reabrir(Proyecto $p, string $herramienta, int $id): array
+    {
+        return match ($herramienta) {
+            'inconsistencias' => Inconsistencias::reabrir($p, $id),
+            'materiales' => AnalisisMateriales::reabrir($p, $id),
+            default => [false, 'Esta propuesta se revierte desde su propia pantalla'],
+        };
+    }
+
+    /** Qué cambiaría al aceptar una propuesta pendiente (ensayo cancelado) */
+    public static function impacto(Proyecto $p, string $herramienta, int $id): array
+    {
+        $clase = ['inconsistencias' => Inconsistencias::class, 'materiales' => AnalisisMateriales::class][$herramienta] ?? null;
+        if (!$clase) return ['ok' => true, 'mensaje' => '', 'cambios' => [], 'impacto' => ''];
+        [$h, $motivo, $params, $accion] = $clase::aplicable($p, $id);
+        return $h ? OrdenesIA::ensayarSolucion($p, $clase, $accion, $params) : ['ok' => false, 'mensaje' => $motivo, 'cambios' => [], 'impacto' => ''];
+    }
+
+    /** Pasa las reglas del sistema (sin IA) de Inconsistencias y Análisis de materiales y guarda lo que encuentren */
+    public static function revisarReglas(Proyecto $p): array
+    {
+        $r = ['nuevos' => 0, 'actualizados' => 0, 'ya_resueltos' => 0];
+        foreach ([Inconsistencias::class, AnalisisMateriales::class] as $c) foreach ($c::guardar($p, $c::detectarSistema($p)) as $k => $v) if (isset($r[$k])) $r[$k] += (int)$v;
+        return $r;
     }
 
     // ---------- biblioteca ----------

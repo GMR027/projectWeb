@@ -130,6 +130,7 @@
     <label>Conexión de IA <select id="inc-conexion"></select></label>
     <p id="inc-estado" class="estado-ia"></p>
     <p id="inc-capacidad" class="capacidad"></p>
+    <label class="campo-check"><input type="checkbox" id="inc-todo"> Analizar todo, también lo que no cambió desde la última vez</label>
     <div class="fila"><button type="submit" id="inc-ir">Detectar inconsistencias</button><button type="button" id="inc-cancelar" class="sec" hidden>Cancelar</button></div>
     <progress id="inc-barra" max="1" value="0" hidden></progress>
     <p id="inc-msg" class="msg" aria-live="polite"></p>
@@ -145,6 +146,7 @@
     <label>Conexión de IA <select id="mat-conexion"></select></label>
     <p id="mat-estado" class="estado-ia"></p>
     <p id="mat-capacidad" class="capacidad"></p>
+    <label class="campo-check"><input type="checkbox" id="mat-todo"> Analizar todo, también lo que no cambió desde la última vez</label>
     <div class="fila"><button type="submit" id="mat-ir">Analizar materiales</button><button type="button" id="mat-cancelar" class="sec" hidden>Cancelar</button></div>
     <progress id="mat-barra" max="1" value="0" hidden></progress>
     <p id="mat-msg" class="msg" aria-live="polite"></p>
@@ -204,6 +206,11 @@
 <section id="ia-propuestas" hidden>
   <h2>Análisis inteligente</h2>
   <div class="sync" data-sync><span class="sync-punto"></span><span class="sync-ico">⟳</span><span class="sync-txt">Conectando…</span><small class="sync-det"></small></div>
+  <nav id="pa-tabs" aria-label="Propuestas e historial"><button data-pa="pend" class="sec on">✨ Pendientes de tu decisión</button><button data-pa="hist" class="sec">📜 Auditoría de la IA</button></nav>
+  <div id="pa-pend"><p class="nota">Aceptar aplica el cambio y se puede revertir; rechazar lo descarta y no se vuelve a proponer.</p>
+  <div id="propuestas-res"></div></div>
+  <div id="pa-hist" hidden><p class="nota">Registro de cada cambio que se aplicó, revirtió o rechazó desde las herramientas de IA: quién, cuándo y con qué modelo. Desde aquí también puedes revertir.</p>
+  <div id="auditoria-res"></div></div>
 <div id="vig-sec" class="subbloque vig-barra">
   <h3>Vigilancia continua <span id="vig-estado" class="etq"></span></h3>
   <p class="nota">Con la app abierta, comprueba cada cierto tiempo el proyecto que estás viendo con las reglas del sistema (no usa IA) y te avisa con una notificación si aparecen inconsistencias nuevas o si el avance, el fin del programa o las restricciones cambian de golpe.</p>
@@ -214,11 +221,6 @@
   </form>
   <p id="vig-msg" class="msg"></p>
 </div>
-  <nav id="pa-tabs" aria-label="Propuestas e historial"><button data-pa="pend" class="sec on">✨ Pendientes de tu decisión</button><button data-pa="hist" class="sec">📜 Auditoría de la IA</button></nav>
-  <div id="pa-pend"><p class="nota">Todo lo que las herramientas de IA proponen y espera tu decisión. Aceptar aplica el cambio (queda en el historial y se puede revertir); rechazar lo descarta y no se vuelve a proponer.</p>
-  <div id="propuestas-res"></div></div>
-  <div id="pa-hist" hidden><p class="nota">Registro de cada cambio que se aplicó, revirtió o rechazó desde las herramientas de IA: quién, cuándo y con qué modelo. Desde aquí también puedes revertir.</p>
-  <div id="auditoria-res"></div></div>
 </section>
 </div>
 </main>
@@ -344,6 +346,7 @@
 </div>
 <script src="wav.js"></script>
 <script src="ui.js"></script>
+<script src="cola.js"></script>
 <script src="centro.js"></script>
 <script src="ensamblador.js"></script>
 <script src="ordenar-ia.js"></script>

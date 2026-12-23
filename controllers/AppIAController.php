@@ -61,7 +61,7 @@ class AppIAController
     {
         $p = proyecto_api();
         $r = CentroIA::pendientes($p, ['herramienta' => $_GET['herramienta'] ?? '', 'severidad' => $_GET['severidad'] ?? '']);
-        json_respuesta(['success' => true, 'items' => $r['items'], 'conteo' => $r['conteo']]);
+        json_respuesta(['success' => true, 'items' => $r['items'], 'conteo' => $r['conteo'], 'motivos' => \Classes\HallazgosIA::MOTIVOS]);
     }
 
     /** Una sección del Análisis inteligente (conteo, segmentos y elementos) para la app de escritorio */

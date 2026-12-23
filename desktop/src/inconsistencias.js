@@ -8,11 +8,11 @@ const { porLotes } = require('./lotes');
  * @param cancelado fn() → true si el usuario canceló
  */
 async function ejecutar(opc) {
-  const { resultado: r, ctx, fallidos } = await porLotes({
+  const { resultado: r, ctx, fallidos, sinCambios } = await porLotes({
     ...opc, rutaApi: '/api/inconsistencias', registrar: true,
     textos: { leyendo: 'Leyendo el proyecto y aplicando las reglas del sistema…', verbo: 'Revisando ', guardando: 'Guardando las inconsistencias…', cancelado: 'Análisis cancelado.' },
   });
-  return { resumen: { corrida: r.corrida, del_sistema: r.del_sistema, de_la_ia: r.de_la_ia, nuevos: r.nuevos, ya_resueltos: r.ya_resueltos, fallidos }, proyecto: ctx.proyecto };
+  return { resumen: { corrida: r.corrida, del_sistema: r.del_sistema, de_la_ia: r.de_la_ia, nuevos: r.nuevos, ya_resueltos: r.ya_resueltos, fallidos, paquetes: ctx.lotes.length, sin_cambios: sinCambios }, proyecto: ctx.proyecto };
 }
 
 module.exports = { ejecutar };

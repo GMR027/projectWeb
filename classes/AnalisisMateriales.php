@@ -470,6 +470,7 @@ TXT;
             $resp = $ok && isset($l['respuesta']) ? mb_substr(json_encode($l['respuesta'], JSON_UNESCAPED_UNICODE), 0, 60000) : '';
             $db->query("INSERT INTO analisis_materiales_lotes (proyecto_id, corrida_id, orden, titulo, estado, error, materiales_json, hallazgos_json, respuesta_json) VALUES ($pid, $corrida, " . ($orden + 1) . ", '" . $esc(self::corto($l['titulo'] ?? 'Lote ' . ($orden + 1), 150)) . "', '" . ($ok ? 'ok' : 'error') . "', '" . $esc(self::corto($l['error'] ?? '', 500)) . "', '"
                 . $esc(json_encode($mats, JSON_UNESCAPED_UNICODE)) . "', '" . $esc(json_encode($hallazgos, JSON_UNESCAPED_UNICODE)) . "', '" . $esc($resp) . "')");
+            self::anotarHuella((int)$db->insert_id, $l, $ok);
             $n++;
         }
         return $n;

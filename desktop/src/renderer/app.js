@@ -769,10 +769,10 @@ $('#inc-form').addEventListener('submit', async e => {
   const pid = $('#inc-proyecto').value, res = $('#inc-res');
   revisando = true; res.hidden = true; $('#inc-barra').hidden = false; $('#inc-cancelar').hidden = false; pintarInconsistencias();
   try {
-    const r = await pw.analizarInconsistencias(pid, $('#inc-conexion').value), s = r.resumen;
+    const r = await pw.analizarInconsistencias(pid, $('#inc-conexion').value, $('#inc-todo').checked), s = r.resumen;
     const caja = el('div', null, 'prov'), t = el('div');
     t.append(el('strong', 'Revisión lista para «' + r.proyecto + '»'),
-      el('small', s.nuevos + ' inconsistencias por revisar (el análisis queda en tu historial; guárdalo abajo con «Guardar lote») · ' + s.del_sistema + ' por reglas del sistema, ' + s.de_la_ia + ' propuestas por la IA' + (s.ya_resueltos ? ' · ' + s.ya_resueltos + ' ya resueltas o rechazadas no se repiten' : '')));
+      el('small', s.nuevos + ' inconsistencias por revisar (el análisis queda en tu historial; guárdalo abajo con «Guardar lote») · ' + s.del_sistema + ' por reglas del sistema, ' + s.de_la_ia + ' propuestas por la IA' + (s.ya_resueltos ? ' · ' + s.ya_resueltos + ' ya resueltas o rechazadas no se repiten' : '') + (s.sin_cambios ? ' · ' + s.sin_cambios + ' de ' + s.paquetes + ' paquetes no cambiaron y se reutilizó su último análisis' : '')));
     (s.fallidos || []).forEach(a => t.append(el('small', '⚠ No se pudo revisar: ' + a)));
     const ver = el('button', 'Abrir en Project Web');
     ver.addEventListener('click', () => { seccionActual = '/inconsistencias'; mostrar('web'); pw.irWeb('/inconsistencias?proyecto=' + pid + (s.corrida ? '&corrida=' + s.corrida : '')); });
@@ -798,10 +798,10 @@ $('#mat-form').addEventListener('submit', async e => {
   const pid = $('#mat-proyecto').value, res = $('#mat-res');
   analizandoMat = true; res.hidden = true; $('#mat-barra').hidden = false; $('#mat-cancelar').hidden = false; pintarMateriales();
   try {
-    const r = await pw.analizarMateriales(pid, $('#mat-conexion').value), s = r.resumen;
+    const r = await pw.analizarMateriales(pid, $('#mat-conexion').value, $('#mat-todo').checked), s = r.resumen;
     const caja = el('div', null, 'prov'), t = el('div');
     t.append(el('strong', 'Análisis listo para «' + r.proyecto + '»'),
-      el('small', s.nuevos + ' hallazgos por revisar (el análisis queda en tu historial; guárdalo abajo con «Guardar lote») · ' + s.del_sistema + ' por reglas del sistema, ' + s.de_la_ia + ' propuestas por la IA' + (s.ya_resueltos ? ' · ' + s.ya_resueltos + ' ya resueltas o rechazadas no se repiten' : '')));
+      el('small', s.nuevos + ' hallazgos por revisar (el análisis queda en tu historial; guárdalo abajo con «Guardar lote») · ' + s.del_sistema + ' por reglas del sistema, ' + s.de_la_ia + ' propuestas por la IA' + (s.ya_resueltos ? ' · ' + s.ya_resueltos + ' ya resueltas o rechazadas no se repiten' : '') + (s.sin_cambios ? ' · ' + s.sin_cambios + ' de ' + s.paquetes + ' paquetes no cambiaron y se reutilizó su último análisis' : '')));
     (s.fallidos || []).forEach(a => t.append(el('small', '⚠ No se pudo revisar: ' + a)));
     const ver = el('button', 'Abrir en Project Web');
     ver.addEventListener('click', () => { seccionActual = '/analisis-materiales'; mostrar('web'); pw.irWeb('/analisis-materiales?proyecto=' + pid + (s.corrida ? '&corrida=' + s.corrida : '')); });

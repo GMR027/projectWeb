@@ -122,6 +122,21 @@ HTML],
 <li>Arriba eliges el <strong>proyecto</strong> sobre el que trabajan las herramientas.</li>
 </ul>
 [[fig:ia-manual-uso]]
+<h4>Pídeselo al asistente</h4>
+<p>El botón flotante abre el <strong>Asistente del proyecto</strong>. Pregunta («¿qué actividades están atrasadas?») o pide un cambio con tus palabras:</p>
+<ul>
+<li>«recorre 5 días la 7.3 y pon la 7.5 al 20 %», «la restricción de la 3.5 ya quedó», «el chiller llega el 15 de marzo», «crea un punch en la 2.1: falta sellar».</li>
+<li>Aparece una <strong>tarjeta</strong> con lo que cambiaría, qué otras actividades se mueven y si cambia el fin de obra. Desmarca lo que no quieras y pulsa <em>Aplicar</em>. <strong>Nada cambia hasta entonces</strong>.</li>
+<li><em>Deshacer</em> regresa los datos como estaban; si alguien los cambió después, te avisa y no los pisa.</li>
+<li>No borra partidas, actividades ni proyectos: eso se hace en su pantalla.</li>
+</ul>
+<h4>Resolver pendientes de corrido</h4>
+<ol>
+<li>En <em>Análisis inteligente</em> pulsa <strong>Revisar ahora</strong> (reglas del sistema, unos segundos) o <strong>Revisar también con IA</strong>. La IA solo vuelve a leer lo que cambió desde la última vez; <em>Analizar todo</em> la obliga a leerlo completo.</li>
+<li><strong>Se pueden aplicar juntas:</strong> correcciones que no mueven el programa. Ábrelas para ver la lista y pulsa <em>Aplicar</em>.</li>
+<li><strong>Una por una:</strong> cada ficha enseña qué cambiaría. Con el teclado: <strong>A</strong> acepta, <strong>R</strong> rechaza (eliges el motivo con un número) y <strong>→</strong> pasa a la siguiente. <em>Deshacer la última</em> corrige un error.</li>
+<li><strong>Observaciones:</strong> avisos que solo informan, al final para que no estorben.</li>
+</ol>
 <h4>Vigilancia continua</h4>
 <p>En <em>Análisis inteligente</em> hay un interruptor de <strong>Vigilancia continua</strong>: con él activo, la app revisa el proyecto en segundo plano y te avisa con una notificación (por ejemplo, un material por vencer o una inconsistencia nueva). Se guarda al cambiarlo.</p>
 <h4>Modo sin conexión</h4>

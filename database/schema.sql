@@ -1300,8 +1300,11 @@ CREATE TABLE IF NOT EXISTS inconsistencias_lotes (
     actividades_json MEDIUMTEXT NULL,             -- [{id, codigo, nombre}] cubiertas por el lote (al momento del análisis)
     hallazgos_json MEDIUMTEXT NULL,               -- [{titulo, severidad, categoria, accion}] ya validados
     respuesta_json MEDIUMTEXT NULL,               -- respuesta cruda de la IA (recortada)
+    huella CHAR(40) NOT NULL DEFAULT '',          -- datos que vio el modelo: si no cambian, el paquete se reutiliza
+    analizado DATETIME NULL,                      -- cuándo lo analizó de verdad el modelo
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_corrida (corrida_id, orden),
+    KEY idx_huella (proyecto_id, huella),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
     FOREIGN KEY (corrida_id) REFERENCES inconsistencias_corridas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -1362,8 +1365,11 @@ CREATE TABLE IF NOT EXISTS analisis_materiales_lotes (
     materiales_json MEDIUMTEXT NULL,              -- [{id, nombre}] analizados en el lote (nombre al momento del análisis)
     hallazgos_json MEDIUMTEXT NULL,               -- [{titulo, severidad, categoria, accion, materiales}] ya validados
     respuesta_json MEDIUMTEXT NULL,               -- respuesta cruda de la IA (recortada)
+    huella CHAR(40) NOT NULL DEFAULT '',          -- datos que vio el modelo: si no cambian, el paquete se reutiliza
+    analizado DATETIME NULL,                      -- cuándo lo analizó de verdad el modelo
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_corrida (corrida_id, orden),
+    KEY idx_huella (proyecto_id, huella),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
     FOREIGN KEY (corrida_id) REFERENCES analisis_materiales(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

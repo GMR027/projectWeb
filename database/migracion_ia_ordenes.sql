@@ -22,3 +22,19 @@ CREATE TABLE IF NOT EXISTS ia_ordenes (
 -- «Revertir» guarda ahora todas las filas que movió un cambio de fechas (también las sucesoras): 64 KB pueden no bastar.
 ALTER TABLE inconsistencias MODIFY COLUMN antes_json MEDIUMTEXT NULL;
 ALTER TABLE analisis_materiales_hallazgos MODIFY COLUMN antes_json MEDIUMTEXT NULL;
+
+-- «Analizar solo lo que cambió»: huella de los datos de cada paquete y cuándo lo analizó de verdad el modelo.
+DROP PROCEDURE IF EXISTS pw_ia_huella;
+DELIMITER //
+CREATE PROCEDURE pw_ia_huella()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'inconsistencias_lotes' AND column_name = 'huella') THEN
+        ALTER TABLE inconsistencias_lotes ADD COLUMN huella CHAR(40) NOT NULL DEFAULT '' AFTER respuesta_json, ADD COLUMN analizado DATETIME NULL AFTER huella, ADD KEY idx_huella (proyecto_id, huella);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'analisis_materiales_lotes' AND column_name = 'huella') THEN
+        ALTER TABLE analisis_materiales_lotes ADD COLUMN huella CHAR(40) NOT NULL DEFAULT '' AFTER respuesta_json, ADD COLUMN analizado DATETIME NULL AFTER huella, ADD KEY idx_huella (proyecto_id, huella);
+    END IF;
+END//
+DELIMITER ;
+CALL pw_ia_huella();
+DROP PROCEDURE pw_ia_huella;
