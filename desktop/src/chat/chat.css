@@ -1,4 +1,4 @@
-:root { --bg:#0f172a; --card:#1e293b; --borde:#334155; --txt:#e2e8f0; --tenue:#94a3b8; --acc:#f97316; }
+:root { --bg:#0f172a; --card:#1e293b; --borde:#334155; --txt:#e2e8f0; --tenue:#94a3b8; --acc:#f97316; color-scheme:dark; }
 * { box-sizing:border-box; } html, body { margin:0; height:100%; background:transparent; font:14px/1.45 Inter, system-ui, sans-serif; color:var(--txt); overflow:hidden; }
 [hidden] { display:none !important; }
 html:has(#fab:not([hidden])) body { background:var(--acc); }
@@ -23,3 +23,21 @@ header button { background:transparent; border:0; color:var(--txt); font-size:16
 header .tit { display:flex; flex-direction:column; gap:.25rem; min-width:0; flex:1; margin-right:.5rem; }
 #proyecto { width:100%; background:var(--bg); color:var(--txt); border:1px solid var(--borde); border-radius:6px; padding:.25rem .4rem; font:inherit; font-size:12px; }
 header #limpiar { font-size:12px; }
+header .acc { display:flex; flex-wrap:wrap; justify-content:flex-end; } header .acc button { font-size:12px; } header #cerrar { font-size:16px; }
+button:focus-visible, summary:focus-visible, input[type=checkbox]:focus-visible, select:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+.enlace { display:block; margin-top:.4rem; padding:0; background:none; border:0; color:#fdba74; font:inherit; font-size:12.5px; text-decoration:underline; cursor:pointer; }
+.datos { background:var(--card); border:1px solid var(--borde); border-radius:10px; padding:.45rem .65rem; font-size:12px; } .datos summary { cursor:pointer; color:var(--tenue); } .datos small { color:var(--tenue); }
+.tabla { overflow-x:auto; margin-top:.4rem; max-height:220px; } .tabla table { border-collapse:collapse; width:100%; } .tabla th, .tabla td { text-align:left; padding:.2rem .45rem; border-bottom:1px solid var(--borde); vertical-align:top; } .tabla th { color:var(--tenue); font-weight:600; white-space:nowrap; }
+.orden { background:var(--card); border:1px solid var(--borde); border-left:3px solid var(--acc); border-radius:10px; padding:.65rem .75rem; display:flex; flex-direction:column; gap:.55rem; } .orden-tit { font-size:13px; }
+.orden.aplicada { border-left-color:#22c55e; } .orden.deshecha { border-left-color:var(--borde); } .orden.deshecha .paso.hecho .paso-cab::before { content:'↩'; color:var(--tenue); } .orden.deshecha .cambio { opacity:.6; }
+.orden.cerrada { border-left-color:var(--borde); opacity:.7; }
+.paso { border-top:1px solid var(--borde); padding-top:.5rem; font-size:13px; word-break:break-word; } .paso small { color:var(--tenue); }
+.paso-cab { display:flex; gap:.5rem; align-items:flex-start; font-weight:600; } .paso.lista .paso-cab { cursor:pointer; } .paso-cab input { margin:.15rem 0 0; width:16px; height:16px; flex:none; accent-color:var(--acc); }
+.paso.bloqueada .paso-cab, .paso.sin_cambio .paso-cab, .paso.omitido { color:var(--tenue); } .paso.hecho .paso-cab::before { content:'✓'; color:#4ade80; } .paso.hecho .paso-cab input { display:none; } .paso.fallo .paso-cab::before { content:'✕'; color:#f87171; } .paso.fallo .paso-cab input { display:none; }
+.cambio { display:flex; flex-wrap:wrap; gap:.15rem .4rem; margin:.2rem 0 0 1.45rem; font-size:12.5px; } .campo { color:var(--tenue); } .antes { color:var(--tenue); text-decoration:line-through; } .flecha { color:var(--tenue); } .despues { font-weight:600; }
+.impacto, .motivo, .aviso { margin:.25rem 0 0 1.45rem; font-size:12.5px; } .impacto { color:#7dd3fc; } .motivo { color:#fca5a5; } .sin_cambio .motivo { color:var(--tenue); } .elegir .motivo { color:var(--txt); } .aviso { color:#fcd34d; } .orden > .impacto, .orden > .aviso { margin-left:0; }
+.opciones { display:flex; flex-direction:column; gap:.3rem; margin:.4rem 0 0 1.45rem; } .opcion { text-align:left; }
+.opcion, .orden-pie button, .paso > button:not(.enlace) { background:var(--bg); color:var(--txt); border:1px solid var(--borde); border-radius:8px; padding:.4rem .7rem; font:inherit; font-size:12.5px; cursor:pointer; } .opcion:hover, .orden-pie button:hover { border-color:var(--acc); }
+.orden-pie { display:flex; gap:.5rem; } .orden-pie .principal { background:var(--acc); border-color:var(--acc); color:#111827; font-weight:700; } .orden button:disabled { opacity:.5; cursor:default; } .orden-estado { font-size:12.5px; } .orden-estado:empty { display:none; }
+.paso .enlace { margin-left:1.45rem; }
+.tabla .corta { white-space:nowrap; }

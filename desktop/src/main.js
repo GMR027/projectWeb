@@ -16,6 +16,7 @@ const catalogo = require('./herramientas');
 const informes = require('./informes');
 const voz = require('./voz');
 const chat = require('./chat');
+const ordenes = require('./ordenes');
 const ensamblador = require('./ensamblador');
 const ordenarIA = require('./ordenarIA');
 const tablaDocumento = require('./tablaDocumento');
@@ -38,7 +39,7 @@ ipcMain.handle = (canal, fn) => handleOriginal(canal, !HERRAMIENTA_USO[canal] ? 
   const gen = canal === 'gen:ejecutar', id = parseInt(gen ? a[1] : (a[0] && typeof a[0] === 'object' ? a[0].pid : a[0]), 10) || 0;
   return prov.conUso({ herramienta: gen ? 'informe:' + String(a[0]).slice(0, 40) : HERRAMIENTA_USO[canal], proyectoId: id }, () => fn(e, ...a));
 });
-let cfg, win, vista, proyectoVigilado = null, timerVig = null, vistaChat = null, chatAbierto = false, sesionActiva = false, errorWebMain = false, ejecutandoChat = false, nombresProyectos = { t: 0, mapa: {} }, cacheFichas = { t: 0, lista: [] }, cacheUso = { t: 0, pid: 0, data: null }, descargaOllama = null, alNavegar = null, verificandoMI = false;
+let cfg, win, vista, proyectoVigilado = null, timerVig = null, vistaChat = null, chatAbierto = false, chatGrande = false, sesionActiva = false, errorWebMain = false, ejecutandoChat = false, nombresProyectos = { t: 0, mapa: {} }, cacheFichas = { t: 0, lista: [] }, cacheUso = { t: 0, pid: 0, data: null }, descargaOllama = null, alNavegar = null, verificandoMI = false;
 const intentosMI = {};   // proyecto → última verificación automática (evita repetirla en cada clic)
 
 // Zoom de la vista de Project Web (Ctrl +, Ctrl -, Ctrl 0 o desde la interfaz)
@@ -88,7 +89,7 @@ function ventana() {
   win.on('resize', ajustarChat);
 }
 
-// «Pregunta a tu proyecto»: una capa propia encima de la vista web (la vista web es un panel nativo y taparía cualquier botón del DOM de la ventana)
+// «Asistente del proyecto»: una capa propia encima de la vista web (la vista web es un panel nativo y taparía cualquier botón del DOM de la ventana)
 function crearChat() {
   vistaChat = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'chat', 'chat-preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false } });
   vistaChat.setBackgroundColor('#00000000');
@@ -103,7 +104,7 @@ function ajustarChat() {
   if (!vistaChat || !win || win.isDestroyed()) return;
   const { width: W, height: H } = win.getContentBounds();
   vistaChat.setVisible(sesionActiva && !errorWebMain);
-  if (chatAbierto) { const w = Math.max(280, Math.min(420, W - 32)), h = Math.max(300, Math.min(620, H - 96)); vistaChat.setBounds({ x: W - w - 16, y: H - h - 16, width: w, height: h }); vistaChat.setBorderRadius(14); }
+  if (chatAbierto) { const w = Math.max(280, Math.min(chatGrande ? 760 : 420, W - 32)), h = Math.max(300, Math.min(chatGrande ? 1000 : 620, H - 96)); vistaChat.setBounds({ x: W - w - 16, y: H - h - 16, width: w, height: h }); vistaChat.setBorderRadius(14); }
   else { vistaChat.setBounds({ x: W - 72, y: H - 72, width: 56, height: 56 }); vistaChat.setBorderRadius(28); }
 }
 
@@ -321,7 +322,7 @@ app.whenReady().then(() => {
     } catch { /* sin red, sin sesión o sin modelo disponible: se reintenta en la próxima visita */ }
     finally { verificandoMI = false; }
   };
-  // Chat «Pregunta a tu proyecto»
+  // Chat «Asistente del proyecto»
   const listaProyectos = async () => {
     if (Date.now() - nombresProyectos.t > 60000) {
       try {
@@ -338,14 +339,47 @@ app.whenReady().then(() => {
   ipcMain.handle('chat:abrir', (_e, abierto) => { chatAbierto = !!abierto; if (chatAbierto) win.contentView.addChildView(vistaChat); ajustarChat(); return true; });
   ipcMain.handle('chat:contexto', async () => ({ proyectoId: proyectoDelChat(), proyectos: await listaProyectos(), conexion: conexionPrincipal()?.nombre || null }));
   ipcMain.handle('chat:proyecto', (_e, id) => { const n = parseInt(id, 10); proyectoChat = n > 0 ? n : null; return true; });
+  const sesionChat = (u, o) => vista.webContents.session.fetch(u, o);
+  const alChat = (canal, dato) => vistaChat?.webContents.send(canal, dato);
+  const enVivo = () => { let t = 0, ult = '', prog = null; return txt => { ult = txt; const falta = 60 - (Date.now() - t); if (falta <= 0) { t = Date.now(); alChat('chat:texto', ult); } else prog ||= setTimeout(() => { prog = null; t = Date.now(); if (ejecutandoChat) alChat('chat:texto', ult); }, falta); }; };
   ipcMain.handle('chat:enviar', async (_e, pregunta, historial) => {
     if (ejecutandoChat) throw new Error('Espera a que termine la respuesta anterior.');
     ejecutandoChat = true;
     try {
       const c = cfg.leer(), conexion = conexionPrincipal(), pid = proyectoDelChat();
-      return await prov.conUso({ herramienta: 'chat', proyectoId: pid || 0, prioridad: true }, () => chat.responder({ servidor: c.servidor, proyectoId: pid, pregunta, historial, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sesion: (u, o) => vista.webContents.session.fetch(u, o), alAvanzar: t => vistaChat?.webContents.send('chat:avance', t) }));
+      const r = await prov.conUso({ herramienta: 'chat', proyectoId: pid || 0, prioridad: true }, () => chat.responder({ servidor: c.servidor, proyectoId: pid, pregunta, historial, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sesion: sesionChat,
+        pagina: ordenes.paginaDe(vista.webContents.getURL(), c.servidor, pid), alAvanzar: t => alChat('chat:avance', t), alDatos: d => alChat('chat:datos', d), alTexto: enVivo() }));
+      return { ...r, proyectoId: pid };
     } finally { ejecutandoChat = false; }
   });
+  // Órdenes: la tarjeta lleva el proyecto con el que se preparó, aunque después se abra otro
+  const datosOrden = pid => { const n = parseInt(pid, 10); if (!(n > 0)) throw new Error('Elige un proyecto.'); return { servidor: cfg.leer().servidor, sesion: sesionChat, proyectoId: n }; };
+  /** Tras aplicar o deshacer se actualiza la página abierta, salvo que haya algo a medio escribir */
+  const refrescarVista = async pid => {
+    try {
+      const wc = vista.webContents, url = wc.getURL();
+      if (!ordenes.paginaDe(url, cfg.leer().servidor, pid)) return 'otra';
+      if (!ordenes.puedeRecargar(url) || await wc.executeJavaScript(ordenes.JS_HAY_EDICION)) return 'edicion';
+      wc.reload(); return 'recargada';
+    } catch { return 'otra'; }
+  };
+  ipcMain.handle('chat:preparar', async (_e, pid, o) => ordenes.preparar({ ...datosOrden(pid), texto: String(o?.texto || '').slice(0, 600), pagina: String(o?.pagina || '').slice(0, 300), intenciones: Array.isArray(o?.intenciones) ? o.intenciones.slice(0, 50) : [], ia: !!o?.ia, modelo: String(o?.modelo || '').slice(0, 150), elecciones: o?.elecciones && typeof o.elecciones === 'object' ? o.elecciones : {} }));
+  ipcMain.handle('chat:confirmar', async (_e, pid, orden, pasos) => {
+    const r = await ordenes.confirmar({ ...datosOrden(pid), orden: parseInt(orden, 10) || 0, pasos: (Array.isArray(pasos) ? pasos : []).map(Number).filter(Number.isInteger) });
+    return { ...r, vista: await refrescarVista(pid) };
+  });
+  ipcMain.handle('chat:deshacer', async (_e, pid, orden) => { const r = await ordenes.deshacer({ ...datosOrden(pid), orden: parseInt(orden, 10) || 0 }); return { ...r, vista: await refrescarVista(pid) }; });
+  ipcMain.handle('chat:recientes', async (_e, pid) => ordenes.recientes(datosOrden(pid)));
+  ipcMain.handle('chat:informe', async (_e, pid, herramienta, params) => {
+    if (ejecutandoChat) throw new Error('Espera a que termine la respuesta anterior.');
+    ejecutandoChat = true;
+    try {
+      const conexion = conexionPrincipal();
+      return await prov.conUso({ herramienta: 'chat', proyectoId: parseInt(pid, 10) || 0, prioridad: true }, () => informes.ejecutar({ ...datosOrden(pid), herramienta: String(herramienta), parametros: params && typeof params === 'object' ? params : {}, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sinIA: !conexion, alAvanzar: a => alChat('chat:avance', a.texto), cancelado: () => false }));
+    } finally { ejecutandoChat = false; }
+  });
+  ipcMain.handle('chat:ir', (_e, ruta) => { const srv = cfg.leer().servidor, u = new URL(String(ruta), srv); if (u.origin !== new URL(srv).origin) throw new Error('Dirección no permitida'); vista.webContents.loadURL(u.href); return true; });
+  ipcMain.handle('chat:tamano', (_e, grande) => { chatGrande = !!grande; ajustarChat(); return true; });
   // Vigilancia continua: cada cierto tiempo comprueba el proyecto abierto con las reglas del sistema (sin IA) y avisa si hay algo nuevo
   const comprobarVigilancia = async () => {
     if (!proyectoVigilado || !vista) return;

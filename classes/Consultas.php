@@ -5,7 +5,7 @@ namespace Classes;
 use Model\Proyecto;
 
 /**
- * Consultas predefinidas de solo lectura sobre un proyecto, para el chat «Pregunta a tu proyecto». La IA elige cuáles ejecutar y con qué
+ * Consultas predefinidas de solo lectura sobre un proyecto, para el chat «Asistente del proyecto». La IA elige cuáles ejecutar y con qué
  * parámetros (nunca escribe consultas libres) y redacta la respuesta con los datos devueltos. Cada resultado es compacto: [titulo, columnas, filas, nota].
  */
 class Consultas
@@ -43,6 +43,10 @@ class Consultas
             'bitacora' => ['descripcion' => 'Entradas de bitácora recientes. Filtros: dias (por defecto 30), importancia (baja|media|alta|critica), texto.', 'parametros' => ['dias', 'importancia', 'texto', 'limite']],
             'reportes' => ['descripcion' => 'Reportes diarios recientes con sus comentarios.', 'parametros' => ['limite']],
             'obstaculos' => ['descripcion' => 'Obstáculos detectados: materiales que llegan tarde, submittals sin aprobar y restricciones activas, con severidad.', 'parametros' => ['limite']],
+            'punch' => ['descripcion' => 'Pendientes de obra (punch list). Filtros: estado (abiertos|vencidos|cerrados|todos), texto, limite.', 'parametros' => ['estado', 'texto', 'limite']],
+            'rfi' => ['descripcion' => 'RFI (solicitudes de información). Filtros: estado (abiertos|vencidos|cerrados|todos), texto, limite.', 'parametros' => ['estado', 'texto', 'limite']],
+            'salud' => ['descripcion' => 'Salud del proyecto: semáforo con sus indicadores y cuántas actividades están en riesgo.', 'parametros' => []],
+            'bloqueos' => ['descripcion' => 'Por qué no avanza una actividad o qué está detenido: restricciones activas, calidad, material sin aprobar, punch grave, RFI, permisos y predecesoras sin terminar. Con codigo o texto, solo esa actividad.', 'parametros' => ['codigo', 'texto', 'limite']],
             'curva_s' => ['descripcion' => 'Avance programado contra avance real de las últimas semanas (Curva S).', 'parametros' => ['semanas']],
             'propuestas' => ['descripcion' => 'Análisis inteligente: pendientes de aceptar o rechazar (inconsistencias y análisis de materiales), por severidad.', 'parametros' => []],
             'historial' => ['descripcion' => 'Últimos cambios aplicados o revertidos por las herramientas de IA.', 'parametros' => ['limite']],
@@ -151,6 +155,30 @@ class Consultas
                 $sv = ['critica' => 4, 'alta' => 3, 'media' => 2, 'baja' => 1];
                 usort($o, fn($x, $y) => ($sv[$y['severidad']] ?? 0) <=> ($sv[$x['severidad']] ?? 0));
                 return self::res('Obstáculos detectados', ['Severidad', 'Fuente', 'Descripción', 'Recomendación'], array_map(fn($x) => [$x['severidad'], $x['fuente'], self::corto($x['descripcion'], 140), self::corto($x['recomendacion'], 100)], array_slice($o, 0, $L)), 'Total: ' . count($o));
+            case 'punch':
+            case 'rfi':
+                $punch = $nombre === 'punch';
+                $abre = $punch ? "x.estado IN ('abierto','en_proceso')" : "x.estado = 'abierto'";
+                $e = in_array($a['estado'] ?? '', ['abiertos', 'vencidos', 'cerrados', 'todos'], true) ? $a['estado'] : 'abiertos';
+                $w = "x.proyecto_id = $pid" . ['abiertos' => " AND $abre", 'vencidos' => " AND $abre AND x.fecha_limite < '$hoy'", 'cerrados' => " AND x.estado = 'cerrado'", 'todos' => ''][$e];
+                $col = $punch ? 'titulo' : 'asunto';
+                if (($a['texto'] ?? '') !== '') $w .= " AND x.$col LIKE '%" . self::esc((string)$a['texto']) . "%'";
+                $nivel = $punch ? 'severidad' : 'prioridad';
+                $num = $punch ? "CONCAT('#', x.id)" : 'x.numero';
+                $tabla = $punch ? 'punch_items' : 'rfis';
+                $r = self::filas("SELECT $num num, x.$col t, x.$nivel nivel, x.estado, x.responsable, x.fecha_limite, a.codigo FROM $tabla x LEFT JOIN actividades a ON a.id = x.actividad_id WHERE $w ORDER BY FIELD(x.$nivel, 'critica', 'alta', 'media', 'baja'), x.fecha_limite IS NULL, x.fecha_limite LIMIT $L");
+                $t = (int)(self::filas("SELECT COUNT(*) n FROM $tabla x WHERE $w")[0]['n'] ?? 0);
+                return self::res(($punch ? 'Punch' : 'RFI') . " ($e)", ['Número', $punch ? 'Pendiente' : 'Asunto', $punch ? 'Severidad' : 'Prioridad', 'Estado', 'Responsable', 'Fecha límite', 'Actividad'],
+                    array_map(fn($x) => [$x['num'], self::corto($x['t'], 90), $x['nivel'], str_replace('_', ' ', $x['estado']), $x['responsable'], $x['fecha_limite'], $x['codigo']], $r), "Total: $t");
+            case 'salud':
+                $s = Salud::semaforo($p);
+                $nv = ['ok' => 'bien', 'aviso' => 'atención', 'critico' => 'crítico'];
+                $f = [['Semáforo', $nv[$s['nivel']] ?? $s['nivel']]];
+                foreach ($s['indicadores'] ?? [] as $x) $f[] = [$x['titulo'], ($nv[$x['nivel']] ?? $x['nivel']) . ' · ' . self::corto(strip_tags((string)($x['detalle'] ?? $x['valor'])), 170)];
+                $f[] = ['Actividades en riesgo (próximas)', count(Salud::riesgosActividades($pid))];
+                return self::res('Salud del proyecto', ['Indicador', 'Estado'], $f);
+            case 'bloqueos':
+                return self::bloqueos($p, $a, $L, $hoy);
             case 'curva_s':
                 $n = max(2, min(12, (int)($a['semanas'] ?? 6)));
                 $per = array_values(array_filter(CurvaS::calcular($p)['periodos'] ?? [], fn($x) => $x['inicio'] <= $hoy));
@@ -165,13 +193,67 @@ class Consultas
         return self::res('Sin datos', ['Resultado'], []);
     }
 
+    /** Qué detiene a una actividad (o a las que están en curso o por empezar): lo mismo que bloquea en pantalla, reunido */
+    private static function bloqueos(Proyecto $p, array $a, int $L, string $hoy): array
+    {
+        $pid = (int)$p->id;
+        $acts = Dependencias::actividades($pid);
+        $una = 0;
+        if (($ref = trim((string)($a['codigo'] ?? '') ?: (string)($a['texto'] ?? ''))) !== '') {
+            [$una, $motivo] = Voz::resolverActividad($acts, $ref);
+            if (!$una) return self::res('Bloqueos', ['Resultado'], [[$motivo ?: 'No se encontró la actividad']]);
+        }
+        $por = [];
+        foreach (self::filas("SELECT r.actividad_id, COALESCE(t.nombre, 'Restricción') tipo, r.descripcion, COALESCE(r.responsable_texto, '') resp FROM restricciones r LEFT JOIN tipos_restriccion t ON t.id = r.tipo_id JOIN actividades x ON x.id = r.actividad_id JOIN partidas pa ON pa.id = x.partida_id
+            WHERE pa.proyecto_id = $pid AND r.estado = 'activa'") as $r) $por[(int)$r['actividad_id']][] = 'Restricción de ' . $r['tipo'] . ': ' . self::corto($r['descripcion'], 110) . ($r['resp'] !== '' ? " (responsable: {$r['resp']})" : '');
+        foreach (Calidad::disponible() ? Calidad::bloqueosProyecto($pid) : [] as $id => $b) $por[(int)$id][] = 'Calidad: ' . self::corto((string)($b['motivo'] ?? 'inspección pendiente'), 140);
+        foreach (Salud::riesgosActividades($pid) as $id => $rs) foreach ($rs as $r) $por[(int)$id][] = self::corto($r['texto'], 140);
+        foreach (self::filas("SELECT d.sucesora_id, x.codigo, x.nombre, x.progreso, x.fecha_fin FROM actividad_dependencias d JOIN actividades x ON x.id = d.predecesora_id WHERE d.proyecto_id = $pid AND d.tipo = 'FS' AND x.progreso < 100") as $r) $por[(int)$r['sucesora_id']][] = "Espera a {$r['codigo']} " . self::corto($r['nombre'], 60) . " ({$r['progreso']}%, termina {$r['fecha_fin']})";
+        $filas = [];
+        foreach ($acts as $id => $x) {
+            if ($una ? (int)$x['id'] !== (int)$una : ((int)$x['progreso'] >= 100 || $x['fecha_inicio'] > date('Y-m-d', strtotime("$hoy +14 days")))) continue;
+            foreach (array_unique($por[(int)$x['id']] ?? []) as $m) $filas[] = [$x['codigo'] . ' ' . self::corto($x['nombre'], 60), $x['progreso'] . '%', $x['fecha_inicio'], $m];
+        }
+        if ($una && !$filas) $filas[] = [$acts[$una]['codigo'] . ' ' . $acts[$una]['nombre'], $acts[$una]['progreso'] . '%', $acts[$una]['fecha_inicio'], 'Nada registrado la detiene'];
+        return self::res($una ? 'Qué detiene a la ' . $acts[$una]['codigo'] : 'Actividades detenidas (en curso o por empezar en 14 días)', ['Actividad', 'Avance', 'Inicio', 'Motivo'], array_slice($filas, 0, $L), count($filas) > $L ? 'Hay ' . count($filas) . ' motivos en total' : '');
+    }
+
+    /** Palabras que no distinguen de qué registro se habla: si no queda ninguna otra, las palabras clave bastan y no hace falta que la IA planee */
+    private const GENERICAS = '/^(?:actividad|atras|retras|vencid|fecha|critic|ruta|proxim|siguient|seman|lookahead|sigue|empez|inici|curso|ejecuci|trabaj|proces|material|entreg|compr|suministr|tarde|llega|lleg|submittal|aproba|aprob|rechaz|restric|bitacora|report|obstacul|riesg|problem|bloque|deten|avanz|avance|curva|program|real|plan|partid|propuest|inconsist|pendient|histori|cambio|audit|resum|estad|vamos|llevamos|general|proyect|obra|punch|rfi|salud|semaforo|abiert|cerrad|dia|hoy|manana|mes|falt|activ|total|cuant|cuand|cual|quien|respons|termin|grav|que|como|por|esta|estan|van|hay|tien|tenemos|list|muestra|dame|dime|ver|todo|toda|ultim|recient|import|principal|sin|con|del|los|las|una|respond|hola|buen|gracias|favor|quiero|saber|necesito|bien|mal|respecto|sobre|actual|ahora|semaf|registr|haya|son|fue|para)/';
+
+    /** @return array{0:array,1:bool} consultas por palabras clave y si con ellas basta (se entendió toda la pregunta) */
+    public static function rutearClaro(Proyecto $p, string $pregunta): array
+    {
+        $q = Voz::normalizar($pregunta);
+        $r = self::rutear($pregunta);
+        $resto = array_values(array_filter(Voz::palabras((string)preg_replace('/\b\d+(?:\.\d+)+\b/', ' ', $q)), fn($w) => strlen($w) > 2 && !preg_match(self::GENERICAS, $w) && !is_numeric($w)));
+        $solo = $r === [['resumen', []]];
+        if (!$resto) return [$r, !$solo || (bool)preg_match('/avance|resumen|estado|como va|vamos|cuanto llevamos|general/', $q)];
+        // Lo que queda es el nombre de algo: «avance de la fachada», «entrega del chiller»
+        $pid = (int)$p->id;
+        $casa = fn(string $nom) => count(array_intersect($resto, Voz::palabras($nom))) === count($resto);
+        $mats = array_filter(self::filas("SELECT nombre FROM materiales WHERE proyecto_id = $pid"), fn($x) => $casa($x['nombre']));
+        $acts = array_filter(Dependencias::actividades($pid), fn($x) => $casa($x['nombre']));
+        $out = [];
+        if ($mats) $out[] = ['materiales', ['texto' => $resto[0]]];
+        if ($acts) $out[] = count($acts) === 1 ? ['actividad', ['codigo' => (string)reset($acts)['codigo']]] : ['actividades', ['texto' => implode(' ', $resto)]];
+        if (!$out) return [$r, false];
+        foreach ($r as $x) if (!in_array($x[0], ['resumen', 'materiales', 'actividades'], true)) $out[] = $x;
+        return [array_slice($out, 0, 4), true];
+    }
+
     /** Respaldo sin IA: de la pregunta, qué consultas ejecutar (palabras clave) */
     public static function rutear(string $pregunta): array
     {
         $q = Voz::normalizar($pregunta);
         $out = [];
         $add = function (string $n, array $p = []) use (&$out) { foreach ($out as $o) if ($o[0] === $n && $o[1] == $p) return; $out[] = [$n, $p]; };
-        if (preg_match('/\b\d+(?:\.\d+)+\b/', $q, $m)) $add('actividad', ['codigo' => $m[0]]);
+        $cod = preg_match('/\b\d+(?:\.\d+)+\b/', $q, $m) ? $m[0] : '';
+        if ($cod !== '') $add('actividad', ['codigo' => $cod]);
+        if (preg_match('/bloque|deten|no avanza|no ha avanzado|no empieza|no arranca|que (?:la |lo )?(?:frena|impide)|en riesgo/', $q)) $add('bloqueos', $cod !== '' ? ['codigo' => $cod] : []);
+        if (preg_match('/\bpunch|pendientes? (?:de obra|abiert|grave|critic)|desperfecto/', $q)) $add('punch', ['estado' => preg_match('/vencid/', $q) ? 'vencidos' : (preg_match('/cerrad/', $q) ? 'cerrados' : 'abiertos')]);
+        if (preg_match('/\brfis?\b|solicitud(?:es)? de informacion/', $q)) $add('rfi', ['estado' => preg_match('/vencid/', $q) ? 'vencidos' : (preg_match('/cerrad|respondid/', $q) && !preg_match('/sin /', $q) ? 'cerrados' : 'abiertos')]);
+        if (preg_match('/salud|semaforo|vamos bien|bien o mal/', $q)) $add('salud');
         if (preg_match('/atrasad|retras|vencid|fuera de fecha/', $q)) $add('actividades', ['estado' => 'atrasadas']);
         if (preg_match('/critic|ruta critica/', $q)) $add('ruta_critica');
         if (preg_match('/proxim|siguiente|esta semana|lookahead|que sigue|por empezar|iniciar/', $q)) $add('actividades', ['estado' => 'proximas']);
@@ -181,7 +263,7 @@ class Consultas
         if (preg_match('/restric/', $q)) $add('restricciones');
         if (preg_match('/bitacora/', $q)) $add('bitacora');
         if (preg_match('/reporte/', $q)) $add('reportes');
-        if (preg_match('/obstacul|riesgo|problema|bloque/', $q)) $add('obstaculos');
+        if (preg_match('/obstacul|riesgo|problema/', $q)) $add('obstaculos');
         if (preg_match('/curva|programado contra real|plan.*real/', $q)) $add('curva_s');
         if (preg_match('/partida/', $q)) $add('partidas');
         if (preg_match('/propuesta|inconsisten|pendientes de ia/', $q)) $add('propuestas');
@@ -193,7 +275,8 @@ class Consultas
     /** Resultado en texto compacto para el prompt del modelo o para mostrar sin IA */
     public static function texto(array $r, int $max = 2200): string
     {
-        $t = '### ' . $r['titulo'] . "\n" . implode(' | ', $r['columnas']) . "\n";
+        $n = count($r['filas']);
+        $t = '### ' . $r['titulo'] . (count($r['columnas']) > 2 ? " ($n " . ($n === 1 ? 'registro' : 'registros') . ')' : '') . "\n" . implode(' | ', $r['columnas']) . "\n";
         foreach ($r['filas'] as $f) $t .= implode(' | ', $f) . "\n";
         if ($r['nota'] !== '') $t .= '(' . $r['nota'] . ")\n";
         return mb_strlen($t) > $max ? mb_substr($t, 0, $max - 1) . '…' : $t;

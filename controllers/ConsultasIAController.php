@@ -5,7 +5,7 @@ namespace Controllers;
 use Model\Proyecto;
 use Classes\Consultas;
 
-/** API de solo lectura para el chat «Pregunta a tu proyecto» de la app de escritorio. Solo admin; nunca modifica datos */
+/** API de solo lectura para el chat «Asistente del proyecto» de la app de escritorio. Solo admin; nunca modifica datos */
 class ConsultasIAController
 {
     public static function catalogo()
@@ -23,7 +23,13 @@ class ConsultasIAController
         $lista = is_array($lista) ? $lista : [];
         $ruteadas = false;
         $pregunta = texto_param($_POST['pregunta'] ?? '');
-        if ($pregunta !== '' && (!$lista || !empty($_POST['completar']))) {
+        // El chat pregunta primero si las palabras clave bastan: si no, no se consulta nada y la IA planea
+        $claras = null;
+        if ($pregunta !== '' && !$lista && !empty($_POST['solo_claras'])) {
+            [$rut, $claras] = Consultas::rutearClaro($p, $pregunta);
+            if (!$claras) json_respuesta(['success' => true, 'claras' => false, 'resultados' => [], 'texto' => '']);
+            $lista = array_map(fn($x) => ['nombre' => $x[0], 'params' => $x[1]], $rut);
+        } elseif ($pregunta !== '' && (!$lista || !empty($_POST['completar']))) {
             // Sin plan, o completando el del modelo con las consultas que sugieren las palabras clave (hasta 4 en total)
             $lista = array_slice(array_merge($lista, array_filter(array_map(fn($x) => ['nombre' => $x[0], 'params' => $x[1]], Consultas::rutear($pregunta)),
                 fn($r) => !array_filter($lista, fn($c) => is_array($c) && ($c['nombre'] ?? '') === $r['nombre'] && ($c['params'] ?? []) == $r['params']))), 0, 4);
@@ -40,6 +46,6 @@ class ConsultasIAController
             }
         }
         if (!$res) $res[] = Consultas::ejecutar($p, 'resumen') + ['nombre' => 'resumen'];
-        json_respuesta(['success' => true, 'ruteadas' => $ruteadas, 'resultados' => $res, 'texto' => implode("\n", array_map(fn($r) => Consultas::texto($r), $res))]);
+        json_respuesta(['success' => true, 'ruteadas' => $ruteadas, 'claras' => $claras, 'resultados' => $res, 'texto' => implode("\n", array_map(fn($r) => Consultas::texto($r), $res))]);
     }
 }

@@ -59,4 +59,33 @@ async function recientes({ servidor, sesion, proyectoId }) {
   return sinRutas(r) ? null : (await json(r, 'No se pudieron leer las órdenes')).ordenes;
 }
 
-module.exports = { interpretar, preparar, confirmar, deshacer, recientes };
+// ---- La página abierta en Project Web ----
+
+/** Lienzos y editores: guardan solos o tienen trabajo que no vive en un formulario. Nunca se recargan desde aquí */
+const EDITORES = /^\/(vplan|editor|redactor|sheetflow|anotador|comparador|ensamble|ensamblador|visor|view360|dependencias|reportes\/parte|programa\/diseno)/;
+const puedeRecargar = url => { try { return !EDITORES.test(new URL(url).pathname); } catch { return false; } };
+
+/** Se ejecuta en la página: ¿hay algo escrito sin guardar, un campo en uso o una ventana abierta? */
+const JS_HAY_EDICION = `(() => {
+  const cambio = e => { if (e.disabled || e.type === 'hidden' || e.type === 'search') return false;
+    if (e.type === 'checkbox' || e.type === 'radio') return e.checked !== e.defaultChecked;
+    if (e.type === 'file') return e.files.length > 0;
+    if (e.tagName === 'SELECT') { const o = [...e.options], d = o.findIndex(x => x.defaultSelected); return !e.multiple && e.selectedIndex !== (d < 0 ? 0 : d); }
+    return 'defaultValue' in e && e.value !== e.defaultValue; };
+  const activo = document.activeElement;
+  if (activo && (activo.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(activo.tagName)) && activo.type !== 'search') return true;
+  if (document.querySelector('dialog[open], [role="dialog"][aria-hidden="false"], .modal.is-open, .modal.abierto')) return true;
+  return [...document.forms].some(f => (f.getAttribute('method') || '').toLowerCase() === 'post' && [...f.elements].some(cambio));
+})()`;
+
+/** Ruta y consulta de la página abierta, solo si es de ese servidor y de ese proyecto (o no dice de cuál es: el servidor lo comprueba) */
+function paginaDe(url, servidor, proyectoId) {
+  try {
+    const u = new URL(url);
+    if (u.origin !== new URL(servidor).origin) return '';
+    const p = parseInt(u.searchParams.get('proyecto'), 10);
+    return p > 0 && p !== Number(proyectoId) ? '' : (u.pathname + u.search).slice(0, 300);
+  } catch { return ''; }
+}
+
+module.exports = { puedeRecargar, paginaDe, JS_HAY_EDICION, interpretar, preparar, confirmar, deshacer, recientes };

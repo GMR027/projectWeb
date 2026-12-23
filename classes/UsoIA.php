@@ -74,7 +74,7 @@ class UsoIA
     public static function nombre(string $clave): string
     {
         if (str_starts_with($clave, 'informe:')) return 'Informe: ' . substr($clave, 8);
-        return Auditoria::HERRAMIENTAS[$clave] ?? ['chat' => 'Pregunta a tu proyecto', 'inteligentes' => 'Materiales inteligentes', 'tabla_documento' => 'Tabla desde documento'][$clave] ?? $clave;
+        return Auditoria::HERRAMIENTAS[$clave] ?? ['chat' => 'Asistente del proyecto', 'inteligentes' => 'Materiales inteligentes', 'tabla_documento' => 'Tabla desde documento'][$clave] ?? $clave;
     }
 
     public static function duracion(float $ms): string

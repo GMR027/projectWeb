@@ -8,7 +8,8 @@ const servidor = manejar => new Promise(ok => { const s = http.createServer(mane
 const leer = req => new Promise(ok => { let d = ''; req.on('data', c => d += c); req.on('end', () => ok(d)); });
 const json = (res, o, c = 200) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
 const CAT = { actividades: { descripcion: 'Lista', parametros: ['estado'] }, resumen: { descripcion: 'Resumen', parametros: [] } };
-const web = (visto = {}) => servidor(async (req, res) => {
+const web = (visto = {}, orden) => servidor(async (req, res) => {
+  if (req.url.startsWith('/api/ia/orden/')) { const b = new URLSearchParams(await leer(req)); (visto.ordenes ||= []).push([req.url, b]); return orden ? orden(req, res, b) : json(res, { success: false }, 404); }
   if (req.url === '/api/ia/consultas') return json(res, { success: true, csrf: 'tok', consultas: CAT });
   const c = new URLSearchParams(await leer(req)); visto.cuerpo = c; visto.csrf = req.headers['x-csrf-token'];
   json(res, { success: true, resultados: [{ nombre: 'actividades' }], texto: '### Actividades\n3.2 | Retiro' });
@@ -23,9 +24,9 @@ test('el prompt del plan lista solo las consultas del catálogo y avisa de la le
 
 test('con IA: elige consultas, las ejecuta y redacta; ignora consultas inventadas', async () => {
   const visto = {}, w = await web(visto);
-  const m = await ia(['{"consultas":[{"nombre":"actividades","params":{"estado":"atrasadas"}},{"nombre":"borrar_todo","params":{}}],"modificar":false}', '{"respuesta":"Hay una atrasada: 3.2","sugerencias":["¿Y las críticas?"]}']);
+  const m = await ia(['{"consultas":[{"nombre":"actividades","params":{"estado":"atrasadas"}},{"nombre":"borrar_todo","params":{}}],"modificar":false}', 'Hay una atrasada: **3.2**']);
   const r = await responder({ servidor: 'http://127.0.0.1:' + w.address().port, sesion: (u, o) => fetch(u, o), proyectoId: 10, pregunta: '¿qué está atrasado?', historial: [], clave: '', alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + m.address().port, modelo: 'm' } });
-  assert.strictEqual(r.respuesta, 'Hay una atrasada: 3.2'); assert.deepStrictEqual(r.sugerencias, ['¿Y las críticas?']); assert.strictEqual(r.sinIA, false);
+  assert.strictEqual(r.respuesta, 'Hay una atrasada: 3.2'); assert.ok(r.sugerencias.length); assert.strictEqual(r.sinIA, false);
   assert.deepStrictEqual(JSON.parse(visto.cuerpo.get('consultas')), [{ nombre: 'actividades', params: { estado: 'atrasadas' } }]);
   assert.strictEqual(visto.csrf, 'tok'); assert.strictEqual(visto.cuerpo.get('pregunta'), '¿qué está atrasado?'); assert.strictEqual(visto.cuerpo.get('completar'), '1');
   m.close(); w.close();
@@ -60,17 +61,60 @@ test('pideCambio detecta órdenes pero no preguntas sobre cambios; afirmaAccion 
   assert.strictEqual(afirmaAccion('La actividad 3.2 está al 0%'), false);
 });
 
-test('una orden de cambio nunca llega al modelo ni al servidor', async () => {
-  let llamadas = 0;
-  const w = await servidor(async (req, res) => { llamadas++; await leer(req); json(res, { success: true }); });
-  const r = await responder({ servidor: 'http://127.0.0.1:' + w.address().port, sesion: (u, o) => fetch(u, o), proyectoId: 10, pregunta: 'Borra la actividad 3.2', historial: [], clave: '', alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:1', modelo: 'm' } });
-  assert.match(r.respuesta, /solo consulta/); assert.strictEqual(llamadas, 0);
+const base = (w, m, mas = {}) => ({ servidor: 'http://127.0.0.1:' + w.address().port, sesion: (u, o) => fetch(u, o), proyectoId: 10, historial: [], clave: '', alAvanzar() {}, conexion: m && { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + m.address().port, modelo: 'm' }, ...mas });
+const ORDEN = { id: 7, texto: 'x', pasos: [{ n: 0, estado: 'lista', titulo: '3.2 · avance 80 %' }], intenciones: [], avisos: [], sin_ia: true };
+
+test('con un servidor sin órdenes, pedir un cambio se responde sin tocar nada ni llamar al modelo', async () => {
+  let llamadas = 0; const visto = {}, w = await web(visto), m = await servidor(async (req, res) => { llamadas++; await leer(req); json(res, {}); });
+  const r = await responder({ ...base(w, m), pregunta: 'Borra la actividad 3.2' });
+  assert.match(r.respuesta, /solo consulta/); assert.strictEqual(llamadas, 0); assert.strictEqual(visto.cuerpo, undefined);
+  m.close(); w.close();
+});
+
+test('una orden directa se prepara sin el modelo y devuelve la tarjeta: nada se confirma solo', async () => {
+  const visto = {}, w = await web(visto, (req, res) => json(res, req.url.endsWith('contexto') ? { success: true, tipo: 'orden', intenciones: [{ accion: 'avance', actividad: '3.2', valor: 80 }] } : { success: true, orden: ORDEN }));
+  const r = await responder({ ...base(w, null), pregunta: 'pon la 3.2 al 80%', pagina: '/programa?proyecto=10' });
+  assert.strictEqual(r.tipo, 'orden'); assert.strictEqual(r.orden.id, 7);
+  assert.deepStrictEqual(visto.ordenes.map(x => x[0]), ['/api/ia/orden/contexto', '/api/ia/orden/preparar']);
+  assert.strictEqual(visto.ordenes[0][1].get('pagina'), '/programa?proyecto=10'); assert.strictEqual(visto.ordenes[1][1].get('ia'), '');
   w.close();
 });
 
+test('una orden libre la clasifica el modelo; si dice que es pregunta, se responde como pregunta', async () => {
+  const visto = {}, w = await web(visto, (req, res) => json(res, req.url.endsWith('contexto') ? { success: true, tipo: 'ia', prompt: 'P', esquema: { type: 'object' } } : { success: true, orden: ORDEN }));
+  let m = await ia(['{"pasos":[{"accion":"avance","actividad":"3.2","valor":"80"}]}']);
+  let r = await responder({ ...base(w, m), pregunta: 'la 3.2 ya va en 80' });
+  assert.strictEqual(r.tipo, 'orden'); assert.strictEqual(visto.ordenes[1][1].get('ia'), '1'); assert.strictEqual(JSON.parse(visto.ordenes[1][1].get('intenciones'))[0].valor, '80'); m.close();
+  m = await ia(['{"pasos":[],"es_pregunta":true}', '{"consultas":[{"nombre":"actividades","params":{}}]}', 'Va en 80 %.']);
+  r = await responder({ ...base(w, m), pregunta: 'la obra va atrasada' });
+  assert.strictEqual(r.tipo, 'respuesta'); assert.strictEqual(r.respuesta, 'Va en 80 %.');
+  m.close(); w.close();
+});
+
+test('si las palabras clave bastan se llama al modelo una sola vez, los datos salen antes y el texto llega en vivo', async () => {
+  let llamadas = 0; const pasos = [];
+  const w = await servidor(async (req, res) => {
+    if (req.url === '/api/ia/consultas') return json(res, { success: true, csrf: 't', consultas: CAT });
+    const b = new URLSearchParams(await leer(req));
+    if (req.url.startsWith('/api/ia/orden/')) return json(res, { success: true, tipo: 'pregunta' });
+    assert.strictEqual(b.get('solo_claras'), '1'); json(res, { success: true, claras: true, resultados: [{ nombre: 'actividades', titulo: 'A', columnas: [], filas: [] }], texto: 'DATOS' });
+  });
+  const m = await servidor(async (req, res) => { llamadas++; await leer(req); res.write(JSON.stringify({ message: { content: 'Hay ' } }) + '\n'); res.end(JSON.stringify({ message: { content: 'dos.' }, done: true }) + '\n'); });
+  const r = await responder({ ...base(w, m), pregunta: '¿qué está atrasado?', alDatos: () => pasos.push('datos'), alTexto: t => pasos.push(t) });
+  assert.strictEqual(r.respuesta, 'Hay dos.'); assert.strictEqual(llamadas, 1); assert.deepStrictEqual(pasos, ['datos', 'Hay', 'Hay dos.']);
+  m.close(); w.close();
+});
+
+test('la página abierta solo cuenta si es del mismo servidor y proyecto; los editores nunca se recargan', () => {
+  const { paginaDe, puedeRecargar } = require('../src/ordenes');
+  assert.strictEqual(paginaDe('https://a.mx/materiales/editar?id=5', 'https://a.mx', 10), '/materiales/editar?id=5');
+  assert.strictEqual(paginaDe('https://a.mx/programa?proyecto=11', 'https://a.mx', 10), ''); assert.strictEqual(paginaDe('https://b.mx/programa?proyecto=10', 'https://a.mx', 10), '');
+  assert.strictEqual(puedeRecargar('https://a.mx/programa?proyecto=10'), true); assert.strictEqual(puedeRecargar('https://a.mx/vplan/ver?id=1'), false);
+});
+
 test('si el modelo afirma haber hecho un cambio se antepone la advertencia', async () => {
-  const w = await web(), m = await ia(['{"consultas":[{"nombre":"actividades","params":{}}]}', '{"respuesta":"Se ha eliminado la actividad 3.2"}']);
+  const w = await web(), m = await ia(['{"consultas":[{"nombre":"actividades","params":{}}]}', 'Se ha eliminado la actividad 3.2']);
   const r = await responder({ servidor: 'http://127.0.0.1:' + w.address().port, sesion: (u, o) => fetch(u, o), proyectoId: 10, pregunta: 'qué pasó con la 3.2', historial: [], clave: '', alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + m.address().port, modelo: 'm' } });
-  assert.match(r.respuesta, /^⚠ Este chat solo consulta/); assert.match(r.respuesta, /Se ha eliminado/);
+  assert.match(r.respuesta, /^⚠ No se cambió nada/); assert.match(r.respuesta, /Se ha eliminado/);
   m.close(); w.close();
 });
