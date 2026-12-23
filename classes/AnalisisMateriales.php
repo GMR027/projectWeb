@@ -254,66 +254,22 @@ class AnalisisMateriales extends HallazgosIA
 
     // ---------- fase 2: IA ----------
 
-    private static function instrucciones(): string
-    {
-        return <<<'TXT'
-Eres un especialista en control de materiales de obra (MSR, submittals y catálogo). Revisa la lista y reporta SOLO lo que de verdad está mal. Si no hay nada, devuelve la lista vacía: es una respuesta correcta.
-
-1) INCONSISTENCIAS entre el material, su submittal y su renglón del MSR que no sean cálculos simples (esos ya los detectó el sistema): el mismo material dos veces con nombres distintos, mismo modelo con marca distinta, especialidad que no corresponde al tipo de material, unidad absurda para ese material, submittal que agrupa materiales sin relación. Usa accion "nota".
-
-2) NOMBRES, solo en las líneas marcadas con «|nombre?»: el nombre trae la marca o el modelo revueltos o una errata. Repártelo en nombre_base (qué es) + marca + modelo + valor_extra (medida o capacidad) usando las MISMAS palabras del nombre actual; puedes corregir erratas. No agregues la marca del proveedor. Usa accion "renombrar_material" con params {material_id, nombre_base, marca, modelo, valor_extra}. Las demás líneas ya tienen buen nombre: no las renombres.
-
-Reglas estrictas:
-- Usa SOLO ids de la lista. Máximo 8 hallazgos, los más importantes primero.
-- "evidencia" es OBLIGATORIA: copia tal cual el dato de la lista que lo demuestra (máx. 200 caracteres). Que algo «no se mencione» o esté vacío no es una inconsistencia.
-- "titulo" máx. 90 caracteres; "descripcion" máx. 200; "texto" máx. 120.
-- "categoria": nombre, msr, submittals, incompleto, fechas, duplicados, vinculos u otro. "severidad": baja, media o alta.
-
-Formato (JSON estricto):
-{"hallazgos":[{"categoria":"duplicados","severidad":"media","titulo":"","descripcion":"","evidencia":"","materiales":[0],"submittals":[],"solucion":{"texto":"","accion":"nota","params":{}}}]}
-TXT;
-    }
-
-    /** Un lote de la IA por cada 25 materiales: una línea por material con lo que sabe el catálogo, el submittal y el MSR */
+    /**
+     * La IA solo reparte los nombres que traen la marca o el modelo revueltos: todo lo demás lo revisan las reglas del sistema. Si no hay
+     * ninguno así, no se le pregunta nada.
+     */
     public static function lotes(Proyecto $p, array $sistema): array
     {
-        $pid = (int)$p->id;
-        $mats = self::filas("SELECT * FROM materiales WHERE proyecto_id = $pid ORDER BY especialidad, nombre");
-        $subs = [];
-        foreach (self::filas("SELECT * FROM submittals WHERE proyecto_id = $pid") as $s) $subs[(int)$s['id']] = $s;
-        $subDe = [];
-        foreach (self::filas("SELECT sm.material_id, sm.submittal_id FROM submittal_materiales sm JOIN submittals s ON s.id = sm.submittal_id WHERE s.proyecto_id = $pid") as $f) $subDe[(int)$f['material_id']][] = (int)$f['submittal_id'];
-        $items = [];
-        foreach (self::filas("SELECT * FROM msr_items WHERE proyecto_id = $pid ORDER BY id") as $i) $items[(int)$i['material_id']][] = $i;
-        $uso = [];
-        foreach (self::filas("SELECT am.material_id, COUNT(*) n, MIN(a.fecha_inicio) ini FROM actividad_materiales am JOIN actividades a ON a.id = am.actividad_id JOIN partidas pa ON pa.id = a.partida_id WHERE pa.proyecto_id = $pid GROUP BY am.material_id") as $f) $uso[(int)$f['material_id']] = $f;
-        $ya = [];
-        foreach ($sistema as $h) foreach ($h['materiales'] as $mid) $ya[$mid][] = $h['titulo'];
-
+        $mats = array_values(array_filter(self::filas('SELECT * FROM materiales WHERE proyecto_id = ' . (int)$p->id . ' ORDER BY especialidad, nombre'), fn($m) => self::nombreRevuelto($m)));
         $lotes = [];
-        $trozos = array_chunk($mats, self::LOTE);
-        foreach ($trozos as $k => $trozo) {
-            $lineas = [];
-            $subIds = [];
-            foreach ($trozo as $m) {
-                $id = (int)$m['id'];
-                $mi = $items[$id][0] ?? null;
-                foreach ($subDe[$id] ?? [] as $sid) $subIds[$sid] = true;
-                $lineas[] = $id . '|ref:' . self::corto($m['referencia'], 12) . '|nombre:' . self::corto($m['nombre'], 110) . '|base:' . (($m['nombre_base'] ?? $m['nombre']) === $m['nombre'] ? '=' : self::corto((string)$m['nombre_base'], 60)) . '|marca:' . self::corto($m['marca'], 25) . '|modelo:' . self::corto($m['modelo'], 30)
-                    . '|extra:' . self::corto($m['valor_extra'], 25) . '|esp:' . self::corto($m['especialidad'], 20) . '|cant:' . ($m['cantidad'] !== null ? rtrim(rtrim($m['cantidad'], '0'), '.') : '') . ' ' . self::corto($m['unidad'], 8)
-                    . '|compra:' . $m['compra'] . '|entrega:' . ($m['fecha_entrega_real'] ? 'real ' . $m['fecha_entrega_real'] : ($m['fecha_entrega_prog'] ?: '-')) . '|sub:' . (implode(',', $subDe[$id] ?? []) ?: '-')
-                    . '|msr:' . ($mi ? (self::corto($mi['proveedor'], 20) ?: 'sin proveedor') . ' st' . $mi['status'] : 'no está') . '|act:' . (int)($uso[$id]['n'] ?? 0) . (self::nombreRevuelto($m) ? '|nombre?' : '') . ($ya[$id] ?? [] ? '|ya:' . self::corto(implode('; ', array_slice($ya[$id], 0, 2)), 90) : '');
-            }
-            $sl = [];
-            foreach (array_keys($subIds) as $sid) {
-                $s = $subs[$sid] ?? null;
-                if ($s) $sl[] = $sid . '|' . ($s['numero_submittal'] ?: '-') . '|' . $s['estatus'] . '|' . $s['fecha'] . '|' . self::corto($s['departamento'], 25);
-            }
-            $desde = $k * self::LOTE + 1;
-            $hasta = $desde + count($trozo) - 1;
-            $lotes[] = ['titulo' => "Materiales {$desde} a {$hasta} de " . count($mats), 'ids' => array_map(fn($m) => (int)$m['id'], $trozo), 'prompt' => self::instrucciones() . Plantillas::contexto($p)
-                . "\n\n## MATERIALES A REVISAR (id|ref|nombre actual|base|marca|modelo|extra|especialidad|cantidad|compra|entrega|submittals|MSR|actividades que lo usan|ya detectado)\nHoy: " . date('Y-m-d') . "\n" . implode("\n", $lineas)
-                . "\n\n## SUBMITTALS DE ESTOS MATERIALES (id|número|estatus|fecha de envío|departamento)\n" . ($sl ? implode("\n", $sl) : '(ninguno)') . "\n\nResponde SOLO con el JSON."];
+        foreach (array_chunk($mats, self::LOTE) as $k => $trozo) {
+            $prompt = "Eres almacenista de obra. Reparte cada nombre en: nombre_base (qué es), marca, modelo y valor_extra (medida, capacidad o color). Usa las MISMAS palabras del nombre, sin agregar ni quitar; puedes corregir erratas. Deja vacío lo que el nombre no diga.\n"
+                . "Ejemplo: «Cámara AVIGILON H5A-BO2 4MP» → nombre_base «Cámara», marca «Avigilon», modelo «H5A-BO2», valor_extra «4MP».\n\n## MATERIALES (id | nombre)\n" . implode("\n", array_map(fn($m) => $m['id'] . ' | ' . self::corto($m['nombre'], 200), $trozo))
+                . "\n\nDevuelve SOLO un JSON: {\"nombres\":[{\"id\":0,\"nombre_base\":\"\",\"marca\":\"\",\"modelo\":\"\",\"valor_extra\":\"\"}]}";
+            $t = ['type' => 'string'];
+            $uno = ['type' => 'object', 'properties' => ['id' => ['type' => 'integer'], 'nombre_base' => $t, 'marca' => $t, 'modelo' => $t, 'valor_extra' => $t], 'required' => ['id', 'nombre_base', 'marca', 'modelo', 'valor_extra']];
+            $lotes[] = ['titulo' => 'Nombres ' . ($k * self::LOTE + 1) . ' a ' . ($k * self::LOTE + count($trozo)) . ' de ' . count($mats) . ' por ordenar', 'ids' => array_map(fn($m) => (int)$m['id'], $trozo), 'prompt' => $prompt,
+                'esquema' => ['type' => 'object', 'properties' => ['nombres' => ['type' => 'array', 'items' => $uno, 'maxItems' => count($trozo)]], 'required' => ['nombres']]];
         }
         return $lotes;
     }
@@ -332,7 +288,10 @@ TXT;
         self::$descartadas = 0;
         $out = [];
         foreach ($respuestas as $r) {
-            foreach ((array)($r['hallazgos'] ?? []) as $h) {
+            // «hallazgos»: respuestas de versiones anteriores que se reutilizan; pasan por las mismas comprobaciones
+            $nombres = array_map(fn($x) => ['categoria' => 'nombre', 'severidad' => 'baja', 'titulo' => 'Ordenar nombre: ' . ($mats[(int)($x['id'] ?? 0)]['nombre'] ?? ''), 'descripcion' => 'Separar marca, modelo y medida', 'materiales' => [(int)($x['id'] ?? 0)],
+                'solucion' => ['texto' => 'Separar la marca, el modelo y la medida en sus campos', 'accion' => 'renombrar_material', 'params' => ['material_id' => (int)($x['id'] ?? 0)] + $x]], array_filter((array)($r['nombres'] ?? []), 'is_array'));
+            foreach (array_merge((array)($r['hallazgos'] ?? []), $nombres) as $h) {
                 if (!is_array($h)) continue;
                 $titulo = self::corto($h['titulo'] ?? '', 250);
                 $desc = self::corto($h['descripcion'] ?? '', 500);
@@ -459,7 +418,7 @@ TXT;
         $corrida = (int)$db->insert_id;
         \Classes\Revisiones::registrarEjecucion($pid, 'materiales');
         $resueltas = [];
-        foreach (self::filas("SELECT huella FROM analisis_materiales_hallazgos WHERE proyecto_id = $pid AND estado <> 'pendiente'") as $f) $resueltas[$f['huella']] = true;
+        foreach (self::filas("SELECT huella FROM analisis_materiales_hallazgos WHERE proyecto_id = $pid AND estado NOT IN ('pendiente', 'obsoleta')") as $f) $resueltas[$f['huella']] = true;
         $nuevos = $actualizados = $ya = 0;
         $vistos = [];
         foreach ($hallazgos as $h) {

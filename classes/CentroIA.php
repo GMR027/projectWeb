@@ -37,7 +37,7 @@ class CentroIA
     {
         $pid = (int)$p->id;
         $out = [];
-        $unica = fn(string $tabla) => "i.id IN (SELECT m FROM (SELECT MAX(id) m FROM $tabla WHERE proyecto_id = $pid AND estado = 'pendiente' AND huella NOT IN (SELECT huella FROM $tabla WHERE proyecto_id = $pid AND estado <> 'pendiente') GROUP BY huella) t)";
+        $unica = fn(string $tabla) => "i.id IN (SELECT m FROM (SELECT MAX(id) m FROM $tabla WHERE proyecto_id = $pid AND estado = 'pendiente' AND huella NOT IN (SELECT huella FROM $tabla WHERE proyecto_id = $pid AND estado NOT IN ('pendiente', 'obsoleta')) GROUP BY huella) t)";
         foreach (self::filas("SELECT i.* FROM inconsistencias i WHERE i.proyecto_id = $pid AND i.estado = 'pendiente' AND " . $unica('inconsistencias')) as $x) {
             $s = json_decode($x['solucion_json'], true) ?: [];
             $out[] = ['herramienta' => 'inconsistencias', 'id' => (int)$x['id'], 'titulo' => $x['titulo'], 'descripcion' => $x['descripcion'], 'severidad' => $x['severidad'], 'categoria' => Inconsistencias::CATEGORIAS[$x['categoria']] ?? $x['categoria'],

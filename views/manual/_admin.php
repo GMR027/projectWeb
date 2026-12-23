@@ -232,7 +232,7 @@ HTML],
 <h4>Dos fuentes de hallazgos</h4>
 <ol>
 <li><strong>Reglas del sistema (sin IA) ①.</strong> El botón <em>Revisar ahora (sin IA)</em> corre al instante decenas de verificaciones: fechas, estatus contra avance, hitos, días no hábiles, dependencias, partidas desactualizadas, materiales, restricciones, submittals, reportes y duplicados.</li>
-<li><strong>Análisis con IA.</strong> Desde la app de escritorio, la IA lee la bitácora y los reportes de cada partida para encontrar lo que las reglas no ven. Solo llega lo que se puede comprobar con una frase real de la obra; lo demás se descarta y la app te dice cuánto fue. Los cambios de nombre se aceptan uno por uno, nunca en grupo.</li>
+<li><strong>Análisis con IA.</strong> Desde la app de escritorio, la IA lee las notas de la bitácora y los reportes que nombran una actividad (terminó, va al 80%, empieza tal día, tiene un problema) y el sistema las compara con tus datos. Al terminar, lo que propuso antes y ya no aplica queda como obsoleto. Los cambios de nombre se aceptan uno por uno, nunca en grupo.</li>
 </ol>
 <h4>Atender un hallazgo ②③</h4>
 <ol>

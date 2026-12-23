@@ -74,8 +74,11 @@ abstract class HallazgosIAController
         if ($lotes) [$cuerpo['respuestas'], $lotes] = $m::completarOmitidos((int)$p->id, $cuerpo['respuestas'], $lotes, $modelo);
         $ia = $m::normalizarIA($p, $cuerpo['respuestas'], $sistema);
         $r = $m::guardar($p, array_merge($sistema, $ia), $modelo, ['del_sistema' => count($sistema), 'de_la_ia' => count($ia)]);
+        // Solo tras un análisis completo: si un paquete falló, lo anterior sigue siendo lo último que se sabe
+        $completo = $modelo !== '' && !array_filter((array)$lotes, fn($l) => ($l['estado'] ?? 'ok') === 'error');
+        $retiradas = $completo ? $m::retirarViejas((int)$p->id, (int)$r['corrida']) : 0;
         $lotes = $lotes ? $m::guardarLotes($p, $r['corrida'], $lotes) : 0;
-        json_respuesta(['success' => true, 'del_sistema' => count($sistema), 'de_la_ia' => count($ia), 'descartadas' => $m::$descartadas, 'lotes' => $lotes] + $r);
+        json_respuesta(['success' => true, 'del_sistema' => count($sistema), 'de_la_ia' => count($ia), 'descartadas' => $m::$descartadas, 'retiradas' => $retiradas, 'lotes' => $lotes] + $r);
     }
 
     /** Revisión rápida solo con las reglas del sistema (sin IA) */

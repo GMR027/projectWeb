@@ -50,7 +50,6 @@ class Inconsistencias extends HallazgosIA
         'dup_codigo' => 'Código repetido', 'nomenclatura' => 'Nombre por ordenar', 'duracion_atipica' => 'Duración atípica', 'secuencia' => 'Secuencia lógica del programa',
         'ajustar_progreso' => 'Avance corregido a mano', 'fijar_status' => 'Estatus corregido a mano',
     ];
-    public const PAQUETE_MAX = 22;
 
     private static function fecha($v): ?string
     {
@@ -378,7 +377,7 @@ class Inconsistencias extends HallazgosIA
         $db = self::db();
         $h = self::detectarSistema($p);
         $resueltas = [];
-        foreach (self::filas("SELECT huella FROM inconsistencias WHERE proyecto_id = $pid AND estado <> 'pendiente'") as $f) $resueltas[$f['huella']] = true;
+        foreach (self::filas("SELECT huella FROM inconsistencias WHERE proyecto_id = $pid AND estado NOT IN ('pendiente', 'obsoleta')") as $f) $resueltas[$f['huella']] = true;
         $h = array_values(array_filter($h, fn($x) => !isset($resueltas[$x['huella']])));
         $previo = self::filas("SELECT huellas_json, metricas_json FROM vigilancia_estado WHERE proyecto_id = $pid")[0] ?? null;
         $vistas = $previo ? array_flip((array)json_decode($previo['huellas_json'], true)) : [];
@@ -414,89 +413,108 @@ class Inconsistencias extends HallazgosIA
 
     // ---------- fase 2: revisión con IA ----------
 
-    private static function instrucciones(): string
+    /** Qué puede afirmar una nota de obra sobre una actividad; lo que se propone con cada cosa lo decide el sistema (deNotas) */
+    private const DICE = ['termino' => 'la actividad completa ya se terminó', 'avance' => 'da su porcentaje de avance', 'empieza' => 'da la fecha en que empieza o empezará',
+        'resuelto' => 'ya se resolvió algo que la detenía', 'problema' => 'hay un atraso, faltante u obstáculo que la afecta'];
+
+    /** Notas de bitácora y reportes que nombran alguna actividad: clave estable («B12», «R4») => [línea completa, texto, fecha, ids candidatas] */
+    private static function notas(array $ctx): array
     {
-        return <<<'TXT'
-Eres un auditor de datos de proyectos de construcción. Revisa CADA ACTIVIDAD de la lista, una por una (sus fechas, duración, avance, predecesoras, materiales y restricciones), contrastándola con la bitácora y los reportes diarios, y detecta INCONSISTENCIAS en la información que no son simples cálculos (esos ya los detectó el sistema). También revisa la NOMENCLATURA: ortografía, mayúsculas y estilo uniforme (verbo en infinitivo + objeto + ubicación) sin cambiar el significado, proponiendo renombrar_actividad solo para corregir erratas: contradicciones entre lo que dicen la bitácora o los reportes y el avance o las fechas, actividades repetidas o casi iguales con otro nombre, materiales o restricciones asignados a una actividad que no corresponde, nombres que no corresponden a su partida, duraciones absurdas frente a actividades parecidas, restricciones que el texto indica ya resueltas, etc.
-
-Reglas estrictas:
-- Reporta SOLO inconsistencias reales sustentadas en los datos de abajo; si no hay, devuelve la lista vacía. No inventes ni repitas lo que ya detectó el sistema.
-- Cada hallazgo debe ser sobre una o más ACTIVIDADES concretas (la partida es solo el agrupador): usa SOLO ids de las actividades de la lista en "actividades"; sin al menos un id válido el hallazgo se descarta. Máximo 8 hallazgos, los más importantes primero.
-- "titulo" breve (máx. 100 caracteres); "descripcion" cita el dato que lo sustenta (máx. 300 caracteres).
-- "evidencia" es OBLIGATORIA: una frase copiada tal cual de la bitácora, del reporte o de los datos, que hable de ESA actividad (máx. 200 caracteres). Si no puedes citarla, no reportes el hallazgo.
-- Que algo «no se mencione» no es una inconsistencia. Un avance solo se cambia si la cita dice el porcentaje o que se terminó. Dos actividades iguales en naves, niveles o zonas distintas no son repetidas.
-- "categoria": fechas, avance, calendario, dependencias, materiales, restricciones, submittals, reportes, duplicados, estructura u otro.
-- "severidad": baja, media o alta. Reserva «critica» para riesgo de seguridad o de ruta crítica; la IA no puede marcarla.
-- Coherencia acción↔categoría: una restricción sin fecha NO se corrige poniendo fechas; una duda de materiales no se corrige moviendo el programa. Si no hay una acción segura y sustentada, usa "nota".
-- "solucion": {"texto": qué propones hacer (máx. 200 caracteres), "accion": una de las siguientes, "params": sus parámetros}.
-  Acciones: nota {} · ajustar_fechas {actividad_id, inicio, fin} (YYYY-MM-DD) · ajustar_progreso {actividad_id, progreso 0-100} · sincronizar_status {actividad_id} · resolver_restriccion {restriccion_id} · marcar_comprado {material_id} · renombrar_actividad {actividad_id, nombre} · editar_descripcion {actividad_id, descripcion}.
-  Usa una acción distinta de "nota" solo cuando los datos la respalden claramente.
-
-Formato (JSON estricto):
-{"hallazgos":[{"categoria":"avance","severidad":"media","titulo":"","descripcion":"","evidencia":"","actividades":[0],"solucion":{"texto":"","accion":"nota","params":{}}}]}
-TXT;
+        $out = [];
+        foreach ($ctx['bitacora'] as $b) $out['B' . $b['id']] = ["{$b['fecha']} {$b['importancia']} {$b['depto']}: {$b['texto']}", $b['texto'], $b['fecha'], []];
+        foreach ($ctx['reportes'] as $r) $out['R' . $r['id']] = ["{$r['fecha']} {$r['area']} [" . implode(',', $r['actividades']) . "]: {$r['texto']}", $r['texto'], $r['fecha'], $r['actividades']];
+        foreach ($out as $k => &$n) {
+            foreach ($ctx['actividades'] as $id => $a) if (VerificaIA::habla($n[1], (string)$a['codigo'], $a['nombre'])) $n[3][] = $id;
+            $n[3] = array_slice(array_values(array_filter(array_unique($n[3]), fn($i) => isset($ctx['actividades'][$i]))), 0, 6);
+            if (!$n[3]) unset($out[$k]);
+        }
+        return $out;
     }
 
-    /** Prompts por paquete de actividades (por partida) más una revisión cruzada de nombres para encontrar repetidas entre partidas */
+    /**
+     * Lo único que las reglas no pueden leer es el texto libre: por cada nota de obra la IA dice de qué actividad habla y qué afirma.
+     * La comparación con los datos y la solución las arma el sistema, así la respuesta es corta y no puede inventar.
+     */
     public static function lotes(Proyecto $p, array $sistema): array
     {
         $ctx = Programador::contexto($p);
-        $porPartida = [];
-        foreach ($ctx['actividades'] as $a) $porPartida[$a['partida']][] = $a;
-        $bit = array_map(fn($b) => "{$b['fecha']} {$b['importancia']} {$b['depto']}: " . self::corto($b['texto'], 200), array_slice($ctx['bitacora'], 0, 12));
-        $yaPorAct = [];
-        foreach ($sistema as $h) foreach ($h['actividades'] as $i) $yaPorAct[$i][] = $h['titulo'];
-
-        $trozos = [];
-        $pend = [];
-        $nombres = [];
-        foreach ($porPartida as $nombre => $lista) {
-            foreach (array_chunk($lista, self::PAQUETE_MAX) as $k => $t) {
-                $etq = self::corto($nombre, 40) . (count($lista) > self::PAQUETE_MAX ? ' (' . ($k + 1) . ')' : '');
-                if (count($t) >= 10) { $trozos[] = [$etq, $t]; continue; }
-                if (count($pend) + count($t) > self::PAQUETE_MAX) { $trozos[] = [implode(' + ', $nombres), $pend]; $pend = []; $nombres = []; }
-                array_push($pend, ...$t); $nombres[] = $etq;
-            }
-        }
-        if ($pend) $trozos[] = [implode(' + ', $nombres), $pend];
-
+        $notas = self::notas($ctx);
         $lotes = [];
-        $totalActs = count($ctx['actividades']);
         $hechas = 0;
-        foreach ($trozos as $i => [$titulo, $acts]) {
-            $ids = array_column($acts, 'id');
-            $desde = $hechas + 1;
-            $hechas += count($acts);
+        foreach (array_chunk($notas, 12, true) as $trozo) {
             $lineas = [];
-            foreach ($acts as $a) {
-                $pr = implode(',', array_map(fn($d) => $d['id'] . ($d['tipo'] !== 'FS' ? $d['tipo'] : ''), $a['predecesoras']));
-                $m = implode(';', array_map(fn($x) => self::corto($x['nombre'], 35) . '(' . ($x['entrega_real'] ? 'entregado' : ($x['entrega_prog'] ?: 'sin fecha')) . ')', $a['materiales']));
-                $r = implode(';', array_map(fn($x) => self::corto($x['tipo'] . ': ' . $x['descripcion'], 55), $a['restricciones']));
-                $lineas[] = $a['id'] . '|' . $a['codigo'] . '|' . self::corto($a['nombre'], 65) . '|' . substr($a['inicio'], 2) . '→' . substr($a['fin'], 2) . '|' . $a['dur'] . 'd|' . $a['progreso'] . '%'
-                    . ($pr !== '' ? '|pred:' . $pr : '') . ($m !== '' ? '|mat:' . $m : '') . ($r !== '' ? '|rest:' . $r : '');
+            $ids = [];
+            foreach ($trozo as $k => $n) {
+                $ids = array_merge($ids, $n[3]);
+                $lineas[] = "$k. «" . $n[1] . "»\n   Candidatas: " . implode('; ', array_map(function ($i) use ($ctx) {
+                    $a = $ctx['actividades'][$i];
+                    return "{$a['codigo']} " . self::corto($a['nombre'], 60) . " ({$a['progreso']}%, " . date('d/m/Y', strtotime($a['inicio'])) . ' a ' . date('d/m/Y', strtotime($a['fin'])) . ')';
+                }, $n[3]));
             }
-            $rep = [];
-            foreach ($ctx['reportes'] as $r) if (array_intersect($r['actividades'], $ids)) $rep[] = "{$r['fecha']} {$r['area']} [" . implode(',', array_intersect($r['actividades'], $ids)) . ']: ' . self::corto($r['texto'], 200);
-            $ya = [];
-            foreach ($ids as $id) foreach ($yaPorAct[$id] ?? [] as $t) $ya[$t] = 1;
-            $prompt = self::instrucciones() . Plantillas::contexto($p) . "\n\n## ACTIVIDADES A REVISAR (partida: $titulo)\nHoy: {$ctx['hoy']} · proyecto {$ctx['proyecto']['inicio']} → {$ctx['proyecto']['fin']}"
-                . "\n\n## ACTIVIDADES (id|código|nombre|inicio→fin|duración|avance|pred|mat|rest)\n" . implode("\n", $lineas)
-                . "\n\n## YA DETECTADO POR EL SISTEMA (no lo repitas)\n" . ($ya ? implode("\n", array_slice(array_keys($ya), 0, 15)) : '(nada)')
-                . "\n\n## BITÁCORA RECIENTE\n" . ($bit ? implode("\n", $bit) : '(vacía)')
-                . "\n\n## REPORTES DIARIOS QUE MENCIONAN ESTAS ACTIVIDADES\n" . ($rep ? implode("\n", array_slice($rep, 0, 6)) : '(ninguno)')
-                . "\n\nResponde SOLO con el JSON.";
-            $codigos = array_values(array_unique(array_map(fn($a) => strtok($a['partida'], ' '), $acts)));
-            $lotes[] = ['titulo' => "Actividades {$desde} a {$hechas} de {$totalActs} (partida" . (count($codigos) > 1 ? 's' : '') . ' ' . implode(', ', array_slice($codigos, 0, 4)) . (count($codigos) > 4 ? '…' : '') . ')', 'prompt' => $prompt, 'ids' => $ids];
-        }
-        // revisión cruzada de nombres: solo nombres, en una sola pasada, para encontrar repetidas entre partidas distintas
-        if (count($ctx['actividades']) > 30) {
-            $todas = array_map(fn($a) => $a['id'] . '|' . self::corto($a['partida'], 18) . '|' . self::corto($a['nombre'], 55), array_values($ctx['actividades']));
-            foreach (array_chunk($todas, 160) as $j => $trozo) {
-                $lotes[] = ['titulo' => 'Comparación de nombres entre las ' . $totalActs . ' actividades' . (count($todas) > 160 ? ' (' . ($j + 1) . ' de ' . ceil(count($todas) / 160) . ')' : ''), 'ids' => [], 'prompt' => self::instrucciones()
-                    . "\n\nEn esta pasada SOLO busca actividades REPETIDAS o casi iguales (aunque estén en partidas distintas) y nombres que no correspondan a su partida; usa categoria «duplicados» o «estructura» y accion «nota».\n\n## ACTIVIDADES (id|partida|nombre)\n" . implode("\n", $trozo) . "\n\nResponde SOLO con el JSON."];
-            }
+            $prompt = "Eres residente de obra. Para cada NOTA di de cuál de sus actividades candidatas habla y qué afirma sobre ella.\n- \"actividad\": solo su código.\n- \"dice\": "
+                . implode('; ', array_map(fn($k, $t) => "$k = $t", array_keys(self::DICE), self::DICE)) . ".\n- Terminar una parte no es terminar la actividad completa. Omite las notas que no afirmen nada; si dudas, omítela.\n\n## NOTAS\n" . implode("\n", $lineas)
+                . "\n\nDevuelve SOLO un JSON: {\"notas\":[{\"nota\":\"\",\"actividad\":\"\",\"dice\":\"\"}]}";
+            $una = ['type' => 'object', 'properties' => ['nota' => ['type' => 'string', 'enum' => array_map('strval', array_keys($trozo))], 'actividad' => ['type' => 'string', 'enum' => array_values(array_unique(array_map(fn($i) => (string)$ctx['actividades'][$i]['codigo'], $ids)))], 'dice' => ['type' => 'string', 'enum' => array_keys(self::DICE)]], 'required' => ['nota', 'actividad', 'dice']];
+            $lotes[] = ['titulo' => 'Notas de obra ' . ($hechas + 1) . ' a ' . ($hechas + count($trozo)) . ' de ' . count($notas), 'ids' => array_values(array_unique($ids)), 'prompt' => $prompt,
+                'esquema' => ['type' => 'object', 'properties' => ['notas' => ['type' => 'array', 'items' => $una, 'maxItems' => count($trozo) + 4]], 'required' => ['notas']]];
+            $hechas += count($trozo);
         }
         return $lotes;
+    }
+
+    /** Convierte lo que la IA entendió de cada nota en un hallazgo, solo si no coincide con los datos de la actividad */
+    private static function deNotas(array $dichos, array $ctx): array
+    {
+        $notas = self::notas($ctx);
+        $f = fn(string $d) => date('d/m/Y', strtotime($d));
+        $out = [];
+        foreach ($dichos as $x) {
+            $n = is_array($x) ? ($notas[$x['nota'] ?? ''] ?? null) : null;
+            if (!$n) continue;
+            $id = null;
+            foreach ($n[3] as $i) if ((string)$ctx['actividades'][$i]['codigo'] === trim(strtok((string)($x['actividad'] ?? ''), ' ') ?: '')) $id = $i;
+            if ($id === null) continue;
+            $a = $ctx['actividades'][$id];
+            $quien = "{$a['codigo']} " . self::corto($a['nombre'], 60);
+            // El porcentaje o la fecha tienen que estar en la frase que habla de esta actividad, no en la de otra
+            $frase = count($n[3]) === 1 ? $n[1] : implode(' ', array_filter(preg_split('/(?<=[.;])\s+/u', $n[1]), fn($t) => VerificaIA::habla($t, (string)$a['codigo'], $a['nombre'])));
+            $accion = 'nota';
+            $params = [];
+            [$cat, $titulo, $texto] = ['avance', '', ''];
+            switch ($x['dice'] ?? '') {
+                case 'termino':
+                    if ($a['progreso'] >= 100 || !self::respaldada('ajustar_progreso', ['actividad_id' => $id, 'progreso' => 100], $frase, [], $ctx)) continue 2;
+                    [$titulo, $texto, $accion, $params] = ["$quien: la obra dice que terminó y está al {$a['progreso']}%", 'Poner el avance en 100%.', 'ajustar_progreso', ['actividad_id' => $id, 'progreso' => 100]];
+                    break;
+                case 'avance':
+                    preg_match_all('/(\d{1,3})\s*(?:%|por ciento)/u', $frase, $m);
+                    if (count($m[1]) !== 1 || (int)$m[1][0] > 100 || (int)$m[1][0] <= $a['progreso']) continue 2;   // un avance menor suele ser una nota vieja
+                    [$titulo, $texto, $accion, $params] = ["$quien: la obra reporta {$m[1][0]}% y está al {$a['progreso']}%", "Poner el avance en {$m[1][0]}%.", 'ajustar_progreso', ['actividad_id' => $id, 'progreso' => (int)$m[1][0]]];
+                    break;
+                case 'empieza':
+                    $dichas = FechasDichas::enTexto($frase, $n[2]);
+                    if (count($dichas) !== 1 || $a['progreso'] > 0 || $a['fija'] || $dichas[0]['fecha'] === $a['inicio']) continue 2;
+                    $ini = $dichas[0]['fecha'];
+                    $cat = 'fechas';
+                    [$titulo, $texto, $accion, $params] = ["$quien: la obra dice que empieza el {$f($ini)} y está programada para el {$f($a['inicio'])}", "Mover el inicio al {$f($ini)}.", 'ajustar_fechas',
+                        ['actividad_id' => $id, 'inicio' => $ini, 'fin' => $a['hito'] ? $ini : (new Calendario((int)$ctx['proyecto']['id']))->calcularFechaFin($ini, max(1, $a['dur'])), 'dur' => $a['dur']]];
+                    break;
+                case 'resuelto':
+                    if (!$a['restricciones']) continue 2;
+                    $cat = 'restricciones';
+                    [$titulo, $texto] = ["$quien: la obra dice que ya se resolvió algo y su restricción sigue activa", 'Revisa si la restricción «' . self::corto($a['restricciones'][0]['descripcion'], 90) . '» ya se puede cerrar.'];
+                    break;
+                case 'problema':
+                    if ($a['progreso'] >= 100 || $a['restricciones']) continue 2;
+                    $cat = 'restricciones';
+                    [$titulo, $texto] = ["$quien: hay un problema reportado y no tiene restricción registrada", 'Si la detiene, registra la restricción con responsable y fecha.'];
+                    break;
+                default: continue 2;
+            }
+            $out[$id . $x['dice']] ??= ['categoria' => $cat, 'severidad' => 'media', 'titulo' => $titulo, 'descripcion' => "Nota del {$f($n[2])}: «" . self::corto($n[1], 240) . '»', 'evidencia' => self::corto($n[1], 240),
+                'actividades' => [$id], 'solucion' => ['texto' => $texto, 'accion' => $accion, 'params' => $params]];
+        }
+        return $out;
     }
 
     /** Valida lo que dijo la IA: ids del proyecto, categorías y acciones permitidas con sus parámetros; si algo no cuadra, la solución queda como «nota» */
@@ -554,7 +572,8 @@ TXT;
         self::$descartadas = 0;
         $out = [];
         foreach ($respuestas as $r) {
-            foreach ((array)($r['hallazgos'] ?? []) as $h) {
+            // «hallazgos»: respuestas de versiones anteriores que se reutilizan; pasan por las mismas comprobaciones
+            foreach (array_merge((array)($r['hallazgos'] ?? []), self::deNotas((array)($r['notas'] ?? []), $ctx)) as $h) {
                 if (!is_array($h)) continue;
                 $titulo = self::corto($h['titulo'] ?? '', 200);
                 $desc = self::corto($h['descripcion'] ?? '', 500);
@@ -580,7 +599,7 @@ TXT;
                     $params = [];
                 } else {
                     $l = VerificaIA::cita($ev, $relato);
-                    $suya = $l !== null && array_filter($ids, fn($i) => VerificaIA::habla($l, (string)$acts[$i]['codigo'], $acts[$i]['nombre']));
+                    $suya = $l !== null && array_filter($ids, fn($i) => VerificaIA::habla($l, (string)$acts[$i]['codigo'], $acts[$i]['nombre']) || preg_match('/^\S+ [^\[]*\[(?:\d+,)*' . (int)$i . '(?:,\d+)*\]:/', $l));
                     $propia = $l === null && VerificaIA::cita($ev, $datos) !== null && !in_array($cat, ['materiales', 'restricciones', 'submittals', 'avance', 'reportes'], true);   // esas las revisan mejor las reglas
                     if ((!$suya && !$propia) || (VerificaIA::esAusencia($titulo . '. ' . $desc) && !$suya)) { self::$descartadas++; continue; }
                     // Coherencia acción↔categoría: no se mueve el programa para resolver una restricción o un material
@@ -721,7 +740,7 @@ TXT;
         $corrida = (int)$db->insert_id;
         \Classes\Revisiones::registrarEjecucion($pid, 'inconsistencias');
         $resueltas = [];
-        foreach (self::filas("SELECT huella FROM inconsistencias WHERE proyecto_id = $pid AND estado <> 'pendiente'") as $f) $resueltas[$f['huella']] = true;
+        foreach (self::filas("SELECT huella FROM inconsistencias WHERE proyecto_id = $pid AND estado NOT IN ('pendiente', 'obsoleta')") as $f) $resueltas[$f['huella']] = true;
         $nuevos = $actualizados = $ya = 0;
         $vistos = [];
         foreach ($hallazgos as $h) {

@@ -73,11 +73,11 @@ class Programador
             ];
         }
 
-        $bitacora = array_map(fn($f) => ['fecha' => $f['fecha'], 'depto' => $f['departamento'], 'importancia' => $f['importancia'], 'texto' => self::corto($f['descripcion'], 320)],
-            self::filas("SELECT fecha, departamento, importancia, descripcion FROM bitacora WHERE proyecto_id = $pid ORDER BY FIELD(importancia,'critica','alta','media','baja'), fecha DESC LIMIT 40"));
+        $bitacora = array_map(fn($f) => ['id' => (int)$f['id'], 'fecha' => $f['fecha'], 'depto' => $f['departamento'], 'importancia' => $f['importancia'], 'texto' => self::corto($f['descripcion'], 320)],
+            self::filas("SELECT id, fecha, departamento, importancia, descripcion FROM bitacora WHERE proyecto_id = $pid ORDER BY FIELD(importancia,'critica','alta','media','baja'), fecha DESC LIMIT 40"));
         $reportes = [];
-        foreach (self::filas("SELECT fecha, area, comentarios, actividades_json FROM reportes_diarios WHERE proyecto_id = $pid AND comentarios <> '' ORDER BY fecha DESC LIMIT 15") as $f) {
-            $reportes[] = ['fecha' => $f['fecha'], 'area' => $f['area'], 'texto' => self::corto($f['comentarios'], 320), 'actividades' => array_values(array_filter((array)json_decode((string)$f['actividades_json'], true), 'is_int'))];
+        foreach (self::filas("SELECT id, fecha, area, comentarios, actividades_json FROM reportes_diarios WHERE proyecto_id = $pid AND comentarios <> '' ORDER BY fecha DESC LIMIT 15") as $f) {
+            $reportes[] = ['id' => (int)$f['id'], 'fecha' => $f['fecha'], 'area' => $f['area'], 'texto' => self::corto($f['comentarios'], 320), 'actividades' => array_values(array_filter((array)json_decode((string)$f['actividades_json'], true), 'is_int'))];
         }
 
         $cal = new Calendario($pid);

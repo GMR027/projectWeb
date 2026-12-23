@@ -1711,10 +1711,26 @@ if ($pidR > 0) {
     $respQ = [$propQ('Mover Armado', 'ajustar_fechas', ['actividad_id' => $bQ, 'inicio' => '2031-02-17', 'fin' => '2031-02-21'])];
     $iaQ = $I::normalizarIA($proyQ, [['hallazgos' => $respQ]]);
     $gQ = $I::guardar($proyQ, array_merge($I::detectarSistema($proyQ), $iaQ), $modQ, []);
+    $dichoQ = fn(string $act, string $dice) => $I::normalizarIA($proyQ, [['notas' => [['nota' => 'B' . $db->query("SELECT MAX(id) m FROM bitacora WHERE proyecto_id = $pidQ")->fetch_assoc()['m'], 'actividad' => $act, 'dice' => $dice]]]]);
+    $notaQ = $dichoQ('1.2', 'empieza');
+    $ok('una nota de obra se convierte en propuesta con sus fechas calculadas aquí', count($promptQ) === 1 && count($notaQ) === 1 && $notaQ[0]['solucion']['accion'] === 'ajustar_fechas' && $notaQ[0]['solucion']['params']['inicio'] === '2031-02-17');
+    $ok('una nota no cambia la actividad que no nombra ni un avance que no dice', !$dichoQ('1.1', 'empieza') && !$dichoQ('1.2', 'avance'));
+    $I::guardar($proyQ, $I::normalizarIA($proyQ, [['hallazgos' => [$propQ('Vieja', 'ajustar_fechas', ['actividad_id' => $bQ, 'inicio' => '2031-02-17', 'fin' => '2031-02-28'])]]]), 'Vieja · x', []);
+    $viejaQ = fn() => $db->query("SELECT estado FROM inconsistencias WHERE proyecto_id = $pidQ AND titulo = 'Vieja'")->fetch_assoc()['estado'];
+    $maxQ = (int)$db->query("SELECT MAX(id) m FROM inconsistencias_corridas WHERE proyecto_id = $pidQ")->fetch_assoc()['m'];
+    $db->query("UPDATE inconsistencias SET modelo = '' WHERE proyecto_id = $pidQ AND origen = 'ia' AND titulo <> 'Vieja'");
+    $antesQ = $viejaQ();
+    $I::retirarViejas($pidQ, $maxQ);
+    $mismaQ = $viejaQ();
+    $I::retirarViejas($pidQ, $maxQ + 1);
+    $ok('un análisis nuevo retira lo que la IA ya no propone, sin tocar lo de voz ni borrar', $antesQ === 'pendiente' && $mismaQ === 'pendiente' && $viejaQ() === 'obsoleta'
+        && (int)$db->query("SELECT COUNT(*) n FROM inconsistencias WHERE proyecto_id = $pidQ AND origen = 'ia' AND modelo = '' AND estado = 'pendiente'")->fetch_assoc()['n'] === 1);
+    $db->query("DELETE FROM inconsistencias WHERE proyecto_id = $pidQ AND titulo = 'Vieja'");
+    $db->query("UPDATE inconsistencias SET modelo = '$modQ' WHERE proyecto_id = $pidQ AND origen = 'ia'");
     $malasQ = [['evidencia' => 'El armado se terminó ayer'] + $propQ('Inventada', 'ajustar_progreso', ['actividad_id' => $bQ, 'progreso' => 100]),
         ['titulo' => 'Nombre', 'categoria' => 'estructura', 'solucion' => ['texto' => 't', 'accion' => 'renombrar_actividad', 'params' => ['actividad_id' => $bQ, 'nombre' => 'Montaje de acero']]] + $propQ('x', 'nota', [])];
     $filQ = $I::normalizarIA($proyQ, [['hallazgos' => $malasQ]]);
-    $ok('una cita inventada o un nombre con otro significado no llegan como cambio', !array_filter($filQ, fn($h) => $h['accion'] !== 'nota') && $I::$descartadas >= 1);
+    $ok('una cita inventada o un nombre con otro significado no llegan como cambio', !array_filter($filQ, fn($h) => $h['solucion']['accion'] !== 'nota') && $I::$descartadas >= 1);
     $I::guardarLotes($proyQ, $gQ['corrida'], array_map(fn($l, $i) => ['titulo' => $l['titulo'], 'ids' => $l['ids'], 'huella' => $l['huella'], 'estado' => 'ok', 'respuesta' => ['hallazgos' => $i ? [] : $respQ]], $marcQ, array_keys($marcQ)));
     $otraQ = $I::marcarReutilizables($pidQ, $I::lotes($proyQ, $I::detectarSistema($proyQ)), $modQ);
     $ok('sin cambios se omiten todos y no se manda el texto', !array_filter($otraQ, fn($l) => !$l['omitir'] || $l['prompt'] !== ''));

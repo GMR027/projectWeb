@@ -30,7 +30,7 @@ async function porLotes({ servidor, sesion, proyectoId, conexion, clave, alAvanz
       const resp = await analizarLote(conexion, clave, lote.prompt, a => {
         const min = Math.floor((Date.now() - inicio) / 60000);
         alAvanzar({ texto: base + (a.fase === 'leyendo' ? ' · leyendo' : ' · escribiendo: ' + a.tokens + ' fragmentos') + (min ? ' · ' + min + ' min' : '') + '…', hecho: i, total });
-      });
+      }, undefined, lote.esquema ? { json: lote.esquema } : {});
       respuestas.push(resp);
       registro.push({ titulo: lote.titulo, ids: lote.ids, huella: lote.huella, estado: 'ok', respuesta: resp });
     } catch (x) {

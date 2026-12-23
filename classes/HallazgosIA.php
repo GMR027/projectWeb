@@ -292,6 +292,17 @@ abstract class HallazgosIA
     }
 
     /**
+     * Tras un análisis completo, lo que la IA propuso antes y ya no volvió a proponer queda «obsoleta» (no se borra y vuelve si se detecta otra vez).
+     * No toca lo que detectan las reglas, lo que viene de voz, fotos o planos (sin modelo de análisis) ni los análisis guardados con nombre.
+     */
+    public static function retirarViejas(int $pid, int $corrida): int
+    {
+        self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'obsoleta' WHERE proyecto_id = $pid AND origen = 'ia' AND modelo <> '' AND estado = 'pendiente' AND corrida_id < $corrida
+            AND corrida_id NOT IN (SELECT id FROM " . static::TABLA_CORRIDAS . " WHERE proyecto_id = $pid AND guardada = 1)");
+        return self::db()->affected_rows;
+    }
+
+    /**
      * Salud de la revisión: acción, precisión, antigüedad, duplicados y las reglas que más ruido generan.
      * Todo se calcula con los datos guardados; no llama a la IA.
      */
