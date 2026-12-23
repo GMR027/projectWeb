@@ -13,4 +13,9 @@
 == Landing ==
 - obra4d-*, bim-*, og-obra.jpg: renders propios (design/landing_bim).
 - lamina-teatro-*: Sailors' Snug Harbor Music Hall, HABS NY-6116, Library of Congress, dominio público.
-- foto-grua.webp y foto-concreto.webp: CC0 (enlaces en docs/web-extras.md).
+- portada-*.webp, foto-campo-* y public/build/video/portada-*: del video entregado por el propietario del sitio (sin licencia adjunta).
+- foto-torre-*: Jacek Dylag, Unsplash (nhCPOp4A2Xo). foto-acero-*: Mads Eneqvist, Unsplash (J9jYy9S1zAk).
+- foto-edificio-*: Tolu Olubode, Unsplash (PlBsJ5MybGc). foto-losa-*: Scott Blake, Unsplash (x-ghf9LjrVg).
+- foto-planos-*: Pickawood, Unsplash (ZRVSxFkbUss). foto-tablero-*: Austin Distel, Unsplash (wD1LRb9OeEo).
+- foto-junta-*: tungart7, Pixabay (business-8676529).
+- foto-grua.webp y foto-concreto.webp (ya no se muestran): CC0 (enlaces en docs/web-extras.md).

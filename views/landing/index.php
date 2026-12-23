@@ -47,12 +47,25 @@ $faq = [
 </main>
 
 <footer class="lp-foot">
-    <div class="lp-wrap">
-        <span>© <?php echo date('Y'); ?> ProjectWeb · Plataforma de control de obra en México</span>
-        <nav aria-label="Pie de página">
-            <?php if ($demoDisponible): ?><a href="/demo">Demo</a><?php endif; ?>
+    <div class="lp-wrap lp-foot-in">
+        <div>
+            <a href="#top" class="lp-logo"><span class="lp-logo-i"><i class="fa-solid fa-helmet-safety" aria-hidden="true"></i></span> ProjectWeb</a>
+            <p>Plataforma de control de obra para constructoras en México.</p>
+        </div>
+        <nav aria-label="Secciones">
+            <a href="#plataforma">La plataforma</a>
+            <a href="#recorrido">Pantallas</a>
+            <a href="#laminas">Láminas</a>
+            <a href="#servicio">Servicios</a>
+            <a href="#bim">Modelado BIM</a>
+        </nav>
+        <nav aria-label="Accesos">
+            <?php if ($demoDisponible): ?><a href="/demo">Ver el demo</a><?php endif; ?>
             <a href="/login">Iniciar sesión</a>
+            <a href="#contacto">Contacto</a>
             <a href="/terminos">Términos y condiciones</a>
         </nav>
     </div>
+    <p class="lp-wrap lp-foot-c">© <?php echo date('Y'); ?> ProjectWeb</p>
 </footer>
+<?php if ($whatsappUrl): ?><a class="lp-wa" href="<?php echo s($whatsappUrl); ?>" target="_blank" rel="noopener" aria-label="Escribir por WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></a><?php endif; ?>

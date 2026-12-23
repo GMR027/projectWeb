@@ -8,7 +8,9 @@ $cambios = [
 ];
 ?>
 <section class="lp-sec" id="problema" aria-labelledby="lp-prob-t">
-    <div class="lp-wrap">
+    <div class="lp-wrap lp-prob">
+        <img class="lp-prob-foto" src="/build/img/landing/foto-torre-700.webp" srcset="/build/img/landing/foto-torre-700.webp 700w, /build/img/landing/foto-torre-1200.webp 1200w" sizes="(max-width: 1000px) 94vw, 460px" width="1200" height="1710" alt="Estructura de acero de un edificio alto en montaje, rodeada de grúas torre" loading="lazy" decoding="async">
+        <div>
         <div class="lp-head">
             <h2 id="lp-prob-t">No te falta un programa. Te falta que siga vivo.</h2>
             <p>La obra cambia todos los días. Cuando el programa, los planos y las compras viven en archivos distintos, el atraso se descubre cuando ya cuesta dinero.</p>
@@ -21,6 +23,7 @@ $cambios = [
                     <div><h3><?php echo s($titulo); ?></h3><p><?php echo s($texto); ?></p></div>
                 </div>
             <?php endforeach; ?>
+        </div>
         </div>
     </div>
 </section>

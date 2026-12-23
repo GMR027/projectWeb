@@ -2460,6 +2460,18 @@ $ok('las capturas de la landing existen', (function () use ($landingHtml) {
     foreach (array_unique($m[0]) as $f) if (!is_file(__DIR__ . '/../public' . $f)) return false;
     return count(array_unique($m[0])) >= 18;
 })());
+$ok('la portada usa el video de obra y el modelo que se construye vive en la sección BIM', (function () use ($landingHtml) {
+    $portada = substr($landingHtml, strpos($landingHtml, 'id="lp-portada"'), strpos($landingHtml, 'id="problema"') - strpos($landingHtml, 'id="lp-portada"'));
+    return str_contains($portada, '<video') && str_contains($portada, 'preload="none"') && !str_contains($portada, 'obra4d')
+        && strpos($landingHtml, 'id="lp-obra"') > strpos($landingHtml, 'id="bim"');
+})());
+$ok('cada lámina de la galería abre en el visor y tiene versión para ampliar', preg_match_all('#href="/build/img/landing/lamina-([\w-]+)-1600\.webp"[^>]*data-grande="/build/img/landing/lamina-\1-2800\.webp"#', $landingHtml) === 10
+    && str_contains($landingHtml, '<dialog class="lp-visor"') && str_contains($asset('public/vendor/landing.js'), 'showModal'));
+$ok('los videos de la portada existen y pesan poco', (function () use ($landingHtml) {
+    preg_match_all('#/build/video/[\w.-]+#', $landingHtml, $m);
+    foreach ($m[0] as $f) if (!is_file(__DIR__ . '/../public' . $f) || filesize(__DIR__ . '/../public' . $f) > 7 * 1048576) return false;
+    return count($m[0]) === 3;
+})());
 $cAhorro = \Classes\Ahorro::calcular(['direccion' => 1, 'residente' => 2, 'administracion' => 1, 'campo' => 2], 3);
 $ok('el escenario medio recomienda el Plan Pro', $cAhorro['plan']['clave'] === 'pro');
 $ok('el costo tradicional del escenario medio es $55,800', $cAhorro['tradicional_anio'] === 55800);

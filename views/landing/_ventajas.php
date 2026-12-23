@@ -1,10 +1,10 @@
 <?php
 // Qué gana cada persona de la empresa y comparación honesta con lo que ya usan (por tipo de herramienta, sin marcas rivales).
 $roles = [
-    ['Dirección', '¿Cómo van mis obras?', 'Avance, atrasos y alertas de todas las obras en un tablero, sin esperar a que alguien arme el reporte.'],
-    ['Residencia', '¿Qué sigue y qué me frena?', 'Las próximas semanas día por día. Reporta avance, personal y fotos desde el celular, también donde no hay señal.'],
-    ['Compras', '¿Qué pido primero?', 'Cada material con su aprobación, compra y entrega, ligado a la actividad que lo espera. Lo vencido se pinta de rojo.'],
-    ['Tu cliente', '¿En qué va lo que pagué?', 'Consulta el avance con un enlace de solo lectura. Ve lo que tú decides mostrar y no puede mover nada.'],
+    ['foto-junta', 'Dirección', '¿Cómo van mis obras?', 'Avance, atrasos y alertas de todas las obras en un tablero, sin esperar a que alguien arme el reporte.'],
+    ['foto-campo', 'Residencia', '¿Qué sigue y qué me frena?', 'Las próximas semanas día por día. Reporta avance, personal y fotos desde el celular, también donde no hay señal.'],
+    ['foto-acero', 'Compras', '¿Qué pido primero?', 'Cada material con su aprobación, compra y entrega, ligado a la actividad que lo espera. Lo vencido se pinta de rojo.'],
+    ['foto-edificio', 'Tu cliente', '¿En qué va lo que pagué?', 'Consulta el avance con un enlace de solo lectura. Ve lo que tú decides mostrar y no puede mover nada.'],
 ];
 $comparacion = [
     ['Actualizar una fecha', 'Se cambia una vez y se recorre lo que depende de ella', 'Se corrige archivo por archivo', 'Se recorre el programa, lo demás no'],
@@ -22,8 +22,9 @@ $comparacion = [
             <p>Cada quien encuentra su respuesta sin interrumpir a los demás. Tú dejas de perseguir información y empiezas a decidir con ella.</p>
         </div>
         <div class="lp-roles">
-            <?php foreach ($roles as [$quien, $pregunta, $respuesta]): ?>
-                <div><span><?php echo s($quien); ?></span><h3><?php echo s($pregunta); ?></h3><p><?php echo s($respuesta); ?></p></div>
+            <?php foreach ($roles as [$foto, $quien, $pregunta, $respuesta]): ?>
+                <div><img src="/build/img/landing/<?php echo $foto; ?>-640.webp" srcset="/build/img/landing/<?php echo $foto; ?>-640.webp 640w, /build/img/landing/<?php echo $foto; ?>-1100.webp 1100w" sizes="(max-width: 640px) 94vw, (max-width: 1000px) 46vw, 600px" width="640" height="480" alt="" loading="lazy" decoding="async">
+                    <span><?php echo s($quien); ?></span><h3><?php echo s($pregunta); ?></h3><p><?php echo s($respuesta); ?></p></div>
             <?php endforeach; ?>
         </div>
 

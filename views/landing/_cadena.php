@@ -23,7 +23,7 @@ $hechos = [
     ]],
 ];
 ?>
-<section class="lp-sec lp-sec-junta" id="plataforma" aria-labelledby="lp-cad-t">
+<section class="lp-sec lp-dark lp-sec-cadena" id="plataforma" aria-labelledby="lp-cad-t">
     <div class="lp-wrap">
         <div class="lp-head">
             <h2 id="lp-cad-t">Se captura una vez y toda la obra se entera</h2>

@@ -41,7 +41,7 @@ class OfertaServicios
             'interes' => self::INTERES_SERVICIO,
             'cta' => 'Solicitar propuesta',
             'principal' => false,
-            'imagen' => 'foto-grua.webp',
+            'imagen' => 'foto-tablero-960.webp',
             'incluye' => [
                 'Plataforma incluida mientras dure el servicio',
                 'Un especialista asignado a tu obra',

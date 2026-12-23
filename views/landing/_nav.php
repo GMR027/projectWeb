@@ -1,5 +1,6 @@
 <?php
-// Barra superior de la landing. $base = '' en la landing (anclas locales) o '/' desde otras páginas.
+// Barra superior de la landing: transparente sobre el video y sólida al bajar (clase `fija`, public/vendor/landing.js).
+// $base = '' en la landing (anclas locales) o '/' desde otras páginas.
 $base = $base ?? '';
 $demoDisponible = !empty($demoDisponible);
 ?>
@@ -11,8 +12,8 @@ $demoDisponible = !empty($demoDisponible);
         <nav class="lp-links" id="lp-links" aria-label="Secciones de la página">
             <a href="<?php echo $base; ?>#plataforma">La plataforma</a>
             <a href="<?php echo $base; ?>#ventajas">Ventajas</a>
-            <a href="<?php echo $base; ?>#laminas">Láminas</a>
             <a href="<?php echo $base; ?>#servicio">Servicios</a>
+            <a href="<?php echo $base; ?>#bim">Modelado BIM</a>
             <a href="<?php echo $base; ?>#faq">Preguntas</a>
             <a href="/login">Iniciar sesión</a>
             <a href="<?php echo $base; ?>#contacto" class="lp-btn lp-btn-primary lp-btn-sm">Solicitar propuesta</a>

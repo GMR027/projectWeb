@@ -1,47 +1,37 @@
 <?php
-// Portada: el modelo del proyecto demo se construye al arrastrar sobre su programa (public/vendor/landing.js).
-// Fotogramas obra4d-00…20 cada 5 %. Sin JavaScript queda fijo en «hoy» (fotograma 12 = 60 %).
-$fases = [   // [nombre, inicio %, fin %, color]
-    ['Cimentación', 1, 19, '#64788a'],
-    ['Estructura', 19, 34, '#cf3f08'],
-    ['Cubierta y muros', 34, 57, '#8a98a5'],
-    ['Fachada', 56, 66, '#0f766e'],
-    ['Instalaciones', 57, 72, '#1d6fb8'],
-    ['Sala blanca y entrega', 71, 100, '#0d1b2a'],
+// Portada con video de obra en bucle. La foto fija es lo primero que se pinta (y lo único que se ve sin JavaScript,
+// con ahorro de datos o con movimiento reducido); public/vendor/landing.js arranca el video encima.
+$hechosPortada = [
+    [\Classes\LandingContenido::total() . ' herramientas', 'en la misma cuenta'],
+    ['MS Project y P6', 'se importa tu programa'],
+    ['Con o sin señal', 'el reporte de campo se sube solo'],
+    ['Nada que instalar', 'funciona desde el navegador'],
 ];
 ?>
-<section class="lp-hero" aria-labelledby="lp-hero-t" id="lp-obra" style="--p:60">
-    <div class="lp-hero-in">
-        <div class="lp-hero-txt">
-            <h1 id="lp-hero-t">Toda tu obra al día, en una sola plataforma</h1>
-            <p>Programa, planos, materiales y reportes de campo, conectados. Ves el atraso antes de que te cueste. Úsala con tu gente o deja que llevemos el control por ti.</p>
+<section class="lp-hero" id="lp-portada" aria-labelledby="lp-hero-t">
+    <div class="lp-hero-media" aria-hidden="true">
+        <picture>
+            <source media="(max-width: 760px)" srcset="/build/img/landing/portada-movil.webp">
+            <img src="/build/img/landing/portada-1600.webp" width="1600" height="900" alt="" fetchpriority="high">
+        </picture>
+        <video id="lp-video" muted loop playsinline preload="none" tabindex="-1">
+            <source src="/build/video/portada-movil.mp4" type="video/mp4" media="(max-width: 760px)">
+            <source src="/build/video/portada-1080.webm" type='video/webm; codecs="av01.0.08M.08"'>
+            <source src="/build/video/portada-1080.mp4" type="video/mp4">
+        </video>
+    </div>
+    <div class="lp-wrap lp-hero-in">
+        <h1 id="lp-hero-t">Toda tu obra <em>al día</em>, en una sola plataforma</h1>
+        <div class="lp-hero-pie">
+            <p>Programa, planos, materiales y reportes de campo, conectados. Ves el atraso antes de que te cueste.</p>
             <div class="lp-cta">
                 <a href="#contacto" class="lp-btn lp-btn-primary">Solicitar propuesta</a>
-                <?php if ($demoDisponible): ?><a href="/demo" class="lp-btn lp-btn-linea">Ver el demo</a><?php endif; ?>
+                <?php if ($demoDisponible): ?><a href="/demo" class="lp-btn lp-btn-borde">Ver el demo</a><?php endif; ?>
             </div>
         </div>
-        <div class="lp-4d">
-            <img src="/build/img/landing/obra4d-12-1600.webp" srcset="/build/img/landing/obra4d-12-900.webp 900w, /build/img/landing/obra4d-12-1600.webp 1600w" sizes="(max-width: 1000px) 120vw, 66vw" width="1600" height="840" fetchpriority="high" alt="Modelo de un centro de datos a media construcción: estructura naranja, ductos azules, muros y fachada de cristal en montaje">
-            <canvas width="1600" height="840" aria-hidden="true" hidden></canvas>
-            <span class="lp-aviso" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i> Chillers: la compra ya venció</span>
-        </div>
+        <ul class="lp-datos">
+            <?php foreach ($hechosPortada as [$dato, $detalle]): ?><li><strong><?php echo s($dato); ?></strong><span><?php echo s($detalle); ?></span></li><?php endforeach; ?>
+        </ul>
     </div>
-    <div class="lp-prog">
-        <div class="lp-prog-cab">
-            <strong id="lp-sem">Semana 35 de 58</strong>
-            <span id="lp-fase">Se monta el muro cortina y avanza la ductería.</span>
-            <button type="button" id="lp-play" hidden><i class="fa-solid fa-play" aria-hidden="true"></i> <span>Ver la obra completa</span></button>
-        </div>
-        <div class="lp-gantt">
-            <ul class="lp-gantt-n" aria-hidden="true"><?php foreach ($fases as [$n]): ?><li><?php echo s($n); ?></li><?php endforeach; ?></ul>
-            <div class="lp-gantt-b">
-                <?php foreach (['plan', 'real'] as $capa): ?>
-                    <div class="lp-barras lp-barras-<?php echo $capa; ?>" aria-hidden="true"><?php foreach ($fases as $i => [, $a, $b, $c]): ?><i style="--f:<?php echo $i; ?>;left:<?php echo $a; ?>%;width:<?php echo $b - $a; ?>%;background:<?php echo $c; ?>"></i><?php endforeach; ?></div>
-                <?php endforeach; ?>
-                <input type="range" id="lp-tiempo" min="0" max="100" step="1" value="60" aria-label="Semana de la obra" hidden>
-                <span class="lp-hoy" aria-hidden="true"><b></b></span>
-            </div>
-        </div>
-        <p class="lp-prog-pie">Arrastra sobre el programa y mira cómo se construye. Modelo ilustrativo de un proyecto de ejemplo.</p>
-    </div>
+    <button type="button" class="lp-pausa" id="lp-pausa" aria-label="Pausar el video de fondo" hidden><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
 </section>

@@ -1,6 +1,6 @@
 <?php
 $descripcion = $descripcion ?? 'ProjectWeb: plataforma de control de obra para constructoras en México, con servicio de seguimiento a distancia.';
-$ogImage = $ogImage ?? '/build/img/landing/og-obra.jpg';
+$ogImage = $ogImage ?? '/build/img/landing/og-portada.jpg';
 $appUrl = rtrim((string)(getenv('APP_URL') ?: ($_ENV['APP_URL'] ?? '')), '/');
 $rutaActual = strtok((string)($_SERVER['REQUEST_URI'] ?? '/'), '?');
 $canonical = $appUrl !== '' ? $appUrl . $rutaActual : $rutaActual;
