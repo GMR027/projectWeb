@@ -19,6 +19,8 @@ class ResumenIA
         $pid = (int)$p->id;
         $d = 'DATE_SUB(NOW(), INTERVAL ' . max(1, (int)$horas) . ' HOUR)';
 
+        $desde = (string)(self::filas("SELECT $d AS desde")[0]['desde'] ?? date('Y-m-d H:i:s', time() - max(1, $horas) * 3600));
+
         $porEvento = [];
         foreach (self::filas("SELECT evento, herramienta, COUNT(*) n FROM auditoria_cambios WHERE proyecto_id = $pid AND creado >= $d GROUP BY evento, herramienta") as $f) {
             $porEvento[$f['evento']][$f['herramienta']] = (int)$f['n'];

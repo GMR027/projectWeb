@@ -23,7 +23,7 @@ contextBridge.exposeInMainWorld('pw', {
   zoom: inv('web:zoom'),
   alZoom: fn => ipcRenderer.on('web:zoom', (_e, z) => fn(z)),
   estadoConexion: inv('prov:estado'), usoClaude: inv('prov:uso'),
-  activarConexion: inv('prov:activa'), guardarTareas: inv('prov:tareas'),
+  activarConexion: inv('prov:activa'), guardarTareas: inv('prov:tareas'), guardarSoloLocal: inv('prov:solo-local'),
   ollamaEstado: inv('ollama:estado'),
   ollamaDescargar: inv('ollama:descargar'),
   ollamaCancelar: inv('ollama:cancelar'),

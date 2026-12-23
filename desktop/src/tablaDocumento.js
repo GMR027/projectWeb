@@ -4,7 +4,7 @@ const { json } = require('./api');
 // o corrige la lectura del motor. Siempre devuelve una tabla para revisar: nada se crea hasta que el admin la acepta en la vista previa.
 const { multipart } = require('./ensamblador');
 const { analizarLote } = require('./programador');
-const capacidad = require('./capacidad');
+const { perfilReal } = require('./providers');
 
 const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
 const MAX_BYTES = 25 * 1024 * 1024, MAX_TEXTO = 24000;
@@ -68,7 +68,7 @@ function crear({ cfg, sesion, avisar, ocr }) {
     if (!usarIA) return { filas: motor, metodo: esImagen ? 'OCR' : 'motor', avisos: r.avisos || [], titulo: '', modelo: '' };
     if (!conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
     // Imagen: si el modelo ve imágenes se le manda la imagen; si no, el texto del OCR
-    const imagenes = esImagen && capacidad.perfil(conexion).vision ? [{ mime: mime || MIME[ext], base64: Buffer.from(archivo.datos).toString('base64') }] : [];
+    const imagenes = esImagen && (await perfilReal(conexion)).vision ? [{ mime: mime || MIME[ext], base64: Buffer.from(archivo.datos).toString('base64') }] : [];
     if (esImagen && !imagenes.length && !r.texto) throw new Error('Esta conexión no ve imágenes: elige un modelo con visión (p. ej. llava, gemma3, qwen-vl, GPT-4o, Claude) o instala el OCR (Ajustes → OCR).');
     const texto = String(r.texto || '');
     if (!imagenes.length && !texto.trim() && !motor.length) throw new Error(r.error || (r.avisos || []).join(' ') || 'El documento no tiene texto que leer: sube una imagen de la tabla.');

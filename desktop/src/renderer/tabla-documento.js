@@ -76,9 +76,9 @@ const TablaDoc = (() => {
     }
     const cfg = await pw.config();
     const sel = $('#tdoc-conexion'), previa = sel.value;
-    sel.replaceChildren(...(cfg?.proveedores || []).map(p => { const o = el('option', p.nombre + (p.modelo ? ' · ' + p.modelo : '')); o.value = p.id; return o; }));
+    sel.replaceChildren(...usables().map(p => { const o = el('option', p.nombre + (p.modelo ? ' · ' + p.modelo : '')); o.value = p.id; return o; }));
     const pref = cfg?.porTarea?.avanzada;
-    sel.value = previa && [...sel.options].some(o => o.value === previa) ? previa : ((cfg?.proveedores || []).some(p => p.id === pref) ? pref : (cfg?.activa || ''));
+    sel.value = previa && [...sel.options].some(o => o.value === previa) ? previa : (usables().some(p => p.id === pref) ? pref : (cfg?.activa || ''));
     if (!proyectos) { try { proyectos = await pw.proyectosPrograma(); } catch (e) { $('#tdoc-msg').textContent = '✘ ' + err(e); proyectos = null; } }
     const sp = $('#tdoc-proyecto'), previo = sp.value;
     sp.replaceChildren(...(proyectos || []).map(p => { const o = el('option', p.codigo + ' · ' + p.nombre); o.value = p.id; return o; }));

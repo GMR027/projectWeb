@@ -77,6 +77,7 @@ class Auditoria
             $db = self::db();
             [$tipo, $eid, $nombre] = $entidad ?? self::entidad($pid, $accion, $despues ?? []);
             $esc = fn($v) => $db->real_escape_string((string)$v);
+            unset($antes['filas']);   // la foto completa para deshacer vive con el hallazgo o la orden; aquí queda el resumen legible
             $js = fn($v) => $v === null ? 'NULL' : "'" . $esc(json_encode($v, JSON_UNESCAPED_UNICODE)) . "'";
             $usuario = $esc(mb_substr(usuario_actual()['nombre'] ?? '', 0, 150));
 

@@ -318,6 +318,7 @@ abstract class HallazgosIA
         $h = self::obtener($pid, $id);
         if (!$h || $h['estado'] === 'pendiente') return [false, 'No hay nada que reabrir'];
         $revirtio = $h['estado'] === 'aceptada' && $h['antes_json'] !== null;
+        $msg = '';
         if ($revirtio) {
             // Lo que deshace la IA ya queda en Auditoria: aquí no debe nacer un registro manual aparte
             [$ok, $msg] = \Classes\HistorialCambios::silenciar(fn() => static::restaurarAccion($p, json_decode($h['antes_json'], true) ?: []));
@@ -327,7 +328,7 @@ abstract class HallazgosIA
         $vig = self::vigenciaPara((string)($sol['accion'] ?? 'nota'));
         self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'pendiente', motivo_rechazo = '', vigente_hasta = " . ($vig ? "'$vig'" : 'NULL') . ", antes_json = NULL, resuelto_por = '', resuelto_en = NULL WHERE id = $id AND proyecto_id = $pid");
         Auditoria::registrar($pid, static::HERRAMIENTA, $revirtio ? 'revertido' : 'reabierto', (string)($sol['accion'] ?? 'nota'), ($revirtio ? 'Cambio revertido: ' : 'Vuelve a pendiente: ') . $h['titulo'], $revirtio ? json_decode($h['antes_json'], true) : null, null, $id, '', Auditoria::entidad($pid, (string)($sol['accion'] ?? 'nota'), (array)($sol['params'] ?? [])));
-        return [true, $revirtio ? 'Cambio revertido; vuelve a estar pendiente' : 'Vuelve a estar pendiente'];
+        return [true, $revirtio ? 'Cambio revertido; vuelve a estar pendiente' . ($msg !== '' ? '. ' . $msg : '') : 'Vuelve a estar pendiente'];
     }
 
     public static function aceptar(Proyecto $p, int $id): array

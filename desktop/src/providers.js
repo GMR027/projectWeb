@@ -8,6 +8,8 @@ const httpNodo = require('http');
 const https = require('https');
 const { Readable } = require('stream');
 const { AsyncLocalStorage } = require('async_hooks');
+const capacidad = require('./capacidad');
+const { crearCola } = require('./tareas');
 
 const TIPOS = {
   ollama: { etiqueta: 'Ollama (local)', url: 'http://localhost:11434', clave: false },
@@ -47,7 +49,7 @@ function usoResultado(r) {
 const uso = () => (usoCli.hoy.fecha === diaActual() ? usoCli : { ...usoCli, hoy: { fecha: diaActual(), entrada: 0, salida: 0, cache: 0, costo: 0, llamadas: 0 } });
 /** Consulta mínima para que el CLI informe el % de uso de la suscripción (solo si el dato tiene más de `minutos`) */
 function usoSondear(minutos = 10) {
-  if (Date.now() - usoCli.actualizado < minutos * 60000) return Promise.resolve(uso());
+  if (soloLocal() || Date.now() - usoCli.actualizado < minutos * 60000) return Promise.resolve(uso());
   return new Promise(resolve => {
     const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pwd-'));
     const hijo = spawn('claude', ['-p', 'ok', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--tools', ''], { cwd, env: entorno(), stdio: ['ignore', 'pipe', 'ignore'] });
@@ -70,7 +72,7 @@ function urlBase(p) {
  * Como fetch pero sin el límite de ~5 min que fetch (undici) impone a la espera de las cabeceras: un modelo en CPU puede
  * tardar mucho en empezar a responder. `timeout` es el tope total de la petición.
  */
-function fetchLargo(url, { method = 'GET', headers = {}, body, timeout = TIMEOUT_MS } = {}) {
+function fetchLargo(url, { method = 'GET', headers = {}, body, timeout = TIMEOUT_MS, senal } = {}) {
   return new Promise((resolve, reject) => {
     const u = new URL(url);
     const req = (u.protocol === 'https:' ? https : httpNodo).request(u, { method, headers: { ...headers, ...(body ? { 'Content-Length': Buffer.byteLength(body) } : {}) } }, res => {
@@ -81,7 +83,9 @@ function fetchLargo(url, { method = 'GET', headers = {}, body, timeout = TIMEOUT
       });
     });
     const tope = setTimeout(() => req.destroy(new Error('Tiempo de espera agotado (' + Math.round(timeout / 60000) + ' min)')), timeout);
-    req.on('close', () => clearTimeout(tope));
+    const cortar = () => req.destroy(new Error('Análisis cancelado.'));
+    if (senal?.aborted) cortar(); else senal?.addEventListener('abort', cortar, { once: true });
+    req.on('close', () => { clearTimeout(tope); senal?.removeEventListener('abort', cortar); });
     req.on('error', e => reject(new Error(e.code === 'ECONNREFUSED' ? 'No se pudo conectar con ' + u.host + ' (¿está en marcha?)' : e.message)));
     req.end(body);
   });
@@ -209,7 +213,7 @@ function claudeCode(mensajes, opts, timeout) {
 
 /**
  * @param mensajes [{role:'user'|'assistant', content}]
- * @param opts {timeout (ms), maxTokens, numCtx}: para tareas largas como el Programador de actividades
+ * @param opts {timeout (ms), maxTokens, json (true o un esquema JSON), senal (AbortSignal), alAvanzar, alTexto(texto acumulado)}
  */
 /** Adjunta imágenes [{mime, base64}] al primer mensaje del usuario con el formato de cada proveedor */
 function conImagenes(tipo, mensajes, imagenes) {
@@ -241,11 +245,7 @@ async function chatSinMedir(p, clave, mensajes, opts = {}) {
   mensajes = conImagenes(p.tipo, mensajes, opts.imagenes);
   if (!p.modelo) throw new Error('Indica el modelo en la conexión');
   const base = urlBase(p);
-  if (p.tipo === 'ollama') {
-    const cuerpo = { model: p.modelo, messages: mensajes, stream: !!opts.alAvanzar, ...(opts.numCtx ? { options: { num_ctx: opts.numCtx } } : {}) };
-    if (!opts.alAvanzar) return (await http(base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }, timeout))?.message?.content ?? '';
-    return ollamaChatStream(base, cuerpo, timeout, opts.alAvanzar);
-  }
+  if (p.tipo === 'ollama') return ollamaChat(base, p.modelo, mensajes, opts, timeout);
   if (!clave) throw new Error('Falta la API key de esta conexión');
   if (esOpenAI(p.tipo)) {
     const j = await http(base + '/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + clave }, body: JSON.stringify({ model: p.modelo, messages: mensajes }) }, timeout);
@@ -259,21 +259,38 @@ async function chatSinMedir(p, clave, mensajes, opts = {}) {
 const almacenUso = new AsyncLocalStorage();
 let alMedir = null;
 const conUso = (ctx, fn) => almacenUso.run(ctx, fn);
+/** Las llamadas al modelo hechas dentro de fn se cortan al abortar la señal */
+const conSenal = (senal, fn) => almacenUso.run({ ...almacenUso.getStore(), senal }, fn);
 const medirUso = fn => { alMedir = fn; };
 const largo = m => (Array.isArray(m) ? m : []).reduce((n, x) => n + (typeof x.content === 'string' ? x.content.length : JSON.stringify(x.content || '').length), 0);
 
+// «Solo modelos locales»: con el interruptor encendido ninguna llamada sale del equipo o de la red local
+let soloLocal = () => false;
+const fijarSoloLocal = fn => { soloLocal = fn; };
+const MSG_SOLO_LOCAL = 'Esta conexión envía datos fuera de tu equipo y tienes encendido «Solo modelos locales» (Ajustes → Configuración de IA).';
+const bloqueada = p => soloLocal() && !capacidad.esLocal(p);
+
+const colaLocal = crearCola();   // el modelo local atiende una petición a la vez; el chat pasa primero
+
 async function chat(p, clave, mensajes, opts = {}) {
-  const inicio = Date.now(), ctx = almacenUso.getStore();
+  if (bloqueada(p)) throw new Error(MSG_SOLO_LOCAL);
+  const ctx = almacenUso.getStore(), senal = opts.senal || ctx?.senal, llamar = () => chatMedido(p, clave, mensajes, { ...opts, senal }, ctx);
+  return p.tipo === 'ollama' ? colaLocal.usar(llamar, { prioridad: !!ctx?.prioridad, senal, alEsperar: opts.alEsperar }) : llamar();
+}
+
+async function chatMedido(p, clave, mensajes, opts, ctx) {
+  const inicio = Date.now();
   let ok = false, salida = '';
   try { salida = await chatSinMedir(p, clave, mensajes, opts); ok = true; return salida; }
   finally {
-    if (alMedir && ctx) {
+    if (alMedir && ctx?.herramienta) {
       try { alMedir({ herramienta: ctx.herramienta, proyectoId: ctx.proyectoId || 0, modelo: p.modelo || p.nombre || p.tipo, proveedor: p.tipo, ms: Date.now() - inicio, ok, entrada: largo(mensajes), salida: String(salida || '').length }); } catch { /* medir nunca rompe la llamada */ }
     }
   }
 }
 
 async function modelos(p, clave) {
+  if (bloqueada({ ...p, modelo: '' })) throw new Error(MSG_SOLO_LOCAL);
   if (p.tipo === 'ollama') return ((await http(urlBase(p) + '/api/tags', {}))?.models || []).map(m => m.name);
   if (p.tipo === 'opencode') return ordenarOpencode(await cli('opencode', ['models']));   // los de este equipo: primero opencode-go/… (suscripción), luego …-free (gratuitos)
   if (esOpenAI(p.tipo)) return ((await http(urlBase(p) + '/models', { headers: { Authorization: 'Bearer ' + clave } }))?.data || []).map(m => m.id);
@@ -306,6 +323,7 @@ async function detectarCli() {
 async function probar(p, clave, economico = false) {
   const t = TIPOS[p.tipo];
   if (!t) throw new Error('Tipo de conexión desconocido');
+  if (bloqueada(p)) throw new Error(MSG_SOLO_LOCAL);
   if (t.bin) {
     const v = await cli(t.bin, ['--version']);
     if (p.tipo === 'claude-code') {   // además de la instalación, comprueba que haya sesión iniciada
@@ -344,13 +362,52 @@ function nombreModelo(m) {
 }
 const JSON_POST = { 'Content-Type': 'application/json' };
 
-/** Chat de Ollama en streaming: llama a alAvanzar({tokens, fase}) mientras genera (fase 'leyendo' hasta el primer token) */
-async function ollamaChatStream(base, cuerpo, timeout, alAvanzar) {
-  const r = await fetchLargo(base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), timeout });
+// ---- Contexto a la medida: pedir siempre 32k gasta memoria y saca parte del modelo de la GPU ----
+const CONTEXTOS = [8192, 16384, 32768];
+const KEEP_ALIVE = '30m', KEEP_ALIVE_MS = 30 * 60000;
+const RESERVA_MIN = 2048, RESERVA_MAX = 8192;
+const TOKENS_IMAGEN = 1500;
+const cargadoCon = new Map();   // url|modelo → {ctx, t}: mientras siga en memoria no se reduce, porque Ollama tendría que recargarlo
+const sinFormato = new Set();   // modelos que rechazan `format`
+/** Tokens aproximados (por lo alto: en español son ~3.3 caracteres por token) */
+const tokensDe = mensajes => Math.ceil(largo(mensajes) / 3) + mensajes.reduce((n, m) => n + (m.images?.length || 0) * TOKENS_IMAGEN, 0);
+
+/** Contexto para una petición: el menor en el que caben lo leído y la respuesta, nunca menos que `minimo` ni que el ya cargado */
+function contextoPara(clave, entrada, minimo = 0) {
+  const maximo = CONTEXTOS[CONTEXTOS.length - 1];
+  if (entrada + RESERVA_MIN > maximo) throw new Error('Este paquete no cabe en el modelo local (~' + Math.round(entrada / 1000) + ' mil tokens de ' + Math.round(maximo / 1000) + ' mil). Reduce el alcance del análisis.');
+  const reserva = Math.max(RESERVA_MIN, Math.min(RESERVA_MAX, Math.ceil(entrada * 1.3)));
+  const c = cargadoCon.get(clave), vivo = c && Date.now() - c.t < KEEP_ALIVE_MS ? c.ctx : 0;
+  return Math.max(CONTEXTOS.find(x => x >= entrada + reserva) || maximo, minimo, vivo);
+}
+
+async function ollamaChat(base, modelo, mensajes, opts, timeout) {
+  const clave = base + '|' + modelo, entrada = tokensDe(mensajes);
+  for (let minimo = 0; ;) {
+    const ctx = contextoPara(clave, entrada, minimo), formato = opts.json && !sinFormato.has(clave) ? (opts.json === true ? 'json' : opts.json) : null;
+    // num_predict: si la respuesta no cabe, Ollama avisa (done_reason=length) en vez de olvidar el principio del texto
+    const cuerpo = { model: modelo, messages: mensajes, stream: true, keep_alive: KEEP_ALIVE, options: { num_ctx: ctx, num_predict: ctx - entrada, ...(opts.json ? { temperature: 0 } : {}) }, ...(formato ? { format: formato } : {}) };
+    let r;
+    try { r = await ollamaStream(base, cuerpo, timeout, opts); }
+    catch (x) {
+      if (opts.senal?.aborted) throw new Error('Análisis cancelado.');
+      if (formato && /respondió (400|500)/.test(x.message) && /format|schema|grammar/i.test(x.message)) { sinFormato.add(clave); continue; }
+      throw x;
+    }
+    cargadoCon.set(clave, { ctx, t: Date.now() });
+    if (r.motivo !== 'length') return r.texto;
+    minimo = CONTEXTOS.find(x => x > ctx);
+    if (!minimo) throw new Error('La respuesta no cupo en el modelo local: reduce el alcance del análisis.');
+  }
+}
+
+/** Chat de Ollama en streaming: alAvanzar({tokens, fase}) mientras genera (fase 'leyendo' hasta el primer token) y alTexto(acumulado) */
+async function ollamaStream(base, cuerpo, timeout, { alAvanzar, alTexto, senal }) {
+  const r = await fetchLargo(base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), timeout, senal });
   if (!r.ok) throw new Error('El servidor respondió ' + r.status + ': ' + (await r.text()).slice(0, 200));
   const lector = r.body.getReader(), dec = new TextDecoder();
-  let resto = '', texto = '', n = 0;
-  alAvanzar({ tokens: 0, fase: 'leyendo' });
+  let resto = '', texto = '', n = 0, motivo = '';
+  alAvanzar?.({ tokens: 0, fase: 'leyendo' });
   const linea = l => {
     if (!l.trim()) return;
     let j; try { j = JSON.parse(l); } catch { return; }
@@ -358,8 +415,10 @@ async function ollamaChatStream(base, cuerpo, timeout, alAvanzar) {
     if (j.message?.content) {
       texto += j.message.content; n++;
       if (texto.length > MAX_RESPUESTA) throw new Error('La respuesta del modelo supera el tamaño máximo permitido');
-      if (n % 5 === 0) alAvanzar({ tokens: n, fase: 'escribiendo' });
+      if (n % 5 === 0) alAvanzar?.({ tokens: n, fase: 'escribiendo' });
+      alTexto?.(texto);
     }
+    if (j.done_reason) motivo = j.done_reason;
   };
   for (;;) {
     const { done, value } = await lector.read();
@@ -369,9 +428,25 @@ async function ollamaChatStream(base, cuerpo, timeout, alAvanzar) {
     partes.forEach(linea);
   }
   linea(resto);
-  alAvanzar({ tokens: n, fase: 'listo' });
-  return texto;
+  alAvanzar?.({ tokens: n, fase: 'listo' });
+  return { texto, motivo };
 }
+
+// Tamaño y visión reales de los modelos instalados, con un minuto de memoria para no preguntar en cada pantalla
+const detalles = new Map();
+async function detalleModelo(p) {
+  if (p?.tipo !== 'ollama' || !p.modelo) return null;
+  let base; try { base = urlBase(p); } catch { return null; }
+  let d = detalles.get(base);
+  if (!d || Date.now() - d.t > 60000) {
+    const tags = await http(base + '/api/tags', {}, 4000).catch(() => null);
+    d = { t: Date.now(), mapa: new Map((tags?.models || []).map(m => [m.name, capacidad.detalle(m)])) };
+    detalles.set(base, d);
+  }
+  return d.mapa.get(p.modelo) || d.mapa.get(p.modelo + ':latest') || null;
+}
+/** Perfil de una conexión con los datos reales del modelo cuando Ollama los informa */
+const perfilReal = async p => capacidad.perfil(p, await detalleModelo(p));
 
 /** Estado de Ollama: si responde, qué modelos hay descargados y cuáles están cargados en memoria */
 async function ollamaEstado(url) {
@@ -416,7 +491,11 @@ async function ollamaDescargar(url, modelo, alAvanzar, signal) {
 
 /** Carga el modelo en memoria (o lo descarga de memoria con cargar=false) para que la primera respuesta no espere */
 async function ollamaCargar(url, modelo, cargar = true) {
-  await http(urlOllama(url) + '/api/generate', { method: 'POST', headers: JSON_POST, body: JSON.stringify({ model: nombreModelo(modelo), keep_alive: cargar ? '30m' : 0 }) }, 300000);
+  const base = urlOllama(url), clave = base + '|' + nombreModelo(modelo);
+  // mismo contexto que usarán las consultas: si no coincide, Ollama vuelve a cargar el modelo en la primera
+  const ctx = cargar ? contextoPara(clave, 0) : 0;
+  await http(base + '/api/generate', { method: 'POST', headers: JSON_POST, body: JSON.stringify({ model: modelo, keep_alive: cargar ? KEEP_ALIVE : 0, ...(cargar ? { options: { num_ctx: ctx } } : {}) }) }, 300000);
+  if (cargar) cargadoCon.set(clave, { ctx, t: Date.now() }); else cargadoCon.delete(clave);
 }
 
 async function ollamaEliminar(url, modelo) {
@@ -431,6 +510,7 @@ async function ollamaEliminar(url, modelo) {
 async function estado(p, clave) {
   const t = TIPOS[p.tipo];
   if (!t) return { nivel: 'error', texto: 'Tipo de conexión desconocido' };
+  if (bloqueada(p)) return { nivel: 'aviso', texto: 'Guardada, pero apagada por «Solo modelos locales»' };
   try {
     if (p.tipo === 'ollama') {
       const e = await ollamaEstado(p.url);
@@ -450,4 +530,4 @@ async function estado(p, clave) {
   }
 }
 
-module.exports = { conUso, medirUso, uso, usoConfigurar, usoSondear, estado, TIPOS, probar, chat, modelos, familiaOpencode, detectarCli, entorno, PATH_SISTEMA, urlBase, ollamaEstado, ollamaDescargar, ollamaCargar, ollamaEliminar, nombreModelo };
+module.exports = { fijarSoloLocal, bloqueada, MSG_SOLO_LOCAL, detalleModelo, perfilReal, contextoPara, conUso, conSenal, medirUso, uso, usoConfigurar, usoSondear, estado, TIPOS, probar, chat, modelos, familiaOpencode, detectarCli, entorno, PATH_SISTEMA, urlBase, ollamaEstado, ollamaDescargar, ollamaCargar, ollamaEliminar, nombreModelo };

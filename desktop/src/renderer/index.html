@@ -230,6 +230,10 @@
 </nav>
 <div id="aj-ia" data-aj="ia" hidden>
 <section class="aj-intro"><h2>Configuración de IA</h2><p class="nota">Elige cómo trabaja la IA: un modelo <strong>local</strong> en tu equipo, una <strong>suscripción</strong> que ya pagas (CLI) o una <strong>API</strong> con tu clave. Las herramientas usan la conexión que elijas en cada una.</p><p id="aj-ia-conn" class="nota"></p></section>
+<section class="aj-intro" id="aj-solo-local"><h2>Privacidad</h2>
+  <label class="chk"><input type="checkbox" id="solo-local"> <strong>Solo modelos locales</strong></label>
+  <p class="nota">Encendido, la app solo usa modelos de este equipo o de tu red. Las conexiones a la nube (suscripción o API) siguen guardadas, pero apagadas. «Avance por fotos» necesita entonces un modelo con visión en Ollama.</p>
+  <p id="solo-local-msg" class="msg" aria-live="polite"></p></section>
 <section class="aj-intro" id="aj-tareas"><h2>Qué conexión usa cada tarea</h2>
   <p class="nota">Elige un modelo distinto según el trabajo: uno ligero (puede ser local) para revisiones frecuentes y otro más potente para planear o redactar informes. Si lo dejas en «principal», se usa la conexión principal. En cada herramienta aún puedes cambiarla.</p>
   <form id="tareas-form">

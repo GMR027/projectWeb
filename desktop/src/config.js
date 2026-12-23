@@ -2,11 +2,12 @@
 // Configuración local: conexiones de IA, servidor de Project Web y secretos (cifrados con safeStorage del sistema)
 const fs = require('fs');
 const path = require('path');
+const { esLocal } = require('./capacidad');
 
 // En una instalación nueva no se adivina el servidor: el usuario lo escribe en Ajustes → Servidor.
 // (Antes apuntaba a localhost:8010 y la app instalada fallaba en el primer arranque.)
 const SERVIDOR_DEFECTO = '';
-const VACIA = { servidor: SERVIDOR_DEFECTO, proveedores: [], secretos: {}, zoom: 100, activa: '', voz: { motor: 'auto', modelo: '', idioma: 'auto', conexion: '', binario: '' }, vigilancia: { activa: false, minutos: 30 }, porTarea: { rapida: '', avanzada: '' } };
+const VACIA = { servidor: SERVIDOR_DEFECTO, proveedores: [], secretos: {}, zoom: 100, activa: '', voz: { motor: 'auto', modelo: '', idioma: 'auto', conexion: '', binario: '' }, vigilancia: { activa: false, minutos: 30 }, porTarea: { rapida: '', avanzada: '' }, soloLocal: true };
 const ZOOM_MIN = 50, ZOOM_MAX = 200;
 
 function crear(dir, safeStorage) {
@@ -20,12 +21,17 @@ function crear(dir, safeStorage) {
     fs.writeFileSync(tmp, JSON.stringify(c, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, archivo);
   };
+  // Con «Solo modelos locales» las conexiones a la nube siguen guardadas, pero no se usan ni se proponen
+  const usables = c => (c.soloLocal === false ? c.proveedores : c.proveedores.filter(esLocal));
+  const principal = c => usables(c).find(p => p.id === c.activa) || usables(c)[0] || null;
   return {
     leer,
+    soloLocal: () => leer().soloLocal !== false,
+    guardarSoloLocal(v) { const c = leer(); c.soloLocal = !!v; escribir(c); return c.soloLocal; },
     /** Lo que ve la interfaz: nunca los secretos, solo si existen */
     publica() {
       const c = leer();
-      return { servidor: c.servidor, zoom: c.zoom, activa: c.proveedores.some(p => p.id === c.activa) ? c.activa : (c.proveedores[0]?.id || ''), voz: { ...VACIA.voz, ...(c.voz || {}) }, vigilancia: { ...VACIA.vigilancia, ...(c.vigilancia || {}) }, porTarea: { ...VACIA.porTarea, ...(c.porTarea || {}) }, proveedores: c.proveedores.map(p => ({ ...p, claveGuardada: !!c.secretos[p.id] })) };
+      return { servidor: c.servidor, zoom: c.zoom, activa: principal(c)?.id || '', soloLocal: c.soloLocal !== false, voz: { ...VACIA.voz, ...(c.voz || {}) }, vigilancia: { ...VACIA.vigilancia, ...(c.vigilancia || {}) }, porTarea: { ...VACIA.porTarea, ...(c.porTarea || {}) }, proveedores: c.proveedores.map(p => ({ ...p, claveGuardada: !!c.secretos[p.id], apagada: !usables(c).includes(p) })) };
     },
     /** Zoom de la vista de Project Web, en % (50–200, de 10 en 10) */
     guardarZoom(z) { const c = leer(); c.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round((Number(z) || 100) / 10) * 10)); escribir(c); return c.zoom; },
@@ -39,7 +45,7 @@ function crear(dir, safeStorage) {
     /** Conexión que corresponde a una tarea: la elegida para ese tipo; si no hay, la principal; si no, la primera guardada */
     conexionPara(tarea) {
       const c = leer(), id = (c.porTarea || {})[tarea];
-      return c.proveedores.find(p => p.id === id) || c.proveedores.find(p => p.id === c.activa) || c.proveedores[0] || null;
+      return usables(c).find(p => p.id === id) || principal(c);
     },
     guardarVoz(v) { const c = leer(); c.voz = v; escribir(c); return c.voz; },
     guardarServidor(url) { const c = leer(); c.servidor = url; escribir(c); },

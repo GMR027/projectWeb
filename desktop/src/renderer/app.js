@@ -73,7 +73,7 @@ function elegirAjuste(tab) {
 function pintarTareas() {
   for (const [id, tarea] of [['#tarea-rapida', 'rapida'], ['#tarea-avanzada', 'avanzada']]) {
     const s = $(id), o0 = el('option', '(la conexión principal)'); o0.value = '';
-    s.replaceChildren(o0, ...(cfg?.proveedores || []).map(opcionConexion)); s.value = cfg?.porTarea?.[tarea] || '';
+    s.replaceChildren(o0, ...usables().map(opcionConexion)); s.value = cfg?.porTarea?.[tarea] || '';
   }
 }
 $('#tareas-form').addEventListener('submit', async e => {
@@ -84,8 +84,18 @@ $('#tareas-form').addEventListener('submit', async e => {
     $('#tareas-msg').textContent = '✔ Guardado. Las herramientas usarán estas conexiones por defecto.'; pintarTareas();
   } catch (x) { $('#tareas-msg').textContent = '✘ ' + msgErr(x); }
 });
+$('#solo-local').addEventListener('change', async e => {
+  try {
+    await pw.guardarSoloLocal(e.target.checked);
+    for (const id of Object.keys(estadoIA)) delete estadoIA[id];
+    for (const p of ['prog', 'inc', 'mat', 'int', 'gen']) $('#' + p + '-conexion').replaceChildren();
+    await recargar(); refrescarTodas();
+    $('#solo-local-msg').textContent = cfg.soloLocal ? '✔ Encendido: nada de tus proyectos sale de este equipo.' : '✔ Apagado: las conexiones a la nube vuelven a estar disponibles.';
+  } catch (x) { e.target.checked = !e.target.checked; $('#solo-local-msg').textContent = '✘ ' + msgErr(x); }
+});
 function pintarEstadoAjIA() {
   pintarTareas();
+  $('#solo-local').checked = cfg?.soloLocal !== false;
   const a = cfg && cfg.proveedores && cfg.proveedores.find(p => p.id === cfg.activa);
   $('#aj-ia-conn').textContent = a ? 'Conexión activa: ' + a.nombre : 'Aún no hay una conexión de IA activa: guarda una abajo.';
 }
@@ -127,7 +137,7 @@ async function recargar() {
     const est = estadoIA[p.id] || { nivel: 'revisando', texto: 'Comprobando…' }, ep = el('small', null, 'estado-ia');
     ep.append(el('i', null, 'pto ' + est.nivel), document.createTextNode(est.texto));
     t.append(ep);
-    const act = el('button', principal ? 'En uso' : 'Usar', principal ? 'sec on' : ''); act.disabled = principal; act.title = 'Usar esta conexión como la principal de las herramientas de IA';
+    const act = el('button', principal ? 'En uso' : 'Usar', principal ? 'sec on' : ''); act.disabled = principal || p.apagada; act.title = 'Usar esta conexión como la principal de las herramientas de IA';
     act.addEventListener('click', async () => { await pw.activarConexion(p.id); await recargar(); });
     const b = el('button', 'Eliminar', 'sec');
     b.addEventListener('click', async () => {
@@ -417,11 +427,13 @@ setTimeout(() => leerUsoClaude(true), 3000);
 let analizando = false;
 let proyectosProg = null;
 // Parte común de las herramientas con conexión + proyecto: llena ambos selectores (la conexión por defecto sale de Ajustes → Configuración de IA), avisa si falta algo y devuelve la capacidad
-const conexionPara = tarea => { const id = cfg?.porTarea?.[tarea]; return (cfg?.proveedores || []).some(p => p.id === id) ? id : (cfg?.activa || ''); };
+// Conexiones que se pueden usar: con «Solo modelos locales» las de la nube quedan guardadas, pero no se ofrecen
+function usables() { return (cfg?.proveedores || []).filter(p => !p.apagada); }
+const conexionPara = tarea => { const id = cfg?.porTarea?.[tarea]; return usables().some(p => p.id === id) ? id : (cfg?.activa || ''); };
 const opcionConexion = p => { const o = el('option', p.nombre + ' · ' + (tipos[p.tipo]?.etiqueta || p.tipo) + (p.modelo ? ' · ' + p.modelo : '')); o.value = p.id; return o; };
 async function llenarComun(pref, herrId, tarea) {
   const sel = $('#' + pref + '-conexion'), previa = sel.value, selP = $('#' + pref + '-proyecto'), previoP = selP.value || proyectoActual, msg = $('#' + pref + '-msg');
-  sel.replaceChildren(...(cfg?.proveedores || []).map(opcionConexion));
+  sel.replaceChildren(...usables().map(opcionConexion));
   sel.value = previa && [...sel.options].some(o => o.value === previa) ? previa : conexionPara(tarea);
   if (!proyectosProg) {
     msg.textContent = 'Cargando proyectos…';
@@ -429,7 +441,7 @@ async function llenarComun(pref, herrId, tarea) {
   }
   selP.replaceChildren(...(proyectosProg || []).map(p => { const o = el('option', p.codigo + ' · ' + p.nombre); o.value = p.id; return o; }));
   if (previoP && (proyectosProg || []).some(p => String(p.id) === String(previoP))) selP.value = previoP;   // por defecto, el proyecto abierto en Project Web
-  const sinConn = !(cfg?.proveedores || []).length;
+  const sinConn = !usables().length;
   if (sinConn) msg.textContent = 'Primero guarda una conexión en Ajustes → Configuración de IA.';
   else if (proyectosProg && !proyectosProg.length) msg.textContent = 'No hay proyectos para analizar.';
   const est = sinConn ? 'ok' : await pintarCapacidad(herrId, sel.value, '#' + pref + '-capacidad');
@@ -443,7 +455,7 @@ async function pintarProgramador() {
 $('#prog-proyecto').addEventListener('change', pintarProgramador);
 $('#prog-conexion').addEventListener('change', () => { pintarEstadoProg(); refrescarEstado($('#prog-conexion').value); });
 pw.alAvanceAnalisis(p => { $('#prog-msg').textContent = p.texto; $('#prog-barra').max = p.total || 1; $('#prog-barra').value = p.hecho || 0; });
-$('#prog-cancelar').addEventListener('click', () => { pw.cancelarAnalisis(); $('#prog-msg').textContent = 'Cancelando al terminar el lote en curso…'; });
+$('#prog-cancelar').addEventListener('click', () => { pw.cancelarAnalisis(); $('#prog-msg').textContent = 'Cancelando…'; });
 $('#prog-form').addEventListener('submit', async e => {
   e.preventDefault();
   const pid = $('#prog-proyecto').value, res = $('#prog-res');
@@ -586,12 +598,12 @@ async function pintarGenerica() {
   const sel = $('#gen-conexion'), previa = sel.value, selP = $('#gen-proyecto'), previoP = selP.value || proyectoActual;
   const params = $('#gen-params');
   if (params.dataset.herr !== h.id) { genGrabacionId = 0; params.replaceChildren(...(h.parametros || []).map(campoParametro)); params.dataset.herr = h.id; $('#gen-res').hidden = true; $('#gen-msg').textContent = ''; }
-  sel.replaceChildren(...(cfg?.proveedores || []).map(opcionConexion));
+  sel.replaceChildren(...usables().map(opcionConexion));
   sel.value = previa && [...sel.options].some(o => o.value === previa) ? previa : conexionPara('avanzada');
   if (!proyectosProg) { try { proyectosProg = await pw.proyectosPrograma(); } catch (x) { $('#gen-msg').textContent = '✘ ' + msgErr(x); proyectosProg = null; } }
   selP.replaceChildren(...(proyectosProg || []).map(p => { const o = el('option', p.codigo + ' · ' + p.nombre); o.value = p.id; return o; }));
   if (previoP && (proyectosProg || []).some(p => String(p.id) === String(previoP))) selP.value = previoP;
-  const sinConn = !(cfg?.proveedores || []).length;
+  const sinConn = !usables().length;
   const est = sinConn ? 'ok' : await pintarCapacidad(h.id, sel.value, '#gen-capacidad');
   if (sinConn) { $('#gen-capacidad').className = 'capacidad limitado'; $('#gen-capacidad').textContent = '⚠ Aún no hay una conexión de IA: puedes generar el informe sin IA (datos reales y texto de plantilla).'; }
   $('#gen-ir').disabled = ejecutandoGen || sinConn || !selP.value || est === 'bloqueado';
@@ -751,7 +763,7 @@ async function pintarInconsistencias() {
 $('#inc-proyecto').addEventListener('change', pintarInconsistencias);
 $('#inc-conexion').addEventListener('change', () => { pintarEstadoProg(); refrescarEstado($('#inc-conexion').value); });
 pw.alAvanceInconsistencias(p => { $('#inc-msg').textContent = p.texto; $('#inc-barra').max = p.total || 1; $('#inc-barra').value = p.hecho || 0; });
-$('#inc-cancelar').addEventListener('click', () => { pw.cancelarInconsistencias(); $('#inc-msg').textContent = 'Cancelando al terminar el paquete en curso…'; });
+$('#inc-cancelar').addEventListener('click', () => { pw.cancelarInconsistencias(); $('#inc-msg').textContent = 'Cancelando…'; });
 $('#inc-form').addEventListener('submit', async e => {
   e.preventDefault();
   const pid = $('#inc-proyecto').value, res = $('#inc-res');
@@ -780,7 +792,7 @@ async function pintarMateriales() {
 $('#mat-proyecto').addEventListener('change', pintarMateriales);
 $('#mat-conexion').addEventListener('change', () => { pintarEstadoProg(); refrescarEstado($('#mat-conexion').value); });
 pw.alAvanceMateriales(p => { $('#mat-msg').textContent = p.texto; $('#mat-barra').max = p.total || 1; $('#mat-barra').value = p.hecho || 0; });
-$('#mat-cancelar').addEventListener('click', () => { pw.cancelarMateriales(); $('#mat-msg').textContent = 'Cancelando al terminar el lote en curso…'; });
+$('#mat-cancelar').addEventListener('click', () => { pw.cancelarMateriales(); $('#mat-msg').textContent = 'Cancelando…'; });
 $('#mat-form').addEventListener('submit', async e => {
   e.preventDefault();
   const pid = $('#mat-proyecto').value, res = $('#mat-res');
@@ -823,7 +835,7 @@ $('#int-activo').addEventListener('change', async ev => {
   pintarInteligentes();
 });
 pw.alAvanceVerificacion(p => { $('#int-msg').textContent = p.texto; $('#int-barra').max = p.total || 1; $('#int-barra').value = p.hecho || 0; });
-$('#int-cancelar').addEventListener('click', () => { pw.cancelarVerificacion(); $('#int-msg').textContent = 'Cancelando al terminar el lote en curso…'; });
+$('#int-cancelar').addEventListener('click', () => { pw.cancelarVerificacion(); $('#int-msg').textContent = 'Cancelando…'; });
 $('#int-form').addEventListener('submit', async e => {
   e.preventDefault();
   const pid = $('#int-proyecto').value, res = $('#int-res');

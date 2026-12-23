@@ -49,8 +49,9 @@ test('ollamaCargar y ollamaEliminar usan el modelo y keep_alive correctos', asyn
   const vistos = [];
   const s = await servidor(async (req, res) => { vistos.push([req.method, req.url, await leer(req)]); res.end('{}'); });
   await ollamaCargar(url(s), 'm1'); await ollamaCargar(url(s), 'm1', false); await ollamaEliminar(url(s), 'm1');
-  assert.deepStrictEqual(vistos, [['POST', '/api/generate', { model: 'm1', keep_alive: '30m' }], ['POST', '/api/generate', { model: 'm1', keep_alive: 0 }], ['DELETE', '/api/delete', { model: 'm1' }]]);
   s.close();
+  // la precarga pide el mismo contexto que las consultas: si no, Ollama recargaría el modelo en la primera
+  assert.deepStrictEqual(vistos, [['POST', '/api/generate', { model: 'm1', keep_alive: '30m', options: { num_ctx: 8192 } }], ['POST', '/api/generate', { model: 'm1', keep_alive: 0 }], ['DELETE', '/api/delete', { model: 'm1' }]]);
 });
 
 test('nombreModelo rechaza nombres raros', () => {

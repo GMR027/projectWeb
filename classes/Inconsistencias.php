@@ -839,6 +839,7 @@ TXT;
                 $a = Actividad::find($x['actividad_id']);
                 if ((int)$a->fecha_fija) return [false, 'La actividad tiene fecha fija: quita el candado primero', null];
                 $antes = ['accion' => $accion, 'actividad_id' => (int)$a->id, 'inicio' => $a->fecha_inicio, 'fin' => $a->fecha_fin, 'dur' => (int)$a->duracion_dias];
+                $foto = FotoDatos::tomar($pid, FotoDatos::PROGRAMA);
                 $a->fecha_inicio = $x['inicio'];
                 $a->fecha_fin = $x['fin'];
                 if (!(int)$a->hito) $a->duracion_dias = max(1, (int)round((new Calendario($pid))->calcularDuracion($x['inicio'], $x['fin'])));
@@ -846,6 +847,8 @@ TXT;
                 self::refrescar($pid, [$a->partida_id]);
                 // Si el proyecto tiene dependencias automáticas, las sucesoras se mueven con ella.
                 $movidas = \Classes\Dependencias::propagar($p);
+                // Todo lo que se movió (también las sucesoras) queda anotado para que «Revertir» lo regrese completo
+                $antes['filas'] = FotoDatos::diferencia($foto, FotoDatos::tomar($pid, FotoDatos::PROGRAMA));
                 return [true, "«{$a->codigo}» ahora va del {$x['inicio']} al {$x['fin']}" . ($movidas ? " · {$movidas} sucesora(s) reprogramada(s)" : ''), $antes];
             case 'sincronizar_status':
                 $a = Actividad::find($x['actividad_id']);
@@ -895,11 +898,14 @@ TXT;
                 $a = Actividad::find($x['actividad_id']);
                 if ((int)$a->fecha_fija) return [false, 'La actividad tiene fecha fija: quita el candado primero', null];
                 $antes = ['accion' => $accion, 'actividad_id' => (int)$a->id, 'inicio' => $a->fecha_inicio, 'fin' => $a->fecha_fin, 'dur' => (int)$a->duracion_dias];
+                $foto = FotoDatos::tomar($pid, FotoDatos::PROGRAMA);
                 $a->duracion_dias = $x['dur'];
                 $a->fecha_fin = (int)$a->hito ? $a->fecha_inicio : (new Calendario($pid))->calcularFechaFin($a->fecha_inicio, $x['dur']);
                 $a->guardar();
                 self::refrescar($pid, [$a->partida_id]);
                 $movidas = \Classes\Dependencias::propagar($p);
+                // Todo lo que se movió (también las sucesoras) queda anotado para que «Revertir» lo regrese completo
+                $antes['filas'] = FotoDatos::diferencia($foto, FotoDatos::tomar($pid, FotoDatos::PROGRAMA));
                 return [true, "«{$a->codigo}» ahora dura {$x['dur']} d hábiles y termina el {$a->fecha_fin}" . ($movidas ? " · {$movidas} sucesora(s) reprogramada(s)" : ''), $antes];
             case 'renombrar_actividad':
                 $a = Actividad::find($x['actividad_id']);
@@ -963,6 +969,14 @@ TXT;
     {
         $pid = (int)$p->id;
         $db = self::db();
+        if (isset($a['filas'])) {
+            foreach (FotoDatos::conflictos($a['filas']) as $i => $q) {
+                $f = $a['filas'][$i];
+                if ($f['t'] === 'actividades' && (int)$f['k'] === (int)$a['actividad_id']) return [false, 'Las fechas de la ' . $q . ' se cambiaron después: corrígelas a mano para no perder ese cambio.'];
+            }
+            $r = FotoDatos::restaurar($a['filas']);
+            return [true, $r['omitidas'] ? 'No se tocó lo que alguien cambió después: ' . implode(', ', array_slice($r['omitidas'], 0, 5)) : ''];
+        }
         switch ($a['accion'] ?? '') {
             case 'ajustar_fechas':
                 $x = Actividad::find($a['actividad_id']);

@@ -20,6 +20,7 @@ const ensamblador = require('./ensamblador');
 const ordenarIA = require('./ordenarIA');
 const tablaDocumento = require('./tablaDocumento');
 const ocrLocal = require('./ocr');
+const { registrarTarea } = require('./tareas');
 
 // AppImage no puede instalar chrome-sandbox con setuid: si el sistema restringe los user namespaces, Chromium abortaría
 if (process.env.APPIMAGE) {
@@ -37,7 +38,7 @@ ipcMain.handle = (canal, fn) => handleOriginal(canal, !HERRAMIENTA_USO[canal] ? 
   const gen = canal === 'gen:ejecutar', id = parseInt(gen ? a[1] : (a[0] && typeof a[0] === 'object' ? a[0].pid : a[0]), 10) || 0;
   return prov.conUso({ herramienta: gen ? 'informe:' + String(a[0]).slice(0, 40) : HERRAMIENTA_USO[canal], proyectoId: id }, () => fn(e, ...a));
 });
-let cfg, win, vista, cancelarProg = false, ejecutandoProg = false, cancelarInc = false, ejecutandoInc = false, cancelarMat = false, ejecutandoMat = false, cancelarMI = false, cancelarGen = false, ejecutandoGen = false, proyectoVigilado = null, timerVig = null, vistaChat = null, chatAbierto = false, sesionActiva = false, errorWebMain = false, ejecutandoChat = false, nombresProyectos = { t: 0, mapa: {} }, cacheFichas = { t: 0, lista: [] }, cacheUso = { t: 0, pid: 0, data: null }, descargaOllama = null, alNavegar = null, verificandoMI = false;
+let cfg, win, vista, proyectoVigilado = null, timerVig = null, vistaChat = null, chatAbierto = false, sesionActiva = false, errorWebMain = false, ejecutandoChat = false, nombresProyectos = { t: 0, mapa: {} }, cacheFichas = { t: 0, lista: [] }, cacheUso = { t: 0, pid: 0, data: null }, descargaOllama = null, alNavegar = null, verificandoMI = false;
 const intentosMI = {};   // proyecto → última verificación automática (evita repetirla en cada clic)
 
 // Zoom de la vista de Project Web (Ctrl +, Ctrl -, Ctrl 0 o desde la interfaz)
@@ -139,6 +140,7 @@ function crearVista() {
 
 app.whenReady().then(() => {
   cfg = crear(app.getPath('userData'), safeStorage);
+  prov.fijarSoloLocal(cfg.soloLocal);
   prov.usoConfigurar(path.join(app.getPath('userData'), 'uso-claude.json'));
   ipcMain.handle('web:ir', (_e, ruta) => {
     const srv = cfg.leer().servidor;
@@ -152,28 +154,27 @@ app.whenReady().then(() => {
     vista.setBounds({ x: n(r.x), y: n(r.y), width: n(r.width), height: n(r.height) });
     vista.setVisible(!!visible);
   });
-  ipcMain.handle('prog:ejecutar', async (_e, proyectoId, provId) => {
-    if (ejecutandoProg) throw new Error('Ya hay un análisis en curso.');
+  // Tareas largas: una por tipo a la vez, con avance y cancelación (src/tareas.js). El modelo local las atiende por turnos
+  const sesionWeb = (u, o) => vista.webContents.session.fetch(u, o);
+  const contextoTarea = (proyectoId, provId, { sinConexion } = {}) => {
     const pid = parseInt(proyectoId, 10);
-    if (!(pid > 0)) throw new Error('Abre primero un proyecto en Project Web.');
-    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId);
-    if (!conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
-    ejecutandoProg = true; cancelarProg = false;
-    try {
-      return await programador.ejecutar({
-        servidor: c.servidor, proyectoId: pid, conexion, clave: cfg.secreto(conexion.id),
-        sesion: (u, o) => vista.webContents.session.fetch(u, o),
-        alAvanzar: p => win?.webContents.send('prog:progreso', p), cancelado: () => cancelarProg,
-      });
-    } finally { ejecutandoProg = false; }
-  });
+    if (!(pid > 0)) throw new Error('Elige un proyecto.');
+    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId) || null;
+    if (!sinConexion && !conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
+    return { servidor: c.servidor, proyectoId: pid, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sesion: sesionWeb };
+  };
+  const tarea = t => registrarTarea({ ipc: ipcMain, emitir: (canal, p) => win?.webContents.send(canal, p), contexto: contextoTarea }, { ...t, hacer: ctx => prov.conSenal(ctx.senal, () => t.hacer(ctx)) });
+  tarea({ nombre: 'prog', hacer: programador.ejecutar });
+  tarea({ nombre: 'inc', hacer: inconsistencias.ejecutar });
+  tarea({ nombre: 'mat', hacer: analisisMateriales.ejecutar });
+  tarea({ nombre: 'gen', hacer: informes.ejecutar, ocupado: 'Ya hay una tarea en curso.',
+    leer: ([herramienta, proyectoId, provId, parametros, sinIA]) => ({ proyectoId, provId, sinConexion: !!sinIA, extra: { herramienta: String(herramienta), parametros: parametros && typeof parametros === 'object' ? parametros : {}, sinIA: !!sinIA } }) });
   ipcMain.handle('prog:proyectos', async () => {
     const r = await vista.webContents.session.fetch(cfg.leer().servidor + '/api/programador/proyectos', { credentials: 'include' });
     const j = await r.json().catch(() => null);
     if (!r.ok || !j?.success) throw new Error(r.status === 403 || r.status === 401 ? 'Inicia sesión como administrador en Project Web.' : 'No se pudo leer la lista de proyectos (' + r.status + ').');
     return j.proyectos;
   });
-  ipcMain.handle('prog:cancelar', () => { cancelarProg = true; });
   // Ensamblador: documentos → propuesta de partidas, materiales y submittals (solo la acepta el admin; el servidor aplica y deshace)
   const ens = ensamblador.crear({ cfg, sesion: (u, o) => vista.webContents.session.fetch(u, o), avisar: p => win?.webContents.send('ens:progreso', p) });
   const idEns = v => { const n = parseInt(v, 10); if (!(n > 0)) throw new Error('Elige un proyecto.'); return n; };
@@ -223,14 +224,14 @@ app.whenReady().then(() => {
   };
   ipcMain.handle('herr:estados', async (_e, provId) => {
     // Cada herramienta usa la conexión elegida para su tipo de tarea (Ajustes → Configuración de IA); sin ninguna se usa la principal o la primera guardada
-    const c = cfg.leer(), principal = c.proveedores.find(x => x.id === (provId || c.activa)) || c.proveedores[0] || null;
+    const principal = cfg.leer().proveedores.find(x => x.id === provId) || cfg.conexionPara('');
     const todas = [...catalogo.HERRAMIENTAS, ...(await fichasServidor()).map(catalogo.desdeServidor)];
     const estados = {};
     for (const h of todas) {
       const conexion = provId ? principal : cfg.conexionPara(h.tarea || 'rapida');
-      estados[h.id] = h.requiere ? capacidad.evaluar(h.requiere, conexion ? capacidad.perfil(conexion) : null) : { estado: 'ok', texto: '' };
+      estados[h.id] = h.requiere ? capacidad.evaluar(h.requiere, conexion ? await prov.perfilReal(conexion) : null) : { estado: 'ok', texto: '' };
     }
-    const p = principal ? capacidad.perfil(principal) : null;
+    const p = principal ? await prov.perfilReal(principal) : null;
     return { grupos: catalogo.GRUPOS, herramientas: todas, perfil: p, conexion: principal ? principal.nombre : null, estados };
   });
   // Estado de uso de cada herramienta en el proyecto (ejecutada, desactualizada, revisada): lo calcula el servidor; sin sesión o sin red no hay marcas
@@ -245,55 +246,7 @@ app.whenReady().then(() => {
       return data;
     } catch { return null; }
   });
-  ipcMain.handle('inc:ejecutar', async (_e, proyectoId, provId) => {
-    if (ejecutandoInc) throw new Error('Ya hay un análisis en curso.');
-    const pid = parseInt(proyectoId, 10);
-    if (!(pid > 0)) throw new Error('Elige un proyecto.');
-    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId);
-    if (!conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
-    ejecutandoInc = true; cancelarInc = false;
-    try {
-      return await inconsistencias.ejecutar({
-        servidor: c.servidor, proyectoId: pid, conexion, clave: cfg.secreto(conexion.id),
-        sesion: (u, o) => vista.webContents.session.fetch(u, o),
-        alAvanzar: p => win?.webContents.send('inc:progreso', p), cancelado: () => cancelarInc,
-      });
-    } finally { ejecutandoInc = false; }
-  });
-  ipcMain.handle('inc:cancelar', () => { cancelarInc = true; });
-  ipcMain.handle('mat:ejecutar', async (_e, proyectoId, provId) => {
-    if (ejecutandoMat) throw new Error('Ya hay un análisis en curso.');
-    const pid = parseInt(proyectoId, 10);
-    if (!(pid > 0)) throw new Error('Elige un proyecto.');
-    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId);
-    if (!conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
-    ejecutandoMat = true; cancelarMat = false;
-    try {
-      return await analisisMateriales.ejecutar({
-        servidor: c.servidor, proyectoId: pid, conexion, clave: cfg.secreto(conexion.id),
-        sesion: (u, o) => vista.webContents.session.fetch(u, o),
-        alAvanzar: p => win?.webContents.send('mat:progreso', p), cancelado: () => cancelarMat,
-      });
-    } finally { ejecutandoMat = false; }
-  });
-  ipcMain.handle('mat:cancelar', () => { cancelarMat = true; });
-  ipcMain.handle('gen:ejecutar', async (_e, herramienta, proyectoId, provId, parametros, sinIA) => {
-    if (ejecutandoGen) throw new Error('Ya hay una tarea en curso.');
-    const pid = parseInt(proyectoId, 10);
-    if (!(pid > 0)) throw new Error('Elige un proyecto.');
-    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId) || null;
-    if (!sinIA && !conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA) o genera el informe sin IA.');
-    ejecutandoGen = true; cancelarGen = false;
-    try {
-      return await informes.ejecutar({
-        servidor: c.servidor, proyectoId: pid, herramienta: String(herramienta), parametros: parametros && typeof parametros === 'object' ? parametros : {}, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sinIA: !!sinIA,
-        sesion: (u, o) => vista.webContents.session.fetch(u, o), alAvanzar: p => win?.webContents.send('gen:progreso', p), cancelado: () => cancelarGen,
-      });
-    } finally { ejecutandoGen = false; }
-  });
-  ipcMain.handle('gen:cancelar', () => { cancelarGen = true; });
   // Materiales inteligentes: activar la opción por proyecto, verificar ahora y verificación automática al ver materiales/submittals
-  const sesionWeb = (u, o) => vista.webContents.session.fetch(u, o);
   // El token CSRF se pide una vez y se reutiliza; si el servidor lo rechaza (403) se vuelve a pedir.
   const cacheCsrf = { t: 0, token: '' };
   const csrfWeb = async (forzar = false) => {
@@ -337,20 +290,12 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('mi:estado', (_e, proyectoId) => inteligentes.estado({ servidor: cfg.leer().servidor, sesion: sesionWeb, proyectoId: parseInt(proyectoId, 10) }));
   ipcMain.handle('mi:activar', (_e, proyectoId, activo) => inteligentes.activar({ servidor: cfg.leer().servidor, sesion: sesionWeb, proyectoId: parseInt(proyectoId, 10), activo: !!activo }));
-  ipcMain.handle('mi:verificar', async (_e, proyectoId, provId) => {
+  const verificacion = tarea({ nombre: 'mi', verbo: 'verificar', ocupado: 'Ya hay una verificación en curso.', hacer: async ctx => {
     if (verificandoMI) throw new Error('Ya hay una verificación en curso.');
-    const pid = parseInt(proyectoId, 10);
-    if (!(pid > 0)) throw new Error('Elige un proyecto.');
-    const c = cfg.leer(), conexion = c.proveedores.find(x => x.id === provId);
-    if (!conexion) throw new Error('Elige una conexión de IA (Ajustes → Configuración de IA).');
-    verificandoMI = true; cancelarMI = false;
-    try {
-      const r = await inteligentes.ejecutar({ servidor: c.servidor, sesion: sesionWeb, proyectoId: pid, conexion, clave: cfg.secreto(conexion.id), alAvanzar: p => win?.webContents.send('mi:progreso', p), cancelado: () => cancelarMI });
-      avisarNoAprobados(pid, r.resumen);
-      return r;
-    } finally { verificandoMI = false; }
-  });
-  ipcMain.handle('mi:cancelar', () => { cancelarMI = true; });
+    const r = await inteligentes.ejecutar(ctx);
+    avisarNoAprobados(ctx.proyectoId, r.resumen);
+    return r;
+  } });
   function avisarNoAprobados(pid, r) {
     if (!r.no_aprobados?.length) return;
     const n = new Notification({ title: 'Material no aprobado por la normativa', body: r.no_aprobados.slice(0, 3).map(m => m.nombre + ': ' + m.resumen).join('\n') + (r.no_aprobados.length > 3 ? '\n…y ' + (r.no_aprobados.length - 3) + ' más' : '') });
@@ -360,12 +305,12 @@ app.whenReady().then(() => {
   alNavegar = async url => {
     let u; try { u = new URL(url); } catch { return; }
     const pid = parseInt(u.searchParams.get('proyecto'), 10);
-    if (!(pid > 0) || !['/materiales', '/submittals', '/submittals/ver'].includes(u.pathname) || verificandoMI) return;
+    if (!(pid > 0) || !['/materiales', '/submittals', '/submittals/ver'].includes(u.pathname) || verificandoMI || verificacion.enCurso()) return;
     if (Date.now() - (intentosMI[pid] || 0) < 120000 && !u.searchParams.has('ok')) return;   // tras guardar un material (ok=1) se verifica enseguida
     const c = cfg.leer(), conexion = conexionPrincipalMI();
     if (!conexion || !c.servidor) return;
     intentosMI[pid] = Date.now();
-    verificandoMI = true; cancelarMI = false;
+    verificandoMI = true;
     try {
       const e = await inteligentes.estado({ servidor: c.servidor, sesion: sesionWeb, proyectoId: pid });   // sin sesión de administrador falla y no se hace nada
       if (!e.activo || !e.documentos || !e.conteos.pendiente) return;
@@ -398,7 +343,7 @@ app.whenReady().then(() => {
     ejecutandoChat = true;
     try {
       const c = cfg.leer(), conexion = conexionPrincipal(), pid = proyectoDelChat();
-      return await prov.conUso({ herramienta: 'chat', proyectoId: pid || 0 }, () => chat.responder({ servidor: c.servidor, proyectoId: pid, pregunta, historial, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sesion: (u, o) => vista.webContents.session.fetch(u, o), alAvanzar: t => vistaChat?.webContents.send('chat:avance', t) }));
+      return await prov.conUso({ herramienta: 'chat', proyectoId: pid || 0, prioridad: true }, () => chat.responder({ servidor: c.servidor, proyectoId: pid, pregunta, historial, conexion, clave: conexion ? cfg.secreto(conexion.id) : '', sesion: (u, o) => vista.webContents.session.fetch(u, o), alAvanzar: t => vistaChat?.webContents.send('chat:avance', t) }));
     } finally { ejecutandoChat = false; }
   });
   // Vigilancia continua: cada cierto tiempo comprueba el proyecto abierto con las reglas del sistema (sin IA) y avisa si hay algo nuevo
@@ -439,7 +384,7 @@ app.whenReady().then(() => {
   ipcMain.handle('vig:guardar', (_e, v) => { const r = cfg.guardarVigilancia(v); programarVigilancia(); return r; });
   ipcMain.handle('vig:ahora', async () => { await comprobarVigilancia(); return true; });
   // Voz: estado del motor de transcripción, transcribir un WAV del micrófono y guardar la grabación en el proyecto
-  const conexionVoz = c => c.proveedores.find(x => x.id === (c.voz || {}).conexion) || null;
+  const conexionVoz = c => { const x = c.proveedores.find(p => p.id === (c.voz || {}).conexion); return x && !prov.bloqueada(x) ? x : null; };   // con «Solo modelos locales» el audio tampoco sale del equipo
   ipcMain.handle('voz:estado', async () => { const c = cfg.leer(); const e = await voz.estado(c.voz, conexionVoz(c)); delete e._r; return e; });
   ipcMain.handle('voz:guardar', async (_e, v) => { cfg.guardarVoz(voz.sanear(v)); const c = cfg.leer(); const e = await voz.estado(c.voz, conexionVoz(c)); delete e._r; return e; });
   ipcMain.handle('voz:transcribir', async (_e, wav, idioma) => {
@@ -465,6 +410,7 @@ app.whenReady().then(() => {
     const p = cfg.leer().proveedores.find(x => x.id === id);
     return p ? prov.estado(p, cfg.secreto(p.id)) : { nivel: 'error', texto: 'Conexión no encontrada' };
   });
+  ipcMain.handle('prov:solo-local', (_e, v) => cfg.guardarSoloLocal(v));
   ipcMain.handle('prov:tareas', (_e, v) => cfg.guardarPorTarea(v));
   ipcMain.handle('prov:activa', (_e, id) => cfg.guardarActiva(String(id)));
   ipcMain.handle('ollama:estado', (_e, url) => prov.ollamaEstado(url));
