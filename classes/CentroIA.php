@@ -66,7 +66,7 @@ class CentroIA
             $x['riesgo'] = RiesgoIA::nivel($pid, $x['accion']);
             $x['accion_texto'] = RiesgoIA::etiqueta($x['accion']);
             // Para resolver de corrido: lo que solo informa no estorba; lo simple se aplica por grupo; lo demás, una por una con su impacto
-            $x['cola'] = $x['accion'] === 'nota' ? 'observacion' : ($x['resoluble'] && $x['riesgo'] === 'simple' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true) ? 'segura' : 'revisar');
+            $x['cola'] = $x['accion'] === 'nota' ? 'observacion' : (self::porLote($x) ? 'segura' : 'revisar');
             $x['partidas'] = [];
             foreach ($x['detalle']['actividades'] ?? [] as $a) $x['partidas'][$a['partida_codigo']] = $a['partida'];
         }
@@ -76,7 +76,7 @@ class CentroIA
         $partidas = [];
         foreach ($out as $x) foreach ($x['partidas'] as $cod => $nom) $partidas[$cod] = $nom;
         ksort($partidas);
-        $bajo = count(array_filter($out, fn($x) => $x['resoluble'] && $x['riesgo'] === 'simple' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true)));
+        $bajo = count(array_filter($out, [self::class, 'porLote']));
         if (in_array($f['riesgo'] ?? '', ['simple', 'permiso'], true)) $out = array_filter($out, fn($x) => $x['riesgo'] === $f['riesgo']);
         if (($f['partida'] ?? '') !== '') $out = array_filter($out, fn($x) => isset($x['partidas'][$f['partida']]));
         if (isset(self::HERRAMIENTAS[$f['herramienta'] ?? ''])) $out = array_filter($out, fn($x) => $x['herramienta'] === $f['herramienta']);
@@ -96,6 +96,13 @@ class CentroIA
         };
     }
 
+    /** Puede aplicarse junto con otras: bajo riesgo y comprobable. Un nombre o un texto que redactó la IA siempre se mira uno por uno */
+    public static function porLote(array $x): bool
+    {
+        return $x['resoluble'] && $x['riesgo'] === 'simple' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true)
+            && !($x['origen'] === 'ia' && in_array($x['accion'], ['renombrar_material', 'renombrar_actividad', 'editar_descripcion'], true));
+    }
+
     /**
      * Acepta de una vez las propuestas de bajo riesgo («simple» en Niveles de riesgo) que cumplen los filtros (herramienta, severidad, origen, partida).
      * Las que piden permiso nunca entran: se aceptan una por una. Cada una se aplica con su propia comprobación, así que si una deja de ser aplicable solo falla esa.
@@ -105,7 +112,7 @@ class CentroIA
     {
         $f['riesgo'] = 'simple';
         $solo = isset($f['ids']) && is_array($f['ids']) ? array_flip($f['ids']) : null;   // solo las que el usuario vio: «herramienta:id»
-        $items = array_filter(self::pendientes($p, $f)['items'], fn($x) => $x['resoluble'] && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true) && ($solo === null || isset($solo[$x['herramienta'] . ':' . $x['id']])));
+        $items = array_filter(self::pendientes($p, $f)['items'], fn($x) => self::porLote($x) && ($solo === null || isset($solo[$x['herramienta'] . ':' . $x['id']])));
         $res = ['aplicadas' => 0, 'fallos' => [], 'omitidas' => max(0, count($items) - $max)];
         foreach (array_slice($items, 0, $max) as $x) {
             [$ok, $msg] = self::aceptar($p, $x['herramienta'], $x['id']);

@@ -5,6 +5,7 @@ namespace Classes\Herramientas;
 use Classes\Dependencias;
 use Classes\Informes;
 use Classes\Inconsistencias;
+use Classes\VerificaIA;
 use Classes\Voz;
 use Model\Proyecto;
 
@@ -19,7 +20,7 @@ class ComandosVoz extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Comandos de voz', 'grupo' => 'campo', 'tipo' => 'comandos_voz', 'aplicable' => false, 'voz' => true,
-            'descripcion' => 'Dicta qué actividades actualizar: el avance, un nuevo nombre o una descripción. Cada comando entendido se convierte en una propuesta que tú aceptas o rechazas en Análisis inteligente; nada cambia al dictar. Los comandos de avance sencillos funcionan incluso sin IA.',
+            'descripcion' => 'Dicta qué actividades actualizar: el avance, un nuevo nombre o una descripción. Cada comando entendido se convierte en una propuesta que tú aceptas o rechazas en Análisis inteligente; te avisa si el avance baja o si la actividad aún no debía empezar. Nada cambia al dictar. Los comandos de avance sencillos funcionan incluso sin IA.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'],
             'parametros' => [['nombre' => 'texto', 'etiqueta' => 'Lo dictado', 'tipo' => 'texto', 'defecto' => '', 'max' => 4000, 'voz' => true]]];
     }
@@ -65,18 +66,23 @@ class ComandosVoz extends Base
             $nom = $a ? $a['codigo'] . ' ' . self::corto($a['nombre'], 50) : '—';
             if (!$a) { $filas[] = [$c['referencia'], $accion, (string)$c['valor'], '—', 'No aplicado: ' . $motivo]; continue; }
             $h = null;
+            $aviso = '';
             if ($accion === 'avance') {
                 $v = preg_replace('/[^0-9]/', '', (string)$c['valor']);
                 if ($v === '' || (int)$v > 100) { $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, 'No aplicado: porcentaje no válido']; continue; }
-                $h = ['titulo' => "Voz: avance de {$a['codigo']} al $v%", 'descripcion' => "Dictado: «{$c['referencia']}» → avance $v% (actual {$a['progreso']}%).", 'texto' => "Poner el avance de «{$a['codigo']}» en $v%.", 'accion' => 'ajustar_progreso', 'params' => ['actividad_id' => $id, 'progreso' => (int)$v]];
+                if (!in_array((float)$v, VerificaIA::cifras($datos['texto']), true) && !((int)$v === 100 && preg_match('/\b(?:termin|conclu|complet|finaliz|acab|list[ao]s?\b)/iu', $datos['texto']))) { $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, 'No aplicado: ese porcentaje no está en lo dictado']; continue; }
+                if ((int)$v === (int)$a['progreso']) { $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, "Sin cambio: ya está en $v%"]; continue; }
+                if ((int)$v < (int)$a['progreso']) $aviso = "El avance BAJA de {$a['progreso']}% a $v%.";
+                elseif ($a['fecha_inicio'] > date('Y-m-d')) $aviso = 'Empieza hasta el ' . self::fmt($a['fecha_inicio']) . '.';
+                $h = ['titulo' => "Voz: avance de {$a['codigo']} al $v%" . ($aviso ? ' (revisar)' : ''), 'descripcion' => ($aviso ? "⚠ $aviso " : '') . "Dictado: «{$c['referencia']}» → avance $v% (actual {$a['progreso']}%).", 'texto' => "Poner el avance de «{$a['codigo']}» en $v%.", 'accion' => 'ajustar_progreso', 'params' => ['actividad_id' => $id, 'progreso' => (int)$v]];
             } elseif ($accion === 'nombre' && trim((string)$c['valor']) !== '') {
                 $h = ['titulo' => "Voz: renombrar {$a['codigo']}", 'descripcion' => "Dictado: nuevo nombre «" . self::corto((string)$c['valor'], 120) . "» para «" . self::corto($a['nombre'], 80) . "».", 'texto' => 'Renombrar a «' . self::corto((string)$c['valor'], 120) . '».', 'accion' => 'renombrar_actividad', 'params' => ['actividad_id' => $id, 'nombre' => (string)$c['valor']]];
             } elseif ($accion === 'descripcion' && trim((string)$c['valor']) !== '') {
                 $h = ['titulo' => "Voz: descripción de {$a['codigo']}", 'descripcion' => "Dictado: nueva descripción para «" . self::corto($a['nombre'], 80) . "».", 'texto' => 'Actualizar la descripción: «' . self::corto((string)$c['valor'], 160) . '».', 'accion' => 'editar_descripcion', 'params' => ['actividad_id' => $id, 'descripcion' => (string)$c['valor']]];
             }
             if (!$h) { $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, 'No aplicado: comando no reconocido']; continue; }
-            $hall[] = ['huella' => sha1('voz:' . uniqid('', true)), 'categoria' => 'voz', 'severidad' => 'media', 'origen' => $deIA ? 'ia' : 'sistema', 'titulo' => $h['titulo'], 'descripcion' => $h['descripcion'], 'actividades' => [$id], 'solucion' => ['texto' => $h['texto'], 'accion' => $h['accion'], 'params' => $h['params']]];
-            $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, 'Propuesta creada'];
+            $hall[] = ['huella' => sha1('voz:' . uniqid('', true)), 'categoria' => 'voz', 'severidad' => $aviso ? 'alta' : 'media', 'origen' => $deIA ? 'ia' : 'sistema', 'titulo' => $h['titulo'], 'descripcion' => $h['descripcion'], 'actividades' => [$id], 'solucion' => ['texto' => $h['texto'], 'accion' => $h['accion'], 'params' => $h['params']]];
+            $filas[] = [$c['referencia'], $accion, (string)$c['valor'], $nom, 'Propuesta creada' . ($aviso ? ". ⚠ $aviso" : '')];
         }
         $n = count($hall);
         $ref = '';

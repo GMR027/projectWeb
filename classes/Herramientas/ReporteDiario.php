@@ -69,40 +69,53 @@ class ReporteDiario extends Base
         $ids = array_column($filas, 'id');
         $bitacora = self::filas("SELECT departamento, importancia, descripcion FROM bitacora WHERE proyecto_id = $pid AND fecha = '$esc' ORDER BY FIELD(importancia,'critica','alta','media','baja')");
         $entregas = self::filas("SELECT nombre FROM materiales WHERE proyecto_id = $pid AND fecha_entrega_real = '$esc'");
-        $restr = $ids ? self::filas("SELECT r.actividad_id, r.descripcion, t.nombre tipo FROM restricciones r JOIN tipos_restriccion t ON t.id = r.tipo_id WHERE r.estado = 'activa' AND r.actividad_id IN (" . implode(',', array_map('intval', $ids)) . ')') : [];
+        $restr = $ids ? self::filas("SELECT r.actividad_id, a.codigo, a.nombre actividad, r.descripcion, t.nombre tipo FROM restricciones r JOIN tipos_restriccion t ON t.id = r.tipo_id JOIN actividades a ON a.id = r.actividad_id WHERE r.estado = 'activa' AND r.actividad_id IN (" . implode(',', array_map('intval', $ids)) . ')') : [];
         $hitos = array_values(array_filter($acts, fn($a) => (int)$a['hito'] && $a['fecha_inicio'] === $f));
         $fotos = (int)(self::filas("SELECT COUNT(*) n FROM evidencias WHERE proyecto_id = $pid AND fecha = '$esc'")[0]['n'] ?? 0);
         $ultimo = self::filas("SELECT personal_json FROM reportes_diarios WHERE proyecto_id = $pid AND fecha < '$esc' ORDER BY fecha DESC, id DESC LIMIT 1")[0]['personal_json'] ?? '[]';
         $datos = ['fecha' => $f, 'area' => $params['area'], 'actividades' => $filas, 'bitacora' => $bitacora, 'entregas' => array_column($entregas, 'nombre'), 'restricciones' => $restr, 'hitos' => array_map(fn($a) => $a['codigo'] . ' ' . $a['nombre'], $hitos),
             'fotos' => $fotos, 'personal' => array_map('intval', json_decode($ultimo, true) ?: [])];
 
-        $lin = [];
-        foreach (array_slice($filas, 0, 25) as $x) $lin[] = "{$x['codigo']} {$x['nombre']} (avance {$x['previo']}% → {$x['hoy']}%" . ($x['registro'] ? '' : ', sin avance registrado hoy') . ')';
-        $prompt = "Eres el residente de una obra de construcción y redactas el reporte diario. Redacta en español, en tono técnico y breve, SOLO con los datos de abajo; no inventes cifras, personas ni hechos.\n\n"
-            . "Fecha: " . self::fmt($f) . " · Proyecto: {$p->nombre} · Área: {$params['area']}\n\n## ACTIVIDADES EN EJECUCIÓN\n" . ($lin ? implode("\n", $lin) : '(ninguna)')
-            . "\n\n## BITÁCORA DEL DÍA\n" . ($bitacora ? implode("\n", array_map(fn($b) => "[{$b['importancia']}] {$b['departamento']}: " . self::corto($b['descripcion'], 220), array_slice($bitacora, 0, 8))) : '(sin entradas)')
-            . "\n\n## MATERIALES ENTREGADOS HOY\n" . ($entregas ? implode("\n", array_map(fn($e) => self::corto($e['nombre'], 80), array_slice($entregas, 0, 10))) : '(ninguno)')
-            . "\n\n## RESTRICCIONES ACTIVAS EN ESTAS ACTIVIDADES\n" . ($restr ? implode("\n", array_map(fn($r) => "{$r['tipo']}: " . self::corto($r['descripcion'], 150), array_slice($restr, 0, 8))) : '(ninguna)')
-            . "\n\n## HITOS DEL DÍA\n" . ($hitos ? implode("\n", $datos['hitos']) : '(ninguno)')
-            . "\n\nDevuelve SOLO un JSON: {\"comentarios\":\"1 a 3 párrafos con lo trabajado, los avances y los problemas del día\",\"pendientes\":[\"acciones o pendientes para el día siguiente\"]}";
-        return ['datos' => $datos, 'lotes' => [['titulo' => 'Redactando el reporte del ' . self::fmt($f), 'prompt' => $prompt]]];
+        $con = array_values(array_filter($filas, fn($x) => $x['registro']));
+        $sin = array_values(array_filter($filas, fn($x) => !$x['registro']));
+        $l = ['Fecha: ' . self::fmt($f) . ($params['area'] ? " · Área: {$params['area']}" : '')];
+        foreach (array_slice($con, 0, 10) as $x) $l[] = "{$x['codigo']} " . self::corto($x['nombre'], 60) . " avanzó de {$x['previo']}% a {$x['hoy']}%.";
+        if (!$con) $l[] = 'No se registró avance en ninguna actividad.';
+        if ($sin) $l[] = 'Programadas y sin avance registrado hoy: ' . implode('; ', array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 45), array_slice($sin, 0, 5))) . (count($sin) > 5 ? ' y ' . (count($sin) - 5) . ' más' : '') . '.';
+        foreach (array_slice($bitacora, 0, 6) as $b) $l[] = "Bitácora de {$b['departamento']}: " . self::corto($b['descripcion'], 220);
+        if ($entregas) $l[] = 'Material entregado hoy: ' . implode(', ', array_map(fn($e) => self::corto($e['nombre'], 60), array_slice($entregas, 0, 8))) . '.';
+        foreach (array_slice($restr, 0, 5) as $r) $l[] = "{$r['codigo']} " . self::corto($r['actividad'], 45) . " tiene una restricción de {$r['tipo']}: " . self::corto($r['descripcion'], 150);
+        foreach ($datos['hitos'] as $h) $l[] = "Hito de hoy: $h.";
+        $datos['hechos'] = implode("\n", $l);
+        return ['datos' => $datos, 'lotes' => self::sinCambios($datos) ? [] : [self::loteResumen('Redactando el reporte del ' . self::fmt($f), 'el residente de una obra y redactas el reporte diario', $datos['hechos'], 'Cuenta en tono técnico lo que se hizo en el día y, al final, lo que quedó detenido.', 100)]];
+    }
+
+    /** Lo que sigue mañana, con su actividad */
+    private static function pendientes(array $datos): array
+    {
+        $out = array_map(fn($r) => 'Liberar la restricción de ' . ($r['codigo'] ?? '') . ' ' . self::corto($r['actividad'] ?? '', 45) . " ({$r['tipo']}): " . self::corto($r['descripcion'], 150), array_slice($datos['restricciones'], 0, 5));
+        foreach ($datos['bitacora'] as $b) if (in_array($b['importancia'], ['alta', 'critica'], true)) $out[] = "Dar seguimiento ({$b['departamento']}): " . self::corto($b['descripcion'], 160);
+        $sin = array_values(array_filter($datos['actividades'], fn($x) => !$x['registro']));
+        if ($sin) $out[] = 'Registrar el avance de ' . implode(', ', array_column(array_slice($sin, 0, 8), 'codigo')) . (count($sin) > 8 ? ' y ' . (count($sin) - 8) . ' más' : '') . '.';
+        return array_slice($out, 0, 8);
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $a = $datos['actividades'];
         $conAvance = array_filter($a, fn($x) => $x['registro']);
-        $comentarios = Informes::limpiarTexto(self::dato($respuestas, 'comentarios') ?? '', 3000);
+        $comentarios = self::resumenIA($respuestas, $datos);
         $ia = $comentarios !== '';
         if (!$ia) {
             $partes = [];
-            $partes[] = $a ? 'Se trabajó en ' . count($a) . ' actividad(es): ' . implode('; ', array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 60), array_slice($a, 0, 6))) . (count($a) > 6 ? ' y ' . (count($a) - 6) . ' más.' : '.') : 'No hay actividades programadas en ejecución para esta fecha.';
+            $partes[] = $a ? 'Estaban programadas ' . count($a) . ' actividad(es): ' . implode('; ', array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 60), array_slice($a, 0, 6))) . (count($a) > 6 ? ' y ' . (count($a) - 6) . ' más.' : '.') : 'No hay actividades programadas en ejecución para esta fecha.';
             if ($conAvance) $partes[] = 'Avances registrados: ' . implode('; ', array_map(fn($x) => "{$x['codigo']} de {$x['previo']}% a {$x['hoy']}%", array_slice($conAvance, 0, 6))) . '.';
+            elseif ($a) $partes[] = 'No se registró avance en ninguna de ellas.';
             if ($datos['entregas']) $partes[] = 'Materiales entregados: ' . implode(', ', array_map(fn($n) => self::corto($n, 50), array_slice($datos['entregas'], 0, 5))) . '.';
-            if ($datos['restricciones']) $partes[] = 'Restricciones activas: ' . count($datos['restricciones']) . '.';
+            if ($datos['restricciones']) $partes[] = 'Restricciones activas: ' . implode('; ', array_map(fn($r) => ($r['codigo'] ?? '') . " {$r['tipo']}", array_slice($datos['restricciones'], 0, 5))) . '.';
             $comentarios = implode("\n\n", $partes);
         }
-        $pendientes = self::textos(self::dato($respuestas, 'pendientes'));
+        $pendientes = self::pendientes($datos);
         $secs = [
             Informes::kpis('Resumen del día', [['Actividades en ejecución', count($a)], ['Con avance registrado', count($conAvance)], ['Entradas de bitácora', count($datos['bitacora'])], ['Materiales entregados', count($datos['entregas'])], ['Fotos de evidencia', $datos['fotos']], ['Restricciones activas', count($datos['restricciones'])]]),
             Informes::texto('Comentarios del reporte', $comentarios),
@@ -111,7 +124,7 @@ class ReporteDiario extends Base
         if ($pendientes) $secs[] = Informes::lista('Pendientes para el siguiente día', $pendientes);
         if ($datos['bitacora']) $secs[] = Informes::lista('Bitácora del día', array_map(fn($b) => "[{$b['importancia']}] {$b['departamento']}: " . self::corto($b['descripcion'], 200), $datos['bitacora']));
         if ($datos['entregas']) $secs[] = Informes::lista('Materiales entregados', $datos['entregas']);
-        if ($datos['restricciones']) $secs[] = Informes::lista('Restricciones activas', array_map(fn($r) => "{$r['tipo']}: " . self::corto($r['descripcion'], 160), $datos['restricciones']));
+        if ($datos['restricciones']) $secs[] = Informes::lista('Restricciones activas', array_map(fn($r) => trim(($r['codigo'] ?? '') . " {$r['tipo']}: ") . ' ' . self::corto($r['descripcion'], 160), $datos['restricciones']));
         return ['secciones' => $secs, 'aplicar' => ['sin_cambios' => self::sinCambios($datos), 'tipo' => 'reporte_diario', 'fecha' => $datos['fecha'], 'area' => $datos['area'], 'comentarios' => $comentarios . ($pendientes ? "\n\nPendientes:\n- " . implode("\n- ", $pendientes) : ''),
             'actividades' => array_column($a, 'id'), 'personal' => $datos['personal']]];
     }

@@ -29,6 +29,9 @@ abstract class HallazgosIA
     protected const TXT_RECHAZADO = 'Rechazado';
     protected const TXT_CAMBIO = '';
 
+    /** Propuestas de la IA que la última normalización descartó por no poder comprobarse */
+    public static int $descartadas = 0;   // cuenta de la última normalización
+
     /** Días que una propuesta que mueve el programa sigue siendo aplicable */
     public const VIGENCIA_DIAS = 14;
     /** Acciones que NUNCA se aplican por lote: mueven fechas, avance, duración o relaciones */

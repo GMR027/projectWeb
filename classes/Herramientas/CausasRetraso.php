@@ -94,28 +94,38 @@ class CausasRetraso extends Base
         $porCausa = $datos['por_causa'];
 
         $orden = $porCausa; arsort($orden);
-        $lin = array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 55) . " (atraso {$x['atraso']} d, {$x['progreso']}%): " . implode('; ', array_slice(array_map(fn($c) => self::CAUSAS[$c[0]] . ' – ' . $c[1], $x['causas']), 0, 3)), array_slice($filas, 0, 14));
-        $prompt = "Eres analista de proyectos de construcción y explicas por qué se atrasó la obra para la dirección. Usa SOLO los datos; no inventes causas. Distingue causas internas (programación, compras) de externas (clima, cliente) cuando se pueda.\n\n"
-            . "Proyecto: {$p->nombre} · Hoy: " . self::fmt($hoy) . " · Actividades atrasadas: " . count($filas) . "\nActividades afectadas por causa: " . implode(', ', array_map(fn($k, $v) => self::CAUSAS[$k] . " $v", array_keys($orden), $orden))
-            . "\n\n## LAS MÁS ATRASADAS\n" . ($lin ? implode("\n", $lin) : '(ninguna)')
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 o 2 párrafos con las causas raíz principales\",\"acciones\":[\"3 a 5 acciones para evitar que se repita\"]}";
-        return ['datos' => $datos, 'lotes' => $filas ? [['titulo' => 'Analizando las causas de retraso', 'prompt' => $prompt]] : []];
+        $datos['hechos'] = 'Actividades atrasadas: ' . count($filas) . '. Actividades afectadas por causa: ' . implode(', ', array_map(fn($k, $v) => mb_strtolower(self::CAUSAS[$k]) . " $v", array_keys(array_filter($orden)), array_filter($orden))) . ".\n"
+            . implode("\n", array_map(fn($x) => "{$x['codigo']} " . self::corto($x['nombre'], 55) . ": {$x['atraso']} días de atraso, {$x['progreso']}% de avance. " . implode('; ', array_slice(array_map(fn($c) => self::CAUSAS[$c[0]] . ': ' . $c[1], $x['causas']), 0, 3)), array_slice($filas, 0, 5)));
+        return ['datos' => $datos, 'lotes' => $filas ? [self::loteResumen('Redactando las causas de retraso', 'analista de una obra y explicas a la dirección por qué se atrasó', $datos['hechos'], 'Di qué causas afectan a más actividades y cuál es la actividad más atrasada y por qué.', 80)] : []];
+    }
+
+    /** Qué hacer con las más atrasadas, según la causa de cada una */
+    private static function acciones(array $filas): array
+    {
+        $verbo = ['material' => 'conseguir el material', 'submittal' => 'cerrar el submittal', 'restriccion' => 'liberar la restricción', 'predecesora' => 'terminar lo que la detiene', 'clima' => 'recuperar los días perdidos', 'bitacora' => 'atender lo anotado en bitácora', 'sin_causa' => 'averiguar la causa'];
+        $out = [];
+        foreach (array_slice($filas, 0, 6) as $x) {
+            $c = $x['causas'][0];
+            foreach ($x['causas'] as $k) if ($k[0] === 'restriccion' && str_contains($k[1], '(resuelta)')) continue; else { $c = $k; break; }
+            $out[] = "{$x['codigo']} " . self::corto($x['nombre'], 50) . " ({$x['atraso']} d de atraso): {$verbo[$c[0]]}. {$c[1]}.";
+        }
+        return $out;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $por = $datos['por_causa'];
         arsort($por);
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         $top = array_slice(array_filter($por), 0, 3, true);
         if (!$ia) $resumen = $datos['total'] ? 'Hay ' . $datos['total'] . ' actividad(es) atrasada(s). Las causas que más aparecen son: ' . implode(', ', array_map(fn($k, $v) => mb_strtolower(self::CAUSAS[$k]) . " ($v)", array_keys($top), $top)) . '. Una actividad puede tener más de una causa.' : 'No hay actividades atrasadas con los criterios elegidos.';
-        $acc = self::textos(self::dato($respuestas, 'acciones'), 6, 240);
+        $acc = self::acciones($datos['actividades']);
         $secs = [
             Informes::kpis('Atrasos', [['Actividades atrasadas', $datos['total']], ...array_map(fn($k, $v) => [self::CAUSAS[$k], $v], array_keys(array_filter($por)), array_filter($por))]),
             Informes::texto('Causas principales', $resumen),
         ];
-        if ($acc) $secs[] = Informes::lista('Acciones sugeridas', $acc);
+        if ($acc) $secs[] = Informes::lista('Qué hacer primero', $acc);
         $secs[] = Informes::tabla('Actividades atrasadas y sus causas (las 40 con más atraso)', ['Código', 'Actividad', 'Atraso (días)', 'Avance', 'Causas encontradas'], array_map(fn($x) => [$x['codigo'], self::corto($x['nombre'], 70), $x['atraso'], $x['progreso'] . '%', implode(' · ', array_map(fn($c) => self::CAUSAS[$c[0]] . ': ' . $c[1], $x['causas']))], array_slice($datos['actividades'], 0, 40)));
         return ['secciones' => $secs];
     }

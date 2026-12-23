@@ -24,7 +24,7 @@ class PrediccionAtrasos extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Predicción de atrasos', 'grupo' => 'planeacion', 'tipo' => 'prediccion_atrasos', 'aplicable' => false,
-            'descripcion' => 'Calcula qué actividades pendientes tienen más probabilidad de atrasarse (avance, inicio vencido, predecesoras, restricciones, material, RFI, punch, permisos), cuántos días se pasarían al ritmo actual y la fecha de fin probable de la obra. Cada puntaje muestra sus razones. La IA redacta el resumen y las acciones.',
+            'descripcion' => 'Calcula qué actividades pendientes tienen más probabilidad de atrasarse (avance, inicio vencido, predecesoras, restricciones, material, RFI, punch, permisos), cuántos días se pasarían al ritmo actual y la fecha de fin probable de la obra. Cada puntaje muestra sus razones. La IA redacta el resumen.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'],
             'parametros' => [['nombre' => 'dias', 'etiqueta' => 'Horizonte (días hacia adelante)', 'tipo' => 'numero', 'defecto' => 30, 'min' => 7, 'max' => 120]]];
     }
@@ -118,7 +118,7 @@ class PrediccionAtrasos extends Base
         $preds = [];
         foreach (Dependencias::relaciones($pid) as $r) $preds[$r['suc']][] = $r['pred'];
         $restr = [];
-        foreach (self::filas("SELECT r.actividad_id, COUNT(*) n FROM restricciones r JOIN actividades a ON a.id = r.actividad_id JOIN partidas pa ON pa.id = a.partida_id WHERE pa.proyecto_id = $pid AND r.estado = 'activa' GROUP BY r.actividad_id") as $f) $restr[(int)$f['actividad_id']] = (int)$f['n'];
+        foreach (self::filas("SELECT r.actividad_id, COUNT(*) n, MIN(r.descripcion) texto FROM restricciones r JOIN actividades a ON a.id = r.actividad_id JOIN partidas pa ON pa.id = a.partida_id WHERE pa.proyecto_id = $pid AND r.estado = 'activa' GROUP BY r.actividad_id") as $f) { $restr[(int)$f['actividad_id']] = (int)$f['n']; $dicen[(int)$f['actividad_id']] = $f['texto']; }
         $riesgos = Salud::riesgosActividades($pid);
 
         $filas = [];
@@ -128,6 +128,8 @@ class PrediccionAtrasos extends Base
             foreach ($preds[$id] ?? [] as $pr) if (isset($acts[$pr]) && (int)$acts[$pr]['progreso'] < 100 && $acts[$pr]['fecha_fin'] < $hoy) $atr[] = $acts[$pr]['codigo'];
             $r = self::puntuar($a, $hoy, $atr, $restr[$id] ?? 0, $riesgos[$id] ?? []);
             if (!$r) continue;
+            foreach ($r['razones'] as &$t) if (!empty($dicen[$id]) && str_contains($t, 'restricción(es)')) $t = ($restr[$id] === 1 ? 'Restricción activa' : "{$restr[$id]} restricciones activas") . ': ' . self::corto($dicen[$id], 90);
+            unset($t);
             $filas[] = ['id' => $id, 'codigo' => $a['codigo'], 'nombre' => $a['nombre'], 'partida' => $a['partida'], 'progreso' => (int)$a['progreso'], 'fin' => $a['fecha_fin']] + $r;
         }
         usort($filas, fn($x, $y) => [$y['puntos'], $y['atraso_dias']] <=> [$x['puntos'], $x['atraso_dias']]);
@@ -157,27 +159,35 @@ class PrediccionAtrasos extends Base
         $datos = ['actividades' => $filas, 'desempeno' => $d, 'fin_programado' => $fin, 'fin_probable' => $finProb, 'atraso_obra' => max(0, self::dias($fin, $finProb)), 'horizonte' => (int)$params['dias'],
             'conteo' => $riesgos['conteo']];
 
-        $top = array_slice($filas, 0, 10);
-        $lin = array_map(fn($f) => "{$f['codigo']} {$f['nombre']} (puntaje {$f['puntos']}, {$f['progreso']} %, atraso probable {$f['atraso_dias']} d): " . implode('; ', array_slice($f['razones'], 0, 3)), $top);
-        $prompt = "Eres planeador de obra y explicas a la dirección dónde es más probable que haya atrasos en las próximas semanas. Usa SOLO los datos; no inventes causas ni cifras. Las cifras son estimaciones, dilo.\n\n"
-            . "Proyecto: {$p->nombre} · Hoy: " . self::fmt($hoy) . "\nAvance programado hoy: {$d['plan']} % · avance real: {$d['real']} % · SPI: " . ($d['spi'] ?? 'sin dato') . "\nFin programado: " . self::fmt($fin) . " · fin probable al ritmo actual: " . self::fmt($finProb) . " (" . $datos['atraso_obra'] . " día(s) de diferencia)\n"
-            . "Actividades con riesgo alto: {$datos['conteo']['alto']}, medio: {$datos['conteo']['medio']}\n\n## LAS DE MAYOR RIESGO\n" . ($lin ? implode("\n", $lin) : '(ninguna)')
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 o 2 párrafos: situación y dónde está el riesgo principal\",\"acciones\":[\"3 a 5 acciones concretas para evitar los atrasos más probables\"]}";
-        return ['datos' => $datos, 'lotes' => $filas || $d['spi'] !== null ? [['titulo' => 'Explicando los riesgos de atraso', 'prompt' => $prompt]] : []];
+        $datos['hechos'] = "Avance programado hoy: {$d['plan']}%. Avance real: {$d['real']}%." . ($d['spi'] !== null ? " SPI: {$d['spi']}." : '') . ' Fin programado: ' . self::fmt($fin) . '. Fin probable al ritmo actual: ' . self::fmt($finProb) . " ({$datos['atraso_obra']} días de diferencia).\n"
+            . "Actividades con riesgo alto: {$datos['conteo']['alto']}. Con riesgo medio: {$datos['conteo']['medio']}.\n"
+            . implode("\n", array_map(fn($f) => "{$f['codigo']} " . self::corto($f['nombre'], 55) . ": avance {$f['progreso']}%" . ($f['atraso_dias'] ? ", atraso probable {$f['atraso_dias']} días" : '') . '. ' . implode('; ', array_slice($f['razones'], 0, 3)) . '.', array_slice($filas, 0, 4)));
+        return ['datos' => $datos, 'lotes' => $filas || $d['spi'] !== null ? [self::loteResumen('Explicando los riesgos de atraso', 'planeador de una obra y le explicas a la dirección', $datos['hechos'], 'Di cómo va la obra, cuándo terminaría al ritmo actual y qué actividad preocupa más y por qué. Aclara que es una estimación.', 80)] : []];
+    }
+
+    /** Qué atender de las actividades con más riesgo: la causa que se puede resolver, no solo que va lenta */
+    private static function acciones(array $filas): array
+    {
+        $out = [];
+        foreach (array_slice($filas, 0, 5) as $f) {
+            $r = array_values(array_filter($f['razones'], fn($x) => !preg_match('/^(?:Avance |Su fecha de fin|No ha iniciado)/u', $x)));
+            $out[] = "{$f['codigo']} " . self::corto($f['nombre'], 50) . ': ' . ($r ? 'resolver ' . implode('; ', array_map(fn($x) => mb_strtolower(mb_substr($x, 0, 1)) . rtrim(mb_substr($x, 1), '. '), array_slice($r, 0, 3))) : 'recuperar ritmo. ' . $f['razones'][0]) . '.';
+        }
+        return $out;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $d = $datos['desempeno'];
         $c = $datos['conteo'];
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         if (!$ia) {
             $resumen = ($c['alto'] + $c['medio'])
                 ? "Hay {$c['alto']} actividad(es) con riesgo alto y {$c['medio']} con riesgo medio en los próximos {$datos['horizonte']} días. " . ($d['spi'] !== null ? "El proyecto lleva {$d['real']} % de avance contra {$d['plan']} % programado (SPI {$d['spi']})." : '')
                 : 'Ninguna actividad del horizonte elegido muestra señales fuertes de atraso.';
         }
-        $acc = self::textos(self::dato($respuestas, 'acciones'), 6, 240);
+        $acc = self::acciones($datos['actividades']);
         $etq = ['alto' => '🔴 Alto', 'medio' => '🟡 Medio', 'bajo' => '🟢 Bajo'];
         $secs = [
             Informes::kpis('Proyección', [
@@ -189,7 +199,7 @@ class PrediccionAtrasos extends Base
             ]),
             Informes::texto('Lectura', $resumen),
         ];
-        if ($acc) $secs[] = Informes::lista('Acciones sugeridas', $acc);
+        if ($acc) $secs[] = Informes::lista('Qué atender primero', $acc);
         $secs[] = Informes::tabla('Actividades por riesgo de atraso (las 40 de mayor puntaje)', ['Código', 'Actividad', 'Riesgo', 'Puntaje', 'Avance', 'Atraso probable', 'Razones'],
             array_map(fn($f) => [$f['codigo'], self::corto($f['nombre'], 60), $etq[$f['nivel']], $f['puntos'], $f['progreso'] . ' %', $f['atraso_dias'] ? $f['atraso_dias'] . ' d' : '—', implode(' · ', $f['razones'])], array_slice($datos['actividades'], 0, 40)));
         $secs[] = Informes::texto('Cómo se calcula', 'El puntaje (0 a 100) suma señales verificables: avance por debajo de lo esperado según las fechas, inicio vencido, predecesoras atrasadas, restricciones activas, material sin submittal aprobado, RFI abiertos, pendientes graves del punch y permisos que faltan. 60 o más es riesgo alto; 30 a 59, medio. El atraso probable proyecta el ritmo de avance actual de cada actividad; el fin de la obra usa el SPI (avance real entre avance programado). Son estimaciones para decidir dónde mirar primero, no promesas.');

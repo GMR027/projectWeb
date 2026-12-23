@@ -209,13 +209,13 @@ HTML],
 HTML],
 
 ['id' => 'programador-ia', 'despues' => 'centro-ia', 'titulo' => 'Programador de actividades (IA)', 'icono' => 'fa-wand-magic-sparkles', 'roles' => $admin, 'herr' => null, 'cuerpo' => <<<'HTML'
-<p>Revisa tu programa y propone cómo <strong>acortarlo</strong>: qué actividades pueden empezar antes, cuáles pueden hacerse en paralelo y qué las frena. Se ejecuta desde la app de escritorio (<em>Herramientas IA → Planeación → Programador de actividades</em>) y los resultados se consultan también en la web, en <strong>Programador de actividades</strong> del menú del proyecto.</p>
+<p>Revisa tu programa y propone cómo <strong>acortarlo</strong>: qué actividades pueden empezar antes, cuántos días se ganan y qué las frena. Se ejecuta desde la app de escritorio (<em>Herramientas IA → Planeación → Programador de actividades</em>) y los resultados se consultan también en la web, en <strong>Programador de actividades</strong> del menú del proyecto.</p>
 [[fig:programador]]
 <h4>Cómo funciona ①②③</h4>
 <ol>
-<li><strong>Sin IA.</strong> El sistema lee las actividades, descarta las ya iniciadas, terminadas e hitos, las clasifica (administrativas u operativas) y las empaca por partida.</li>
-<li><strong>La IA analiza cada paquete</strong> y devuelve solo lo que propone cambiar: predecesoras, paralelismos y obstáculos.</li>
-<li><strong>Integración y revisión.</strong> Otra llamada relaciona paquetes entre sí y una última revisa el conjunto: inconsistencias, duraciones dudosas, riesgos y datos faltantes.</li>
+<li><strong>Qué se puede adelantar.</strong> El sistema revisa cada actividad sin iniciar: cuándo terminan sus predecesoras, si su material llega a tiempo y si tiene restricciones activas. Si queda libre antes, la adelanta.</li>
+<li><strong>Qué podrías decidir tú.</strong> Como sugerencias, sin aplicarlas: traslapes que ganarían días, actividades sin predecesora y lo que está detenido por un material o una restricción.</li>
+<li><strong>La IA redacta la explicación.</strong> Es un párrafo corto con los datos ya calculados; si la IA falla, la propuesta es la misma.</li>
 </ol>
 <p class="manual-nota">Las <strong>fechas las calcula el sistema</strong> con el calendario y la ruta crítica, no la IA. Lo que ya tiene avance no se mueve.</p>
 <h4>Usar la propuesta ④</h4>
@@ -232,7 +232,7 @@ HTML],
 <h4>Dos fuentes de hallazgos</h4>
 <ol>
 <li><strong>Reglas del sistema (sin IA) ①.</strong> El botón <em>Revisar ahora (sin IA)</em> corre al instante decenas de verificaciones: fechas, estatus contra avance, hitos, días no hábiles, dependencias, partidas desactualizadas, materiales, restricciones, submittals, reportes y duplicados.</li>
-<li><strong>Análisis con IA.</strong> Desde la app de escritorio, la IA lee la bitácora y los reportes de cada partida y compara nombres entre sí para encontrar lo que las reglas no ven.</li>
+<li><strong>Análisis con IA.</strong> Desde la app de escritorio, la IA lee la bitácora y los reportes de cada partida para encontrar lo que las reglas no ven. Solo llega lo que se puede comprobar con una frase real de la obra; lo demás se descarta y la app te dice cuánto fue. Los cambios de nombre se aceptan uno por uno, nunca en grupo.</li>
 </ol>
 <h4>Atender un hallazgo ②③</h4>
 <ol>

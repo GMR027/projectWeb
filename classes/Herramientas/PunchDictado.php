@@ -4,6 +4,8 @@ namespace Classes\Herramientas;
 
 use Classes\Informes;
 use Classes\Punch;
+use Classes\VerificaIA;
+use Classes\Voz;
 use Model\Proyecto;
 
 /** Punch list por dictado: lo dictado en un recorrido se estructura en pendientes (título, ubicación, categoría, severidad); al aprobar el informe se crean en el punch list */
@@ -28,10 +30,17 @@ class PunchDictado extends Base
     public static function preparar(Proyecto $p, array $params): array
     {
         $cats = implode(', ', array_keys(array_merge(...array_values(array_map(fn($pl) => array_flip(array_column($pl['items'], 1)), Punch::PLANTILLAS)))));
-        $prompt = "Estructuras los pendientes de calidad (punch list) que un supervisor dictó durante un recorrido de obra. Separa cada problema distinto en un pendiente. No inventes problemas ni ubicaciones que no se dijeron. La transcripción puede tener errores de reconocimiento de voz.\n\n"
+        $prompt = "Estructuras los pendientes de calidad (punch list) que un supervisor dictó durante un recorrido de obra. Separa cada problema distinto en un pendiente. No inventes problemas ni ubicaciones que no se dijeron. Copia los números y letras de los lugares («cuarto eléctrico 2», «nivel 3»). La transcripción puede tener errores de reconocimiento de voz.\n\n"
             . "Ubicación general: " . ($params['ubicacion'] ?: '(no indicada)') . "\nCategorías sugeridas: $cats\n\n## LO DICTADO\n\"\"\"\n{$params['texto']}\n\"\"\"\n\n"
             . "Devuelve SOLO un JSON: {\"pendientes\":[{\"titulo\":\"qué está mal, breve\",\"descripcion\":\"detalle si lo hay\",\"ubicacion\":\"\",\"categoria\":\"\",\"severidad\":\"baja|media|alta|critica\",\"responsable\":\"\"}]}";
         return ['datos' => ['texto' => $params['texto']], 'lotes' => trim($params['texto']) === '' ? [] : [['titulo' => 'Separando los pendientes dictados', 'prompt' => $prompt]]];
+    }
+
+    /** Lo que protege vidas nunca queda en baja o media, diga lo que diga el modelo */
+    private static function severidad(string $t, string $ia): string
+    {
+        $vital = preg_match('/cortafuego|contra incendio|rociador|extintor|hidrante|detector de humo|salida de emergencia|ruta de evacuacion|barandal|linea de vida|sin tapa|expuest|energizad|corto circuito|cortocircuito|fuga de gas|riesgo de caida|estructural/', Voz::sinAcentos($t));
+        return $vital && in_array($ia, ['baja', 'media'], true) ? 'alta' : $ia;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
@@ -40,11 +49,13 @@ class PunchDictado extends Base
         foreach ((array)(self::dato($respuestas, 'pendientes') ?? []) as $x) {
             if (!is_array($x)) continue;
             $t = Informes::limpiarTexto($x['titulo'] ?? '', 200);
-            if ($t === '') continue;
-            $items[] = ['titulo' => $t, 'descripcion' => Informes::limpiarTexto($x['descripcion'] ?? '', 800), 'ubicacion' => Informes::limpiarTexto($x['ubicacion'] ?? '', 200) ?: $params['ubicacion'], 'categoria' => Informes::limpiarTexto($x['categoria'] ?? '', 60),
-                'severidad' => isset(Punch::SEVERIDADES[$x['severidad'] ?? '']) ? $x['severidad'] : 'media', 'responsable' => Informes::limpiarTexto($x['responsable'] ?? '', 150), 'contratista' => $params['contratista']];
+            if ($t === '' || !VerificaIA::saleDe($t, $datos['texto'])) continue;   // un problema que nadie dictó
+            $lugar = Informes::limpiarTexto($x['ubicacion'] ?? '', 200);
+            $lugar = $lugar !== '' && VerificaIA::saleDe($lugar, $datos['texto'] . ' ' . $params['ubicacion']) ? VerificaIA::completarLugar($lugar, $datos['texto']) : '';
+            $items[] = ['titulo' => $t, 'descripcion' => Informes::limpiarTexto($x['descripcion'] ?? '', 800), 'ubicacion' => $lugar ?: $params['ubicacion'], 'categoria' => Informes::limpiarTexto($x['categoria'] ?? '', 60),
+                'severidad' => self::severidad($t . ' ' . (string)(is_scalar($x['descripcion'] ?? '') ? $x['descripcion'] ?? '' : ''), isset(Punch::SEVERIDADES[$x['severidad'] ?? '']) ? $x['severidad'] : 'media'), 'responsable' => Informes::limpiarTexto($x['responsable'] ?? '', 150), 'contratista' => $params['contratista']];
         }
-        if (!$items) foreach (array_slice(array_filter(array_map('trim', preg_split('/[.;\n]+/u', $datos['texto']))), 0, 15) as $frase) if (mb_strlen($frase) >= 8) $items[] = ['titulo' => mb_substr($frase, 0, 200), 'descripcion' => '', 'ubicacion' => $params['ubicacion'], 'categoria' => '', 'severidad' => 'media', 'responsable' => '', 'contratista' => $params['contratista']];
+        if (!$items) foreach (array_slice(array_filter(array_map('trim', preg_split('/[.;\n]+/u', $datos['texto']))), 0, 15) as $frase) if (mb_strlen($frase) >= 8) $items[] = ['titulo' => mb_substr($frase, 0, 200), 'descripcion' => '', 'ubicacion' => $params['ubicacion'], 'categoria' => '', 'severidad' => self::severidad($frase, 'media'), 'responsable' => '', 'contratista' => $params['contratista']];
         $items = array_slice($items, 0, 40);
         return ['secciones' => [
             Informes::kpis('Recorrido', [['Pendientes identificados', count($items)]]),

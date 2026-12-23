@@ -2,7 +2,9 @@
 
 namespace Classes\Herramientas;
 
+use Classes\Dependencias;
 use Classes\Informes;
+use Classes\VerificaIA;
 use Model\Bitacora;
 use Model\Proyecto;
 
@@ -14,7 +16,7 @@ class DictadoBitacora extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Dictado de bitácora', 'grupo' => 'campo', 'tipo' => 'bitacora', 'aplicable' => true, 'voz' => true,
-            'descripcion' => 'Dicta o pega una nota de obra. La IA corrige la puntuación y las palabras mal reconocidas sin agregar información, y al aprobarla se crea la entrada de bitácora.',
+            'descripcion' => 'Dicta o pega una nota de obra. La IA corrige la puntuación y las erratas; tus palabras, cifras y su orden no cambian, y al aprobarla se crea la entrada de bitácora.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'],
             'parametros' => [
                 ['nombre' => 'texto', 'etiqueta' => 'Nota (dictada o escrita)', 'tipo' => 'texto', 'defecto' => '', 'max' => 4000, 'voz' => true],
@@ -31,20 +33,22 @@ class DictadoBitacora extends Base
 
     public static function preparar(Proyecto $p, array $params): array
     {
-        $prompt = "Corriges la transcripción de voz de una nota de bitácora de obra. Corrige puntuación, mayúsculas y palabras mal reconocidas evidentes. NO agregues, quites ni cambies hechos, cifras, nombres ni códigos de actividad.\n\n"
-            . "Nota original:\n\"\"\"\n" . $params['texto'] . "\n\"\"\"\n\nDevuelve SOLO un JSON: {\"texto\":\"la nota corregida\",\"importancia\":\"baja|media|alta|critica según la gravedad que se desprenda de la nota\"}";
-        return ['datos' => ['original' => $params['texto']], 'lotes' => trim($params['texto']) === '' ? [] : [['titulo' => 'Limpiando la nota dictada', 'prompt' => $prompt]]];
+        $texto = VerificaIA::etiquetar($params['texto'], array_column(Dependencias::actividades((int)$p->id), 'nombre'));
+        $prompt = "Pon puntuación, acentos y mayúsculas a esta nota de obra dictada por voz y corrige solo palabras mal reconocidas. Conserva TODAS las palabras en el mismo orden: no cambies tiempos verbales, cifras, nombres ni lugares, y no agregues nada. Una hora o una fecha va con lo que se acaba de decir: el punto se pone antes del verbo siguiente.\n\n"
+            . "Nota:\n\"\"\"\n" . $texto . "\n\"\"\"\n\nDevuelve SOLO un JSON: {\"texto\":\"la nota corregida\",\"importancia\":\"baja|media|alta|critica según la gravedad de lo que cuenta\"}";
+        return ['datos' => ['original' => $params['texto'], 'etiquetado' => $texto], 'lotes' => trim($params['texto']) === '' ? [] : [['titulo' => 'Limpiando la nota dictada', 'prompt' => $prompt]]];
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $orig = trim((string)preg_replace('/[ \t]+/', ' ', $datos['original']));
         $ia = Informes::limpiarTexto(self::dato($respuestas, 'texto') ?? '', 4000);
-        $texto = $ia !== '' ? $ia : $orig;
+        [$texto, $cambios] = VerificaIA::fusionar($datos['etiquetado'] ?? $orig, $ia !== '' ? $ia : ($datos['etiquetado'] ?? $orig));
         $imp = self::dato($respuestas, 'importancia');
         $imp = isset(Bitacora::IMPORTANCIAS[$imp]) ? $imp : $params['importancia'];
         $secs = [Informes::kpis('Entrada de bitácora', [['Fecha', self::fmt($params['fecha'])], ['Departamento', $params['departamento']], ['Importancia', Bitacora::IMPORTANCIAS[$imp]]]), Informes::texto('Texto de la entrada', $texto)];
-        if ($ia !== '' && $ia !== $orig) $secs[] = Informes::texto('Texto original dictado', $orig);
+        if ($cambios) $secs[] = Informes::lista('Palabras corregidas (revísalas)', $cambios);
+        if ($texto !== $orig) $secs[] = Informes::texto('Texto original dictado', $orig);
         return ['secciones' => $secs, 'aplicar' => ['tipo' => 'bitacora', 'fecha' => $params['fecha'], 'departamento' => $params['departamento'], 'descripcion' => $texto, 'importancia' => $imp]];
     }
 }

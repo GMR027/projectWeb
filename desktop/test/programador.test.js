@@ -47,40 +47,25 @@ test('ejecutar: error claro si la sesión no es de admin', async () => {
   web.close();
 });
 
-test('ejecutar: con varios paquetes pide la integración y manda sus relaciones', async () => {
-  const prompts = [];
-  const ia = await servidor(async (req, res) => {
-    const b = JSON.parse(await leer(req)); prompts.push(b.messages[0].content);
-    json(res, { message: { content: b.messages[0].content === 'integra' ? '{"relaciones":[{"pred":1,"suc":2,"tipo":"FS","retraso":0,"motivo":"m"}]}' : '{"actividades":[]}' } });
-  });
-  let guardado = null;
+test('ejecutar: pasa el esquema al modelo y, si la IA falla, guarda igual la propuesta calculada', async () => {
+  let pedido = null, guardado = null, falla = false;
+  const ia = await servidor(async (req, res) => { pedido = JSON.parse(await leer(req)); falla ? json(res, { error: 'sin memoria' }, 500) : json(res, { message: { content: '{"resumen":"ok"}' } }); });
+  const rutas = [];
   const web = await servidor(async (req, res) => {
-    if (req.url.startsWith('/api/programador/contexto')) return json(res, { success: true, csrf: 't', proyecto: 'P', actividades: 2, lotes: [{ titulo: 'Paquete 1', prompt: 'p1' }, { titulo: 'Paquete 2', prompt: 'p2' }] });
-    const cuerpo = new URLSearchParams(await leer(req));
-    if (req.url === '/api/programador/integracion') return json(res, { success: true, lote: { titulo: 'Integración', prompt: 'integra' } });
-    guardado = JSON.parse(cuerpo.get('datos')); json(res, { success: true, id: 1, resumen: {} });
+    rutas.push(req.url.split('?')[0]);
+    if (req.url.startsWith('/api/programador/contexto')) return json(res, { success: true, csrf: 't', proyecto: 'P', actividades: 2, lotes: [{ titulo: 'la propuesta', prompt: 'p1', esquema: { type: 'object' } }] });
+    guardado = JSON.parse(new URLSearchParams(await leer(req)).get('datos')); json(res, { success: true, id: 1, resumen: {} });
   });
-  await ejecutar({ servidor: 'http://127.0.0.1:' + web.address().port, proyectoId: 1, clave: '', sesion: (u, o) => fetch(u, o), cancelado: () => false, alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + ia.address().port, modelo: 'm' } });
-  assert.deepStrictEqual(prompts, ['p1', 'p2', 'integra']);
-  assert.strictEqual(guardado.respuestas.length, 3);
-  assert.strictEqual(guardado.respuestas[2].relaciones[0].suc, 2);
-  ia.close(); web.close();
-});
-
-test('ejecutar: pide la revisión y manda sus mejoras junto con las respuestas; si falla, guarda igual', async () => {
-  const ia = await servidor(async (req, res) => {
-    const b = JSON.parse(await leer(req)); const c = b.messages[0].content;
-    json(res, { message: { content: c === 'revisa' ? '{"mejoras":[{"actividades":[1],"categoria":"riesgo","severidad":"alta","hallazgo":"h","mejora":"m"}]}' : '{"actividades":[]}' } });
-  });
-  let guardado = null, revisiones = 0;
-  const web = await servidor(async (req, res) => {
-    if (req.url.startsWith('/api/programador/contexto')) return json(res, { success: true, csrf: 't', proyecto: 'P', actividades: 1, lotes: [{ titulo: 'Paquete 1', prompt: 'p1' }] });
-    if (req.url === '/api/programador/revision') { await leer(req); revisiones++; return json(res, { success: true, lote: { titulo: 'Revisión', prompt: 'revisa' } }); }
-    guardado = new URLSearchParams(await leer(req));
-    json(res, { success: true, id: 9, resumen: {} });
-  });
-  await ejecutar({ servidor: 'http://127.0.0.1:' + web.address().port, proyectoId: 1, clave: '', sesion: (u, o) => fetch(u, o), cancelado: () => false, alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + ia.address().port, modelo: 'm' } });
-  assert.strictEqual(revisiones, 1);
-  assert.deepStrictEqual(JSON.parse(guardado.get('datos')).respuestas[1].mejoras[0].categoria, 'riesgo');
-  ia.close(); web.close();
+  const correr = () => ejecutar({ servidor: 'http://127.0.0.1:' + web.address().port, proyectoId: 1, clave: '', sesion: (u, o) => fetch(u, o), cancelado: () => false, alAvanzar() {}, conexion: { nombre: 'L', tipo: 'ollama', url: 'http://127.0.0.1:' + ia.address().port, modelo: 'm' } });
+  try {
+    const bien = await correr();
+    assert.deepStrictEqual(pedido.format, { type: 'object' });
+    assert.deepStrictEqual(guardado.respuestas, [{ resumen: 'ok' }]);
+    assert.deepStrictEqual(bien.fallidos, []);
+    assert.deepStrictEqual(rutas, ['/api/programador/contexto', '/api/programador/propuesta']);
+    falla = true;
+    const mal = await correr();
+    assert.deepStrictEqual(guardado.respuestas, []);
+    assert.strictEqual(mal.fallidos.length, 1);
+  } finally { ia.close(); web.close(); }
 });

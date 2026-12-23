@@ -86,7 +86,7 @@ class RiesgosPatron extends Base
             } else {
                 $falta = $est['p80'];
                 $nivel = $margen < $est['p50'] ? 'alta' : ($margen < $falta ? 'media' : 'baja');
-                $txt = "Sin comprar; tarda ~{$est['p50']} d (80 % ≤ {$est['p80']} d) y la actividad inicia en $margen d";
+                $txt = "Sin comprar; tarda ~{$est['p50']} d (80 % ≤ {$est['p80']} d) y la actividad " . ($margen < 0 ? 'debió iniciar hace ' . abs($margen) . ' d' : "inicia en $margen d");
             }
             if ($nivel === 'baja') continue;
             $riesgoMat[] = ['n' => $m['nombre'], 'esp' => $m['especialidad'] ?: '(sin especialidad)', 'txt' => $txt, 'ini' => $m['ini'], 'margen' => $margen, 'casos' => $est['n'], 'nivel' => $nivel];
@@ -111,28 +111,33 @@ class RiesgosPatron extends Base
         usort($riesgoMat, fn($x, $y) => [$ord[$x['nivel']], $x['margen']] <=> [$ord[$y['nivel']], $y['margen']]);
         $datos = ['submittals' => $riesgoSub, 'materiales' => $riesgoMat, 'partidas' => $riesgoPart, 'muestras' => ['submittals' => count($todos), 'materiales' => count($todosM), 'partidas' => count($todasD)]];
 
-        $lin = array_merge(array_map(fn($x) => "[{$x['nivel']}] Submittal {$x['n']} ({$x['depto']}): lleva {$x['trans']} d sin respuesta; lo usual {$x['p50']} d (P80 {$x['p80']} d)", array_slice($riesgoSub, 0, 6)),
-            array_map(fn($x) => "[{$x['nivel']}] Material " . self::corto($x['n'], 45) . ": {$x['txt']}", array_slice($riesgoMat, 0, 6)), array_map(fn($x) => "[partida] {$x['partida']}: suele terminar {$x['atraso']} d tarde ({$x['casos']} casos)", array_slice($riesgoPart, 0, 4)));
-        $prompt = "Eres analista de riesgos de proyectos de construcción. Con estos riesgos calculados por patrón histórico redacta un resumen para la dirección: dónde está el peligro y qué hacer primero. Usa SOLO los datos; no inventes cifras.\n\nProyecto: {$p->nombre} · Hoy: " . self::fmt($hoy)
-            . "\nBase estadística: {$datos['muestras']['submittals']} submittals respondidos, {$datos['muestras']['materiales']} materiales entregados, {$datos['muestras']['partidas']} actividades terminadas con fecha real.\n\n## RIESGOS\n" . ($lin ? implode("\n", $lin) : '(ninguno)')
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 o 2 párrafos\",\"acciones\":[\"3 a 5 acciones concretas, de la más urgente a la menos\"]}";
-        return ['datos' => $datos, 'lotes' => $lin ? [['titulo' => 'Redactando el análisis de riesgos', 'prompt' => $prompt]] : []];
+        $acc = self::acciones($datos);
+        $datos['hechos'] = 'Submittals en riesgo: ' . count($riesgoSub) . '. Materiales en riesgo: ' . count($riesgoMat) . '. Partidas que suelen terminar tarde: ' . count($riesgoPart) . ".\n" . implode("\n", $acc);
+        return ['datos' => $datos, 'lotes' => $acc ? [self::loteResumen('Redactando el análisis de riesgos', 'analista de riesgos de una obra', $datos['hechos'], 'Di dónde está el mayor peligro de atraso según lo que ha tardado antes. Aclara que es una estimación con el historial.')] : []];
+    }
+
+    private static function acciones(array $d): array
+    {
+        $out = array_map(fn($x) => "Pedir respuesta del submittal {$x['n']} ({$x['depto']}): lleva {$x['trans']} días y lo usual son {$x['p50']}.", array_slice($d['submittals'], 0, 3));
+        foreach (array_slice($d['materiales'], 0, 3) as $x) $out[] = 'Asegurar «' . self::corto($x['n'], 55) . '»: ' . mb_strtolower(mb_substr($x['txt'], 0, 1)) . mb_substr($x['txt'], 1) . '.';
+        foreach (array_slice($d['partidas'], 0, 2) as $x) $out[] = "Vigilar la partida {$x['partida']}: suele terminar {$x['atraso']} días tarde y le quedan {$x['pendientes']} actividades.";
+        return $out;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $s = $datos['submittals']; $m = $datos['materiales']; $pa = $datos['partidas']; $mu = $datos['muestras'];
         $alta = count(array_filter(array_merge($s, $m), fn($x) => $x['nivel'] === 'alta'));
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         if (!$ia) $resumen = ($s || $m || $pa) ? "Según el historial, hay $alta riesgo(s) alto(s) entre submittals y materiales, " . count($s) . ' submittal(s) y ' . count($m) . ' material(es) con riesgo en total, y ' . count($pa) . ' partida(s) que suelen terminar tarde.' : 'Con el historial disponible no se encontraron riesgos por patrón' . (($mu['submittals'] + $mu['materiales'] + $mu['partidas']) < 9 ? ' (hay pocos datos históricos: el análisis mejora conforme se acumulan submittals respondidos, entregas reales y avances registrados)' : '') . '.';
-        $acc = self::textos(self::dato($respuestas, 'acciones'), 6, 240);
+        $acc = self::acciones($datos);
         $nv = ['alta' => 'Alta', 'media' => 'Media'];
         $secs = [
             Informes::kpis('Riesgos por patrón', [['Riesgo alto', $alta], ['Submittals en riesgo', count($s)], ['Materiales en riesgo', count($m)], ['Partidas que suelen atrasarse', count($pa)]]),
             Informes::texto('Resumen', $resumen),
         ];
-        if ($acc) $secs[] = Informes::lista('Acciones sugeridas', $acc);
+        if ($acc) $secs[] = Informes::lista('Qué hacer primero', $acc);
         $secs[] = Informes::tabla('Submittals pendientes en riesgo', ['Nivel', 'Submittal', 'Departamento', 'Días sin respuesta', 'Lo usual (mediana / P80)', 'Casos', 'Días para que inicie la actividad'], array_map(fn($x) => [$nv[$x['nivel']], $x['n'], $x['depto'], $x['trans'], $x['p50'] . ' / ' . $x['p80'] . ' d', $x['casos'], $x['margen'] ?? '—'], $s));
         $secs[] = Informes::tabla('Materiales en riesgo', ['Nivel', 'Material', 'Especialidad', 'Situación', 'Casos'], array_map(fn($x) => [$nv[$x['nivel']], self::corto($x['n'], 70), $x['esp'], $x['txt'], $x['casos']], array_slice($m, 0, 40)));
         $secs[] = Informes::tabla('Partidas que suelen terminar tarde', ['Partida', 'Atraso medio (días)', 'Base', 'Actividades pendientes', 'Fin programado'], array_map(fn($x) => [$x['partida'], $x['atraso'], ($x['propio'] ? 'esta partida' : 'todo el proyecto') . ' · ' . $x['casos'] . ' casos', $x['pendientes'], self::fmt($x['fin'])], $pa));

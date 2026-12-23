@@ -2667,5 +2667,22 @@ $ok('las órdenes del asistente son solo del admin y van por POST',
     && substr_count($asset('public/index.php'), "\$router->post('/api/ia/orden/") === 4
     && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_ia_ordenes'));
 
+$VI = \Classes\VerificaIA::class;
+$hx = "4.4 Fachada de cristal: atraso de 12 días. Folio OC-7.\n5.1 Canalización eléctrica al 60%.";
+$ok('lo que redacta la IA se revisa: fuera las cifras y códigos que no están en los datos',
+    str_contains($VI::parrafo('La actividad 4.4 Fachada de cristal lleva un atraso de 12 días.', $hx), '12 días')
+    && !str_contains($VI::parrafo('La actividad 4.4 Fachada de cristal lleva un atraso de 12 días. La obra tiene 45 pendientes sin cerrar hoy.', $hx), '45'));
+$ok('un nombre solo se corrige si es una errata', $VI::soloOrtografia('Instalacion electrica', 'Instalación eléctrica') && !$VI::soloOrtografia('Muro norte', 'Muro sur'));
+$ok('Nave A y Nave B no son el mismo lugar', !$VI::mismoLugar('Ductería Nave A', 'Ductería Nave B') && $VI::mismoLugar('Ductería Nave A', 'Soportes Nave A'));
+$fd = \Classes\FechasDichas::enTexto('lo entregan el 25 de diciembre', '2026-12-22');
+$ok('las fechas dichas se calculan aquí, no en la IA', ($fd[0]['fecha'] ?? '') === '2026-12-25' && \Classes\FechasDichas::legible('2026-12-25') === 'viernes 25/12/2026');
+$PT = \Classes\PlantillasTrabajo::class;
+$tipos = ['Losa de cubierta técnica' => 'concreto', 'Fachada: cristal templado y sellos' => 'fachada', 'Aplanados y pintura epóxica' => 'pintura', 'Equipo de bombeo y cisterna' => 'hidrosanitaria',
+    'Montaje de chillers y torres de enfriamiento' => 'equipos_hvac', 'Ductería y soportes - Nave B' => 'ductos', 'Tableros de distribución y UPS' => 'generadores', 'Rociadores y agente limpio' => 'incendio',
+    'Impermeabilización de cubierta técnica' => 'impermeabilizacion', 'Estructura metálica de cubierta y dunnage' => 'acero', 'Trámite interno' => 'general'];
+$mal = array_filter(array_keys($tipos), fn($n) => $PT::para($n)['clave'] !== $tipos[$n]);
+$ok('cada trabajo toma su plantilla de inspección y seguridad' . ($mal ? ' (' . implode(' | ', array_map(fn($n) => "$n=" . $PT::para($n)['clave'], $mal)) . ')' : ''), !$mal);
+$ok('los requisitos de seguridad no entran al plan de calidad', $PT::esDeSeguridad('Andamios con barandales y arnés') && !$PT::esDeSeguridad('Cilindros cada 40 m³, probados a 7 y 28 días'));
+
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

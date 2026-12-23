@@ -132,18 +132,26 @@ $hoyPos = $min ? round((strtotime($r['hoy'] ?? date('Y-m-d')) - strtotime($min))
                 </div>
                 <div class="suite-kpi ia-kpi--texto">
                     <span class="suite-kpi-icono"><i class="fa-solid fa-tags"></i></span>
-                    <span class="suite-kpi-txt"><small>Tipo de actividad</small><strong><?php echo (int)($r['administrativas'] ?? 0); ?> adm. · <?php echo (int)($r['operativas'] ?? 0); ?> oper.</strong><span>Clasificación IA</span></span>
+                    <span class="suite-kpi-txt"><small>Tipo de actividad</small><strong><?php echo (int)($r['administrativas'] ?? 0); ?> adm. · <?php echo (int)($r['operativas'] ?? 0); ?> oper.</strong><span>Clasificación por nombre</span></span>
                 </div>
+                <?php if (isset($r['adelantadas'])): ?>
+                <div class="suite-kpi <?php echo (int)$r['adelantadas'] > 0 ? 'is-info' : ''; ?>">
+                    <span class="suite-kpi-icono"><i class="fa-solid fa-forward"></i></span>
+                    <span class="suite-kpi-txt"><small>Se pueden adelantar</small><strong><?php echo (int)$r['adelantadas']; ?></strong><span>según predecesoras y materiales</span></span>
+                </div>
+                <?php else: ?>
                 <div class="suite-kpi <?php echo (int)($r['relaciones_nuevas'] ?? 0) > 0 ? 'is-info' : ''; ?>">
                     <span class="suite-kpi-icono"><i class="fa-solid fa-link"></i></span>
                     <span class="suite-kpi-txt"><small>Relaciones</small><strong>+<?php echo (int)($r['relaciones_nuevas'] ?? 0); ?></strong><span>reemplazan <?php echo (int)($r['relaciones_reemplazadas'] ?? 0); ?> actuales</span></span>
                 </div>
+                <?php endif; ?>
                 <div class="suite-kpi <?php echo count($r['obstaculos'] ?? []) > 0 ? 'is-warning' : 'is-success'; ?>">
                     <span class="suite-kpi-icono"><i class="fa-solid fa-triangle-exclamation"></i></span>
                     <span class="suite-kpi-txt"><small>Obstáculos</small><strong><?php echo count($r['obstaculos'] ?? []); ?></strong><span><?php echo (int)($r['obstaculos_por_severidad']['critica'] ?? 0) + (int)($r['obstaculos_por_severidad']['alta'] ?? 0); ?> críticos o altos</span></span>
                 </div>
             </div>
 
+            <?php if (!empty($r['explicacion'])): ?><p class="ia-msg"><?php echo s($r['explicacion']); ?></p><?php endif; ?>
             <?php foreach ($r['avisos'] ?? [] as $av): ?><p class="prg-aviso"><i class="fa-solid fa-triangle-exclamation"></i> <?php echo s($av); ?></p><?php endforeach; ?>
 
             <?php if ($comparacion): $cmp = $comparacion; ?>
@@ -320,7 +328,7 @@ $hoyPos = $min ? round((strtotime($r['hoy'] ?? date('Y-m-d')) - strtotime($min))
                 <details class="ia-details" open>
                     <summary>Mejoras sugeridas (<?php echo count($r['mejoras'] ?? []); ?>)</summary>
                     <?php if (empty($r['mejoras'])): ?>
-                        <p class="text-muted text-sm">La IA no encontró nada que mejorar (o esta propuesta se generó sin la fase de revisión).</p>
+                        <p class="text-muted text-sm">No hay nada que mejorar en esta propuesta.</p>
                     <?php else: ?>
                         <ul class="ia-finding-list">
                             <?php foreach ($r['mejoras'] as $mi => $m): $est = $seguimiento['m' . $mi]['estado'] ?? 'pendiente'; ?>

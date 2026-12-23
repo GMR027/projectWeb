@@ -102,22 +102,25 @@ class Simulador extends Base
         $datos = ['nota' => $nota, 'meta' => $meta, 'fin_base' => $base->fecha($rb['fin']), 'fin_esc' => $esc->fecha($re['fin']), 'dif' => $base->dif($rb['fin'], $re['fin']), 'afectadas' => $afectadas,
             'mc_base' => $pct($base, $mb['fines']) + ['prob' => $prob($mb['fines'])], 'mc_esc' => $pct($esc, $me['fines']) + ['prob' => $prob($me['fines'])], 'mas_afectadas' => array_slice($porAct, 0, 15), 'total_afectadas' => count($porAct), 'criticas' => $crit, 'u' => $u];
 
-        $prompt = "Eres analista de planeación de proyectos de construcción. Explica el resultado de esta simulación a la dirección: qué cambia, qué tan probable es cumplir la fecha y qué hacer. Usa SOLO los datos; no inventes cifras.\n\nProyecto: {$p->nombre} · Fecha meta (fin del proyecto): " . self::fmt($meta)
-            . "\nEscenario: $nota\nFin esperado sin cambios: " . self::fmt($datos['fin_base']) . " · con el escenario: " . self::fmt($datos['fin_esc']) . " (" . ($datos['dif'] >= 0 ? '+' : '') . $datos['dif'] . " días hábiles)"
-            . "\nProbabilidad de terminar en la meta: sin cambios {$datos['mc_base']['prob']} % · con el escenario {$datos['mc_esc']['prob']} %\nFecha de fin con 50 % / 80 % de confianza (escenario): " . self::fmt($datos['mc_esc']['p50']) . " / " . self::fmt($datos['mc_esc']['p80'])
-            . "\nActividades que se mueven: {$datos['total_afectadas']}\nActividades que más veces definen la fecha final: " . implode(', ', array_map(fn($c) => "{$c['codigo']} ({$c['pct']} %)", array_slice($crit, 0, 5)))
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 o 2 párrafos\",\"recomendaciones\":[\"3 a 5 acciones para proteger la fecha\"]}";
-        return ['datos' => $datos, 'lotes' => [['titulo' => 'Redactando la interpretación de la simulación', 'prompt' => $prompt]]];
+        $datos['hechos'] = "Escenario: $nota\nFin esperado sin cambios: " . self::fmt($datos['fin_base']) . '. Con el escenario: ' . self::fmt($datos['fin_esc']) . " ({$datos['dif']} días hábiles de diferencia).\n"
+            . 'Probabilidad de terminar el ' . self::fmt($meta) . ": sin cambios {$datos['mc_base']['prob']}%, con el escenario {$datos['mc_esc']['prob']}%.\nActividades que se mueven: {$datos['total_afectadas']}.\n" . str_replace('Proteger ', '', implode("\n", self::acciones($datos)));
+        if (str_starts_with($nota, 'No se encontró')) return ['datos' => $datos, 'lotes' => []];   // no hay escenario que explicar
+        return ['datos' => $datos, 'lotes' => [self::loteResumen('Redactando la interpretación de la simulación', 'analista de planeación de una obra', $datos['hechos'], 'Explica qué cambia con el escenario y qué tan probable es cumplir la fecha.')]];
+    }
+
+    private static function acciones(array $d): array
+    {
+        return array_map(fn($c) => "Proteger {$c['codigo']} " . self::corto($c['nombre'], 55) . ": define la fecha de fin en {$c['pct']}% de las simulaciones.", array_slice(array_values(array_filter($d['criticas'], fn($c) => $c['pct'] > 0)), 0, 4));
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         if (!empty($datos['vacio'])) return ['secciones' => [Informes::texto('Sin actividades', 'El proyecto no tiene actividades que simular.')]];
         $b = $datos['mc_base']; $e = $datos['mc_esc'];
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         if (!$ia) $resumen = $datos['nota'] . "\n\nEl fin esperado pasa de " . self::fmt($datos['fin_base']) . ' a ' . self::fmt($datos['fin_esc']) . ' (' . ($datos['dif'] >= 0 ? '+' : '') . $datos['dif'] . ' días hábiles). La probabilidad de terminar el ' . self::fmt($datos['meta']) . " es de {$b['prob']} % sin cambios y {$e['prob']} % con el escenario.";
-        $reco = self::textos(self::dato($respuestas, 'recomendaciones'), 6, 240);
+        $reco = self::acciones($datos);
         $secs = [
             Informes::kpis('Resultado', [['Fin esperado (sin cambios)', self::fmt($datos['fin_base'])], ['Fin esperado (escenario)', self::fmt($datos['fin_esc']), ($datos['dif'] >= 0 ? '+' : '') . $datos['dif'] . ' días hábiles'], ['Probabilidad de cumplir ' . self::fmt($datos['meta']), $e['prob'] . ' %', 'sin cambios: ' . $b['prob'] . ' %'], ['Actividades que se mueven', $datos['total_afectadas']]]),
             Informes::texto('Interpretación', $resumen),

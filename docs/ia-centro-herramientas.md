@@ -36,6 +36,13 @@ _Movido de `AGENTS.md`. Se lee solo al trabajar en este módulo._
 - **Gotchas:** (1) en PHP `array_merge(...$arregloConClavesTexto)` falla («unknown named parameters»): usa `array_values()`. (2) `«$var»` en comillas dobles lee `»` como parte del nombre: usa `{$var}`. (3) las pruebas con copia de BD usan un nombre único (`project_claude_<n>`) y borran solo esa.
 
 
+## El sistema calcula, la IA redacta (2026-12-22)
+
+- **Regla:** cifras, fechas, prioridades y acciones salen de PHP; el modelo local solo escribe un texto corto con esos datos. Así los informes tardan menos y no inventan. Al crear una herramienta usa `Base::loteResumen($titulo, $rol, $hechos, $enfoque)` y `Base::resumenIA($respuestas, $datos)` (lee `$datos['hechos']`).
+- **`classes/VerificaIA.php`** revisa lo que responde: `parrafo()` quita frases con cifras o códigos ajenos, `cita()` exige una frase real de la bitácora o reportes, `soloOrtografia()` limita los renombrados a erratas, `fusionar()` corrige un dictado sin cambiar palabras. No detecta una cifra correcta atribuida a otra cosa: lo delicado (p. ej. la fecha final) escríbelo en PHP. `classes/FechasDichas.php` convierte «el viernes» o «25 de diciembre» en fecha.
+- **`classes/PlantillasTrabajo.php`**: puntos de inspección, riesgos, medidas y EPP por tipo de trabajo (gana la primera coincidencia, de lo específico a lo general). ITP: plantilla + cláusulas vinculadas que no sean de seguridad + un punto de la IA por material. Seguridad: tabla de la plantilla; la IA solo redacta la charla.
+- **Aplicar juntas** (`CentroIA::porLote()`): los renombrados y descripciones de la IA se aceptan uno por uno.
+
 ## ✅ Revisiones (cumplimiento y estado de uso) — solo administrador (2026-10-19: ni cliente ni demo la ven; `puede_revisar()` = admin, `chip()` y `_mini` no pintan nada para otros roles)
 
 - `classes/Revisiones.php`, `controllers/RevisionController.php`, `views/revisiones/`, tablas `revisiones` + `revisiones_historial` (`database/migracion_revisiones.sql`, también en `schema.sql`). Pantalla `/revisiones?proyecto=` (pestañas Resumen, Materiales, Actividades, Herramientas de IA, Historial); resumen corto en el panel de inicio y en `/proyectos/ver` (`views/revisiones/_mini.php`).

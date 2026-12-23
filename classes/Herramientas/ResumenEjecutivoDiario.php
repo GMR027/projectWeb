@@ -131,33 +131,28 @@ class ResumenEjecutivoDiario extends Base
         $datos['semaforo'] = self::semaforo($datos);
 
         $r = $cmp['resumen'] ?? null;
-        $prompt = "Eres el gerente de proyecto de una obra y escribes el resumen ejecutivo DIARIO para la dirección. Usa SOLO los datos de abajo, sin inventar cifras ni causas; si algo no está en los datos, no lo afirmes. Sé breve y concreto.\n\n"
-            . "Proyecto: {$p->nombre} · Día: " . self::fmt($fecha) . " · Semáforo: {$datos['semaforo']} · Tipo: " . (self::TIPOS[$tipo] ?? $tipo) . " · Detalle: " . (self::NIVELES[$nivel] ?? $nivel) . "\n"
-            . 'Avance programado ' . (isset($curva['plan']) ? $curva['plan'] . '%' : 's/d') . ' · real ' . (isset($curva['real']) ? $curva['real'] . '%' : 's/d') . (($curva['spi'] ?? null) !== null ? " · SPI {$curva['spi']}" : '') . "\n"
-            . ($r ? "Línea base «{$lb->nombre}»: fin {$r['fin_base']} → {$r['fin_actual']} ({$r['d_fin']} días hábiles); actividades movidas {$r['movida']}, nuevas {$r['nueva']}, eliminadas {$r['eliminada']}; justificadas por orden de cambio {$r['oc']}, por material en riesgo {$r['material']}, SIN justificar {$r['sin_justificar']}.\n"
-                . 'Ruta crítica: entran ' . (implode(', ', array_map(fn($f) => $f['codigo'] . ' ' . self::corto($f['nombre'], 40), $r['criticas_entran'])) ?: 'ninguna') . '; salen ' . (implode(', ', array_map(fn($f) => $f['codigo'], $r['criticas_salen'])) ?: 'ninguna') . ".\n" : "Sin línea base guardada.\n")
-            . self::bloquePrompt('ACTIVIDADES EN RIESGO ALTO (próximos ' . self::HORIZONTE . ' días)', $tope, $alto,
-                fn($f) => "{$f['codigo']} " . self::corto($f['nombre'], 45) . " — puntaje {$f['puntos']}, avance {$f['progreso']} %" . ($f['atraso_dias'] ? ", atraso probable {$f['atraso_dias']} d" : '') . ($f['razones'] ? ' · ' . self::corto(implode('; ', $f['razones']), 120) : ''))
-            . self::bloquePrompt('EN RUTA CRÍTICA (holgura cero, aún sin terminar)', $tope, $criticas,
-                fn($f) => "{$f['codigo']} " . self::corto($f['nombre'], 45) . ' — ' . self::fmt($f['inicio']) . ' → ' . self::fmt($f['fin']) . " · {$f['progreso']} %")
-            . self::bloquePrompt('RESTRICCIONES ACTIVAS', $tope, $restricciones,
-                fn($x) => "{$x['codigo']} " . self::corto($x['actividad'], 40) . ' — ' . $x['tipo'] . ': ' . self::corto($x['descripcion'], 70) . ($x['dias'] !== null ? " ({$x['dias']} día(s))" : ''))
-            . "\n## CONTRADICCIONES ENTRE DOCUMENTOS\n" . ($contradicciones
-                ? 'Último análisis: ' . self::fmt($contradicciones['creado']) . ' · ' . count($contradicciones['filas']) . ' confirmada(s):' . "\n"
-                    . implode("\n", array_map(fn($f) => '- ' . self::corto((string)($f[0] ?? ''), 30) . ' · ' . self::corto((string)($f[2] ?? ''), 60) . ' da ' . self::corto((string)($f[3] ?? ''), 40) . ($f[4] ? ' [' . $f[4] . ']' : ''), array_slice($contradicciones['filas'], 0, $tope)))
-                : '(sin análisis reciente)')
-            . self::bloquePrompt('PUNCH LIST ABIERTO', $tope, $punch,
-                fn($x) => self::corto((string)$x['titulo'], 60) . ' — ' . strtoupper($x['severidad']) . ($x['vencido'] ? ', VENCIDO' : '') . ($x['responsable'] ? ' · ' . self::corto($x['responsable'], 40) : ''))
-            . "\n## CAUSAS DE RETRASO\n" . ($causas['total']
-                ? $causas['total'] . ' actividad(es) atrasada(s) · ' . implode(', ', array_map(fn($k, $v) => CausasRetraso::CAUSAS[$k] . " $v", array_keys(array_slice(array_filter($causas['por_causa']), 0, 5, true)), array_slice(array_filter($causas['por_causa']), 0, 5, true)))
-                    . "\n" . implode("\n", array_map(fn($x) => "- {$x['codigo']} " . self::corto($x['nombre'], 45) . " (atraso {$x['atraso']} d, {$x['progreso']} %): " . self::corto(implode('; ', array_map(fn($c) => CausasRetraso::CAUSAS[$c[0]] . ' – ' . $c[1], $x['causas'])), 180), array_slice($causas['actividades'], 0, $tope)))
-                : '(ninguna)')
-            . "\n\n## ACTIVIDADES MOVIDAS (máx. $tope)\n" . ($cmp ? implode("\n", array_map(fn($f) => "{$f['codigo']} " . self::corto($f['nombre'], 50) . " [{$f['estado']}] fin {$f['d_fin']} d" . ($f['causa'] === 'oc' ? " · orden {$f['detalle']}" : ($f['causa'] === 'material' ? ' · material en riesgo' : ' · sin justificar')), array_slice($datos['comparacion']['movidas'], 0, $tope))) : '(sin datos)')
-            . "\n\n## MATERIALES EN RIESGO\n" . ($riesgosMat ? implode("\n", array_map(fn($f) => self::corto($f['material'], 50) . ' → ' . self::corto($f['actividad'], 40) . ': ' . CruceMateriales::ESTADOS[$f['estado']][0] . ($f['dias'] ? " ({$f['dias']} d)" : ''), array_slice($riesgosMat, 0, $tope))) : '(ninguno)')
-            . "\n\n## RETIROS PENDIENTES\n" . ($retiros ? implode("\n", array_map(fn($x) => "{$x['numero']}: " . self::corto($x['descripcion'], 60) . " (instalado hace {$x['dias_instalado']} d" . ($x['sin_programar'] ? ', retiro sin programar' : '') . ')', array_slice($retiros, 0, $tope))) : '(ninguno)')
-            . "\n\n## CAMBIOS DEL DÍA\nÓrdenes con movimiento: " . count($dia['ordenes']) . ' · renglones con movimiento: ' . count($dia['renglones']) . "\n"
-            . "\nDevuelve SOLO un JSON: {\"analisis\":\"1 o 2 párrafos: por qué se movió (o no) la fecha final, qué pesa más hoy y dónde está el riesgo principal\",\"sugerencias\":[\"2 a 4 acciones concretas\"],\"pendientes\":[\"decisiones o acciones del administrador para hoy\"]}";
-        return ['datos' => $datos, 'lotes' => [['titulo' => 'Redactando el resumen ejecutivo diario', 'prompt' => $prompt]]];
+        $l = ["Semáforo: {$datos['semaforo']}." . (isset($curva['plan']) ? " Avance programado: {$curva['plan']}%." : '') . (isset($curva['real']) ? " Avance real: {$curva['real']}%." : '') . (($curva['spi'] ?? null) !== null ? " SPI: {$curva['spi']}." : '')];
+        if ($r) {
+            $l[] = "Contra la línea base «{$lb->nombre}» el fin pasó del " . self::fmt($r['fin_base']) . ' al ' . self::fmt($r['fin_actual']) . " ({$r['d_fin']} días hábiles). Actividades movidas: {$r['movida']}. Cambios sin justificar: {$r['sin_justificar']}.";
+        }
+        if ($causas['total']) $l[] = "Actividades atrasadas: {$causas['total']}. Causas: " . implode(', ', array_map(fn($k, $v) => mb_strtolower(CausasRetraso::CAUSAS[$k]) . " $v", array_keys(array_slice(array_filter($causas['por_causa']), 0, 4, true)), array_slice(array_filter($causas['por_causa']), 0, 4, true))) . '.';
+        foreach (array_slice($alto, 0, 3) as $f) $l[] = "{$f['codigo']} " . self::corto($f['nombre'], 50) . ": riesgo alto, avance {$f['progreso']}%" . ($f['atraso_dias'] ? ", atraso probable {$f['atraso_dias']} días" : '') . '. ' . self::corto(implode('; ', $f['razones']), 160);
+        foreach (array_slice($restricciones, 0, 2) as $x) $l[] = "{$x['codigo']} " . self::corto($x['actividad'], 45) . " tiene una restricción de {$x['tipo']}: " . self::corto($x['descripcion'], 110);
+        if ($cruce['resumen']['en_riesgo'] ?? 0) $l[] = "Materiales en riesgo: {$cruce['resumen']['en_riesgo']}. Pendientes de calidad: " . count($punch) . '.';
+        $datos['hechos'] = implode("\n", $l);
+        return ['datos' => $datos, 'lotes' => [self::loteResumen('Redactando el resumen ejecutivo diario', 'el gerente de una obra y escribes el resumen del día para la dirección', $datos['hechos'], 'Di si la fecha final se movió, qué actividad pesa más hoy y por qué.', 90)]];
+    }
+
+    /** Qué hacer con lo de mayor riesgo, con datos del propio proyecto */
+    private static function acciones(array $datos): array
+    {
+        $out = [];
+        foreach (array_slice($datos['riesgo_alto'] ?? [], 0, 3) as $f) {
+            $r = array_values(array_filter($f['razones'], fn($x) => !preg_match('/^(?:Avance |Su fecha de fin|No ha iniciado)/u', $x)));
+            if ($r) $out[] = "{$f['codigo']} " . self::corto($f['nombre'], 45) . ': resolver ' . mb_strtolower(mb_substr($r[0], 0, 1)) . rtrim(mb_substr($r[0], 1), '. ') . '.';
+        }
+        foreach ($datos['riesgos_materiales'] as $m) if (in_array($m['estado'], ['compra_vencida', 'tarde'], true)) { $out[] = ($m['estado'] === 'tarde' ? 'Reclamar' : 'Comprar ya') . ' «' . self::corto($m['material'], 50) . '» para ' . $m['ref'] . ' (se necesita el ' . self::fmt($m['necesidad']) . ').'; if (count($out) >= 5) break; }
+        return $out;
     }
 
     /** Restricciones activas con su tipo, actividad y días de antigüedad (null si no trae fecha) */
@@ -176,12 +171,6 @@ class ResumenEjecutivoDiario extends Base
         return $out;
     }
 
-    /** Encabezado de sección del prompt con lista limitada al tope del nivel de detalle */
-    private static function bloquePrompt(string $titulo, int $tope, array $filas, callable $linea): string
-    {
-        return "\n## $titulo\n" . ($filas ? implode("\n", array_map($linea, array_slice($filas, 0, $tope))) : '(ninguno)');
-    }
-
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $c = $datos['curva'];
@@ -189,7 +178,7 @@ class ResumenEjecutivoDiario extends Base
         $sem = $datos['semaforo'];
         $tope = (int)($datos['tope'] ?? self::tope((string)($datos['detalle'] ?? 'medio')));
         $detallado = ($datos['tipo'] ?? 'detallado') === 'detallado';
-        $analisis = Informes::limpiarTexto(self::dato($respuestas, 'analisis') ?? '', 2500);
+        $analisis = self::resumenIA($respuestas, $datos);
         $ia = $analisis !== '';
         if (!$ia) {
             $analisis = $cmp
@@ -197,8 +186,7 @@ class ResumenEjecutivoDiario extends Base
                     . "Hay {$cmp['movida']} actividad(es) movida(s), {$cmp['nueva']} nueva(s) y {$cmp['eliminada']} eliminada(s): {$cmp['oc']} con orden de cambio, {$cmp['material']} por material en riesgo y {$cmp['sin_justificar']} sin justificar."
                 : 'Aún no hay una línea base guardada; guarda una en «Líneas base» para comparar el programa a lo largo del tiempo.';
         }
-        $sug = self::textos(self::dato($respuestas, 'sugerencias'), 5, 260);
-        $pendIa = self::textos(self::dato($respuestas, 'pendientes'), 6, 200);
+        $sug = self::acciones($datos);
         $pendSis = self::pendientesSistema($datos);
 
         $secs = [
@@ -225,7 +213,7 @@ class ResumenEjecutivoDiario extends Base
             $secs[] = Informes::tabla('Desviaciones sin orden de cambio', ['Actividad', 'Estado', 'Δ inicio (d)', 'Δ fin (d)'], array_map(fn($f) => [$f['codigo'] . ' ' . self::corto($f['nombre'], 60), $f['estado'], $f['d_inicio'], $f['d_fin']], $datos['sin_oc']));
         }
         if ($sug) $secs[] = Informes::lista('Sugerencias', $sug);
-        $secs[] = Informes::lista('Pendientes de hoy', array_values(array_unique(array_merge($pendIa, $pendSis))));
+        $secs[] = Informes::lista('Pendientes de hoy', $pendSis);
         return ['secciones' => $secs];
     }
 

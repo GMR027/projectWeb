@@ -32,6 +32,13 @@ class Novedades
 
     private const ENTRADAS = [
         [
+            'fecha'  => '2026-12-22 21:00',
+            'tipo'   => 'mejora',
+            'titulo' => 'Herramientas de IA más rápidas y con datos comprobados',
+            'texto'  => 'El Programador, los informes, el plan de inspección y la seguridad de la semana ahora calculan primero con los datos de tu obra y la IA solo redacta. Las revisiones de datos descartan lo que no se puede comprobar, el dictado respeta tus cifras y avisa si un avance bajaría, y los cambios de nombre se aceptan uno por uno.',
+            'roles'  => ['admin'],
+        ],
+        [
             'fecha'  => '2026-12-22 19:00',
             'tipo'   => 'nuevo',
             'titulo' => 'El asistente de la app de escritorio ya hace cambios contigo',

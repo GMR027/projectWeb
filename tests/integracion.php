@@ -1655,6 +1655,31 @@ if ($pidR > 0) {
     $db->query("DELETE FROM proyectos WHERE id = $pidR");
 }
 
+// Programador: adelanta solo lo que sus predecesoras, materiales y restricciones permiten
+{
+    $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin) VALUES ({$u->id}, 'Adelantos CI', 'ADE-CI', '2031-01-06', '2031-12-19')");
+    $pidA = (int)$db->insert_id;
+    $proyA = Model\Proyecto::find($pidA);
+    $proyA->inicializarJornadaDefault();
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden, fecha_inicio, fecha_fin) VALUES ($pidA, '1', 'Obra', 1, '2031-02-03', '2031-05-30')");
+    $paA = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, fecha_fin, duracion_dias, progreso, status, orden) VALUES
+        ($paA, '1.1', 'Excavación de zanja', '2031-02-03', '2031-02-15', 11, 0, 'no_iniciada', 1), ($paA, '1.2', 'Colado de zapatas', '2031-03-03', '2031-03-15', 11, 0, 'no_iniciada', 2),
+        ($paA, '1.3', 'Montaje de tubería', '2031-04-07', '2031-04-19', 11, 0, 'no_iniciada', 3), ($paA, '1.4', 'Pintura exterior', '2031-05-05', '2031-05-17', 11, 0, 'no_iniciada', 4)");
+    $a1 = (int)$db->insert_id;
+    foreach ([[$a1, $a1 + 1], [$a1 + 1, $a1 + 2]] as [$x, $y]) $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($pidA, $x, $y, 'FS', 0)");
+    $progA = function () use ($proyA) { $c = \Classes\Programador::construir($proyA, [], '2031-01-20'); return [array_column($c['filas'], null, 'codigo'), $c['resumen']]; };
+    [$fA, $rA] = $progA();
+    $ok('Programador: adelanta en cadena lo que ya tiene libre su predecesora, sin necesitar a la IA', $fA['1.2']['propuesto']['inicio'] === '2031-02-17' && str_contains($fA['1.2']['justificacion'], '17/02/2031') && $fA['1.3']['propuesto']['inicio'] > $fA['1.2']['propuesto']['fin'] && $fA['1.3']['propuesto']['inicio'] === '2031-03-03' && $rA['adelantadas'] === 2);
+    $ok('Programador: sin predecesora no mueve la actividad, solo lo sugiere', !$fA['1.4']['cambia'] && !$fA['1.1']['cambia'] && in_array('relacion_faltante', array_column($rA['mejoras'], 'categoria'), true));
+    $db->query("INSERT INTO restricciones (actividad_id, descripcion, estado, tipo_id) VALUES ($a1 + 1, 'Falta cemento', 'activa', (SELECT MIN(id) FROM tipos_restriccion))");
+    [$fB, $rB] = $progA();
+    $ok('Programador: una restricción activa detiene el adelanto y lo explica', !$fB['1.2']['cambia'] && $rB['adelantadas'] === 1 && str_contains(json_encode($rB['mejoras'], JSON_UNESCAPED_UNICODE), 'Falta cemento'));
+    $lA = \Classes\Programador::lotes(\Classes\Programador::contexto($proyA, '2031-01-20'));
+    $ok('Programador: una sola pregunta corta a la IA y la app anterior no pide más fases', count($lA) === 1 && strlen($lA[0]['prompt']) < 3000 && isset($lA[0]['esquema']) && \Classes\Programador::integracion([], []) === null);
+    $db->query("DELETE FROM proyectos WHERE id = $pidA");
+}
+
 // Resolver pendientes de corrido: colas, impacto ensayado, lote elegido, rechazo con motivo, reabrir y «solo lo que cambió»
 {
     $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin) VALUES ({$u->id}, 'Cola CI', 'COLA-CI', '2031-01-06', '2031-12-19')");
@@ -1677,7 +1702,8 @@ if ($pidR > 0) {
     $ok('«Revisar ahora» encuentra con reglas lo que no cuadra, sin cambiar datos', $rQ['nuevos'] > 0 && count($stQ) === 1 && Model\Actividad::find($aQ)->status === 'en_proceso');
     $ok('las observaciones van aparte y lo que mueve fechas nunca es «seguro»', !array_filter($segQ, fn($x) => $x['accion'] === 'nota' || $x['riesgo'] !== 'simple') && !array_filter($deQ('observacion'), fn($x) => $x['accion'] !== 'nota'));
 
-    $propQ = fn(string $t, string $accion, array $params) => ['titulo' => $t, 'descripcion' => 'd', 'categoria' => 'fechas', 'severidad' => 'alta', 'actividades' => [$params['actividad_id'] ?? $bQ], 'solucion' => ['texto' => $t, 'accion' => $accion, 'params' => $params]];
+    $db->query("INSERT INTO bitacora (proyecto_id, fecha, departamento, descripcion) VALUES ($pidQ, '2031-02-06', 'Obra', 'El Armado de la cimentación empieza hasta el 17 de febrero porque falta acero')");
+    $propQ = fn(string $t, string $accion, array $params) => ['titulo' => $t, 'descripcion' => 'd', 'categoria' => 'fechas', 'severidad' => 'alta', 'actividades' => [$params['actividad_id'] ?? $bQ], 'evidencia' => 'El Armado de la cimentación empieza hasta el 17 de febrero', 'solucion' => ['texto' => $t, 'accion' => $accion, 'params' => $params]];
     $promptQ = $I::lotes($proyQ, $I::detectarSistema($proyQ));
     $modQ = 'Local · prueba';
     $marcQ = $I::marcarReutilizables($pidQ, $promptQ, $modQ);
@@ -1685,6 +1711,10 @@ if ($pidR > 0) {
     $respQ = [$propQ('Mover Armado', 'ajustar_fechas', ['actividad_id' => $bQ, 'inicio' => '2031-02-17', 'fin' => '2031-02-21'])];
     $iaQ = $I::normalizarIA($proyQ, [['hallazgos' => $respQ]]);
     $gQ = $I::guardar($proyQ, array_merge($I::detectarSistema($proyQ), $iaQ), $modQ, []);
+    $malasQ = [['evidencia' => 'El armado se terminó ayer'] + $propQ('Inventada', 'ajustar_progreso', ['actividad_id' => $bQ, 'progreso' => 100]),
+        ['titulo' => 'Nombre', 'categoria' => 'estructura', 'solucion' => ['texto' => 't', 'accion' => 'renombrar_actividad', 'params' => ['actividad_id' => $bQ, 'nombre' => 'Montaje de acero']]] + $propQ('x', 'nota', [])];
+    $filQ = $I::normalizarIA($proyQ, [['hallazgos' => $malasQ]]);
+    $ok('una cita inventada o un nombre con otro significado no llegan como cambio', !array_filter($filQ, fn($h) => $h['accion'] !== 'nota') && $I::$descartadas >= 1);
     $I::guardarLotes($proyQ, $gQ['corrida'], array_map(fn($l, $i) => ['titulo' => $l['titulo'], 'ids' => $l['ids'], 'huella' => $l['huella'], 'estado' => 'ok', 'respuesta' => ['hallazgos' => $i ? [] : $respQ]], $marcQ, array_keys($marcQ)));
     $otraQ = $I::marcarReutilizables($pidQ, $I::lotes($proyQ, $I::detectarSistema($proyQ)), $modQ);
     $ok('sin cambios se omiten todos y no se manda el texto', !array_filter($otraQ, fn($l) => !$l['omitir'] || $l['prompt'] !== ''));

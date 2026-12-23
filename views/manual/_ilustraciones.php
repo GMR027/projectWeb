@@ -162,11 +162,11 @@ return [
         . mf_t(146, 174, 'Programador', 'fg-txt', 10) . mf_t(280, 174, 'Adelantar 2.1 junto con 2.2', 'fg-txt', 10) . mf_chip(450, 162, 50, 'baja', 'fg-sec') . mf_btn(520, 160, 46, '✔', 'fg-ok', 20) . mf_btn(572, 160, 46, '✖', 'fg-ghost', 20)
         . mf_n(1, 128, 46) . mf_n(2, 424, 108) . mf_n(3, 594, 98))],
 
-'programador' => ['Programador: ① clasifica y empaca sin IA, ② la IA analiza cada paquete, ③ integra y revisa, ④ comparas contra el programa actual.',
+'programador' => ['Programador: ① el sistema calcula qué se adelanta, ② sugiere lo que tú decides, ③ la IA lo explica, ④ comparas contra el programa actual.',
     mf_svg(640, 200, 'Programador de actividades',
-        mf_caja(14, 50, 138, 60, 'Fase 1 · sin IA', 'clasifica y empaca') . mf_flecha(152, 80, 172, 80)
-        . mf_caja(174, 50, 138, 60, 'Fase 2 · IA', 'analiza cada paquete') . mf_flecha(312, 80, 332, 80)
-        . mf_caja(334, 50, 138, 60, 'Fases 3-4 · IA', 'integra y revisa') . mf_flecha(472, 80, 492, 80)
+        mf_caja(14, 50, 138, 60, 'Cálculo · sin IA', 'qué se adelanta') . mf_flecha(152, 80, 172, 80)
+        . mf_caja(174, 50, 138, 60, 'Sugerencias', 'tú decides') . mf_flecha(312, 80, 332, 80)
+        . mf_caja(334, 50, 138, 60, 'Explicación · IA', 'un párrafo corto') . mf_flecha(472, 80, 492, 80)
         . mf_caja(494, 50, 134, 60, 'Propuesta', 'se guarda, no se aplica')
         . mf_r(14, 126, 614, 58, 'fg-panel') . mf_t(26, 146, 'Comparación', 'fg-txt', 11, 'start', true) . mf_r(120, 138, 150, 10, 'fg-mut2', 5) . mf_r(120, 154, 100, 10, 'fg-pri', 5)
         . mf_t(282, 146, 'Actual: termina 31/07', 'fg-mut', 10) . mf_t(282, 162, 'Propuesto: termina 17/07 (−10 días hábiles)', 'fg-ok-t', 10, 'start', true)

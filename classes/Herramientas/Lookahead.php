@@ -17,7 +17,7 @@ class Lookahead extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Lookahead asistido', 'grupo' => 'planeacion', 'tipo' => 'lookahead', 'aplicable' => false,
-            'descripcion' => 'Revisa las próximas 3 a 6 semanas: qué actividades están listas, en riesgo o bloqueadas (predecesoras, materiales, submittals, restricciones) y qué liberar primero. La IA redacta las prioridades.',
+            'descripcion' => 'Revisa las próximas 3 a 6 semanas: qué actividades están listas, en riesgo o bloqueadas (predecesoras, materiales, submittals, restricciones) y qué liberar primero. La IA redacta la lectura.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'],
             'parametros' => [['nombre' => 'semanas', 'etiqueta' => 'Semanas hacia adelante (3 a 6)', 'tipo' => 'numero', 'defecto' => 4, 'min' => 3, 'max' => 6]]];
     }
@@ -67,12 +67,29 @@ class Lookahead extends Base
         usort($problemas, fn($x, $y) => $y['puntaje'] <=> $x['puntaje']);
         $datos = ['hoy' => $hoy, 'fin' => $fin, 'actividades' => $filas, 'prioridad' => array_slice($problemas, 0, 12)];
 
-        $lin = array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 60) . ' (inicia ' . ($x['dias'] < 0 ? 'hace ' . abs($x['dias']) . ' d' : 'en ' . $x['dias'] . ' d') . ($x['critica'] ? ', RUTA CRÍTICA' : '') . '): ' . implode('; ', array_column($x['bloqueos'], 'texto')), array_slice($datos['prioridad'], 0, 10));
-        $prompt = "Eres planificador de obra (metodología Last Planner). Con los datos del lookahead de {$params['semanas']} semanas redacta qué se debe liberar primero para que el trabajo pueda arrancar. Usa SOLO los datos; no inventes bloqueos ni fechas.\n\n"
-            . "Proyecto: {$p->nombre} · Hoy: " . self::fmt($hoy) . " · Ventana hasta " . self::fmt($fin) . "\nActividades en la ventana: " . count($filas) . " · listas: " . count(array_filter($filas, fn($x) => $x['estado'] === 'lista')) . " · en riesgo: " . count(array_filter($filas, fn($x) => $x['estado'] === 'en_riesgo')) . " · bloqueadas: " . count(array_filter($filas, fn($x) => $x['estado'] === 'bloqueada'))
-            . "\n\n## ACTIVIDADES CON BLOQUEOS (las más urgentes primero)\n" . ($lin ? implode("\n", $lin) : '(ninguna)')
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 o 2 párrafos para la reunión de planeación\",\"prioridades\":[{\"accion\":\"qué hacer para liberar\",\"actividad\":\"código de la actividad\",\"motivo\":\"por qué es urgente\"}]}  (máx. 8 prioridades)";
-        return ['datos' => $datos, 'lotes' => $filas ? [['titulo' => 'Redactando las prioridades del lookahead', 'prompt' => $prompt]] : []];
+        $n = fn(string $e) => count(array_filter($filas, fn($x) => $x['estado'] === $e));
+        $datos['hechos'] = 'Ventana del ' . self::fmt($hoy) . ' al ' . self::fmt($fin) . '. Actividades: ' . count($filas) . '. Listas: ' . $n('lista') . '. En riesgo: ' . $n('en_riesgo') . '. Bloqueadas: ' . $n('bloqueada') . ".\n"
+            . implode("\n", array_map(fn($x) => $x['codigo'] . ' ' . self::corto($x['nombre'], 55) . ' (' . self::cuando($x) . ($x['critica'] ? ', en ruta crítica' : '') . '): ' . implode('; ', array_slice(array_column($x['bloqueos'], 'texto'), 0, 3)), array_slice($datos['prioridad'], 0, 5)));
+        return ['datos' => $datos, 'lotes' => $datos['prioridad'] ? [self::loteResumen('Redactando la lectura del lookahead', 'planificador de obra', $datos['hechos'], 'Di cuántas actividades están listas y cuántas no, y qué dos o tres hay que liberar primero y por qué.', 80)] : []];
+    }
+
+    private static function cuando(array $x): string
+    {
+        return $x['dias'] < 0 ? 'debió iniciar hace ' . abs($x['dias']) . ' días' : ($x['dias'] === 0 ? 'inicia hoy' : 'inicia en ' . $x['dias'] . ' días');
+    }
+
+    /** Qué hacer para liberar cada actividad, según lo que la bloquea */
+    private static function prioridades(array $lista): array
+    {
+        $hacer = ['predecesora' => 'Terminar la predecesora', 'material' => 'Asegurar el material', 'submittal' => 'Conseguir la aprobación', 'restriccion' => 'Liberar la restricción'];
+        $orden = ['restriccion' => 0, 'material' => 1, 'submittal' => 2, 'predecesora' => 3];
+        $out = [];
+        foreach (array_slice($lista, 0, 8) as $x) {
+            $b = $x['bloqueos'];
+            usort($b, fn($p, $q) => $orden[$p['tipo']] <=> $orden[$q['tipo']]);
+            $out[] = [$x['codigo'], $hacer[$b[0]['tipo']] . ': ' . $b[0]['texto'] . (count($b) > 1 ? ' (y ' . (count($b) - 1) . ' bloqueo(s) más)' : ''), ucfirst(self::cuando($x)) . ($x['critica'] ? ' y está en la ruta crítica' : '')];
+        }
+        return $out;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
@@ -82,16 +99,15 @@ class Lookahead extends Base
         $porSemana = [];
         foreach ($a as $x) { $porSemana[$x['semana']] ??= ['lista' => 0, 'en_riesgo' => 0, 'bloqueada' => 0]; $porSemana[$x['semana']][$x['estado']]++; }
         ksort($porSemana);
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         if (!$ia) $resumen = 'En las próximas ' . $params['semanas'] . ' semanas hay ' . count($a) . ' actividad(es) por ejecutar: ' . $cnt('lista') . ' lista(s), ' . $cnt('en_riesgo') . ' en riesgo y ' . $cnt('bloqueada') . ' bloqueada(s). Atiende primero las que inician pronto o están en la ruta crítica (tabla «Qué liberar primero»).';
-        $prios = [];
-        foreach ((array)(self::dato($respuestas, 'prioridades') ?? []) as $x) if (is_array($x) && trim((string)($x['accion'] ?? '')) !== '') $prios[] = [Informes::limpiarTexto($x['actividad'] ?? '', 40), Informes::limpiarTexto($x['accion'], 220), Informes::limpiarTexto($x['motivo'] ?? '', 200)];
+        $prios = self::prioridades($datos['prioridad']);
         $secs = [
             Informes::kpis('Ventana ' . self::fmt($datos['hoy']) . ' – ' . self::fmt($datos['fin']), [['Actividades', count($a)], ['Listas', $cnt('lista')], ['En riesgo', $cnt('en_riesgo'), 'bloqueos con tiempo para resolver'], ['Bloqueadas', $cnt('bloqueada'), 'inician en 7 días o ya debieron'], ['En ruta crítica', count(array_filter($a, fn($x) => $x['critica']))]]),
             Informes::texto('Resumen', $resumen),
         ];
-        if ($prios) $secs[] = Informes::tabla('Prioridades sugeridas', ['Actividad', 'Acción', 'Motivo'], array_slice($prios, 0, 8));
+        if ($prios) $secs[] = Informes::tabla('Prioridades sugeridas', ['Actividad', 'Acción', 'Motivo'], $prios);
         $secs[] = Informes::tabla('Por semana', ['Semana', 'Listas', 'En riesgo', 'Bloqueadas'], array_map(fn($k, $v) => ['Semana ' . $k, $v['lista'], $v['en_riesgo'], $v['bloqueada']], array_keys($porSemana), $porSemana));
         $secs[] = Informes::tabla('Qué liberar primero (calculado por el sistema)', ['Código', 'Actividad', 'Inicio', 'Estado', 'Ruta crítica', 'Bloqueos'], array_map(fn($x) => [$x['codigo'], self::corto($x['nombre'], 70), self::fmt($x['inicio']), ['bloqueada' => 'Bloqueada', 'en_riesgo' => 'En riesgo'][$x['estado']], $x['critica'] ? 'Sí' : '', implode(' · ', array_column($x['bloqueos'], 'texto'))], $datos['prioridad']));
         $secs[] = Informes::tabla('Todas las actividades de la ventana', ['Código', 'Actividad', 'Inicio', 'Semana', 'Estado'], array_map(fn($x) => [$x['codigo'], self::corto($x['nombre'], 80), self::fmt($x['inicio']), $x['semana'], ['lista' => 'Lista', 'en_riesgo' => 'En riesgo', 'bloqueada' => 'Bloqueada'][$x['estado']]], array_slice($a, 0, 150)));

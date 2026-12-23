@@ -70,19 +70,52 @@ class AnalisisMateriales extends HallazgosIA
         return array_values(array_unique(array_filter(preg_split('/[^a-z0-9]+/', $t), fn($w) => $w !== '' && !in_array($w, $vacias, true))));
     }
 
-    /** ¿El nombre propuesto conserva la información del actual? (reordenar y corregir typos sí; inventar o perder datos no) */
-    private static function conservaInformacion(string $actual, string $nuevo): bool
+    /** Un modelo o número de parte (LNL-X4420, 24C-H5A) y no una medida (250, 42U, 4MP, 60x60, 34.5) */
+    private static function pareceModelo(string $w): bool
     {
-        $a = self::palabras($actual);
-        $n = self::palabras($nuevo);
-        if (!$a || !$n) return false;
-        $parecida = function (string $w, array $en) {
-            foreach ($en as $x) if ($x === $w || (strlen($w) > 4 && strlen($x) > 4 && levenshtein($w, $x) <= 2)) return true;
-            return false;
-        };
-        $perdidas = count(array_filter($a, fn($w) => !$parecida($w, $n)));
-        $nuevas = count(array_filter($n, fn($w) => !$parecida($w, $a)));
-        return $perdidas <= max(1, (int)floor(count($a) * 0.2)) && $nuevas <= max(2, (int)floor(count($n) * 0.25));
+        return mb_strlen($w) >= 4 && preg_match('/\d/', $w) && preg_match('/[A-Z]/', $w) && !preg_match('/^#?\d+(?:[.,xX\/-]\d+)*\s*[A-Za-z²³°%]{0,4}$/u', $w)
+            && !preg_match('/^(?:IP|UL|NOM|ASTM|ANSI|AISI|IPR|HSS|SCH|CAL|PVC|LED|CAT|RJ|A\d)/', $w);
+    }
+
+    /** ¿El nombre necesita ordenarse? Trae un modelo o una marca escritos dentro y sus campos están vacíos, o viene todo en mayúsculas */
+    public static function nombreRevuelto(array $m): bool
+    {
+        $n = (string)$m['nombre'];
+        if (trim((string)($m['marca'] ?? '')) !== '' && trim((string)($m['modelo'] ?? '')) !== '') return false;
+        foreach (preg_split('/[\s,;()]+/u', $n) as $w) if (self::pareceModelo($w) && mb_stripos((string)($m['modelo'] ?? ''), $w) === false) return true;
+        return (bool)preg_match('/(?<!^)(?<![.\/-])\b[A-ZÁÉÍÓÚÑ]{5,}\b/u', $n);   // AVIGILON, HONEYWELL
+    }
+
+    /**
+     * Un renombrado solo se propone si aporta: conserva todas las palabras (salvo erratas), no agrega ninguna y separa una marca o un modelo que
+     * estaban en el propio nombre, o corrige una errata. Partir «Fibra óptica» en dos campos o sumar al proveedor no aporta.
+     */
+    private static function renombradoUtil(array $m, array $nuevo): bool
+    {
+        $actual = (string)$m['nombre'];
+        $pal = fn(string $t) => self::palabras($t);
+        $a = $pal($actual);
+        $b = $pal(Material::componerNombre(...array_values($nuevo)));
+        $erratas = 0;
+        foreach ([[$a, $b, true], [$b, $a, false]] as [$x, $y, $cuenta]) {
+            foreach ($x as $w) {
+                if (in_array($w, $y, true)) continue;
+                $prox = array_filter($y, fn($z) => strlen($w) >= 5 && !preg_match('/\d/', $w . $z) && levenshtein($w, $z) <= 2);
+                if (!$prox) return false;
+                if ($cuenta) $erratas++;
+            }
+        }
+        if ($erratas) return true;
+        $separa = false;
+        if ($nuevo['marca'] !== '' && $nuevo['marca'] !== (string)$m['marca']) {
+            if (array_diff($pal($nuevo['marca']), $a) || !preg_match('/\b' . preg_quote($nuevo['marca'], '/') . '\b/iu', $actual) || !preg_match('/^\p{Lu}/u', $nuevo['marca'])) return false;
+            $separa = true;
+        }
+        if ($nuevo['modelo'] !== '' && $nuevo['modelo'] !== (string)$m['modelo']) {
+            if (!array_filter(preg_split('/\s+/u', $nuevo['modelo']), [self::class, 'pareceModelo'])) return false;
+            $separa = true;
+        }
+        return $separa;
     }
 
     // ---------- fase 1: reglas del sistema ----------
@@ -224,26 +257,20 @@ class AnalisisMateriales extends HallazgosIA
     private static function instrucciones(): string
     {
         return <<<'TXT'
-Eres un especialista en control de materiales de obra (MSR, submittals y catálogo). Revisa CADA material de la lista, uno por uno, y haz dos cosas:
+Eres un especialista en control de materiales de obra (MSR, submittals y catálogo). Revisa la lista y reporta SOLO lo que de verdad está mal. Si no hay nada, devuelve la lista vacía: es una respuesta correcta.
 
-1) PROPONER EL NOMBRE ESTRUCTURADO. Cada material debe tener el nombre completo = nombre_base + marca + modelo/tipo + valor_extra:
-   - "nombre_base": qué ES el material, genérico y en español, sin marca ni modelo (ej. «Cámara multisensor», «Cable de seguridad riser CMR», «Soporte para cámara»). Primera letra mayúscula, sin typos.
-   - "marca": fabricante (ej. AVIGILON, Honeywell, Lenel). Vacío si no aparece.
-   - "modelo": modelo, serie o tipo exacto (ej. 24C-H5A-3MH, LNL-X4420). Vacío si no aparece.
-   - "valor_extra": medida, capacidad, calibre, resolución o característica distintiva (ej. 8.0 MP, 2-18 AWG). Vacío si no aplica.
-   NO inventes ni pierdas información: todo lo que dice el nombre actual debe quedar repartido en esas 4 partes (puedes corregir typos evidentes, como «AVIGILONN»→«AVIGILON»). Si el material YA cumple la estructura, no lo reportes. Una propuesta por material, con accion "renombrar_material" y params {material_id, nombre_base, marca, modelo, valor_extra}.
+1) INCONSISTENCIAS entre el material, su submittal y su renglón del MSR que no sean cálculos simples (esos ya los detectó el sistema): el mismo material dos veces con nombres distintos, mismo modelo con marca distinta, especialidad que no corresponde al tipo de material, unidad absurda para ese material, submittal que agrupa materiales sin relación. Usa accion "nota".
 
-2) DETECTAR INCONSISTENCIAS Y DATOS INCOMPLETOS entre el material, su submittal y su renglón del MSR que NO sean cálculos simples (esos ya los detectó el sistema): materiales parecidos con nombres distintos, mismo modelo con marca distinta, especialidad que no corresponde al tipo de material, proveedor que no corresponde a la marca, cantidad/unidad absurdas, submittal que agrupa materiales que no tienen relación, etc. Usa accion "nota" para esto.
+2) NOMBRES, solo en las líneas marcadas con «|nombre?»: el nombre trae la marca o el modelo revueltos o una errata. Repártelo en nombre_base (qué es) + marca + modelo + valor_extra (medida o capacidad) usando las MISMAS palabras del nombre actual; puedes corregir erratas. No agregues la marca del proveedor. Usa accion "renombrar_material" con params {material_id, nombre_base, marca, modelo, valor_extra}. Las demás líneas ya tienen buen nombre: no las renombres.
 
 Reglas estrictas:
-- Usa SOLO ids de la lista (en "materiales" y "submittals"). Todo hallazgo debe nombrar al menos un material. Máximo 20 hallazgos, los más importantes primero (los renombrados cuentan).
-- "titulo" breve (máx. 100 caracteres; para renombrar: «Renombrar: <nombre actual corto>»); "descripcion" cita el dato que lo sustenta (máx. 300 caracteres; para renombrar: «Nuevo: <nombre completo propuesto>»).
-- "evidencia" es OBLIGATORIA para severidad alta: una frase textual del catálogo, el MSR o el submittal que sustente el hallazgo (máx. 200 caracteres). Sin cita, usa severidad «media» o «baja».
-- "categoria": nombre, msr, submittals, incompleto, fechas, duplicados, vinculos u otro. "severidad": baja, media o alta (los renombrados son «baja»). La IA no puede marcar «critica».
-- "solucion": {"texto": qué propones (máx. 200 caracteres), "accion": "renombrar_material" o "nota", "params": {...}}.
+- Usa SOLO ids de la lista. Máximo 8 hallazgos, los más importantes primero.
+- "evidencia" es OBLIGATORIA: copia tal cual el dato de la lista que lo demuestra (máx. 200 caracteres). Que algo «no se mencione» o esté vacío no es una inconsistencia.
+- "titulo" máx. 90 caracteres; "descripcion" máx. 200; "texto" máx. 120.
+- "categoria": nombre, msr, submittals, incompleto, fechas, duplicados, vinculos u otro. "severidad": baja, media o alta.
 
 Formato (JSON estricto):
-{"hallazgos":[{"categoria":"nombre","severidad":"baja","titulo":"","descripcion":"","evidencia":"","materiales":[0],"submittals":[],"solucion":{"texto":"","accion":"renombrar_material","params":{"material_id":0,"nombre_base":"","marca":"","modelo":"","valor_extra":""}}}]}
+{"hallazgos":[{"categoria":"duplicados","severidad":"media","titulo":"","descripcion":"","evidencia":"","materiales":[0],"submittals":[],"solucion":{"texto":"","accion":"nota","params":{}}}]}
 TXT;
     }
 
@@ -275,7 +302,7 @@ TXT;
                 $lineas[] = $id . '|ref:' . self::corto($m['referencia'], 12) . '|nombre:' . self::corto($m['nombre'], 110) . '|base:' . (($m['nombre_base'] ?? $m['nombre']) === $m['nombre'] ? '=' : self::corto((string)$m['nombre_base'], 60)) . '|marca:' . self::corto($m['marca'], 25) . '|modelo:' . self::corto($m['modelo'], 30)
                     . '|extra:' . self::corto($m['valor_extra'], 25) . '|esp:' . self::corto($m['especialidad'], 20) . '|cant:' . ($m['cantidad'] !== null ? rtrim(rtrim($m['cantidad'], '0'), '.') : '') . ' ' . self::corto($m['unidad'], 8)
                     . '|compra:' . $m['compra'] . '|entrega:' . ($m['fecha_entrega_real'] ? 'real ' . $m['fecha_entrega_real'] : ($m['fecha_entrega_prog'] ?: '-')) . '|sub:' . (implode(',', $subDe[$id] ?? []) ?: '-')
-                    . '|msr:' . ($mi ? (self::corto($mi['proveedor'], 20) ?: 'sin proveedor') . ' st' . $mi['status'] : 'no está') . '|act:' . (int)($uso[$id]['n'] ?? 0) . ($ya[$id] ?? [] ? '|ya:' . self::corto(implode('; ', array_slice($ya[$id], 0, 2)), 90) : '');
+                    . '|msr:' . ($mi ? (self::corto($mi['proveedor'], 20) ?: 'sin proveedor') . ' st' . $mi['status'] : 'no está') . '|act:' . (int)($uso[$id]['n'] ?? 0) . (self::nombreRevuelto($m) ? '|nombre?' : '') . ($ya[$id] ?? [] ? '|ya:' . self::corto(implode('; ', array_slice($ya[$id], 0, 2)), 90) : '');
             }
             $sl = [];
             foreach (array_keys($subIds) as $sid) {
@@ -291,12 +318,18 @@ TXT;
         return $lotes;
     }
 
-    public static function normalizarIA(Proyecto $p, array $respuestas): array
+    public static function normalizarIA(Proyecto $p, array $respuestas, array $sistema = []): array
     {
         $pid = (int)$p->id;
         $mats = [];
         foreach (self::filas("SELECT * FROM materiales WHERE proyecto_id = $pid") as $m) $mats[(int)$m['id']] = $m;
         $subs = array_column(self::filas("SELECT id FROM submittals WHERE proyecto_id = $pid"), 'id', 'id');
+        $items = [];
+        foreach (self::filas("SELECT material_id, proveedor, status FROM msr_items WHERE proyecto_id = $pid") as $i) $items[(int)$i['material_id']][] = $i['proveedor'] . ' st' . $i['status'];
+        $linea = fn(int $i) => implode(' ', [$i, $mats[$i]['referencia'], $mats[$i]['nombre'], $mats[$i]['marca'], $mats[$i]['modelo'], $mats[$i]['valor_extra'], $mats[$i]['especialidad'], rtrim(rtrim((string)$mats[$i]['cantidad'], '0'), '.'), $mats[$i]['unidad'], $mats[$i]['compra'], $mats[$i]['fecha_entrega_real'], $mats[$i]['fecha_entrega_prog'], ...($items[$i] ?? [])]);
+        $ya = [];
+        foreach ($sistema as $h) foreach ($h['materiales'] ?? [] as $i) $ya[$h['categoria'] . ':' . $i] = true;
+        self::$descartadas = 0;
         $out = [];
         foreach ($respuestas as $r) {
             foreach ((array)($r['hallazgos'] ?? []) as $h) {
@@ -321,16 +354,20 @@ TXT;
                     $q = is_array($s['params'] ?? null) ? $s['params'] : [];
                     $nuevo = ['nombre_base' => self::corto($q['nombre_base'] ?? '', 200), 'marca' => self::corto($q['marca'] ?? '', 100), 'modelo' => self::corto($q['modelo'] ?? '', 100), 'valor_extra' => self::corto($q['valor_extra'] ?? '', 150)];
                     $compuesto = Material::componerNombre(...array_values($nuevo));
-                    if (!isset($mats[$mid]) || $nuevo['nombre_base'] === '' || mb_strlen($compuesto) > 255 || !self::conservaInformacion($mats[$mid]['nombre'], $compuesto)) {
-                        $accion = 'nota';
-                        $texto .= ' (la propuesta de nombre no conserva la información del actual: se revisa a mano)';
-                    } elseif ($compuesto === $mats[$mid]['nombre'] && self::partes($mats[$mid]) === $nuevo) {
-                        continue;   // ya cumplía
+                    if (!isset($mats[$mid]) || $nuevo['nombre_base'] === '' || mb_strlen($compuesto) > 255 || !self::renombradoUtil($mats[$mid], $nuevo)) {
+                        self::$descartadas++;
+                        continue;
                     } else {
                         $params = ['material_id' => $mid] + $nuevo;
                         $mids = [$mid];
                         $desc = 'Nuevo nombre completo: «' . $compuesto . '». Actual: «' . self::corto($mats[$mid]['nombre'], 120) . '».';
                     }
+                }
+                if ($accion === 'nota') {
+                    $texto = preg_match('/renombr/iu', $titulo . $texto) ? '' : $texto;
+                    $cita = VerificaIA::cita($ev, array_map($linea, $mids)) !== null;
+                    $dup = $cat !== 'duplicados' || (count($mids) > 1 && VerificaIA::repetidas($mats[$mids[0]]['nombre'], $mats[$mids[1]]['nombre']));
+                    if ($texto === '' || !$cita || !$dup || VerificaIA::esAusencia($titulo . '. ' . $desc) || array_filter($mids, fn($i) => isset($ya[$cat . ':' . $i]))) { self::$descartadas++; continue; }
                 }
                 $out[] = ['huella' => sha1('i:' . $cat . '|' . implode(',', $mids) . '|' . $accion . '|' . json_encode($params) . ($accion === 'nota' ? '|' . mb_strtolower(preg_replace('/\W+/u', '', $titulo)) : '')), 'grupo' => $accion !== 'nota' ? $accion : $cat, 'categoria' => $accion === 'renombrar_material' ? 'nombre' : $cat, 'severidad' => $sev,
                     'origen' => 'ia', 'titulo' => $titulo, 'descripcion' => $desc, 'evidencia' => $ev !== '' ? ['fuente' => 'ia', 'cita' => $ev] : [],

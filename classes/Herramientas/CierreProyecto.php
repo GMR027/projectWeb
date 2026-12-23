@@ -9,7 +9,7 @@ use Model\Proyecto;
 
 /**
  * Cierre de proyecto: lista de verificación de entrega calculada con los datos reales (actividades, materiales y fichas, submittals, restricciones, punch list, seguridad,
- * normativa, archivos), un índice del expediente de materiales y las lecciones aprendidas (la IA las redacta con las causas de retraso, el punch list y los incidentes).
+ * normativa, archivos), un índice del expediente de materiales y las lecciones aprendidas, que salen de las causas de retraso, el punch list, los submittals y los incidentes. La IA solo redacta el balance.
  */
 class CierreProyecto extends Base
 {
@@ -18,7 +18,7 @@ class CierreProyecto extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Cierre de proyecto y expediente de entrega', 'grupo' => 'cierre', 'tipo' => 'cierre', 'aplicable' => false,
-            'descripcion' => 'Revisa qué falta para entregar el proyecto (actividades, materiales con ficha y certificado, submittals, restricciones, punch list, seguridad, documentos), arma el índice del expediente y redacta las lecciones aprendidas. Se exporta a PDF para la entrega.',
+            'descripcion' => 'Revisa qué falta para entregar el proyecto (actividades, materiales con ficha y certificado, submittals, restricciones, punch list, seguridad, documentos), arma el índice del expediente y saca las lecciones aprendidas de los datos. Se exporta a PDF para la entrega.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'], 'parametros' => []];
     }
 
@@ -52,15 +52,27 @@ class CierreProyecto extends Base
             'evidencias' => $c("SELECT COUNT(*) n FROM evidencias WHERE proyecto_id = $pid"), 'causas' => $lec['por_causa'] ?? [], 'atrasadas' => $lec['total'] ?? 0,
             'bitacora_graves' => self::filas("SELECT fecha, descripcion FROM bitacora WHERE proyecto_id = $pid AND importancia IN ('alta','critica') ORDER BY fecha DESC LIMIT 8"),
         ];
-        $causas = array_filter($datos['causas']);
+        $hechas = count($acts) - count($pend);
+        $datos['hechos'] = "Obra de " . self::fmt($p->fecha_inicio) . ' a ' . self::fmt($p->fecha_fin) . '. ' . ($pend ? "La obra sigue en proceso: $hechas de " . count($acts) . ' actividades terminadas y ' . count($pend) . ' sin terminar.' : 'Todas las actividades están terminadas (' . count($acts) . ').') . "\n"
+            . "Actividades atrasadas: {$datos['atrasadas']}. Pendientes de calidad: {$punch['pendientes']}. Submittals sin aprobar: {$datos['submittals']}. Restricciones activas: {$datos['restricciones']}. Incidentes de seguridad abiertos: {$datos['incidentes']}.\n"
+            . "Materiales sin entrega: {$datos['materiales']['sin_entrega']} de {$datos['materiales']['total']}. Sin ficha técnica: {$datos['materiales']['sin_ficha']}. Sin certificado de calidad: {$datos['materiales']['sin_cert']}.";
+        return ['datos' => $datos, 'lotes' => [self::loteResumen('Redactando el balance', 'el gerente de una obra y haces el balance para la entrega', $datos['hechos'], $pend ? 'La obra NO está terminada: di qué falta para poder entregarla.' : 'Di cómo cierra la obra y qué documentos faltan.')]];
+    }
+
+    /** [tema, qué pasó, qué hacer distinto] a partir de lo registrado; sin datos no hay lección */
+    private static function lecciones(array $d): array
+    {
+        $dicho = ['material' => 'Fijar fecha de entrega de cada material antes de programar la actividad que lo usa.', 'submittal' => 'Enviar los submittals con el tiempo que de verdad tarda la aprobación y dar seguimiento semanal.',
+            'restriccion' => 'Revisar las restricciones en el lookahead y asignar a alguien que las libere antes del inicio.', 'predecesora' => 'No arrancar una actividad sin confirmar que terminó la anterior.',
+            'clima' => 'Dejar días de holgura en los trabajos expuestos durante la temporada de lluvia o viento.', 'sin_causa' => 'Registrar la causa el mismo día en que una actividad se atrasa.'];
+        $out = [];
+        $causas = array_intersect_key(array_filter($d['causas']), $dicho);
         arsort($causas);
-        $prompt = "Eres el gerente de un proyecto de construcción que está por cerrarse y redactas las LECCIONES APRENDIDAS para la empresa. Usa SOLO los datos; no inventes hechos. Cada lección debe poder aplicarse en un proyecto futuro.\n\nProyecto: {$p->nombre} ({$p->fecha_inicio} a {$p->fecha_fin})\n"
-            . "Actividades atrasadas: {$datos['atrasadas']}. Causas de retraso (actividades afectadas): " . implode(', ', array_map(fn($k, $v) => "$k $v", array_keys($causas), $causas)) . "\n"
-            . "Punch list: {$punch['total']} pendientes registrados, {$punch['vencidos']} vencidos; categorías con más pendientes: " . implode(', ', array_map(fn($r) => "{$r['clave']} ({$r['n']})", array_slice($punch['categorias'], 0, 4))) . "\n"
-            . "Incidentes de seguridad abiertos: {$datos['incidentes']}. Submittals sin aprobar: {$datos['submittals']}. Materiales sin ficha técnica: {$datos['materiales']['sin_ficha']} de {$datos['materiales']['total']}.\n"
-            . "\n## BITÁCORA IMPORTANTE\n" . ($datos['bitacora_graves'] ? implode("\n", array_map(fn($b) => self::fmt($b['fecha']) . ': ' . self::corto($b['descripcion'], 180), $datos['bitacora_graves'])) : '(sin entradas)')
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"1 párrafo del balance del proyecto\",\"lecciones\":[{\"tema\":\"\",\"que_paso\":\"\",\"aprendizaje\":\"qué hacer distinto la próxima vez\"}]}  (3 a 6 lecciones)";
-        return ['datos' => $datos, 'lotes' => [['titulo' => 'Redactando las lecciones aprendidas', 'prompt' => $prompt]]];
+        foreach (array_slice($causas, 0, 3, true) as $k => $n) $out[] = ['Retrasos: ' . mb_strtolower(CausasRetraso::CAUSAS[$k]), "Aparece en $n de {$d['atrasadas']} actividades atrasadas.", $dicho[$k]];
+        if (($c = $d['punch']['categorias'][0] ?? null) && $c['n']) $out[] = ['Calidad', "La categoría «{$c['clave']}» juntó {$c['n']} de {$d['punch']['total']} pendientes del punch list.", 'Agregar una inspección intermedia de esa categoría antes de la entrega.'];
+        if ($d['materiales']['sin_ficha']) $out[] = ['Documentación', "{$d['materiales']['sin_ficha']} de {$d['materiales']['total']} materiales no tienen ficha técnica.", 'Pedir la ficha técnica al aprobar el submittal, no al cierre.'];
+        if ($d['incidentes']) $out[] = ['Seguridad', "Hay {$d['incidentes']} incidente(s) de seguridad sin cerrar.", 'Cerrar cada incidente con su acción correctiva la misma semana.'];
+        return $out;
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
@@ -83,16 +95,9 @@ class CierreProyecto extends Base
             ['Manuales, memorias o protocolos en Archivo', $ar['manuales'] > 0, $ar['manuales'] ? "{$ar['manuales']} archivo(s)" : 'No se encontró ningún archivo de manuales, memorias o protocolos'],
         ];
         $ok = count(array_filter($chk, fn($x) => $x[1]));
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 2000);
-        $lecciones = [];
-        foreach ((array)(self::dato($respuestas, 'lecciones') ?? []) as $l) if (is_array($l) && trim((string)($l['aprendizaje'] ?? '')) !== '') $lecciones[] = [Informes::limpiarTexto($l['tema'] ?? '', 80), Informes::limpiarTexto($l['que_paso'] ?? '', 260), Informes::limpiarTexto($l['aprendizaje'], 260)];
-        if (!$lecciones) {
-            $causas = array_filter($datos['causas']); arsort($causas);
-            if ($causas) { $k = array_key_first($causas); $lecciones[] = ['Retrasos', "La causa que más actividades atrasadas afectó fue «{$k}» ({$causas[$k]}).", 'Atender esa causa desde la planeación: revisarla en el lookahead desde las primeras semanas.']; }
-            if ($pu['categorias']) $lecciones[] = ['Calidad', "La categoría con más pendientes en el punch list fue «{$pu['categorias'][0]['clave']}».", 'Agregar una inspección intermedia de esa categoría antes de la entrega final.'];
-            if ($m['sin_ficha']) $lecciones[] = ['Documentación', "{$m['sin_ficha']} materiales llegaron al cierre sin ficha técnica.", 'Exigir la ficha técnica al aprobar el submittal, no al cierre.'];
-        }
-        if ($resumen === '') $resumen = "El proyecto está al " . round($ok / count($chk) * 100) . " % de la lista de entrega ($ok de " . count($chk) . " puntos cumplidos). " . ($ok === count($chk) ? 'Está listo para entregar.' : 'Resuelve los puntos pendientes de la tabla antes de la entrega.');
+        $resumen = self::resumenIA($respuestas, $datos, $a['pendientes'] === 0);
+        $lecciones = self::lecciones($datos);
+        if ($resumen === '') $resumen = ($a['pendientes'] ? "La obra sigue en proceso: faltan {$a['pendientes']} de {$a['total']} actividades por terminar. " : '') . "La entrega está al " . round($ok / count($chk) * 100) . " % de la lista de entrega ($ok de " . count($chk) . " puntos cumplidos). " . ($ok === count($chk) ? 'Está listo para entregar.' : 'Resuelve los puntos pendientes de la tabla antes de la entrega.');
         $secs = [
             Informes::kpis('Listo para entregar', [['Lista de entrega', round($ok / count($chk) * 100) . ' %', "$ok de " . count($chk) . ' puntos'], ['Actividades terminadas', ($a['total'] - $a['pendientes']) . ' / ' . $a['total']], ['Materiales con ficha', ($m['total'] - $m['sin_ficha']) . ' / ' . $m['total']], ['Pendientes de calidad', $pu['pendientes']], ['Fotos de evidencia', $datos['evidencias']], ['Archivos en el expediente', $ar['total']]]),
             Informes::texto('Balance', $resumen),

@@ -60,31 +60,36 @@ class ResumenSemanal extends Base
             'hitos' => array_map(fn($a) => ['n' => $a['nombre'], 'f' => $a['fecha_inicio']], $hitos), 'obstaculos' => $obst, 'submittals' => $submittals, 'entregas' => $entregas, 'restricciones' => $restr, 'criticas' => $dep['resumen']['criticas'] ?? 0,
             'total' => count($acts), 'completadas' => count(array_filter($acts, fn($a) => (int)$a['progreso'] >= 100))];
         $r = $datos['resumen_curva'];
-        $prompt = "Eres el gerente de proyecto de una obra y escribes el resumen ejecutivo semanal para el cliente. Redacta en español, tono profesional y claro, SOLO con los datos de abajo; no inventes cifras ni causas.\n\n"
-            . "Proyecto: {$p->nombre} · Semana del " . self::fmt($lun) . " al " . self::fmt($dom) . "\n"
-            . "Avance programado: " . ($per ? $per['plan'] . '%' : 's/d') . " · Avance real: " . ($per && $per['real'] !== null ? $per['real'] . '%' : 's/d') . (isset($r['spi']) && $r['spi'] !== null ? " · SPI {$r['spi']}" : '') . "\n"
-            . "Actividades terminadas esta semana: " . count($terminadas) . " · iniciadas: " . count($iniciadas) . " · atrasadas: " . count($atrasadas) . " · en ruta crítica: {$datos['criticas']}\n"
-            . "\n## TERMINADAS\n" . ($terminadas ? implode("\n", array_map(fn($t) => self::corto($t, 90), array_slice($datos['terminadas'], 0, 8))) : '(ninguna)')
-            . "\n\n## MÁS ATRASADAS\n" . ($atrasadas ? implode("\n", array_map(fn($a) => "{$a['c']} {$a['n']} (debió terminar " . self::fmt($a['fin']) . ", avance {$a['p']}%)", array_map(fn($x) => ['c' => $x['codigo'], 'n' => self::corto($x['nombre'], 70), 'fin' => $x['fecha_fin'], 'p' => (int)$x['progreso']], array_slice($atrasadas, 0, 6)))) : '(ninguna)')
-            . "\n\n## OBSTÁCULOS PRINCIPALES\n" . ($obst ? implode("\n", array_map(fn($o) => "[{$o['severidad']}] " . self::corto($o['descripcion'], 140), array_slice($obst, 0, 6))) : '(ninguno)')
-            . "\n\n## PRÓXIMOS 14 DÍAS\n" . ($proximas ? implode("\n", array_map(fn($a) => self::fmt($a['fecha_inicio']) . ' ' . self::corto($a['nombre'], 70), array_slice($proximas, 0, 6))) : '(sin inicios)')
-            . "\n\n## PENDIENTES DE COMPRAS\nSubmittals en revisión: " . count($submittals) . " · entregas de materiales en 14 días: " . count($entregas) . " · restricciones activas: $restr"
-            . "\n\nDevuelve SOLO un JSON: {\"resumen\":\"2 a 3 párrafos de resumen ejecutivo\",\"recomendaciones\":[\"3 a 5 acciones concretas para la dirección\"]}";
-        return ['datos' => $datos, 'lotes' => [['titulo' => 'Redactando el resumen ejecutivo', 'prompt' => $prompt]]];
+        $datos['obstaculos'] = array_map(fn($o) => $o + ['codigo' => implode(', ', array_filter(array_map(fn($i) => $acts[$i]['codigo'] ?? '', $o['actividades'])))], $obst);
+        $datos['hechos'] = 'Semana del ' . self::fmt($lun) . ' al ' . self::fmt($dom) . '.' . ($per ? " Avance programado: {$per['plan']}%." . ($per['real'] !== null ? " Avance real: {$per['real']}%." : '') : '') . (isset($r['spi']) ? " SPI: {$r['spi']}." : '') . "\n"
+            . 'Actividades terminadas en la semana: ' . (implode('; ', array_map(fn($t) => self::corto($t, 60), array_slice($datos['terminadas'], 0, 4))) ?: 'ninguna') . '. Iniciadas: ' . (implode('; ', array_map(fn($t) => self::corto($t, 60), array_slice($datos['iniciadas'], 0, 4))) ?: 'ninguna') . ".\n"
+            . 'Actividades atrasadas: ' . count($atrasadas) . ". Restricciones activas: $restr. Submittals en revisión: " . count($submittals) . ".\n"
+            . implode("\n", array_slice(self::acciones($datos), 0, 4))
+            . ($proximas ? "\nEmpiezan en los próximos 14 días: " . implode('; ', array_map(fn($a) => $a['codigo'] . ' ' . self::corto($a['nombre'], 45) . ' el ' . self::fmt($a['fecha_inicio']), array_slice($proximas, 0, 3))) . '.' : '');
+        return ['datos' => $datos, 'lotes' => [self::loteResumen('Redactando el resumen ejecutivo', 'el gerente de una obra y escribes al cliente el resumen de la semana', $datos['hechos'], 'Di cómo va el avance contra el programa, qué se terminó, qué está atrasado y qué sigue.', 110)]];
+    }
+
+    private static function acciones(array $d): array
+    {
+        $out = [];
+        foreach (array_slice($d['atrasadas'], 0, 2) as $a) $out[] = "Recuperar {$a['c']} " . self::corto($a['n'], 55) . ': debió terminar el ' . self::fmt($a['fin']) . " y va en {$a['p']}%.";
+        foreach (array_slice($d['obstaculos'], 0, 2) as $o) $out[] = trim(($o['codigo'] ?? '') . ' ') . ' ' . self::corto($o['descripcion'], 140) . ': ' . mb_strtolower(mb_substr($o['recomendacion'], 0, 1)) . mb_substr($o['recomendacion'], 1) . '.';
+        foreach ($d['submittals'] as $s) if ((int)$s['dias'] > 14) { $out[] = "Pedir respuesta del submittal {$s['n']}: lleva {$s['dias']} días en revisión."; break; }
+        return array_map('trim', $out);
     }
 
     public static function componer(Proyecto $p, array $params, array $datos, array $respuestas): array
     {
         $per = $datos['periodo'];
         $r = $datos['resumen_curva'];
-        $resumen = Informes::limpiarTexto(self::dato($respuestas, 'resumen') ?? '', 3500);
+        $resumen = self::resumenIA($respuestas, $datos);
         $ia = $resumen !== '';
         if (!$ia) {
             $desv = $per && $per['real'] !== null ? round($per['real'] - $per['plan'], 1) : null;
             $resumen = 'Del ' . self::fmt($datos['lunes']) . ' al ' . self::fmt($datos['domingo']) . ($per ? ": el avance programado es {$per['plan']}%" . ($per['real'] !== null ? " y el real {$per['real']}%" . ($desv !== null ? ' (' . ($desv >= 0 ? '+' : '') . "$desv puntos)" : '') : '') . '.' : '.')
                 . "\n\nSe terminaron " . count($datos['terminadas']) . ' actividad(es) y se iniciaron ' . count($datos['iniciadas']) . '. Hay ' . count($datos['atrasadas']) . ' actividad(es) atrasadas, ' . $datos['criticas'] . ' en ruta crítica y ' . $datos['restricciones'] . ' restricción(es) activa(s).';
         }
-        $reco = self::textos(self::dato($respuestas, 'recomendaciones'), 6, 260);
+        $reco = self::acciones($datos);
         $secs = [
             Informes::kpis('Indicadores', [['Avance programado', $per ? $per['plan'] . '%' : 's/d'], ['Avance real', $per && $per['real'] !== null ? $per['real'] . '%' : 's/d'], ['SPI', isset($r['spi']) && $r['spi'] !== null ? $r['spi'] : 's/d', 'real ÷ programado'],
                 ['Terminadas', count($datos['terminadas']), 'esta semana'], ['Iniciadas', count($datos['iniciadas']), 'esta semana'], ['Atrasadas', count($datos['atrasadas'])], ['Ruta crítica', $datos['criticas'], 'actividades'], ['Completadas', $datos['completadas'] . ' / ' . $datos['total']]]),

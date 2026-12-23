@@ -417,18 +417,19 @@ class Inconsistencias extends HallazgosIA
     private static function instrucciones(): string
     {
         return <<<'TXT'
-Eres un auditor de datos de proyectos de construcción. Revisa CADA ACTIVIDAD de la lista, una por una (sus fechas, duración, avance, predecesoras, materiales y restricciones), contrastándola con la bitácora y los reportes diarios, y detecta INCONSISTENCIAS en la información que no son simples cálculos (esos ya los detectó el sistema). También revisa la NOMENCLATURA: ortografía, mayúsculas y estilo uniforme (verbo en infinitivo + objeto + ubicación) sin cambiar el significado, proponiendo renombrar_actividad solo cuando el cambio sea claro: contradicciones entre lo que dicen la bitácora o los reportes y el avance o las fechas, actividades repetidas o casi iguales con otro nombre, materiales o restricciones asignados a una actividad que no corresponde, nombres que no corresponden a su partida, duraciones absurdas frente a actividades parecidas, restricciones que el texto indica ya resueltas, etc.
+Eres un auditor de datos de proyectos de construcción. Revisa CADA ACTIVIDAD de la lista, una por una (sus fechas, duración, avance, predecesoras, materiales y restricciones), contrastándola con la bitácora y los reportes diarios, y detecta INCONSISTENCIAS en la información que no son simples cálculos (esos ya los detectó el sistema). También revisa la NOMENCLATURA: ortografía, mayúsculas y estilo uniforme (verbo en infinitivo + objeto + ubicación) sin cambiar el significado, proponiendo renombrar_actividad solo para corregir erratas: contradicciones entre lo que dicen la bitácora o los reportes y el avance o las fechas, actividades repetidas o casi iguales con otro nombre, materiales o restricciones asignados a una actividad que no corresponde, nombres que no corresponden a su partida, duraciones absurdas frente a actividades parecidas, restricciones que el texto indica ya resueltas, etc.
 
 Reglas estrictas:
 - Reporta SOLO inconsistencias reales sustentadas en los datos de abajo; si no hay, devuelve la lista vacía. No inventes ni repitas lo que ya detectó el sistema.
 - Cada hallazgo debe ser sobre una o más ACTIVIDADES concretas (la partida es solo el agrupador): usa SOLO ids de las actividades de la lista en "actividades"; sin al menos un id válido el hallazgo se descarta. Máximo 8 hallazgos, los más importantes primero.
 - "titulo" breve (máx. 100 caracteres); "descripcion" cita el dato que lo sustenta (máx. 300 caracteres).
-- "evidencia" es OBLIGATORIA para severidad alta o crítica: una frase textual de la bitácora, del reporte o del campo que sustente el hallazgo (máx. 200 caracteres). Si no puedes citarla, usa severidad «media» o «baja».
+- "evidencia" es OBLIGATORIA: una frase copiada tal cual de la bitácora, del reporte o de los datos, que hable de ESA actividad (máx. 200 caracteres). Si no puedes citarla, no reportes el hallazgo.
+- Que algo «no se mencione» no es una inconsistencia. Un avance solo se cambia si la cita dice el porcentaje o que se terminó. Dos actividades iguales en naves, niveles o zonas distintas no son repetidas.
 - "categoria": fechas, avance, calendario, dependencias, materiales, restricciones, submittals, reportes, duplicados, estructura u otro.
 - "severidad": baja, media o alta. Reserva «critica» para riesgo de seguridad o de ruta crítica; la IA no puede marcarla.
 - Coherencia acción↔categoría: una restricción sin fecha NO se corrige poniendo fechas; una duda de materiales no se corrige moviendo el programa. Si no hay una acción segura y sustentada, usa "nota".
 - "solucion": {"texto": qué propones hacer (máx. 200 caracteres), "accion": una de las siguientes, "params": sus parámetros}.
-  Acciones: nota {} · ajustar_fechas {actividad_id, inicio, fin} (YYYY-MM-DD) · ajustar_progreso {actividad_id, progreso 0-100} · sincronizar_status {actividad_id} · resolver_restriccion {restriccion_id} · marcar_comprado {material_id} · quitar_dependencia {pred, suc} · renombrar_actividad {actividad_id, nombre} · editar_descripcion {actividad_id, descripcion}.
+  Acciones: nota {} · ajustar_fechas {actividad_id, inicio, fin} (YYYY-MM-DD) · ajustar_progreso {actividad_id, progreso 0-100} · sincronizar_status {actividad_id} · resolver_restriccion {restriccion_id} · marcar_comprado {material_id} · renombrar_actividad {actividad_id, nombre} · editar_descripcion {actividad_id, descripcion}.
   Usa una acción distinta de "nota" solo cuando los datos la respalden claramente.
 
 Formato (JSON estricto):
@@ -499,10 +500,58 @@ TXT;
     }
 
     /** Valida lo que dijo la IA: ids del proyecto, categorías y acciones permitidas con sus parámetros; si algo no cuadra, la solución queda como «nota» */
-    public static function normalizarIA(Proyecto $p, array $respuestas): array
+    /** Líneas de donde la IA puede citar: [lo que se escribió en obra (bitácora y reportes), los datos de las actividades] */
+    private static function fuentes(array $ctx): array
+    {
+        $relato = array_map(fn($b) => "{$b['fecha']} {$b['importancia']} {$b['depto']}: {$b['texto']}", $ctx['bitacora']);
+        foreach ($ctx['reportes'] as $r) $relato[] = "{$r['fecha']} {$r['area']} [" . implode(',', $r['actividades']) . "]: {$r['texto']}";
+        $datos = [];
+        foreach ($ctx['actividades'] as $a) {
+            $datos[] = "{$a['id']} {$a['codigo']} {$a['nombre']} {$a['inicio']} {$a['fin']} " . substr($a['inicio'], 2) . ' ' . substr($a['fin'], 2) . " {$a['dur']}d {$a['progreso']}% {$a['partida']}";
+            foreach ($a['materiales'] as $m) $datos[] = "{$m['nombre']} " . ($m['entrega_real'] ? 'entregado' : ($m['entrega_prog'] ?: 'sin fecha'));
+            foreach ($a['restricciones'] as $r) $datos[] = "{$r['tipo']}: {$r['descripcion']}";
+        }
+        return [$relato, $datos];
+    }
+
+    /** ¿Lo que se escribió en obra respalda este cambio? Sin eso, la propuesta queda como observación o se descarta */
+    private static function respaldada(string $accion, array $x, string $linea, array $acts, array $ctx): bool
+    {
+        $niega = (bool)preg_match('/\b(?:no|sin|falta|faltan|pendiente|pendientes|atras\w*|retras\w*)\b/iu', $linea);
+        $a = $acts[$x['actividad_id'] ?? 0] ?? null;
+        switch ($accion) {
+            case 'ajustar_progreso':
+                if (preg_match_all('/(\d{1,3})\s*(?:%|por ciento)/u', $linea, $m) && in_array((string)$x['progreso'], $m[1], true)) return true;
+                return (int)$x['progreso'] === 100 && !$niega && preg_match('/\b(?:conclu|termin|finaliz|complet)/iu', $linea);
+            case 'ajustar_fechas':
+                $dichas = array_column(FechasDichas::enTexto($linea, substr($linea, 0, 10)), 'fecha');
+                return (bool)array_filter([$x['inicio'], $x['fin']], fn($f) => ($a ? !in_array($f, [$a['fecha_inicio'], $a['fecha_fin']], true) : true) && (in_array($f, $dichas, true) || strpos($linea, $f, 10) !== false));
+            case 'sincronizar_status':
+                return true;   // no cambia el avance: solo pone el estatus que le toca
+            case 'resolver_restriccion':
+                return !$niega && preg_match('/\b(?:liber|resuel|resolv|levant|autoriz|aprob|entreg|solucion)/iu', $linea);
+            case 'marcar_comprado':
+                foreach ($ctx['actividades'] as $k) foreach ($k['materiales'] as $m) if ((int)$m['id'] === (int)$x['material_id']) return !$niega && VerificaIA::habla($linea, '', $m['nombre']) && preg_match('/\b(?:compr|orden de compra|pedido|entreg|recib|lleg)/iu', $linea);
+                return false;
+            case 'editar_descripcion':
+                return VerificaIA::saleDe($x['descripcion'], $linea);
+        }
+        return false;   // quitar relaciones y lo demás: nunca por la sola palabra de la IA
+    }
+
+    /**
+     * Convierte las respuestas en hallazgos y descarta lo que no se puede comprobar: citas inventadas o de otra actividad, «no se menciona…»,
+     * repetidas que son sitios distintos, renombrados que cambian el significado y lo que ya detectaron las reglas ($sistema).
+     */
+    public static function normalizarIA(Proyecto $p, array $respuestas, array $sistema = []): array
     {
         $pid = (int)$p->id;
         $acts = Dependencias::actividades($pid);
+        $ctx = Programador::contexto($p);
+        [$relato, $datos] = self::fuentes($ctx);
+        $ya = [];
+        foreach ($sistema as $h) foreach ($h['actividades'] ?? [] as $i) $ya[$h['categoria'] . ':' . $i] = true;
+        self::$descartadas = 0;
         $out = [];
         foreach ($respuestas as $r) {
             foreach ((array)($r['hallazgos'] ?? []) as $h) {
@@ -514,18 +563,35 @@ TXT;
                 if (!$ids) continue;   // la revisión es por actividad: un hallazgo sin actividad del proyecto no se puede ubicar
                 $cat = isset(self::CATEGORIAS[$h['categoria'] ?? '']) ? $h['categoria'] : 'otro';
                 $sev = isset(self::SEVERIDADES[$h['severidad'] ?? '']) ? $h['severidad'] : 'media';
-                // La severidad la decide el servidor: la IA no puede marcar «crítica» y una «alta» sin cita baja a media.
-                $ev = self::corto(is_scalar($h['evidencia'] ?? '') ? (string)$h['evidencia'] : '', 200);
-                if ($sev === 'critica') $sev = 'alta';
-                if ($sev === 'alta' && $ev === '') $sev = 'media';
+                if ($sev === 'critica') $sev = 'alta';   // la severidad la decide el servidor: la IA no puede marcar «crítica»
+                $ev = self::corto(is_scalar($h['evidencia'] ?? '') ? (string)$h['evidencia'] : '', 260);
                 $s = is_array($h['solucion'] ?? null) ? $h['solucion'] : [];
-                $accion = isset(self::ACCIONES[$s['accion'] ?? '']) && !in_array($s['accion'], ['ajustar_duracion', 'agregar_dia_no_habil', 'agregar_dependencia'], true) ? $s['accion'] : 'nota';   // duración y días no hábiles los proponen solo las reglas del sistema
-                // Coherencia acción↔categoría: no se mueve el programa para resolver una restricción o un material.
-                $incoherente = in_array($cat, ['restricciones', 'materiales'], true) && in_array($accion, ['ajustar_fechas', 'ajustar_progreso', 'ajustar_duracion', 'agregar_dependencia'], true);
+                $accion = isset(self::ACCIONES[$s['accion'] ?? '']) && !in_array($s['accion'], ['ajustar_duracion', 'agregar_dia_no_habil', 'agregar_dependencia', 'quitar_dependencia'], true) ? $s['accion'] : 'nota';   // duración, días no hábiles y relaciones los proponen solo las reglas del sistema
                 $params = self::paramsValidos($pid, $accion, is_array($s['params'] ?? null) ? $s['params'] : []);
                 $texto = self::corto($s['texto'] ?? '', 300) ?: 'Revisar y corregir a mano.';
-                if ($incoherente) { $accion = 'nota'; $params = []; $texto .= ' (la acción propuesta no corresponde al tipo de hallazgo; se resuelve a mano)'; }
-                if ($params === null) { $accion = 'nota'; $params = []; $texto .= ' (el sistema no pudo validar la acción propuesta: se resuelve a mano)'; }
+
+                if ($accion === 'renombrar_actividad') {
+                    $a = $acts[$params['actividad_id'] ?? 0] ?? null;
+                    if (!$a || !VerificaIA::soloOrtografia($a['nombre'], (string)$params['nombre'])) { self::$descartadas++; continue; }   // solo erratas: lo demás cambiaría el alcance
+                } elseif (in_array($cat, ['duplicados', 'estructura'], true)) {
+                    $par = fn() => count($ids) === 2 && VerificaIA::repetidas($acts[$ids[0]]['nombre'], $acts[$ids[1]]['nombre']);
+                    if ($cat === 'duplicados' ? !$par() : (count($ids) > 1 && !$par())) { self::$descartadas++; continue; }
+                    $accion = 'nota';
+                    $params = [];
+                } else {
+                    $l = VerificaIA::cita($ev, $relato);
+                    $suya = $l !== null && array_filter($ids, fn($i) => VerificaIA::habla($l, (string)$acts[$i]['codigo'], $acts[$i]['nombre']));
+                    $propia = $l === null && VerificaIA::cita($ev, $datos) !== null && !in_array($cat, ['materiales', 'restricciones', 'submittals', 'avance', 'reportes'], true);   // esas las revisan mejor las reglas
+                    if ((!$suya && !$propia) || (VerificaIA::esAusencia($titulo . '. ' . $desc) && !$suya)) { self::$descartadas++; continue; }
+                    // Coherencia acción↔categoría: no se mueve el programa para resolver una restricción o un material
+                    $incoherente = in_array($cat, ['restricciones', 'materiales'], true) && in_array($accion, ['ajustar_fechas', 'ajustar_progreso'], true);
+                    if ($accion !== 'nota' && ($params === null || $incoherente || !$suya || !self::respaldada($accion, $params, $l, $acts, $ctx))) {
+                        $accion = 'nota';
+                        $texto = 'Compara lo que dice la cita con la actividad y corrígelo a mano si hace falta.';
+                    }
+                    if ($accion === 'nota') $params = [];
+                    if ($accion === 'nota' && array_filter($ids, fn($i) => isset($ya[$cat . ':' . $i]))) { self::$descartadas++; continue; }   // las reglas ya lo avisaron con una solución
+                }
                 $out[] = ['huella' => sha1('i:' . $cat . '|' . implode(',', $ids) . '|' . $accion . '|' . json_encode($params) . '|' . mb_strtolower(preg_replace('/\W+/u', '', $titulo))), 'grupo' => $accion !== 'nota' ? $accion : $cat, 'categoria' => $cat, 'severidad' => $sev,
                     'origen' => 'ia', 'titulo' => $titulo, 'descripcion' => $desc, 'evidencia' => $ev !== '' ? ['fuente' => 'ia', 'cita' => $ev] : [],
                     'actividades' => $ids, 'solucion' => ['texto' => $texto, 'accion' => $accion, 'params' => $params]];
