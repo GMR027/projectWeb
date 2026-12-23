@@ -215,6 +215,7 @@ $router->post('/api/subactividad/actualizar-prioridad', [ProgramaController::cla
 $router->get('/programa/diseno', [ProgramaController::class, 'diseno']);
 $router->post('/programa/diseno', [ProgramaController::class, 'diseno']);
 $router->post('/api/programa/campo', [ProgramaController::class, 'campoAjax']);
+$router->post('/api/programa/recorrido', [ProgramaController::class, 'recorridoAjax']);
 $router->post('/api/programa/dependencia', [ProgramaController::class, 'dependenciaAjax']);
 $router->post('/api/programa/columna', [ProgramaController::class, 'columnaAjax']);
 $router->post('/api/programa/orden', [ProgramaController::class, 'ordenAjax']);

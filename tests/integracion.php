@@ -1883,6 +1883,31 @@ $resInf = \Classes\RecorridoAutomatico::ejecutarAhora($proyRecInf, 'prueba', $ho
 $e1 = Model\Actividad::find($e1->id); $e2 = Model\Actividad::find($e2->id);
 $ok('en dependencias no automático solo se recorre la actividad encendida', $e1->fecha_inicio === '2026-11-10' && $e2->fecha_inicio === '2026-11-04' && ($resInf['id'] ?? 0) > 0);
 
+// Con Monitoreo activo, la sucesora sigue a su predecesora aunque el proyecto esté en Informativo
+$proyMon = new Model\Proyecto(['codigo' => 'CI-MON', 'nombre' => 'Monitoreo dependencias', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id, 'modo_dependencias' => 'informativo']);
+$proyMon->id = (int)$proyMon->guardar()['id'];
+$proyMon->inicializarJornadaDefault();
+$partMon = new Model\Partida(['proyecto_id' => $proyMon->id, 'codigo' => 'MON.1', 'nombre' => 'Partida monitoreo', 'orden' => 1]);
+$partMon->id = (int)$partMon->guardar()['id'];
+$mkActMon = function (string $codigo, string $ini, string $fin, array $extra = []) use ($partMon) {
+    $a = new Model\Actividad(array_merge(['partida_id' => $partMon->id, 'codigo' => $codigo, 'nombre' => $codigo, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'duracion_dias' => 2, 'progreso' => 0], $extra));
+    $a->id = (int)$a->guardar()['id'];
+    return Model\Actividad::find($a->id);
+};
+$mP = $mkActMon('MON.1.1', '2026-11-02', '2026-11-03');
+$mS = $mkActMon('MON.1.2', '2026-11-04', '2026-11-05', ['recorrido_automatico' => 1]);
+$mN = $mkActMon('MON.1.3', '2026-11-04', '2026-11-05');
+\Classes\Dependencias::guardar((int)$proyMon->id, 'a' . $mP->id, 'a' . $mS->id, 'FS', 0);
+\Classes\Dependencias::guardar((int)$proyMon->id, 'a' . $mP->id, 'a' . $mN->id, 'FS', 0);
+$mP->fecha_inicio = '2026-11-10'; $mP->fecha_fin = '2026-11-11'; $mP->guardar();
+$movMon = \Classes\Dependencias::propagar(Model\Proyecto::find((int)$proyMon->id));
+$mS = Model\Actividad::find($mS->id); $mN = Model\Actividad::find($mN->id);
+$ok('con Monitoreo activo la sucesora sigue a su predecesora aunque el proyecto esté en Informativo', $movMon > 0
+    && $mS->fecha_inicio === '2026-11-12' && $mS->fecha_fin === '2026-11-13' && $mN->fecha_inicio === '2026-11-04');
+$avisoMon = \Classes\RecorridoAutomatico::ultimoAviso((int)$proyMon->id);
+$ok('la propagación por Monitoreo queda registrada para el aviso', $avisoMon !== null && in_array('MON.1.2', array_column($avisoMon['cambios'], 'codigo'), true));
+$db->query("DELETE FROM proyectos WHERE id = " . (int)$proyMon->id);
+
 // Deshacer: restaura todas las fechas del último recorrido
 $okRec = \Classes\RecorridoAutomatico::deshacer($proyRec, (int)$resRec['id'], (int)$u->id);
 $aOn = Model\Actividad::find($aOn->id); $aPred = Model\Actividad::find($aPred->id); $aSucc = Model\Actividad::find($aSucc->id);
@@ -1911,7 +1936,7 @@ $proyecto = $proyRecVista;
 ob_start();
 include __DIR__ . '/../views/templates/recorrido-aviso.php';
 $htmlAvisoRec = (string)ob_get_clean();
-$ok('el aviso muestra el detalle, los cambios y el botón para deshacer', str_contains($htmlAvisoRec, 'data-rec-aviso=') && str_contains($htmlAvisoRec, 'Recorrido automático aplicado')
+$ok('el aviso muestra el detalle, los cambios y el botón para deshacer', str_contains($htmlAvisoRec, 'data-rec-aviso=') && str_contains($htmlAvisoRec, 'Monitoreo automático aplicado')
     && str_contains($htmlAvisoRec, 'Encendida vencida') && str_contains($htmlAvisoRec, 'action="/recorrido/deshacer"') && str_contains($htmlAvisoRec, 'Deshacer'));
 $_GET = [];
 

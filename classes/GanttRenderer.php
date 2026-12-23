@@ -130,6 +130,7 @@ class GanttRenderer
                     'libre_numero' => $act->libre_numero,
                     'libre_fecha' => $act->libre_fecha,
                     'prioridad' => $act->prioridad,
+                    'recorrido_automatico' => (int)($act->recorrido_automatico ?? 0),
                     'tiene_restriccion' => !empty($activas),
                     'subactividades_total' => (int)($subactividades[(int)$act->id] ?? 0),
                     'restricciones' => $activas,

@@ -20,7 +20,7 @@ $recPlural = fn(int $n, string $uno, string $varios): string => $n === 1 ? "1 $u
     <div class="rec-aviso rec-aviso--ok" role="status">
         <span class="rec-aviso-ico" aria-hidden="true"><i class="fa-solid fa-rotate-left"></i></span>
         <div class="rec-aviso-cuerpo">
-            <strong>Recorrido automático deshecho</strong>
+            <strong>Cambios del monitoreo deshechos</strong>
             <p>Se restauraron las fechas de <?php echo s($recPlural($recRest, 'actividad o subactividad', 'actividades y subactividades')); ?>.</p>
             <?php if ($recOmit > 0): ?><p class="rec-aviso-alerta"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <?php echo s($recPlural($recOmit, 'fecha cambió después y no se pisó', 'fechas cambiaron después y no se pisaron')); ?>.</p><?php endif; ?>
         </div>
@@ -28,7 +28,7 @@ $recPlural = fn(int $n, string $uno, string $varios): string => $n === 1 ? "1 $u
 <?php elseif ($recResultado === 'error'): ?>
     <div class="rec-aviso rec-aviso--error" role="alert">
         <span class="rec-aviso-ico" aria-hidden="true"><i class="fa-solid fa-circle-exclamation"></i></span>
-        <div class="rec-aviso-cuerpo"><strong>No se pudo deshacer el recorrido</strong><p><?php echo s(texto_param($_GET['mensaje'] ?? 'Inténtalo de nuevo.')); ?></p></div>
+        <div class="rec-aviso-cuerpo"><strong>No se pudieron deshacer los cambios del monitoreo</strong><p><?php echo s(texto_param($_GET['mensaje'] ?? 'Inténtalo de nuevo.')); ?></p></div>
     </div>
 <?php elseif ($recAv): ?>
     <?php
@@ -45,7 +45,7 @@ $recPlural = fn(int $n, string $uno, string $varios): string => $n === 1 ? "1 $u
     <div class="rec-aviso" data-rec-aviso="<?php echo (int)$recAv['id']; ?>" role="status">
         <span class="rec-aviso-ico" aria-hidden="true"><i class="fa-solid fa-arrows-rotate"></i></span>
         <div class="rec-aviso-cuerpo">
-            <strong>Recorrido automático aplicado</strong>
+            <strong>Monitoreo automático aplicado</strong>
             <p>Se recorrieron <?php echo s($recPlural($recNActs, 'actividad', 'actividades')); ?><?php if ($recSubs > 0): ?> y <?php echo s($recPlural($recSubs, 'subactividad', 'subactividades')); ?><?php endif; ?> por inicio vencido sin iniciar o por dependencia.</p>
             <details class="rec-aviso-detalle">
                 <summary>Ver detalle (<?php echo count($recCambios); ?> cambio<?php echo count($recCambios) === 1 ? '' : 's'; ?><?php echo $recAvisos ? ', ' . count($recAvisos) . ' aviso' . (count($recAvisos) === 1 ? '' : 's') : ''; ?>)</summary>
@@ -77,14 +77,14 @@ $recPlural = fn(int $n, string $uno, string $varios): string => $n === 1 ? "1 $u
         </div>
         <div class="rec-aviso-acciones">
             <?php if ($recPuedeGestionar): ?>
-                <form method="post" action="/recorrido/deshacer" onsubmit="return confirm('¿Deshacer el último recorrido automático? Se restaurarán las fechas anteriores de las actividades que no hayan cambiado después.');">
+                <form method="post" action="/recorrido/deshacer" onsubmit="return confirm('¿Deshacer el último monitoreo automático? Se restaurarán las fechas anteriores de las actividades que no hayan cambiado después.');">
                     <input type="hidden" name="proyecto" value="<?php echo (int)$proyecto->id; ?>">
                     <input type="hidden" name="id" value="<?php echo (int)$recAv['id']; ?>">
                     <input type="hidden" name="volver" value="<?php echo s($recUrlActual); ?>">
                     <button type="submit" class="btn btn-sm btn-ghost" title="Restaurar las fechas anteriores de este recorrido"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Deshacer</button>
                 </form>
             <?php endif; ?>
-            <button type="button" class="rec-aviso-cerrar" data-rec-cerrar title="Ocultar este aviso" aria-label="Ocultar el aviso del recorrido automático"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            <button type="button" class="rec-aviso-cerrar" data-rec-cerrar title="Ocultar este aviso" aria-label="Ocultar el aviso del monitoreo automático"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
         </div>
     </div>
 <?php endif; ?>

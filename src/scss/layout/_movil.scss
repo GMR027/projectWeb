@@ -194,6 +194,8 @@
   .tabla-programa .col-fecha, .tabla-programa td.fecha-editable { display: none; }
   // Solo nombre de la actividad y botón de editar: ni selección, ni código, ni fechas
   .tabla-programa .th-sel, .tabla-programa .td-sel { display: none; }
+  // El interruptor de recorrido automático sigue disponible en móvil
+  .tabla-programa .th-rec, .tabla-programa .td-rec { width: 4.2rem; padding-left: .1rem; padding-right: .1rem; }
   .tabla-programa .solo-movil.mono { display: none; }
   // Ni chips de revisión ni el alta rápida de cada partida (se usan los botones de arriba)
   .tabla-programa .rev-chip { display: none !important; }

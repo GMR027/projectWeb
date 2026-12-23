@@ -339,6 +339,32 @@ class ProgramaController
         return [$actividad, $proyecto];
     }
 
+    /** Activa o desactiva el recorrido automático desde la tabla del Programa */
+    public static function recorridoAjax()
+    {
+        [$actividad, $proyecto] = self::actividadGestionable();
+        $activo = !empty($_POST['activo']) && (string)$_POST['activo'] !== '0' ? 1 : 0;
+        if ((int)$actividad->recorrido_automatico !== $activo) {
+            $actividad->recorrido_automatico = $activo;
+            if (!$actividad->guardar()) {
+                json_respuesta(['success' => false, 'error' => 'No se pudo guardar el monitoreo automático'], 500);
+            }
+        }
+        $movidas = 0;
+        if ($activo) {
+            try {
+                $r = \Classes\RecorridoAutomatico::ejecutarAhora($proyecto, 'guardado');
+                $movidas = count($r['cambios'] ?? []);
+            } catch (\Throwable $e) {
+                error_log('Recorrido automático: ' . $e->getMessage());
+            }
+        }
+        json_respuesta([
+            'success' => true, 'activo' => $activo, 'movidas' => $movidas,
+            'mensaje' => $movidas > 0 ? 'Monitoreo automático aplicado' : ($activo ? 'Monitoreo automático activado' : 'Monitoreo automático desactivado'),
+        ]);
+    }
+
     /** Edición en línea de los campos nuevos (responsable, recuperación, libres) */
     public static function campoAjax()
     {
@@ -1208,7 +1234,6 @@ class ProgramaController
             $actividad->sincronizar($_POST);
             $actividad->hito = !empty($_POST['hito']) ? 1 : 0;   // casilla: sin marcar no viaja en el POST
             $actividad->sin_material = !empty($_POST['sin_material']) ? 1 : 0;
-            $actividad->recorrido_automatico = !empty($_POST['recorrido_automatico']) ? 1 : 0;
             $actividad->id = null;
             self::normalizarFechasActividad($actividad);
             $actividad->calendario_id = self::calendarioValido($proyectoId, (int)($actividad->calendario_id ?? 0));
@@ -1517,7 +1542,6 @@ class ProgramaController
             $actividad->sincronizar($_POST);
             $actividad->hito = !empty($_POST['hito']) ? 1 : 0;
             $actividad->sin_material = !empty($_POST['sin_material']) ? 1 : 0;
-            $actividad->recorrido_automatico = !empty($_POST['recorrido_automatico']) ? 1 : 0;
             $actividad->id = $id;
             self::normalizarFechasActividad($actividad);
             $actividad->calendario_id = self::calendarioValido((int)$proyecto->id, (int)($actividad->calendario_id ?? 0));

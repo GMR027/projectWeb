@@ -1457,6 +1457,33 @@
         const post = (url, datos) => fetch(url, { method: 'POST', body: new URLSearchParams(datos) }).then(async (r) => ({ ok: r.ok, d: await r.json().catch(() => ({})) }));
         const marcar = (el, ok, msg) => { el.classList.toggle('msr-error', !ok); el.title = ok ? '' : (msg || 'No se pudo guardar'); };
         tabla.addEventListener('change', async (e) => {
+            const rec = e.target.closest('.prg-rec-campo');
+            if (rec) {
+                const id = Number(rec.dataset.actividadId || 0);
+                const codigo = rec.dataset.codigo || '';
+                const activo = rec.checked ? 1 : 0;
+                const label = rec.closest('.prg-rec-switch');
+                rec.disabled = true;
+                let ok = false, d = {};
+                try {
+                    ({ ok, d } = await post('/api/programa/recorrido', { actividad_id: rec.dataset.actividadId, activo: String(activo) }));
+                } catch (err) {
+                    d = { error: 'Error de conexión. Intenta de nuevo.' };
+                }
+                rec.disabled = false;
+                if (!(ok && d.success)) {
+                    rec.checked = !rec.checked;
+                    toast(d.error || 'No se pudo guardar el monitoreo automático', 'error');
+                    return;
+                }
+                if (label) label.title = codigo + ' · ' + (activo ? (rec.dataset.tituloOn || '') : (rec.dataset.tituloOff || ''));
+                if ((d.movidas || 0) > 0) {
+                    contexto.recargar({ foco: 'a' + id, flash: 'Monitoreo automático aplicado: fechas actualizadas' });
+                } else {
+                    toast(d.mensaje || (activo ? 'Monitoreo automático activado' : 'Monitoreo automático desactivado'));
+                }
+                return;
+            }
             const inp = e.target.closest('.prg-campo');
             if (inp) {
                 if (inp.dataset.campo === 'prioridad') {

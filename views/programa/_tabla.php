@@ -48,7 +48,7 @@ $asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0
         // Posición de cada actividad dentro de su partida (sobre el programa completo, aunque haya filtros) para los botones subir/bajar
         $posAct = [];
         if ($puedeGestionar) foreach (\Classes\Renumeracion::estructura((int)$proyecto->id) as $pp) foreach ($pp['actividades'] as $k => $aa) $posAct[$aa['id']] = [$k, count($pp['actividades'])];
-        $colsTabla = count(array_filter($columnas, fn($c) => $c['k'] !== 'acciones' || $puedeGestionar)) + ($puedeBorrar ? 1 : 0);
+        $colsTabla = count(array_filter($columnas, fn($c) => $c['k'] !== 'acciones' || $puedeGestionar)) + ($puedeBorrar ? 1 : 0) + ($puedeGestionar ? 1 : 0);
         $partidaPrevia = null;
         $filaRapida = function (array $p) use ($proyecto, $colsTabla) { ?>
                     <tr class="fila-rapida" data-partida-id="<?php echo (int)$p['id']; ?>">
@@ -92,6 +92,7 @@ $asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0
             <thead>
                 <tr>
                     <?php if ($puedeBorrar): ?><th class="th-sel" scope="col"><input type="checkbox" id="sel-todo" title="Seleccionar todo" aria-label="Seleccionar todo"></th><?php endif; ?>
+                    <?php if ($puedeGestionar): ?><th class="th-rec" scope="col" title="<?php echo s(t('Monitoreo automático')); ?>" aria-label="<?php echo s(t('Monitoreo automático')); ?>"><span class="hide-m"><?php echo s(t('Monitoreo')); ?></span><span class="solo-movil" aria-hidden="true"><i class="fa-solid fa-arrows-rotate"></i></span></th><?php endif; ?>
                     <?php foreach ($cols as $c): $k = $c['k']; ?>
                         <th scope="col" class="<?php echo $claseTh($k); ?>" data-col="<?php echo s($k); ?>"<?php echo $puedeGestionar && $k !== 'acciones' ? ' draggable="true" title="Doble clic para renombrar · arrastra para reordenar"' : ''; ?>>
                             <?php if ($k === 'nombre' && !$c['propio']): ?><span class="hide-m"><?php echo s(t('Nombre')); ?></span><span class="solo-movil"><?php echo s(t('Actividad')); ?></span>
@@ -107,6 +108,7 @@ $asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0
                     <?php if ($puedeGestionar && $partidaPrevia) $filaRapida($partidaPrevia); $partidaPrevia = $fila; ?>
                         <tr class="fila-partida prg-partida" id="fila-p<?php echo (int)$fila['id']; ?>" data-partida-id="<?php echo (int)$fila['id']; ?>" <?php if ($fila['color_bg']) echo 'style="background-color: ' . s($fila['color_bg']) . '22; border-left: 3px solid ' . s($fila['color_bg']) . ';"'; ?>>
                             <?php if ($puedeBorrar): ?><td class="td-sel"><input type="checkbox" class="sel-fila" value="p<?php echo (int)$fila['id']; ?>" aria-label="Seleccionar partida"></td><?php endif; ?>
+                            <?php if ($puedeGestionar): ?><td class="td-rec"></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
                             <td class="mono negrita hide-m" data-cod="p<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': $pb = es_demo() ? 0 : (int)($punchBloqueos[(int)$fila['id']] ?? 0); ?>
@@ -163,6 +165,20 @@ $asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0
                         <?php $conSub = !empty($fila['subactividades_total']); ?>
                         <tr class="fila-actividad prg-actividad" id="fila-a<?php echo (int)$fila['id']; ?>" data-actividad-id="<?php echo s($fila['id']); ?>" data-partida-id="<?php echo (int)$fila['partida_id']; ?>" data-estado="<?php echo s($fila['status']); ?>">
                             <?php if ($puedeBorrar): ?><td class="td-sel"><input type="checkbox" class="sel-fila" value="a<?php echo (int)$fila['id']; ?>" aria-label="Seleccionar actividad"></td><?php endif; ?>
+                            <?php if ($puedeGestionar): $recAct = (int)($fila['recorrido_automatico'] ?? 0) === 1; ?>
+                            <td class="td-rec">
+                                <label class="prg-switch prg-switch-mini prg-rec-switch" title="<?php echo s($fila['codigo'] . ' · ' . ($recAct ? t('Activado: si vence su inicio sin iniciar o su predecesora se mueve, se recorre solo (incluye subactividades). Haz clic para desactivarlo.') : t('Desactivado: haz clic para activar el monitoreo automático.'))); ?>">
+                                    <input type="checkbox" class="prg-rec-campo"
+                                           data-actividad-id="<?php echo (int)$fila['id']; ?>"
+                                           data-codigo="<?php echo s($fila['codigo']); ?>"
+                                           data-titulo-on="<?php echo s(t('Activado: si vence su inicio sin iniciar o su predecesora se mueve, se recorre solo (incluye subactividades). Haz clic para desactivarlo.')); ?>"
+                                           data-titulo-off="<?php echo s(t('Desactivado: haz clic para activar el monitoreo automático.')); ?>"
+                                           aria-label="<?php echo s(t('Monitoreo automático de la actividad')); ?> <?php echo s($fila['codigo']); ?>"
+                                           <?php echo $recAct ? 'checked' : ''; ?>>
+                                    <span class="prg-switch-pista"><span></span></span>
+                                </label>
+                            </td>
+                            <?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
                             <td class="mono indent hide-m" data-cod="a<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': ?>
@@ -352,6 +368,7 @@ $asaArrastre = '<span class="prg-asa" draggable="true" role="button" tabindex="0
                         <?php // Subactividad: fila hija indentada, editable en fechas y avance; el resto abre su ficha ?>
                         <tr class="fila-actividad fila-subactividad prg-subactividad" id="fila-s<?php echo (int)$fila['id']; ?>" data-subactividad-id="<?php echo (int)$fila['id']; ?>" data-padre-id="<?php echo (int)$fila['actividad_id']; ?>" data-partida-id="<?php echo (int)$fila['partida_id']; ?>" data-estado="<?php echo s($fila['status']); ?>">
                             <?php if ($puedeBorrar): ?><td class="td-sel"></td><?php endif; ?>
+                            <?php if ($puedeGestionar): ?><td class="td-rec"><span class="prg-rec-hereda" title="<?php echo s(t('Se controla en su actividad')); ?>">—</span></td><?php endif; ?>
                             <?php foreach ($cols as $c): switch ($c['k']): case 'codigo': ?>
                             <td class="mono indent-sub hide-m" data-cod="s<?php echo (int)$fila['id']; ?>"><?php echo s($fila['codigo']); ?></td>
                             <?php break; case 'nombre': ?>

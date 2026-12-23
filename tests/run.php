@@ -654,13 +654,24 @@ $ok('Los proyectos nuevos nacen en modo de dependencias automático',
 echo "Recorrido automático\n";
 $recCls = $asset('classes/RecorridoAutomatico.php');
 $recForm = $asset('views/programa/_actividad/general.php');
+$recTabla = $asset('views/programa/_tabla.php');
+$recJs = $asset('public/vendor/programa.js');
+$recProgCtl = $asset('controllers/ProgramaController.php');
 $recCtl = $asset('controllers/RecorridoController.php');
 $recAviso = $asset('views/templates/recorrido-aviso.php');
-$ok('el interruptor nace apagado y está en la ficha de la actividad',
+$ok('el interruptor nace apagado y está en la tabla del Programa, no en la ficha de actividad',
     (new Model\Actividad())->recorrido_automatico === 0
-    && str_contains($recForm, 'name="recorrido_automatico"')
-    && str_contains($asset('controllers/ProgramaController.php'), "\$actividad->recorrido_automatico = !empty(\$_POST['recorrido_automatico']) ? 1 : 0")
+    && !str_contains($recForm, 'name="recorrido_automatico"')
+    && str_contains($recTabla, 'class="prg-rec-campo"')
+    && str_contains($asset('classes/GanttRenderer.php'), "'recorrido_automatico'")
     && str_contains($asset('database/schema.sql'), 'recorrido_automatico TINYINT(1) NOT NULL DEFAULT 0'));
+$ok('la tabla guarda el interruptor por AJAX y recarga si el recorrido movió fechas',
+    str_contains($recJs, '/api/programa/recorrido') && str_contains($recJs, 'd.movidas')
+    && str_contains($recProgCtl, 'function recorridoAjax') && str_contains($recProgCtl, 'RecorridoAutomatico::ejecutarAhora($proyecto')
+    && str_contains($asset('public/index.php'), "'/api/programa/recorrido'")
+    && !str_contains($asset('controllers/ProgramaController.php'), "\$actividad->recorrido_automatico = !empty(\$_POST['recorrido_automatico'])"));
+$ok('la edición de la actividad no apaga el interruptor al guardar',
+    !str_contains($asset('controllers/ProgramaController.php'), "recorrido_automatico = !empty(\$_POST['recorrido_automatico'])"));
 $ok('el recorrido tiene migración, tabla de ejecuciones y tarea programada',
     is_file(__DIR__ . '/../database/migracion_recorrido_automatico.sql')
     && str_contains($asset('database/migracion_recorrido_automatico.sql'), 'CREATE TABLE IF NOT EXISTS recorridos_automaticos')
@@ -671,15 +682,20 @@ $ok('el motor solo toca nodos sin iniciar y respeta fecha fija y límites de fec
     str_contains($recCls, 'function sinIniciar') && str_contains($recCls, "['no_despues', 'terminar_antes']")
     && str_contains($recCls, "(\$p->modo_dependencias ?? 'apagado') === 'automatico'")
     && str_contains($recCls, 'Ya inició o tiene avance y no se movió'));
+$ok('el Monitoreo activo propaga dependencias aunque el proyecto no esté en Automático',
+    str_contains($recCls, 'function propagarMonitoreo') && str_contains($recCls, 'soloMonitoreadas')
+    && str_contains($asset('classes/Dependencias.php'), 'RecorridoAutomatico::propagarMonitoreo')
+    && str_contains($recTabla, 'o su predecesora se mueve'));
 $ok('el aviso permite deshacer el último recorrido y no pisa fechas cambiadas después',
     str_contains($recCtl, 'RecorridoAutomatico::deshacer') && str_contains($recAviso, 'action="/recorrido/deshacer"')
-    && str_contains($recCls, 'function deshacer') && str_contains($recCls, 'las fechas del recorrido ya cambiaron después')
+    && str_contains($recCls, 'function deshacer') && str_contains($recCls, 'las fechas del monitoreo ya cambiaron después')
     && str_contains($asset('public/index.php'), "'/recorrido/deshacer'")
     && str_contains($asset('views/programa/index.php'), 'recorrido-aviso.php')
     && str_contains($asset('views/lineatiempo/index.php'), 'recorrido-aviso.php'));
-$ok('la plantilla de proyecto conserva el interruptor y el manual explica el recorrido',
+$ok('la plantilla de proyecto conserva el interruptor y el manual explica el monitoreo',
     str_contains($asset('classes/PlantillaProyecto.php'), "'recorrido_automatico'")
-    && str_contains($asset('views/manual/_secciones.php'), 'Recorrido automático de actividades vencidas'));
+    && str_contains($asset('views/manual/_secciones.php'), 'Monitoreo automático de actividades vencidas')
+    && str_contains($asset('views/programa/_tabla.php'), "t('Monitoreo')"));
 
 // Ruta crítica con calendario L-V de prueba: regla estándar (solo empuja si se incumple)
 $calPrueba = new class {

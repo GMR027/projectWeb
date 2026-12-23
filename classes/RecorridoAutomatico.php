@@ -21,6 +21,8 @@ use Model\Proyecto;
  *  - Si el proyecto está en dependencias Automático, el movimiento se propaga por las
  *    relaciones (aunque la sucesora tenga el interruptor apagado). La cascada solo toca nodos
  *    sin iniciar y sin fecha fija; lo demás se conserva y se avisa como conflicto.
+ *  - Fuera de Automático, una sucesora con Monitoreo activo también sigue a su predecesora
+ *    cuando esta se mueve (propagarMonitoreo), sin tocar lo iniciado ni lo de fecha fija.
  *  - Cada ejecución con cambios se guarda para avisar y poder deshacer el último recorrido.
  */
 class RecorridoAutomatico
@@ -87,6 +89,40 @@ class RecorridoAutomatico
         return self::ejecutarYMarcar($p, $origen, $hoy);
     }
 
+    /**
+     * Propaga las dependencias a las actividades con Monitoreo activado cuando el proyecto no está
+     * en modo Automático. Solo mueve sucesoras monitoreadas, sin iniciar y sin fecha fija.
+     */
+    public static function propagarMonitoreo(Proyecto $p, ?string $hoy = null): int
+    {
+        if (!self::disponible() || !empty($p->archivado) || self::orgSoloLectura($p)) return 0;
+        $pid = (int)$p->id;
+        $hoy = self::fechaValida($hoy) ?: date('Y-m-d');
+        $db = self::db();
+        $lock = 'pw_recorrido_' . $pid;
+        $q = $db->query("SELECT GET_LOCK('" . self::esc($lock) . "', 5)");
+        if (!$q || (int)$q->fetch_row()[0] !== 1) return 0;
+        $movidas = 0;
+        try {
+            $db->begin_transaction();
+            $res = self::vacio();
+            self::faseCascada($p, $hoy, $res, true, true);
+            if ($res['cambios']) {
+                self::efectos($pid, array_values($res['cambios']));
+                self::guardarLog($pid, $hoy, 'dependencia', $res);
+                $movidas = count($res['cambios']);
+            }
+            $db->commit();
+        } catch (\Throwable $e) {
+            try { $db->rollback(); } catch (\Throwable $ignore) {}
+            error_log('Monitoreo automático · dependencias: ' . $e->getMessage());
+            $movidas = 0;
+        } finally {
+            try { $db->query("SELECT RELEASE_LOCK('" . self::esc($lock) . "')"); } catch (\Throwable $ignore) {}
+        }
+        return $movidas;
+    }
+
     /** Último recorrido del proyecto si sigue vigente (sin deshacer), para mostrar el aviso */
     public static function ultimoAviso(int $pid): ?array
     {
@@ -109,24 +145,24 @@ class RecorridoAutomatico
      */
     public static function deshacer(Proyecto $p, int $runId, int $usuarioId = 0): array
     {
-        if (!self::disponible()) return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'El recorrido automático no está disponible en esta base de datos.'];
+        if (!self::disponible()) return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'El monitoreo automático no está disponible en esta base de datos.'];
         $pid = (int)$p->id;
         $db = self::db();
         $lock = 'pw_recorrido_' . $pid;
         $q = $db->query("SELECT GET_LOCK('" . self::esc($lock) . "', 5)");
         if (!$q || (int)$q->fetch_row()[0] !== 1) {
-            return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'El recorrido automático se está ejecutando. Inténtalo de nuevo en unos segundos.'];
+            return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'El monitoreo automático se está ejecutando. Inténtalo de nuevo en unos segundos.'];
         }
         try {
             $db->begin_transaction();
             $f = self::filas("SELECT id, cambios_json, deshecho_en FROM recorridos_automaticos WHERE proyecto_id = $pid ORDER BY id DESC LIMIT 1")[0] ?? null;
             if (!$f || !empty($f['deshecho_en'])) {
                 $db->rollback();
-                return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'No hay un recorrido automático pendiente por deshacer.'];
+                return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'No hay cambios del monitoreo automático pendientes por deshacer.'];
             }
             if ($runId > 0 && (int)$f['id'] !== $runId) {
                 $db->rollback();
-                return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'Solo se puede deshacer el último recorrido automático del proyecto.'];
+                return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'Solo se pueden deshacer los últimos cambios del monitoreo automático del proyecto.'];
             }
             $cambios = json_decode((string)$f['cambios_json'], true) ?: [];
             $restauradas = 0;
@@ -152,7 +188,7 @@ class RecorridoAutomatico
             }
             if ($restauradas === 0) {
                 $db->rollback();
-                return ['ok' => false, 'restauradas' => 0, 'omitidas' => $omitidas, 'error' => 'No se pudo deshacer: las fechas del recorrido ya cambiaron después.'];
+                return ['ok' => false, 'restauradas' => 0, 'omitidas' => $omitidas, 'error' => 'No se pudo deshacer: las fechas del monitoreo ya cambiaron después.'];
             }
             if ($padres) self::recalcularPadres($pid, array_keys($padres));
             self::efectos($pid, array_map(fn($aid) => ['actividad_id' => $aid], array_keys($afectadas)));
@@ -162,7 +198,7 @@ class RecorridoAutomatico
         } catch (\Throwable $e) {
             try { $db->rollback(); } catch (\Throwable $ignore) {}
             error_log('Recorrido automático · deshacer: ' . $e->getMessage());
-            return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'No se pudo deshacer el recorrido. Inténtalo de nuevo.'];
+            return ['ok' => false, 'restauradas' => 0, 'omitidas' => 0, 'error' => 'No se pudieron deshacer los cambios del monitoreo. Inténtalo de nuevo.'];
         } finally {
             try { $db->query("SELECT RELEASE_LOCK('" . self::esc($lock) . "')"); } catch (\Throwable $ignore) {}
         }
@@ -265,7 +301,7 @@ class RecorridoAutomatico
      * Solo se desplazan nodos sin iniciar y sin fecha fija; las relaciones que no se pueden
      * cumplir se quedan como conflicto y se avisan.
      */
-    private static function faseCascada(Proyecto $p, string $hoy, array &$res): void
+    private static function faseCascada(Proyecto $p, string $hoy, array &$res, bool $soloMonitoreadas = false, bool $global = false): void
     {
         $pid = (int)$p->id;
         $blocked = [];
@@ -276,7 +312,9 @@ class RecorridoAutomatico
             $nodes = $snap['nodes'];
             $rels = $snap['rels'];
             if (!$rels) break;
-            $affected = self::downstream(self::semillas($res['cambios'], $nodes), $rels);
+            $affected = $global
+                ? array_fill_keys(array_keys($nodes), true)
+                : self::downstream(self::semillas($res['cambios'], $nodes), $rels);
             if (!$affected) break;
 
             $cal = new Calendario($pid);
@@ -284,7 +322,7 @@ class RecorridoAutomatico
             $acts = [];
             $movable = [];
             foreach ($nodes as $id => $n) {
-                $mov = self::puedeCascada($id, $n, $nodes, $affected, $blocked);
+                $mov = self::puedeCascada($id, $n, $nodes, $affected, $blocked, $soloMonitoreadas);
                 $acts[$id] = ['id' => $id, 'inicio' => $n['inicio'], 'fin' => $n['fin'], 'dur' => (int)$n['dur'], 'hito' => (int)$n['hito'], 'fija' => $mov ? 0 : 1];
                 if ($mov) $movable[$id] = true;
             }
@@ -350,13 +388,14 @@ class RecorridoAutomatico
             if ($padres) self::recalcularPadres($pid, array_keys($padres));
         }
 
-        self::avisosConflicto($pid, $res);
+        if (!$soloMonitoreadas) self::avisosConflicto($pid, $res);
     }
 
     /** ¿Este nodo puede moverse en la cascada? Los padres se traducen a sus hijas. */
-    private static function puedeCascada(string $id, array $n, array $nodes, array $affected, array $blocked): bool
+    private static function puedeCascada(string $id, array $n, array $nodes, array $affected, array $blocked, bool $soloMonitoreadas = false): bool
     {
         if (!isset($affected[$id]) || isset($blocked[$id]) || !empty($n['fija'])) return false;
+        if ($soloMonitoreadas && empty($n['recorrido'])) return false;
         if (!empty($n['hijos'])) {
             foreach ($n['hijos'] as $cid) {
                 $c = $nodes[$cid] ?? null;

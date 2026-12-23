@@ -873,6 +873,11 @@
     tbody tr:not(.prg-partida):hover > td { background: color-mix(in srgb, var(--primary) 4.5%, transparent); }
 
     .th-sel, .td-sel { width: 3.2rem; text-align: center; padding-left: .4rem; padding-right: .4rem; }
+    .th-rec, .td-rec { width: 7.4rem; text-align: center; padding-left: .3rem; padding-right: .3rem; white-space: nowrap; }
+    .td-rec .prg-rec-switch { position: relative; justify-content: center; }
+    .prg-rec-campo:disabled + .prg-switch-pista { opacity: .55; }
+    .prg-rec-campo:focus-visible + .prg-switch-pista { outline: 2px solid var(--secondary); outline-offset: 2px; }
+    .prg-rec-hereda { color: var(--text-dim); }
     .fila-seleccionada > td { background: color-mix(in srgb, var(--primary) 9%, transparent) !important; }
     .th-acciones, .prg-acciones { width: 1%; white-space: nowrap; }
   }

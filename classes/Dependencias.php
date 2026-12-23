@@ -450,12 +450,18 @@ class Dependencias
         return count($prev);
     }
 
-    /** En modo automático, empuja las sucesoras tras un cambio de fechas en el programa (sin vista previa). Devuelve cuántas movió */
+    /** Tras un cambio de fechas empuja las sucesoras: todas en modo Automático o solo las monitoreadas */
     public static function propagar(Proyecto $proyecto): int
     {
-        if (($proyecto->modo_dependencias ?? 'apagado') !== 'automatico') return 0;
+        if (($proyecto->modo_dependencias ?? 'apagado') === 'automatico') {
+            try {
+                return self::aplicar($proyecto, false);
+            } catch (\Throwable $e) {
+                return 0;
+            }
+        }
         try {
-            return self::aplicar($proyecto, false);
+            return \Classes\RecorridoAutomatico::propagarMonitoreo($proyecto);
         } catch (\Throwable $e) {
             return 0;
         }
