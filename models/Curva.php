@@ -5,7 +5,7 @@ namespace Model;
 class Curva extends ActiveRecord
 {
     protected static $tabla = 'curvas';
-    protected static $columnasDB = ['id', 'proyecto_id', 'nombre', 'material_id', 'cantidad', 'unidad', 'tipo_curva', 'fecha_inicio', 'fecha_fin'];
+    protected static $columnasDB = ['id', 'proyecto_id', 'nombre', 'material_id', 'cantidad', 'unidad', 'tipo_curva', 'estilo_grafica', 'fecha_inicio', 'fecha_fin'];
 
     public $id;
     public $proyecto_id;
@@ -14,6 +14,8 @@ class Curva extends ActiveRecord
     public $cantidad;
     public $unidad;
     public $tipo_curva;
+    /** Estilo visual de la gráfica (Classes\CurvasEstilo; migración database/migracion_curvas_estilo.sql) */
+    public $estilo_grafica = 'clasico';
     public $fecha_inicio;
     public $fecha_fin;
     // Unión (solo lectura)
@@ -30,6 +32,7 @@ class Curva extends ActiveRecord
         $this->cantidad = $args['cantidad'] ?? 0;
         $this->unidad = $args['unidad'] ?? 'm';
         $this->tipo_curva = $args['tipo_curva'] ?? 'campana';
+        $this->estilo_grafica = \Classes\CurvasEstilo::norm($args['estilo_grafica'] ?? 'clasico');
         $this->fecha_inicio = $args['fecha_inicio'] ?? '';
         $this->fecha_fin = $args['fecha_fin'] ?? '';
         $this->materiales = $args['materiales'] ?? [];
@@ -50,6 +53,7 @@ class Curva extends ActiveRecord
         if (!in_array($this->tipo_curva, ['lineal', 'final', 'inicio', 'campana'], true)) {
             self::$alertas['error'][] = 'Tipo de curva no válido';
         }
+        $this->estilo_grafica = \Classes\CurvasEstilo::norm($this->estilo_grafica);
         return self::$alertas;
     }
 

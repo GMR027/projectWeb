@@ -9,6 +9,9 @@
             <span><i class="fa-solid fa-circle-exclamation"></i> <b><?php echo $secActivas; ?></b> con pendientes</span>
         </div>
     </div>
+    <div class="cb-acciones">
+        <a href="/seguimiento?proyecto=<?php echo (int)$proyecto->id; ?>" class="btn btn-primary btn-sm"><i class="fa-solid fa-list-check"></i> Abrir seguimiento</a>
+    </div>
 </div>
 <div class="cb-kpis">
     <div class="cb-kpi <?php echo $totalGeneral ? 'is-warning' : ''; ?>"><span class="adm-kpi-icono"><i class="fa-solid fa-bolt"></i></span><small>Pendientes totales</small><strong><?php echo (int)$totalGeneral; ?></strong><span>En todos los frentes de la obra</span></div>

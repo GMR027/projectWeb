@@ -108,7 +108,34 @@
     flex: 0 0 auto;
   }
 
-  .mat-form { display: flex; flex-direction: column; gap: 1.2rem; }
+  .mat-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+
+    .campo {
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+      min-width: 0;
+
+      > label {
+        font-size: 1.15rem;
+        font-weight: 600;
+        line-height: 1.3;
+        color: var(--text-muted);
+      }
+
+      > input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+      > select,
+      > textarea {
+        width: 100%;
+        min-width: 0;
+      }
+
+      > small { line-height: 1.35; }
+    }
+  }
 
   .mat-layout {
     display: grid;
@@ -187,7 +214,7 @@
     background: var(--bg-secondary);
     overflow: hidden;
     > span { padding-left: .8rem; color: var(--text-muted); font-family: $font-mono; font-size: 1.2rem; }
-    input { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    input { flex: 1 1 0; width: 100%; min-width: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
     &:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
   }
 

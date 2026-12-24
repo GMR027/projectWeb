@@ -6,6 +6,7 @@ use MVC\Router;
 use Model\Curva;
 use Model\Material;
 use Classes\CurvaProductividad;
+use Classes\CurvasEstilo;
 
 /** Curvas de productividad por proyecto + gráfica maestra */
 class CurvaController
@@ -68,6 +69,7 @@ class CurvaController
             $curva->cantidad = (int)($_POST['cantidad'] ?? 0);
             $curva->unidad = mb_substr(trim($_POST['unidad'] ?? '') ?: 'm', 0, 20);
             $curva->tipo_curva = $_POST['tipo_curva'] ?? 'campana';
+            $curva->estilo_grafica = CurvasEstilo::norm($_POST['estilo_grafica'] ?? CurvasEstilo::POR_DEFECTO);
             $curva->fecha_inicio = $_POST['fecha_inicio'] ?? '';
             $curva->fecha_fin = $_POST['fecha_fin'] ?? '';
             $curva->proyecto_id = $proyecto->id;
@@ -120,6 +122,7 @@ class CurvaController
             'titulo' => 'Curva - ' . $curva->nombre, 'proyecto' => $proyecto, 'curva' => $curva,
             'materiales' => $materiales, 'serie' => CurvaProductividad::series($curva),
             'puedeEditar' => puede_gestionar_proyecto($proyecto),
+            'estiloGrafica' => CurvasEstilo::deCurva($curva),
         ]);
     }
 
@@ -149,6 +152,8 @@ class CurvaController
         $router->render('curvas/maestra', [
             'titulo' => 'Gráfica maestra - ' . $proyecto->nombre, 'proyecto' => $proyecto,
             'maestra' => self::datosMaestra($proyecto),
+            'puedeEditar' => puede_gestionar_proyecto($proyecto),
+            'estiloGrafica' => CurvasEstilo::deProyecto($proyecto, 'curva_maestra_estilo'),
         ]);
     }
 
@@ -156,6 +161,39 @@ class CurvaController
     public static function datosMaestra($proyecto, ?string $hoy = null): array
     {
         return CurvaProductividad::maestra(Curva::deProyecto((int)$proyecto->id), $proyecto->fecha_inicio, $proyecto->fecha_fin, $hoy);
+    }
+
+    /** Guarda el estilo visual de una gráfica (curva, Curva S o gráfica maestra) */
+    public static function guardarEstilo(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !is_auth()) {
+            json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        }
+        $proyecto = proyecto_api('gestionar');
+        $tipo = texto_param($_POST['tipo'] ?? '');
+        $estilo = CurvasEstilo::norm($_POST['estilo'] ?? CurvasEstilo::POR_DEFECTO);
+        $ok = false;
+        if ($tipo === 'curva') {
+            $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+            $curva = $id ? Curva::find($id) : null;
+            if (!$curva || (int)$curva->proyecto_id !== (int)$proyecto->id) {
+                json_respuesta(['success' => false, 'error' => 'Curva no encontrada'], 404);
+            }
+            if (!CurvasEstilo::columnaExiste('curvas', 'estilo_grafica')) {
+                json_respuesta(['success' => false, 'error' => 'Falta aplicar database/migracion_curvas_estilo.sql'], 500);
+            }
+            $ok = CurvasEstilo::guardarCurva((int)$curva->id, $estilo);
+        } elseif (in_array($tipo, ['curva_s', 'maestra'], true)) {
+            $campo = $tipo === 'curva_s' ? 'curva_s_estilo' : 'curva_maestra_estilo';
+            if (!CurvasEstilo::columnaExiste('proyectos', $campo)) {
+                json_respuesta(['success' => false, 'error' => 'Falta aplicar database/migracion_curvas_estilo.sql'], 500);
+            }
+            $ok = CurvasEstilo::guardarProyecto((int)$proyecto->id, $campo, $estilo);
+        } else {
+            json_respuesta(['success' => false, 'error' => 'Tipo de gráfica no válido'], 422);
+        }
+        if (!$ok) json_respuesta(['success' => false, 'error' => 'No se pudo guardar el estilo'], 500);
+        json_respuesta(['success' => true, 'estilo' => $estilo]);
     }
 
     /** Guarda el real de un periodo (vacío = sin captura) */

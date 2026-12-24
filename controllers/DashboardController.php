@@ -7,6 +7,7 @@ use Model\Proyecto;
 use Model\Usuario;
 use Classes\ApkAndroid;
 use Classes\InicioUsuario;
+use Classes\NotificacionesProyecto;
 use Classes\Novedades;
 
 class DashboardController
@@ -43,6 +44,21 @@ class DashboardController
         }));
 
         $apkAndroid = ApkAndroid::ultima();
+        $uid = (int)$usuario['id'];
+        $notifSilenciados = NotificacionesProyecto::silenciados($uid);
+        $notifDisponible = NotificacionesProyecto::disponible() && !es_demo();
+        $alertasPorProyecto = [];
+        if ($notifDisponible) {
+            try {
+                $alertas = \Classes\Portafolio::alertasRecientes($usuario, 200, $notifSilenciados);
+                foreach ($alertas as $al) {
+                    $apid = (int)($al['proyecto_id'] ?? 0);
+                    if ($apid > 0) $alertasPorProyecto[$apid][] = $al;
+                }
+            } catch (\Throwable $e) {
+                $alertasPorProyecto = [];
+            }
+        }
         $router->render('dashboard/index', [
             'titulo' => 'Inicio',
             'proyectos' => $proyectos,
@@ -51,13 +67,36 @@ class DashboardController
             'proyectosActivos' => $proyectosActivos,
             'proyectoInicio' => $proyectoInicio,
             'apk_android' => $apkAndroid,
-            'mostrar_banner_android' => $apkAndroid && puede_descargar() && Usuario::bannerAndroidVisible((int)$usuario['id']),
+            'mostrar_banner_android' => $apkAndroid && puede_descargar() && Usuario::bannerAndroidVisible($uid),
             'inicio' => $inicio,
             'activos' => $activos,
-            'datos' => InicioUsuario::datos($proyectos, $activos),
-            'novedades' => in_array('novedades', $activos, true) && !es_demo() ? array_slice(Novedades::para($usuario['rol'], (int)$usuario['id']), 0, 4) : [],
+            'datos' => InicioUsuario::datos($proyectos, $activos, $notifSilenciados),
+            'notifSilenciados' => $notifSilenciados,
+            'notifDisponible' => $notifDisponible,
+            'alertasPorProyecto' => $alertasPorProyecto,
+            'novedades' => in_array('novedades', $activos, true) && !es_demo() ? array_slice(Novedades::para($usuario['rol'], $uid), 0, 4) : [],
             'personalizando' => isset($_GET['personalizar']),
         ]);
+    }
+
+    /** Enciende o apaga las notificaciones web de un proyecto para el usuario actual */
+    public static function notificacionesProyecto()
+    {
+        if (!is_auth()) json_respuesta(['success' => false, 'error' => 'Tu sesión venció. Vuelve a iniciar sesión.'], 401);
+        if (es_demo()) json_respuesta(['success' => false, 'error' => 'La cuenta demo es de solo lectura.'], 403);
+        $pid = (int)filter_var($_POST['proyecto_id'] ?? 0, FILTER_VALIDATE_INT);
+        $proyecto = $pid > 0 ? Proyecto::find($pid) : null;
+        if (!$proyecto || !puede_ver_proyecto($proyecto)) {
+            json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        }
+        if (!NotificacionesProyecto::disponible()) {
+            json_respuesta(['success' => false, 'error' => 'Falta aplicar la migración de notificaciones por proyecto.'], 409);
+        }
+        $activo = (string)($_POST['activo'] ?? '0') === '1';
+        if (!NotificacionesProyecto::establecer((int)($_SESSION['id'] ?? 0), $pid, $activo)) {
+            json_respuesta(['success' => false, 'error' => 'No se pudieron guardar las notificaciones del proyecto.'], 500);
+        }
+        json_respuesta(['success' => true, 'proyecto_id' => $pid, 'activo' => $activo]);
     }
 
     public static function ocultarBannerAndroid()

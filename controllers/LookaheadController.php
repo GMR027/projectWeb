@@ -29,7 +29,7 @@ class LookaheadController
         $lunes = self::lunesDe($_GET['fecha'] ?? '');
         $datos = self::datos($proyecto, $lunes);
         $config = LookaheadConfig::deProyecto((int)$proyecto->id);
-        // Campos personalizados de las actividades: aquí solo filtran (la agrupación ya es por partida)
+        // Campos personalizados de las actividades: filtran la tabla (la agrupación ya es por partida) y pueden pintarse como columnas
         $pid = (int)$proyecto->id;
         $cp = \Classes\CamposPersonalizados::aplicar($pid, 'actividad', [], fn($x) => 0);
         if ($cp['filtros']) {
@@ -43,6 +43,7 @@ class LookaheadController
         $router->render('lookahead/index', $datos + [
             'titulo' => $config->nombreHerramienta() . ' - ' . $proyecto->nombre,
             'config' => $config, 'cp' => $cp, 'diseno' => \Classes\ListaDiseno::para($pid, 'lookahead'),
+            'laPartes' => \Classes\ListaDiseno::lookaheadPartes($pid),
             'encabezados' => LookaheadConfig::disponible() ? LookaheadConfig::encabezadosDisponibles((int)$proyecto->id) : [],
             'proyecto' => $proyecto,
             'lunes' => $lunes,
@@ -127,6 +128,29 @@ class LookaheadController
         }
 
         return ['semanas' => $semanas, 'tipos' => $tipos, 'filas' => $filas, 'config' => $config, 'mostrarSub' => $incluirSub];
+    }
+
+    /** Guarda el nuevo orden de las columnas móviles del Lookahead (al arrastrar los encabezados) */
+    public static function ordenColumnas()
+    {
+        header('Content-Type: application/json');
+        $proyecto = proyecto_api('gestionar');
+        $pid = (int)$proyecto->id;
+        $claves = array_values(array_filter(array_map('trim', explode(',', texto_param($_POST['orden'] ?? '')))));
+        $actual = \Classes\ListaDiseno::columnas($pid, 'lookahead');
+        $entradas = [];
+        foreach ($actual as $c) {
+            $entradas[$c['k']] = ['k' => $c['k'], 'n' => (!empty($c['propio']) ? $c['n'] : '')];
+        }
+        $nuevo = [];
+        foreach ($claves as $k) {
+            if (!isset($entradas[$k])) continue;
+            $nuevo[] = $entradas[$k];
+            unset($entradas[$k]);
+        }
+        foreach ($entradas as $e) $nuevo[] = $e;   // % Comp y PTA (fijas en la rejilla) y cualquier otra que no viaje en el arrastre
+        if (!\Classes\ListaDiseno::guardar($pid, 'lookahead', $nuevo)) json_respuesta(['success' => false, 'error' => 'No se pudo guardar el orden de las columnas'], 500);
+        json_respuesta(['success' => true]);
     }
 
     /** Alterna PTA (OK / !) de una actividad o de una subactividad. Solo quien gestiona el proyecto. */

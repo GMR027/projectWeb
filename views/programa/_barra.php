@@ -15,6 +15,7 @@ $etiqPrioridad = \Model\Actividad::PRIORIDADES;
 if (!empty($filtros['prioridad'])) $chipsFiltro[] = ['etq' => t('Prioridad') . ': ' . t($etiqPrioridad[$filtros['prioridad']] ?? $filtros['prioridad']), 'url' => $prgUrlCon([], ['prioridad'])];
 if (!empty($filtros['restriccion'])) $chipsFiltro[] = ['etq' => $filtros['restriccion'] === 'con' ? t('Con restricción') : t('Sin restricción'), 'url' => $prgUrlCon([], ['restriccion'])];
 if (!empty($filtros['riesgo'])) $chipsFiltro[] = ['etq' => t('Solo en riesgo'), 'url' => $prgUrlCon([], ['riesgo'])];
+if (!empty($filtros['monitoreo'])) $chipsFiltro[] = ['etq' => t('Con monitoreo'), 'url' => $prgUrlCon([], ['monitoreo'])];
 foreach ($camposCp as $cf) {
     $vf = $filtrosCp[$cf['id']] ?? '';
     if ($vf === '' || $vf === null) continue;
@@ -88,6 +89,12 @@ $total = (int)($totalFilas ?? $mostrando);
                             </label>
                         </div>
                         <?php endif; ?>
+                        <div class="campo prg-campo-check">
+                            <label class="campo-check" for="prg-f-monitoreo">
+                                <input type="checkbox" id="prg-f-monitoreo" name="monitoreo" value="1"<?php echo !empty($filtros['monitoreo']) ? ' checked' : ''; ?>>
+                                <?php echo s(t('Solo con monitoreo')); ?>
+                            </label>
+                        </div>
                         <?php foreach ($camposCp as $cf): $vf = $filtrosCp[$cf['id']] ?? ''; ?>
                             <div class="campo">
                                 <label for="prg-f-cp<?php echo (int)$cf['id']; ?>"><?php echo s($cf['nombre']); ?></label>

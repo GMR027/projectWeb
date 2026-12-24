@@ -114,8 +114,8 @@ $ceBadgeInk = fn(string $c): string => \Classes\Color::ink($c, '#ffffff');
         <table>
             <thead>
                 <tr>
-                    <?php foreach ($columnasTabla as $c): ?>
-                        <th style="width:<?php echo round(($pesos[$c['k']] ?? 8) * 100 / $sumaPesos, 1); ?>%"><?php echo htmlspecialchars($c['k'] === 'restriccion' && !$c['propio'] ? 'Restric.' : ($c['k'] === 'fecha_inicio' && !$c['propio'] ? 'Inicio' : ($c['k'] === 'fecha_fin' && !$c['propio'] ? 'Fin' : $c['n']))); ?></th>
+                    <?php foreach ($columnasTabla as $c): $hexTit = !empty($c['campo']) ? \Classes\CamposPersonalizados::colorTitulo($c['campo']) : ''; ?>
+                        <th style="width:<?php echo round(($pesos[$c['k']] ?? 8) * 100 / $sumaPesos, 1); ?>%<?php echo $hexTit !== '' ? ';background-color:' . s($hexTit) . ';color:' . s(\Classes\Color::tinta($hexTit)) : ''; ?>"><?php echo htmlspecialchars($c['k'] === 'restriccion' && !$c['propio'] ? 'Restric.' : ($c['k'] === 'fecha_inicio' && !$c['propio'] ? 'Inicio' : ($c['k'] === 'fecha_fin' && !$c['propio'] ? 'Fin' : $c['n']))); ?></th>
                     <?php endforeach; ?>
                 </tr>
             </thead>

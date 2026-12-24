@@ -52,7 +52,7 @@ $nRechazados = count(array_filter($paquetes, fn($p) => $p->estatus === 'rechazad
     <?php else: ?>
         <div class="tabla-wrapper"><table class="tabla tabla-submittals" <?php echo $cp['agrupar'] ? '' : pag_attr($proyecto); ?>>
             <thead><tr>
-                <?php foreach ($cols as $c): ?><th class="<?php echo $c['movil'] ? '' : 'hide-m'; ?>"><?php echo s($c['n']); ?></th><?php endforeach; ?>
+                <?php foreach ($cols as $c): ?><th class="<?php echo $c['movil'] ? '' : 'hide-m'; ?>"<?php echo !empty($c['campo']) ? \Classes\CamposPersonalizados::estiloTitulo($c['campo']) : ''; ?>><?php echo s($c['n']); ?></th><?php endforeach; ?>
             </tr></thead>
             <tbody>
             <?php foreach ($paquetes as $p): ?>

@@ -11,6 +11,9 @@ class ListaDiseno
 {
     use AccesoDb;
 
+    /** Clave interna del diseño del Lookahead que marca dónde va la rejilla fija de semanas y días */
+    public const LOOKAHEAD_REJILLA = '__rejilla';
+
     /** herramienta => [título, entidad de campos personalizados, ruta de la lista, ordenable?, obligatorias, clave => [nombre genérico, ¿se ve en móvil?]] */
     public const HERRAMIENTAS = [
         'submittals' => ['Submittals', 'submittal', '/submittals', true, ['numero', 'acciones'], [
@@ -23,7 +26,7 @@ class ListaDiseno
         'punch' => ['Punch list', 'punch', '/punch', true, ['titulo'], [
             'severidad' => ['Severidad', true], 'titulo' => ['Pendiente', true], 'estado' => ['Estado', true], 'categoria' => ['Categoría', true],
             'ubicacion' => ['Ubicación', true], 'responsable' => ['Responsable', true], 'limite' => ['Fecha límite', true], 'emision' => ['Fecha de emisión', true]]],
-        'lookahead' => ['Lookahead', 'actividad', '/lookahead', false, ['actividad'], [
+        'lookahead' => ['Lookahead', 'actividad', '/lookahead', true, ['actividad'], [
             'id' => ['ID (EDT)', true], 'actividad' => ['Actividad', true], 'comp' => ['% Comp', true], 'pta' => ['PTA', false], 'limitaciones' => ['Limitaciones', false]]],
     ];
 
@@ -46,10 +49,31 @@ class ListaDiseno
     private static function validas(int $pid, string $herramienta): array
     {
         $v = self::HERRAMIENTAS[$herramienta][5];
-        if (self::HERRAMIENTAS[$herramienta][3]) {   // sin orden propio (Lookahead) no hay dónde poner columnas nuevas: ahí los campos solo filtran
-            foreach (CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)) as $c) $v['cp_' . $c['id']] = [$c['nombre'], true];
-        }
+        if ($herramienta === 'lookahead') $v[self::LOOKAHEAD_REJILLA] = ['Semanas y días', false];
+        foreach (CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)) as $c) $v['cp_' . $c['id']] = [$c['nombre'], true];
         return $v;
+    }
+
+    /** Diseño clásico del Lookahead: datos a la izquierda, campos personalizados, la rejilla fija y Limitaciones a la derecha */
+    private static function lookaheadPorDefecto(int $pid): array
+    {
+        $lista = [['k' => 'id', 'n' => ''], ['k' => 'actividad', 'n' => '']];
+        foreach (CamposPersonalizados::deProyecto($pid, 'actividad') as $c) $lista[] = ['k' => 'cp_' . $c['id'], 'n' => ''];
+        $lista[] = ['k' => self::LOOKAHEAD_REJILLA, 'n' => ''];
+        $lista[] = ['k' => 'limitaciones', 'n' => ''];
+        $lista[] = ['k' => 'comp', 'n' => ''];
+        $lista[] = ['k' => 'pta', 'n' => ''];
+        return $lista;
+    }
+
+    /** Garantiza que el diseño del Lookahead tenga el marcador de la rejilla (si no, lo pone tras Actividad) */
+    private static function lookaheadConMarcador(array $lista): array
+    {
+        foreach ($lista as $c) if (($c['k'] ?? '') === self::LOOKAHEAD_REJILLA) return $lista;
+        $pos = count($lista);
+        foreach ($lista as $i => $c) if (($c['k'] ?? '') === 'actividad') { $pos = $i + 1; break; }
+        array_splice($lista, $pos, 0, [['k' => self::LOOKAHEAD_REJILLA, 'n' => '']]);
+        return $lista;
     }
 
     /** Diseño guardado [{k, n}] o null */
@@ -67,11 +91,17 @@ class ListaDiseno
         $validas = self::validas($pid, $herramienta);
         $lista = self::guardado($pid, $herramienta);
         if (!$lista) {
-            $lista = array_map(fn($k) => ['k' => $k, 'n' => ''], self::clasico($herramienta));
-            $cps = !self::HERRAMIENTAS[$herramienta][3] ? [] : array_map(fn($id) => ['k' => 'cp_' . $id, 'n' => ''], array_keys(CamposPersonalizados::deProyecto($pid, self::entidad($herramienta))));
-            $pos = count($lista);
-            foreach ($lista as $i => $c) if ($c['k'] === 'acciones') $pos = $i;
-            array_splice($lista, $pos, 0, $cps);
+            if ($herramienta === 'lookahead') {
+                $lista = self::lookaheadPorDefecto($pid);
+            } else {
+                $lista = array_map(fn($k) => ['k' => $k, 'n' => ''], self::clasico($herramienta));
+                $cps = array_map(fn($id) => ['k' => 'cp_' . $id, 'n' => ''], array_keys(CamposPersonalizados::deProyecto($pid, self::entidad($herramienta))));
+                $pos = count($lista);
+                foreach ($lista as $i => $c) if ($c['k'] === 'acciones') $pos = $i;
+                array_splice($lista, $pos, 0, $cps);
+            }
+        } elseif ($herramienta === 'lookahead') {
+            $lista = self::lookaheadConMarcador($lista);
         }
         $out = [];
         foreach (self::normalizar($pid, $herramienta, $lista) as $c) {
@@ -89,6 +119,34 @@ class ListaDiseno
         $por = [];
         foreach ($cols as $c) $por[$c['k']] = $c;
         return ['cols' => $cols, 'por' => $por];
+    }
+
+    /**
+     * Diseño del Lookahead ya separado para pintar: bloques en orden (columnas, Limitaciones y la rejilla fija)
+     * y las columnas fijas de la rejilla (% Comp y PTA). La rejilla se coloca donde esté el marcador.
+     */
+    public static function lookaheadPartes(int $pid): array
+    {
+        $cols = self::columnas($pid, 'lookahead');
+        $por = [];
+        foreach ($cols as $c) $por[$c['k']] = $c;
+        $bloques = [];
+        $comp = null; $pta = null;
+        foreach ($cols as $c) {
+            $k = $c['k'];
+            if ($k === self::LOOKAHEAD_REJILLA) {
+                $bloques[] = ['tipo' => 'rejilla'];
+            } elseif ($k === 'comp') {
+                $comp = $c;
+            } elseif ($k === 'pta') {
+                $pta = $c;
+            } elseif ($k === 'limitaciones') {
+                $bloques[] = ['tipo' => 'limitaciones', 'col' => $c];
+            } else {
+                $bloques[] = ['tipo' => 'columna', 'col' => $c];
+            }
+        }
+        return ['cols' => $cols, 'por' => $por, 'bloques' => $bloques, 'comp' => $comp, 'pta' => $pta];
     }
 
     /** Para el formulario de diseño: todas las columnas posibles, las activas primero y en su orden */
@@ -113,13 +171,14 @@ class ListaDiseno
             $k = (string)($e['k'] ?? '');
             if (!isset($validas[$k]) || isset($vistas[$k])) continue;
             $vistas[$k] = true;
-            $n = mb_substr(trim(strip_tags((string)($e['n'] ?? ''))), 0, 60);
+            $n = $k === self::LOOKAHEAD_REJILLA ? '' : mb_substr(trim(strip_tags((string)($e['n'] ?? ''))), 0, 60);
             $out[] = ['k' => $k, 'n' => $n === $validas[$k][0] ? '' : $n];
         }
         foreach (self::HERRAMIENTAS[$herramienta][4] as $k) {
             if (isset($vistas[$k])) continue;
             $k === 'acciones' ? $out[] = ['k' => $k, 'n' => ''] : array_unshift($out, ['k' => $k, 'n' => '']);
         }
+        if ($herramienta === 'lookahead') $out = self::lookaheadConMarcador($out);
         if (!self::HERRAMIENTAS[$herramienta][3]) {   // sin orden propio: se respeta el del catálogo
             $pos = array_flip(array_keys($validas));
             usort($out, fn($a, $b) => $pos[$a['k']] <=> $pos[$b['k']]);
@@ -131,7 +190,7 @@ class ListaDiseno
     {
         if (!self::existe($herramienta)) return false;
         $cols = self::normalizar($pid, $herramienta, $columnas);
-        $cpsAct = !self::HERRAMIENTAS[$herramienta][3] ? [] : array_keys(CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)));
+        $cpsAct = array_keys(CamposPersonalizados::deProyecto($pid, self::entidad($herramienta)));
         $esClasico = !array_filter(array_column($cols, 'n')) && array_column($cols, 'k') === self::clasico($herramienta) && !$cpsAct;
         $h = self::esc($herramienta);
         if ($esClasico) return (bool)self::db()->query("DELETE FROM disenos_lista WHERE proyecto_id = $pid AND herramienta = '$h'");
@@ -156,10 +215,17 @@ class ListaDiseno
         $lista = self::guardado($pid, $herramienta);
         if (!$lista) return false;
         foreach ($lista as $c) if (($c['k'] ?? '') === $clave) return true;
-        $pos = count($lista);
-        foreach ($lista as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        $pos = self::posicionInsercion($herramienta, $lista);
         array_splice($lista, $pos, 0, [['k' => $clave, 'n' => '']]);
         return self::guardar($pid, $herramienta, $lista);
+    }
+
+    /** Dónde entran las columnas nuevas: antes de «acciones» (listas) o antes de la rejilla (Lookahead) */
+    private static function posicionInsercion(string $herramienta, array $lista): int
+    {
+        $clave = $herramienta === 'lookahead' ? self::LOOKAHEAD_REJILLA : 'acciones';
+        foreach ($lista as $i => $c) if (($c['k'] ?? '') === $clave) return $i;
+        return count($lista);
     }
 
     /**
@@ -185,8 +251,7 @@ class ListaDiseno
             }
             $nuevo[] = $c;
         }
-        $pos = count($nuevo);
-        foreach ($nuevo as $i => $c) if (($c['k'] ?? '') === 'acciones') { $pos = $i; break; }
+        $pos = self::posicionInsercion($herramienta, $nuevo);
         $faltan = [];
         foreach ($campos as $id => $c) {
             $k = 'cp_' . $id;

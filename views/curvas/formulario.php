@@ -54,6 +54,14 @@
                     <?php foreach (CP::TIPOS as $k => $t): ?><option value="<?php echo $k; ?>" <?php echo $curva->tipo_curva === $k ? 'selected' : ''; ?>><?php echo s($t); ?></option><?php endforeach; ?>
                 </select>
             </div>
+            <div class="campo">
+                <?php $estActual = \Classes\CurvasEstilo::norm($curva->estilo_grafica ?? 'clasico'); ?>
+                <label for="estilo_grafica">Estilo de la gráfica</label>
+                <select id="estilo_grafica" name="estilo_grafica">
+                    <?php foreach (\Classes\CurvasEstilo::ESTILOS as $ek => $ee): ?><option value="<?php echo s($ek); ?>" data-desc="<?php echo s($ee['descripcion']); ?>" <?php echo $estActual === $ek ? 'selected' : ''; ?>><?php echo s($ee['nombre']); ?></option><?php endforeach; ?>
+                </select>
+                <small class="text-muted" id="estilo-grafica-ayuda"><?php echo s(\Classes\CurvasEstilo::ESTILOS[$estActual]['descripcion']); ?> Se aplica a la vista y a las exportaciones PDF, XLSX y ODS.</small>
+            </div>
         </div>
         <p class="text-muted text-sm">Por defecto se usan las fechas del programa de obra (<?php echo formatear_fecha($proyecto->fecha_inicio); ?> → <?php echo formatear_fecha($proyecto->fecha_fin); ?>). Las semanas se recalculan solas al cambiar las fechas; el planeado siempre suma la cantidad total.</p>
         <p class="text-muted text-sm" id="semanas-info"></p>
@@ -61,6 +69,13 @@
     </form>
 </div>
 <script>
+(function () {
+    const es = document.getElementById('estilo_grafica'), ea = document.getElementById('estilo-grafica-ayuda');
+    if (es && ea) {
+        const pintar = () => { const o = es.options[es.selectedIndex]; if (o && o.dataset.desc) ea.textContent = o.dataset.desc + ' Se aplica a la vista y a las exportaciones PDF, XLSX y ODS.'; };
+        es.addEventListener('change', pintar);
+    }
+})();
 (function () {
     const i = document.getElementById('fecha_inicio'), f = document.getElementById('fecha_fin'), t = document.getElementById('semanas-info');
     const calc = () => {

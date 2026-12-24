@@ -1480,7 +1480,7 @@
                 if ((d.movidas || 0) > 0) {
                     contexto.recargar({ foco: 'a' + id, flash: 'Monitoreo automático aplicado: fechas actualizadas' });
                 } else {
-                    toast(d.mensaje || (activo ? 'Monitoreo automático activado' : 'Monitoreo automático desactivado'));
+                    prgRefrescar({ flash: d.mensaje || (activo ? 'Monitoreo automático activado' : 'Monitoreo automático desactivado') });
                 }
                 return;
             }

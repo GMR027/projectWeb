@@ -29,6 +29,20 @@ class PersonalizacionController
                 $cols = [];
                 foreach ((array)($_POST['columnas'] ?? []) as $c) if (is_array($c) && !empty($c['k'])) $cols[] = ['k' => (string)$c['k'], 'n' => (string)($c['n'] ?? '')];
                 if (!ListaDiseno::guardar($pid, $herr, $cols)) $error = 'No se pudo guardar el diseño (¿falta aplicar la migración de personalización?)';
+                // Color del título de los campos personalizados activos, cambiado desde esta misma ventana.
+                $colores = $_POST['colores'] ?? [];
+                $sinColor = $_POST['sin_color'] ?? [];
+                if ($error === '' && is_array($colores) && $colores) {
+                    $camposProy = CamposPersonalizados::deProyecto($pid);
+                    $entidadHerr = ListaDiseno::entidad($herr);
+                    foreach ($colores as $cid => $hex) {
+                        $cid = (int)$cid;
+                        $campo = $camposProy[$cid] ?? null;
+                        if (!$campo || ($campo['entidad'] ?? '') !== $entidadHerr) continue;
+                        $color = !empty($sinColor[$cid]) ? '' : texto_param($hex);
+                        CamposPersonalizados::fijarColor($pid, $cid, $color);
+                    }
+                }
             }
             if ($error === '') {
                 header('Location: ' . ListaDiseno::HERRAMIENTAS[$herr][2] . '?proyecto=' . $pid);
@@ -67,7 +81,8 @@ class PersonalizacionController
     public static function guardarCampo()
     {
         $p = proyecto_de_peticion(true);
-        [$ok, $msg] = CamposPersonalizados::guardar((int)$p->id, (int)($_POST['id'] ?? 0), texto_param($_POST['entidad'] ?? ''), texto_param($_POST['nombre'] ?? ''), (string)($_POST['tipo'] ?? 'texto'), texto_param($_POST['opciones'] ?? ''));
+        $color = !empty($_POST['sin_color']) ? '' : texto_param($_POST['color'] ?? '');
+        [$ok, $msg] = CamposPersonalizados::guardar((int)$p->id, (int)($_POST['id'] ?? 0), texto_param($_POST['entidad'] ?? ''), texto_param($_POST['nombre'] ?? ''), (string)($_POST['tipo'] ?? 'texto'), texto_param($_POST['opciones'] ?? ''), $color);
         header('Location: /campos?proyecto=' . $p->id . ($ok ? '&ok=1' : '&error=' . urlencode($msg)));
         exit;
     }

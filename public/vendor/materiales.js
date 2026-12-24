@@ -93,7 +93,10 @@
             if (!el) return '';
             return el.options[el.selectedIndex]?.textContent?.trim() || '';
         };
-        const marcar = (sel, valor) => { const el = q(sel); if (el) el.textContent = valor || '—'; };
+        const marcar = (sel, valor) => {
+            const el = q(sel);
+            if (el && !el.matches('input, select, textarea')) el.textContent = valor || '—';
+        };
 
         let imagenUrl = '';
         const actualizarImagen = () => {
@@ -143,7 +146,7 @@
                 chipCompraBox.classList.toggle('is-success', val('compra') === 'comprado');
                 chipCompraBox.classList.toggle('is-warning', val('compra') !== 'comprado');
             }
-            const prevCompra = q('[data-mat-preview-compra]');
+            const prevCompra = q('.mat-preview [data-mat-preview-compra]');
             if (prevCompra) {
                 prevCompra.classList.toggle('is-success', val('compra') === 'comprado');
                 prevCompra.classList.toggle('is-warning', val('compra') !== 'comprado');

@@ -1,0 +1,301 @@
+// Estilos de las gráficas de Curvas de productividad, Curva S y Gráfica maestra.
+// Capa nueva y aislada (.curvas-*): no reemplaza los estilos clásicos de
+// _lookahead.scss que comparten otras herramientas (Costos, etc.).
+
+.curvas-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+    padding: 1.6rem;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1.4rem;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 0.2rem;
+        background: linear-gradient(90deg, var(--primary, #f97316), var(--secondary, #0284c7));
+        opacity: .75;
+        pointer-events: none;
+    }
+}
+
+.curvas-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem 1.6rem;
+}
+
+.curvas-marca { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+
+.curvas-icono {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.8rem;
+    height: 3.8rem;
+    border-radius: 1rem;
+    background: var(--primary-soft, rgba(249, 115, 22, .16));
+    color: var(--primary-ink, var(--primary));
+    font-size: 1.6rem;
+}
+
+.curvas-marca-txt { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.curvas-etiqueta { font-weight: 700; font-size: 1.45rem; line-height: 1.2; }
+.curvas-meta { color: var(--text-muted); font-size: 1.15rem; }
+
+.curvas-herramientas { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+
+.curvas-estilo-campo {
+    display: inline-flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .2rem .3rem .2rem .9rem;
+    border: 1px solid var(--border);
+    border-radius: .9rem;
+    background: var(--surface-raised);
+    font-size: 1.2rem;
+    color: var(--text-muted);
+}
+
+.curvas-estilo-txt { font-weight: 600; }
+
+.curvas-estilo {
+    min-height: 3.2rem;
+    padding: .3rem 2.4rem .3rem .8rem;
+    border: 0;
+    border-radius: .7rem;
+    background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2394a3b8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .8rem center / 1rem;
+    color: var(--text);
+    font: inherit;
+    font-size: 1.25rem;
+    font-weight: 600;
+    appearance: none;
+    cursor: pointer;
+
+    &:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    &:disabled { opacity: .6; cursor: progress; }
+}
+
+.curvas-estilo-fijo {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem .9rem;
+    border-radius: .8rem;
+    background: var(--surface-raised);
+    color: var(--text-muted);
+    font-size: 1.2rem;
+}
+
+.curvas-btn { gap: .5rem; font-size: 1.2rem; }
+.curvas-btn i { font-size: 1.15rem; }
+
+.curvas-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: .8rem;
+}
+
+.curvas-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+    min-width: 0;
+    padding: .9rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--surface-raised);
+
+    &.is-primario { border-color: var(--primary-line, var(--border)); background: var(--primary-soft, var(--surface-raised)); }
+    &.is-bien .curvas-kpi-valor { color: var(--success-ink, var(--success)); }
+    &.is-mal .curvas-kpi-valor { color: var(--danger-ink, var(--danger)); }
+    &.is-alerta .curvas-kpi-valor { color: var(--warning-ink, var(--warning)); }
+}
+
+.curvas-kpi-etiqueta {
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    line-height: 1.25;
+}
+
+.curvas-kpi-valor {
+    font-family: 'Space Grotesk', 'Inter', sans-serif;
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+    overflow-wrap: anywhere;
+}
+
+.curvas-nota { margin: 0; }
+
+.curvas-lienzo {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    canvas { max-width: 100%; }
+}
+
+.curvas-tooltip {
+    position: absolute;
+    z-index: 5;
+    left: 0;
+    top: 0;
+    min-width: 15rem;
+    max-width: min(32rem, 90%);
+    padding: .8rem 1rem;
+    border: 1px solid var(--border-accent, var(--border));
+    border-radius: 1rem;
+    background: var(--surface-raised, var(--surface));
+    color: var(--text);
+    box-shadow: var(--shadow-lg, 0 10px 30px rgba(0, 0, 0, .25));
+    font-size: 1.2rem;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .12s ease;
+
+    &.is-visible { opacity: 1; }
+}
+
+.curvas-tooltip-titulo {
+    margin-bottom: .4rem;
+    color: var(--text-muted);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    text-transform: uppercase;
+}
+
+.curvas-tooltip-filas { display: flex; flex-direction: column; gap: .35rem; }
+
+.curvas-tooltip-fila {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .6rem;
+}
+
+.curvas-tooltip-punto {
+    width: .8rem;
+    height: .8rem;
+    border-radius: 50%;
+    background: var(--c, #94a3b8);
+    box-shadow: 0 0 0 2px var(--surface-raised, var(--surface));
+}
+
+.curvas-tooltip-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.curvas-tooltip-valor { font-family: 'Fira Code', monospace; font-weight: 700; white-space: nowrap; }
+
+.curvas-tooltip-pie {
+    margin-top: .55rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 1.15rem;
+    &.es-bien { color: var(--success-ink, var(--success)); }
+    &.es-mal { color: var(--danger-ink, var(--danger)); }
+}
+
+.curvas-leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem .7rem;
+    padding-top: .2rem;
+
+    &[hidden] { display: none; }
+}
+
+.curvas-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    max-width: 100%;
+    padding: .4rem .8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: border-color .15s ease, opacity .15s ease, background .15s ease;
+
+    &:hover { border-color: var(--primary-line, var(--border-accent)); background: var(--surface-hover); }
+    &:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    &.is-off { opacity: .45; }
+    &.is-off .curvas-chip-texto { text-decoration: line-through; }
+}
+
+.curvas-chip-texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 30rem; }
+
+.curvas-chip-muestra {
+    flex: none;
+    display: inline-block;
+    &.es-linea { width: 2.2rem; height: 0; border-top: .3rem solid var(--c, #94a3b8); border-radius: 1rem; }
+    &.es-barra { width: 1.1rem; height: 1.2rem; border-radius: .25rem; background: var(--c, #94a3b8); }
+}
+
+.curvas-estado {
+    display: block;
+    min-height: 1.2rem;
+    margin-top: -.4rem;
+    color: var(--text-muted);
+    font-size: 1.15rem;
+
+    &:empty { display: none; }
+    &.is-error { color: var(--danger-ink, var(--danger)); }
+}
+
+.curvas-card.is-pantalla-completa {
+    position: fixed;
+    inset: 1.6rem;
+    z-index: 1200;
+    max-height: none;
+    overflow: auto;
+    box-shadow: var(--shadow-lg, 0 20px 50px rgba(0, 0, 0, .4));
+
+    .curvas-lienzo { min-height: 30rem; }
+}
+
+.curvas-card[data-estilo="alto-contraste"] {
+    border-color: var(--text-muted);
+
+    .curvas-chip { border-color: var(--text-muted); }
+}
+
+@media (max-width: 64rem) {
+    .curvas-card { padding: 1.2rem 1rem; }
+    .curvas-encabezado { align-items: flex-start; }
+    .curvas-herramientas { width: 100%; justify-content: space-between; }
+    .curvas-estilo-campo { flex: 1 1 auto; }
+    .curvas-estilo { flex: 1 1 auto; min-width: 0; }
+
+    // Chart.js sin proporción fija en móvil para los estilos nuevos: altura propia
+    .curvas-card:not([data-estilo="clasico"]) .curvas-lienzo {
+        height: 42rem;
+        min-height: 34rem;
+    }
+
+    .curvas-card:not([data-estilo="clasico"]) .curvas-lienzo canvas { max-width: 100%; }
+
+    .curvas-card.is-pantalla-completa {
+        inset: .6rem;
+        .curvas-lienzo { height: calc(100vh - 22rem) !important; min-height: 26rem; }
+    }
+}
+
+@media (max-width: 48rem) {
+    .curvas-btn-txt { display: none; }
+    .curvas-btn { padding: .5rem .7rem; }
+    .curvas-kpi-valor { font-size: 1.7rem; }
+    .curvas-chip-texto { max-width: 20rem; }
+}

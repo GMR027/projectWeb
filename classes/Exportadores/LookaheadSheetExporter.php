@@ -51,36 +51,78 @@ class LookaheadSheetExporter extends BaseExporter
         $cfg = $d['config'];
         $hoja->setTitle(mb_substr(preg_replace('/[\\\\\/?*:\[\]]/', ' ', $cfg->nombreHerramienta()), 0, 31));
 
-        // Mapa de columnas: A=ID, B=Actividad, semana actual, %Comp, PTA, 4 semanas, limitaciones
-        $col = 3;
-        $colDia = [];   // fecha => índice de columna
-        $colSemIni = [];
-        foreach ($semanas as $i => $sem) {
-            $colSemIni[$i] = $col;
-            foreach ($sem['dias'] as $dia) {
-                $colDia[$dia['fecha']] = $col++;
-            }
-            if ($i === 0) {
-                $colComp = $col++;
-                $colPta = $col++;
+        // Diseño del Lookahead: bloques en orden alrededor de la rejilla fija
+        $partes = \Classes\ListaDiseno::lookaheadPartes((int)$p->id);
+        $cpValores = [];
+        foreach ($partes['cols'] as $c) {
+            if (!empty($c['campo'])) { $cpValores = \Classes\CamposPersonalizados::valores((int)$p->id, 'actividad'); break; }
+        }
+        $bloques = [];
+        foreach ($partes['bloques'] as $b) {
+            if ($b['tipo'] === 'limitaciones' && empty($tipos)) continue;
+            $bloques[] = $b;
+        }
+        $compCol = $partes['comp'] ?? null;
+        $ptaCol = $partes['pta'] ?? null;
+        $verComp = $compCol !== null;
+        $verPta = $ptaCol !== null;
+        $compLabel = $verComp ? $compCol['n'] : '';
+        $ptaLabel = $verPta ? (!empty($ptaCol['propio']) ? $ptaCol['n'] : $cfg->pta()) : '';
+        $L = fn(int $c) => Coordinate::stringFromColumnIndex($c);
+
+        // Mapa de columnas según el diseño
+        $col = 1;
+        $mapCol = [];
+        $mapTipoIni = []; $mapTipoFin = []; $mapTipo = [];
+        $mapGridIni = []; $mapGridFin = [];
+        $colDia = [];
+        $mapComp = null; $mapPta = null;
+        $anchoCols = [];
+        foreach ($bloques as $bi => $b) {
+            if ($b['tipo'] === 'columna') {
+                $k = $b['col']['k'];
+                $mapCol[$k] = $col;
+                $anchoCols[$col] = $k === 'id' ? 8 : ($k === 'actividad' ? 62 : 22);
+                $col++;
+            } elseif ($b['tipo'] === 'limitaciones') {
+                $mapTipoIni[$bi] = $col;
+                foreach ($tipos as $t) {
+                    $mapTipo[$t->id] = $col;
+                    $anchoCols[$col] = 4;
+                    $col++;
+                }
+                $mapTipoFin[$bi] = $col - 1;
+            } else {
+                $mapGridIni[$bi] = $col;
+                foreach ($semanas as $i => $sem) {
+                    foreach ($sem['dias'] as $dia) {
+                        $colDia[$dia['fecha']] = $col;
+                        $anchoCols[$col] = 3.6;
+                        $col++;
+                    }
+                    if ($i === 0) {
+                        if ($verComp) { $mapComp = $col; $anchoCols[$col] = 7; $col++; }
+                        if ($verPta) { $mapPta = $col; $anchoCols[$col] = 5; $col++; }
+                    }
+                }
+                $mapGridFin[$bi] = $col - 1;
             }
         }
-        $colTipoIni = $col;
-        $ultima = $colTipoIni + count($tipos) - 1;
-        $L = fn(int $c) => Coordinate::stringFromColumnIndex($c);
+        $ultima = $col - 1;
 
         $azulOscuro = '0A2A6B';
         $azul = '0B6FC0';
         $gris = 'D9D9D9';
         $relleno = fn(string $rango, string $color) => $hoja->getStyle($rango)->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB($color);
 
-        // ---- Encabezado ----
-        $hoja->mergeCells('A1:B5');
-        $hoja->setCellValue('A1', $p->nombre . "\nInicio: " . date('d/m/Y', strtotime($p->fecha_inicio))
+        // ---- Encabezado superior ----
+        $hoja->mergeCells('A1:' . $L($ultima) . '1');
+        $hoja->setCellValue('A1', $p->nombre . "   Inicio: " . date('d/m/Y', strtotime($p->fecha_inicio))
             . '   Fin: ' . date('d/m/Y', strtotime($p->fecha_fin))
             . "\nGenerado: " . date('d/m/Y H:i') . etiqueta_corte_exportacion(' · '));
-        $hoja->getStyle('A1')->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_BOTTOM);
-        // Logos en la parte superior del bloque: empresa a la izquierda y contratista a su derecha
+        $hoja->getStyle('A1')->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
+        $hoja->getStyle('A1')->getFont()->setBold(true)->setSize(10);
+        $relleno('A1:' . $L($ultima) . '1', $gris);
         foreach ([[$p->logoEmpresa(), 'A1', 4], [$p->contratista_logo, 'B1', 260]] as [$logo, $celda, $offX]) {
             $ruta = $logo ? __DIR__ . '/../../public/build/img/logos/' . basename($logo) : null;
             if ($ruta && is_file($ruta)) {
@@ -90,120 +132,176 @@ class LookaheadSheetExporter extends BaseExporter
                     $ruta = $tmp;
                 }
                 $dr = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
-                $dr->setPath($ruta)->setCoordinates($celda)->setHeight(48)->setOffsetX($offX)->setOffsetY(4)->setWorksheet($hoja);
+                $dr->setPath($ruta)->setCoordinates($celda)->setHeight(30)->setOffsetX($offX)->setOffsetY(4)->setWorksheet($hoja);
             }
         }
-        $hoja->getStyle('A1')->getFont()->setBold(true);
-        $relleno('A1:B5', $gris);
 
-        $hoja->mergeCells($L(3) . '1:' . $L($colTipoIni - 1) . '1');
-        $hoja->setCellValue($L(3) . '1', $cfg->tituloBanner($p));
-        $hoja->mergeCells($L($colTipoIni) . '1:' . $L($ultima) . '1');
-        $hoja->setCellValue($L($colTipoIni) . '1', 'Limitaciones');
-        $relleno('C1:' . $L($ultima) . '1', $azulOscuro);
-        $hoja->getStyle('C1:' . $L($ultima) . '1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
-        $hoja->getStyle('C1:' . $L($ultima) . '1')->getAlignment()->setHorizontal('center')->setVertical('center');
-
-        foreach ($semanas as $i => $sem) {
-            $ini = $colSemIni[$i];
-            $fin = $ini + 6;
-            $hoja->mergeCells($L($ini) . '2:' . $L($fin) . '2');
-            $hoja->setCellValue($L($ini) . '2', $sem['etiqueta'] . ' · S' . $sem['iso']);
-            $relleno($L($ini) . '2:' . $L($fin) . '2', $i === 0 ? '0A8FB0' : $azul);
-            $hoja->mergeCells($L($ini) . '3:' . $L($fin) . '3');
-            $hoja->setCellValue($L($ini) . '3', $sem['mes']);
-            foreach ($sem['dias'] as $k => $dia) {
-                $c = $L($ini + $k);
-                $hoja->setCellValue($c . '4', $dia['numero']);
-                $hoja->setCellValue($c . '5', $dia['letra']);
-                if (!$dia['habil']) $relleno($c . '4:' . $c . '5', 'BFBFBF');
-                else $relleno($c . '4:' . $c . '5', $gris);
+        // ---- Cabecera de la tabla: filas 2-5 ----
+        foreach ($bloques as $bi => $b) {
+            if ($b['tipo'] === 'columna') {
+                $cl = $L($mapCol[$b['col']['k']]);
+                $hoja->mergeCells($cl . '2:' . $cl . '5');
+                $hoja->setCellValue($cl . '2', $b['col']['n']);
+                $hoja->getStyle($cl . '2')->getFont()->setBold(true);
+                $hoja->getStyle($cl . '2')->getAlignment()->setHorizontal('center')->setVertical('center')->setWrapText(true);
+                $hexTit = !empty($b['col']['campo']) ? \Classes\CamposPersonalizados::colorTitulo($b['col']['campo']) : '';
+                $relleno($cl . '2:' . $cl . '5', $hexTit !== '' ? ltrim($hexTit, '#') : $gris);
+                if ($hexTit !== '') $hoja->getStyle($cl . '2')->getFont()->getColor()->setRGB(ltrim(\Classes\Color::tinta($hexTit), '#'));
+            } elseif ($b['tipo'] === 'limitaciones') {
+                $ini = $mapTipoIni[$bi]; $fin = $mapTipoFin[$bi];
+                $hoja->mergeCells($L($ini) . '2:' . $L($fin) . '3');
+                $hoja->setCellValue($L($ini) . '2', $b['col']['n']);
+                $relleno($L($ini) . '2:' . $L($fin) . '3', $azulOscuro);
+                $hoja->getStyle($L($ini) . '2')->getFont()->setBold(true)->setSize(12)->getColor()->setRGB('FFFFFF');
+                $hoja->getStyle($L($ini) . '2')->getAlignment()->setHorizontal('center')->setVertical('center');
+                foreach ($tipos as $t) {
+                    $cl = $L($mapTipo[$t->id]);
+                    $hoja->mergeCells($cl . '4:' . $cl . '5');
+                    $hoja->setCellValue($cl . '4', $t->nombre);
+                    $hoja->getStyle($cl . '4')->getAlignment()->setTextRotation(90)->setHorizontal('center')->setVertical('center');
+                    $relleno($cl . '4:' . $cl . '5', $azul);
+                    $hoja->getStyle($cl . '4')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+                }
+            } else {
+                $ini = $mapGridIni[$bi]; $fin = $mapGridFin[$bi];
+                $hoja->mergeCells($L($ini) . '2:' . $L($fin) . '2');
+                $hoja->setCellValue($L($ini) . '2', $cfg->tituloBanner($p));
+                $relleno($L($ini) . '2:' . $L($fin) . '2', $azulOscuro);
+                $hoja->getStyle($L($ini) . '2')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('FFFFFF');
+                $hoja->getStyle($L($ini) . '2')->getAlignment()->setHorizontal('center')->setVertical('center');
+                foreach ($semanas as $i => $sem) {
+                    $cIni = $colDia[$sem['dias'][0]['fecha']];
+                    $cFin = $colDia[$sem['dias'][6]['fecha']];
+                    $hoja->mergeCells($L($cIni) . '3:' . $L($cFin) . '3');
+                    $hoja->setCellValue($L($cIni) . '3', $sem['etiqueta'] . ' · S' . $sem['iso']);
+                    $relleno($L($cIni) . '3:' . $L($cFin) . '3', $i === 0 ? '0A8FB0' : $azul);
+                    $hoja->getStyle($L($cIni) . '3')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
+                    $hoja->getStyle($L($cIni) . '3')->getAlignment()->setHorizontal('center')->setVertical('center');
+                    $hoja->mergeCells($L($cIni) . '4:' . $L($cFin) . '4');
+                    $hoja->setCellValue($L($cIni) . '4', $sem['mes']);
+                    $hoja->getStyle($L($cIni) . '4')->getAlignment()->setHorizontal('center')->setVertical('center');
+                    foreach ($sem['dias'] as $dia) {
+                        $cd = $L($colDia[$dia['fecha']]);
+                        $hoja->setCellValue($cd . '5', $dia['numero'] . "\n" . $dia['letra']);
+                        $relleno($cd . '5', $dia['habil'] ? $gris : 'BFBFBF');
+                        $hoja->getStyle($cd . '5')->getAlignment()->setHorizontal('center')->setVertical('center')->setWrapText(true);
+                    }
+                    if ($i === 0) {
+                        foreach ([[$mapComp, $compLabel], [$mapPta, $ptaLabel]] as [$cc, $txt]) {
+                            if ($cc === null) continue;
+                            $cl = $L($cc);
+                            $hoja->mergeCells($cl . '3:' . $cl . '5');
+                            $hoja->setCellValue($cl . '3', $txt);
+                            $relleno($cl . '3:' . $cl . '5', $gris);
+                            $hoja->getStyle($cl . '3')->getFont()->setBold(true)->getColor()->setRGB('000000');
+                            $hoja->getStyle($cl . '3')->getAlignment()->setHorizontal('center')->setVertical('center');
+                        }
+                    }
+                }
             }
         }
-        $hoja->getStyle('C2:' . $L($colPta) . '2')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        $hoja->getStyle('C2:' . $L($ultima) . '5')->getAlignment()->setHorizontal('center')->setVertical('center');
+        $hoja->getStyle('A2:' . $L($ultima) . '5')->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
 
-        foreach ([[$colComp, '% Comp'], [$colPta, $cfg->pta()]] as [$c, $txt]) {
-            $hoja->mergeCells($L($c) . '2:' . $L($c) . '5');
-            $hoja->setCellValue($L($c) . '2', $txt);
-            $relleno($L($c) . '2:' . $L($c) . '5', $gris);
-            $hoja->getStyle($L($c) . '2')->getFont()->setBold(true)->getColor()->setRGB('000000');
-        }
-        foreach ($tipos as $k => $t) {
-            $c = $L($colTipoIni + $k);
-            $hoja->mergeCells($c . '2:' . $c . '5');
-            $hoja->setCellValue($c . '2', $t->nombre);
-            $hoja->getStyle($c . '2')->getAlignment()->setTextRotation(90);
-            $relleno($c . '2:' . $c . '5', $azul);
-            $hoja->getStyle($c . '2')->getFont()->setBold(true)->getColor()->setRGB('FFFFFF');
-        }
-        $hoja->setCellValue('A5', ''); // ID/Actividad ya cubiertos por la celda combinada
-
-        // ---- Filas ----
+        // ---- Filas de datos ----
         $r = 6;
         foreach ($d['filas'] as $bloque) {
             $partida = $bloque['partida'];
-            $hoja->setCellValueExplicit('A' . $r, (string)$partida->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-            $hoja->setCellValue('B' . $r, mb_strtoupper($partida->nombre));
+            foreach ($bloques as $b) {
+                if ($b['tipo'] !== 'columna') continue;
+                $k = $b['col']['k'];
+                $cl = $L($mapCol[$k]) . $r;
+                if ($k === 'id') {
+                    $hoja->setCellValueExplicit($cl, (string)$partida->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                    $hoja->getStyle($cl)->getFont()->setBold(true);
+                } elseif ($k === 'actividad') {
+                    $hoja->setCellValue($cl, mb_strtoupper($partida->nombre));
+                    $hoja->getStyle($cl)->getFont()->setBold(true);
+                }
+            }
             $relleno('A' . $r . ':' . $L($ultima) . $r, 'CFCFCF');
-            $hoja->getStyle('A' . $r . ':B' . $r)->getFont()->setBold(true);
             $r++;
             foreach ($bloque['actividades'] as $f) {
                 $act = $f['actividad'];
                 $esSub = ($f['tipo'] ?? '') === 'subactividad';
-                $hoja->setCellValueExplicit('A' . $r, (string)$act->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $hoja->setCellValue('B' . $r, ($esSub && $this->marcarSubactividades ? '↳ ' : '') . $act->nombre);
-                if ($esSub) $hoja->getStyle('A' . $r . ':B' . $r)->getFont()->getColor()->setRGB('475569');
-                if ($f['atrasada']) $hoja->getStyle('B' . $r)->getFont()->getColor()->setRGB($this->colorEstado('atrasada'));
-
-                $colorX = $this->colorEstado($f['con_restriccion'] ? 'restriccion' : (string)$act->status);
-                foreach ($semanas as $sem) {
-                    foreach ($sem['dias'] as $dia) {
-                        $c = $L($colDia[$dia['fecha']]) . $r;
-                        if (!$dia['habil']) $relleno($c, 'D9D9D9');
-                        if ($f['celdas'][$dia['fecha']] ?? false) {
-                            $hoja->setCellValue($c, 'X');
-                            $hoja->getStyle($c)->getFont()->setBold(true)->getColor()->setRGB($colorX);
+                foreach ($bloques as $b) {
+                    if ($b['tipo'] === 'columna') {
+                        $k = $b['col']['k'];
+                        $celda = $L($mapCol[$k]) . $r;
+                        if ($k === 'id') {
+                            $hoja->setCellValueExplicit($celda, (string)$act->codigo, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                            if ($esSub) $hoja->getStyle($celda)->getFont()->getColor()->setRGB('475569');
+                        } elseif ($k === 'actividad') {
+                            $hoja->setCellValue($celda, ($esSub && $this->marcarSubactividades ? '↳ ' : '') . $act->nombre);
+                            if ($esSub) $hoja->getStyle($celda)->getFont()->getColor()->setRGB('475569');
+                            if ($f['atrasada']) $hoja->getStyle($celda)->getFont()->getColor()->setRGB($this->colorEstado('atrasada'));
+                        } else {
+                            $txt = '';
+                            if (!$esSub && !empty($b['col']['campo'])) {
+                                $txt = \Classes\CamposPersonalizados::texto($b['col']['campo'], $cpValores[(int)$act->id][$b['col']['campo']['id']] ?? null);
+                            }
+                            if ($txt !== '') $hoja->setCellValue($celda, $txt);
+                            if ($esSub) $hoja->getStyle($celda)->getFont()->getColor()->setRGB('475569');
                         }
-                    }
-                }
-                $prog = (int)$act->progreso;
-                $cc = $L($colComp) . $r;
-                $hoja->setCellValue($cc, $prog / 100);
-                $hoja->getStyle($cc)->getNumberFormat()->setFormatCode('0%');
-                if ($prog >= 100) $relleno($cc, '22C55E');
-                elseif ($prog > 0) $relleno($cc, 'FACC15');
-                $cp = $L($colPta) . $r;
-                $hoja->setCellValue($cp, $f['pta_ok'] ? 'OK' : '!');
-                $hoja->getStyle($cp)->getFont()->setBold(true)->getColor()->setRGB($f['pta_ok'] ? '16A34A' : 'DC2626');
-
-                foreach ($tipos as $k => $t) {
-                    if (isset($f['tipos'][$t->id])) {
-                        $c = $L($colTipoIni + $k) . $r;
-                        $hoja->setCellValue($c, '●');
-                        $hoja->getStyle($c)->getFont()->getColor()->setRGB(ltrim($t->color, '#'));
+                    } elseif ($b['tipo'] === 'limitaciones') {
+                        foreach ($tipos as $t) {
+                            if (isset($f['tipos'][$t->id])) {
+                                $celda = $L($mapTipo[$t->id]) . $r;
+                                $hoja->setCellValue($celda, '●');
+                                $hoja->getStyle($celda)->getFont()->getColor()->setRGB(ltrim($t->color, '#'));
+                            }
+                        }
+                    } else {
+                        $colorX = $this->colorEstado($f['con_restriccion'] ? 'restriccion' : (string)$act->status);
+                        foreach ($semanas as $sem) {
+                            foreach ($sem['dias'] as $dia) {
+                                $celda = $L($colDia[$dia['fecha']]) . $r;
+                                if (!$dia['habil']) $relleno($celda, 'D9D9D9');
+                                if ($f['celdas'][$dia['fecha']] ?? false) {
+                                    $hoja->setCellValue($celda, 'X');
+                                    $hoja->getStyle($celda)->getFont()->setBold(true)->getColor()->setRGB($colorX);
+                                }
+                            }
+                        }
+                        $prog = (int)$act->progreso;
+                        if ($mapComp !== null) {
+                            $cc = $L($mapComp) . $r;
+                            $hoja->setCellValue($cc, $prog / 100);
+                            $hoja->getStyle($cc)->getNumberFormat()->setFormatCode('0%');
+                            if ($prog >= 100) $relleno($cc, '22C55E');
+                            elseif ($prog > 0) $relleno($cc, 'FACC15');
+                        }
+                        if ($mapPta !== null) {
+                            $cp = $L($mapPta) . $r;
+                            $hoja->setCellValue($cp, $f['pta_ok'] ? 'OK' : '!');
+                            $hoja->getStyle($cp)->getFont()->setBold(true)->getColor()->setRGB($f['pta_ok'] ? '16A34A' : 'DC2626');
+                        }
                     }
                 }
                 $r++;
             }
         }
-        $fin = $r - 1;
+        $fin = max(6, $r - 1);
 
         // ---- Formato general ----
+        $hoja->getStyle('A6:' . $L($ultima) . $fin)->getFont()->setSize(9);
+        $hoja->getStyle('A6:' . $L($ultima) . $fin)->getAlignment()->setHorizontal('center')->setVertical('center');
+        foreach ($mapCol as $k => $c) {
+            $rango = $L($c) . '6:' . $L($c) . $fin;
+            if ($k === 'actividad' || str_starts_with($k, 'cp_')) {
+                $hoja->getStyle($rango)->getAlignment()->setHorizontal('left')->setWrapText(true)->setVertical(Alignment::VERTICAL_CENTER);
+            }
+        }
         $hoja->getStyle('A1:' . $L($ultima) . $fin)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-        $hoja->getStyle('C6:' . $L($ultima) . $fin)->getAlignment()->setHorizontal('center');
-        $hoja->getStyle('A6:A' . $fin)->getAlignment()->setHorizontal('center')->setVertical('center');
-        $hoja->getStyle('B6:B' . $fin)->getAlignment()->setWrapText(true)->setVertical('center');
-        $hoja->getStyle('A1:' . $L($ultima) . $fin)->getFont()->setSize(9);
-        $hoja->getColumnDimension('A')->setWidth(8);
-        $hoja->getColumnDimension('B')->setWidth(62);
-        for ($c = 3; $c <= $ultima; $c++) $hoja->getColumnDimension($L($c))->setWidth(3.6);
-        $hoja->getColumnDimension($L($colComp))->setWidth(7);
-        $hoja->getColumnDimension($L($colPta))->setWidth(5);
-        $hoja->getRowDimension(1)->setRowHeight(22);
-        // 4 filas de ~19pt = ~76pt de alto para los rótulos verticales de limitaciones
-        for ($i = 2; $i <= 5; $i++) $hoja->getRowDimension($i)->setRowHeight(19);
-        $hoja->freezePane('C6');
+        foreach ($anchoCols as $c => $w) $hoja->getColumnDimension($L($c))->setWidth($w);
+        $hoja->getRowDimension(1)->setRowHeight(28);
+        for ($i = 2; $i <= 5; $i++) $hoja->getRowDimension($i)->setRowHeight(22);
+        // Congela las filas de cabecera y las columnas que queden antes de la rejilla
+        $antes = 0;
+        foreach ($bloques as $b) {
+            if ($b['tipo'] === 'rejilla') break;
+            $antes += $b['tipo'] === 'columna' ? 1 : count($tipos);
+        }
+        $hoja->freezePane($antes > 0 ? $L($antes + 1) . '6' : 'A6');
 
         // ---- Impresión: tabloide horizontal, 1 página de ancho ----
         $ps = $hoja->getPageSetup();

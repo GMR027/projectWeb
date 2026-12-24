@@ -30,6 +30,7 @@ class ProgramaResumen
             'restricciones' => 0,
             'con_restriccion' => 0,
             'prioridad_critica' => 0,
+            'monitoreadas' => 0,
             'avance' => round($avance, 1),
         ];
 
@@ -49,6 +50,7 @@ class ProgramaResumen
             else $r['no_iniciadas']++;
 
             if (!empty($f['hito'])) $r['hitos']++;
+            if ($tipo === 'actividad' && !empty($f['recorrido_automatico'])) $r['monitoreadas']++;
             if (!empty($f['tiene_restriccion'])) $r['con_restriccion']++;
             if (($f['prioridad'] ?? '') === 'critica') $r['prioridad_critica']++;
 

@@ -13,7 +13,7 @@ class ProgramaFilas
 {
     /**
      * @param array $todas     filas de GanttRenderer: partida, actividad o subactividad
-     * @param array $filtros   ['partida','status','prioridad','restriccion','riesgo']
+     * @param array $filtros   ['partida','status','prioridad','restriccion','riesgo','monitoreo']
      * @param array $filtrosCp filtros de campos personalizados
      * @param array $camposCp  definición de campos personalizados
      * @param array $riesgos   [actividad_id => [...]]
@@ -24,7 +24,7 @@ class ProgramaFilas
     {
         $texto = trim(mb_strtolower($texto));
         $hayTexto = $texto !== '';
-        $hayFiltroAct = $filtros['status'] || $filtros['prioridad'] || $filtros['restriccion'] || $filtros['riesgo'] || $filtrosCp || $hayTexto;
+        $hayFiltroAct = ($filtros['status'] ?? '') || ($filtros['prioridad'] ?? '') || ($filtros['restriccion'] ?? '') || ($filtros['riesgo'] ?? '') || ($filtros['monitoreo'] ?? '') || $filtrosCp || $hayTexto;
         if (!$hayFiltroAct && empty($filtros['partida'])) return $todas;
 
         $padres = [];
@@ -53,7 +53,11 @@ class ProgramaFilas
             if ($filtros['restriccion'] === 'con' && empty($f['tiene_restriccion'])) return false;
             if ($filtros['restriccion'] === 'sin' && !empty($f['tiene_restriccion'])) return false;
             $ref = $esSub ? (int)($padre['id'] ?? 0) : (int)$f['id'];
-            if ($filtros['riesgo'] && empty($riesgos[$ref])) return false;
+            if (!empty($filtros['monitoreo'])) {
+                $act = $esSub ? $padre : $f;
+                if (empty($act['recorrido_automatico'])) return false;
+            }
+            if (!empty($filtros['riesgo']) && empty($riesgos[$ref])) return false;
             if ($filtrosCp && !CamposPersonalizados::coincide($valoresCp[$ref] ?? [], $filtrosCp, $camposCp)) return false;
 
             if ($hayTexto) {

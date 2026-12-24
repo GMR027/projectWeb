@@ -32,6 +32,12 @@ class Novedades
 
     private const ENTRADAS = [
         [
+            'fecha'  => '2026-12-23 12:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Seguimiento de pendientes con responsable e historial',
+            'texto'  => 'En Administración → Seguimiento están reunidos los pendientes vencidos de la obra: actividades atrasadas y fuera de fecha límite, restricciones vencidas, materiales y MSR con compras o entregas vencidas, envíos pendientes, submittals rechazados, punch grave, RFI y órdenes de cambio. Cada uno se puede tomar, asignar a una persona del proyecto, posponer con fecha, anotar o descartar con motivo; al resolverse en su módulo se cierra solo y deja historial. La campana muestra los más urgentes y abre su ficha.',
+        ],
+        [
             'fecha'  => '2026-12-22 21:00',
             'tipo'   => 'mejora',
             'titulo' => 'Herramientas de IA más rápidas y con datos comprobados',

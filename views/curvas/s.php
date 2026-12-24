@@ -24,10 +24,22 @@ $fmt = fn($f) => date('d/m/y', strtotime($f));
     <div class="card"><span class="text-muted text-sm" title="Real ÷ programado. Menor a 1 = atraso">Índice SPI</span><strong class="<?php echo $r && ($r['spi'] ?? 1) < 1 ? 'cs-mal' : 'cs-bien'; ?>"><?php echo $r && $r['spi'] !== null ? number_format($r['spi'], 2) : '—'; ?></strong></div>
 </div>
 
-<div class="card curva-grafica">
-    <p class="text-muted text-sm">Línea continua = programado · línea discontinua = real. El real se toma del historial: cada vez que cambias el avance de una actividad (o la marcas completada) queda anotado con su fecha.</p>
-    <canvas id="curva-s" height="120"></canvas>
-</div>
+<?php
+$estilo = \Classes\CurvasEstilo::deProyecto($proyecto, 'curva_s_estilo');
+$gTipo = 's';
+$gEstilo = $estilo;
+$gEditable = $puedeEditar;
+$gProyectoId = (int)$proyecto->id;
+$gCurvaId = 0;
+$gCanvasId = 'curva-s';
+$gIcono = 'fa-chart-line';
+$gEtiqueta = 'Curva S del programa';
+$gMeta = count($p) . ' semana' . (count($p) === 1 ? '' : 's') . ' · programado vs real';
+$gKpis = [];
+$gNota = 'Línea continua = programado · línea discontinua = real. El real se toma del historial: cada vez que cambias el avance de una actividad (o la marcas completada) queda anotado con su fecha.';
+$gAria = 'Curva S del programa: avance programado contra real';
+include __DIR__ . '/_grafica.php';
+?>
 
 <div class="card">
     <h3>Por semana</h3>
@@ -56,22 +68,20 @@ $fmt = fn($f) => date('d/m/y', strtotime($f));
 </div>
 
 <script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/curvas-graficas.js"></script>
 <script>
 (function () {
     const P = <?php echo json_encode($p, JSON_UNESCAPED_UNICODE); ?>;
-    Chart.defaults.color = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#888';
-    Chart.defaults.borderColor = 'rgba(128,128,128,.3)';
     const fmt = d => { const [y, m, dd] = d.split('-'); return dd + '/' + m; };
-    new Chart(document.getElementById('curva-s'), {
-        type: 'line',
-        data: { labels: P.map(x => fmt(x.fin)), datasets: [
-            { label: 'Programado', data: P.map(x => x.plan), borderColor: '#00b4d8', backgroundColor: '#00b4d8', borderWidth: 3, pointRadius: 0, tension: .3 },
-            { label: 'Real', data: P.map(x => x.real), borderColor: '#ff5a1f', backgroundColor: '#ff5a1f', borderWidth: 3, borderDash: [10, 6], pointRadius: 3, spanGaps: false, tension: .3 }
-        ] },
-        options: { responsive: true, interaction: { mode: 'index', intersect: false },
-            scales: { y: { min: 0, max: 100, ticks: { callback: v => v + ' %' } }, x: { title: { display: true, text: 'Fin de semana' } } },
-            plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ': ' + (c.parsed.y === null ? '—' : c.parsed.y.toFixed(1) + ' %') } } } }
+    const card = document.querySelector('[data-curvas-card]');
+    const ctrl = CurvasGraficas.crear('s', document.getElementById('curva-s'), {
+        labels: P.map(x => fmt(x.fin)),
+        plan: P.map(x => x.plan),
+        real: P.map(x => x.real),
+        estilo: <?php echo json_encode($estilo); ?>,
+        nombre: 'Curva S',
     });
+    CurvasGraficas.montarBarra(card, ctrl, { guardar: <?php echo $puedeEditar ? 'true' : 'false'; ?>, nombre: 'curva-s' });
 })();
 </script>
 <?php endif; ?>

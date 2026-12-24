@@ -501,6 +501,7 @@ class AjustesController
             'lineasbase' => 'cambios',
             'msr' => 'msr',
             'lineatiempo' => 'lineatiempo',
+            'historial_lineatiempo' => 'lineatiempo',
             'presupuesto' => 'conceptos',
             'rfi' => 'rfi',
             'submittal' => 'submittals',
@@ -555,7 +556,10 @@ class AjustesController
             'submittals' => \Model\Submittal::deProyecto((int)$proyecto->id),
             'rfis' => \Classes\Rfi::disponible() ? \Classes\Rfi::lista((int)$proyecto->id) : [],
             'actividadesEvidencia' => array_merge(...array_values(array_map(fn($b) => array_map(fn($a) => [(int)$a->id, $a->codigo . ' · ' . $a->nombre], $b['actividades']), $proyecto->getPartidasConActividades()))) ?: [],
-            'mesesLt' => LineatiempoController::mesesConActividades($proyecto)
+            'mesesLt' => LineatiempoController::mesesConActividades($proyecto),
+            'capturasLt' => \Classes\MonitoreoLineatiempo::disponible() ? \Classes\MonitoreoLineatiempo::capturas((int)$proyecto->id) : [],
+            'usuariosLt' => \Classes\MonitoreoLineatiempo::disponible() ? \Classes\MonitoreoLineatiempo::usuarios((int)$proyecto->id) : [],
+            'monitoreoLt' => \Classes\MonitoreoLineatiempo::estado((int)$proyecto->id)
         ]);
     }
 
@@ -890,6 +894,16 @@ class AjustesController
                     } else {
                         $exporter = $nuevoExportador(LineatiempoController::datos($proyecto, $filtrosLt));
                     }
+                    break;
+                case 'historial_lineatiempo':
+                    if (!\Classes\MonitoreoLineatiempo::disponible()) throw new \Exception('Falta aplicar la migración del historial de la Línea de tiempo');
+                    $exporter = (new \Classes\Exportadores\HistorialLineatiempoPdfExporter($proyecto))->setFiltros([
+                        'captura_id' => filter_var($_POST['captura_id'] ?? null, FILTER_VALIDATE_INT) ?: null,
+                        'motivo' => texto_param($_POST['motivo'] ?? ''),
+                        'usuario_id' => filter_var($_POST['usuario_id'] ?? null, FILTER_VALIDATE_INT) ?: 0,
+                        'desde' => texto_param($_POST['desde'] ?? ''),
+                        'hasta' => texto_param($_POST['hasta'] ?? ''),
+                    ]);
                     break;
                 case 'submittal':
                     if (!puede_gestionar_proyecto($proyecto)) throw new \Exception('No autorizado');

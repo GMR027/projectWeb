@@ -76,7 +76,7 @@ $nDeptos = count(array_unique(array_filter(array_map(fn($r) => trim((string)$r->
             null, '', 'estado-vacio-sm'); ?>
     <?php else: ?>
         <div class="tabla-wrapper"><table class="tabla" <?php echo $cp['agrupar'] ? '' : pag_attr($proyecto); ?>>
-            <thead><tr><?php foreach ($cols as $c): ?><th class="<?php echo $c['movil'] ? '' : 'hide-m'; ?>"><?php echo s($c['n']); ?></th><?php endforeach; ?></tr></thead>
+            <thead><tr><?php foreach ($cols as $c): ?><th class="<?php echo $c['movil'] ? '' : 'hide-m'; ?>"<?php echo !empty($c['campo']) ? \Classes\CamposPersonalizados::estiloTitulo($c['campo']) : ''; ?>><?php echo s($c['n']); ?></th><?php endforeach; ?></tr></thead>
             <tbody>
             <?php foreach ($registros as $b): ?>
                 <?php if ($cp['agrupar'] && $grupoActual !== $cp['grupo'][(int)$b->id]): $grupoActual = $cp['grupo'][(int)$b->id]; ?>

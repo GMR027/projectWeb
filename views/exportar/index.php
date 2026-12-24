@@ -340,6 +340,48 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
             </form>
         </div>
 
+        <?php if (herramienta_permitida('lineatiempo') && \Classes\MonitoreoLineatiempo::disponible()):
+            $capturasLt = $capturasLt ?? [];
+            $usuariosLt = $usuariosLt ?? []; ?>
+        <div class="exportador-card">
+            <div class="exportador-icono pdf">🕘</div>
+            <h4>Historial de la Línea de tiempo</h4>
+            <p class="text-sm text-muted">Bitácora de cambios de fechas: resumen por motivo, cronología, impacto en cascada y comparación de la captura inicial contra las fechas actuales. Solo PDF. Requiere activar «Grabar historial» en la Línea de tiempo.</p>
+            <?php if (!$capturasLt): ?>
+                <p class="text-sm text-muted">Aún no hay capturas ni cambios registrados. <a href="/lineatiempo?proyecto=<?php echo (int)$proyecto->id; ?>">Abre la Línea de tiempo</a> y activa «Grabar historial».</p>
+            <?php else: ?>
+            <form method="POST" action="/exportar/generar">
+                <input type="hidden" name="proyecto_id" value="<?php echo s($proyecto->id); ?>">
+                <input type="hidden" name="formato" value="historial_lineatiempo">
+                <label class="text-sm text-muted" for="hlt_captura">Captura inicial a comparar</label>
+                <select id="hlt_captura" name="captura_id">
+                    <?php foreach ($capturasLt as $i => $c): ?>
+                        <option value="<?php echo (int)$c['id']; ?>"><?php echo s(date('d/m/Y H:i', strtotime($c['creado'])) . ' · ' . $c['usuario_nombre'] . ' (' . (int)($c['resumen']['actividades'] ?? 0) . ' act.)'); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <label class="text-sm text-muted" for="hlt_motivo">Motivo</label>
+                <select id="hlt_motivo" name="motivo">
+                    <option value="">Todos los motivos</option>
+                    <?php foreach (\Classes\MonitoreoLineatiempo::MOTIVOS_TODOS as $clave => $m): ?><option value="<?php echo s($clave); ?>"><?php echo s(t($m['titulo'])); ?></option><?php endforeach; ?>
+                </select>
+                <?php if ($usuariosLt): ?>
+                <label class="text-sm text-muted" for="hlt_usuario">Usuario</label>
+                <select id="hlt_usuario" name="usuario_id">
+                    <option value="">Todos los usuarios</option>
+                    <?php foreach ($usuariosLt as $u): ?><option value="<?php echo (int)$u['id']; ?>"><?php echo s($u['nombre']); ?></option><?php endforeach; ?>
+                </select>
+                <?php endif; ?>
+                <label class="text-sm text-muted" for="hlt_desde">Desde</label>
+                <input type="date" id="hlt_desde" name="desde">
+                <label class="text-sm text-muted" for="hlt_hasta">Hasta</label>
+                <input type="date" id="hlt_hasta" name="hasta">
+                <input aria-label="Nombre del archivo a exportar" type="text" name="nombre_base" value="Historial-linea-de-tiempo" placeholder="Nombre base" required>
+                <button type="submit" class="btn btn-primary btn-block"><i class="fa-regular fa-file-pdf"></i> Exportar historial (PDF)</button>
+            </form>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
+
         <?php /* Reportes de obra en PDF */ ?>
         <div class="exportador-card"<?php echo herramienta_permitida('reportes') ? '' : ' hidden'; ?>>
             <div class="exportador-icono pdf">📋</div>

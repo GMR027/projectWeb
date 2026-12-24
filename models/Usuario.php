@@ -65,6 +65,7 @@ class Usuario extends ActiveRecord
         'ensamble' => ['Ensamblador de documentos', ['/ensamblador-documentos', '/api/ensamblador', '/api/ordenar-ia']],
         'traductor' => ['Traductor', ['/traductor', '/api/traductor']],
         'acciones' => ['Acciones rápidas', ['/acciones']],
+        'seguimiento' => ['Seguimiento', ['/seguimiento', '/api/seguimiento']],
         'historial' => ['Historial de cambios', ['/historial', '/api/historial']],
         'costos' => ['Costos y presupuesto', ['/costos']],
         'conceptos' => ['Catálogo de conceptos', ['/conceptos']],
@@ -116,7 +117,7 @@ class Usuario extends ActiveRecord
      */
     public const HERRAMIENTAS_GRUPOS = [
         'Planeación' => ['programa', 'dependencias', 'lineatiempo', 'balance', 'planificador', 'lookahead', 'restricciones', 'vplan', 'lastplanner', 'riesgos', 'programador', 'calendario', 'curvas'],
-        'Obra y seguimiento' => ['reportes', 'bitacora', 'minutas', 'evidencias', 'archivos', 'visor', 'historial', 'mapa-avance', 'acciones', 'punch', 'rfi', 'calidad', 'seguridad'],
+        'Obra y seguimiento' => ['reportes', 'bitacora', 'minutas', 'evidencias', 'archivos', 'visor', 'historial', 'mapa-avance', 'acciones', 'seguimiento', 'punch', 'rfi', 'calidad', 'seguridad'],
         'Documentos y planos' => ['redactor', 'sheetflow', 'comparador', 'anotador', 'ensamble', 'traductor', 'view360', 'graficos', 'submittals'],
         'Materiales y costos' => ['msr', 'materiales', 'almacen', 'costos', 'conceptos', 'recursos', 'cambios'],
         'Administración del proyecto' => ['equipo', 'contratos', 'subcontratos', 'cierre', 'datos-obra', 'plantillas', 'directorio', 'especialidades', 'normativa', 'campos', 'lista-diseno', 'plantillas-proyecto', 'marca', 'integraciones', 'compartir', 'ajustes'],

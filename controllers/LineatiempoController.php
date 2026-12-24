@@ -43,6 +43,10 @@ class LineatiempoController
         }
         $d = self::datos($proyecto);
         $d['lt']['mesAncla'] = $mesAncla;   // ancla inicial de la vista (no afecta a la exportación)
+        $monitoreo = \Classes\MonitoreoLineatiempo::estado((int)$proyecto->id);
+        $d['lt']['monitoreo'] = $monitoreo;
+        $d['lt']['motivos'] = \Classes\MonitoreoLineatiempo::MOTIVOS;
+        $d['lt']['filtros'] = $d['filtros'];
 
         $router->render('lineatiempo/index', [
             'titulo' => 'Línea de tiempo activa - ' . $proyecto->nombre,
@@ -51,7 +55,106 @@ class LineatiempoController
             'lt' => $d['lt'],
             'partidasSel' => $d['partidasSel'],
             'filtros' => $d['filtros'],
+            'motivosModal' => \Classes\MonitoreoLineatiempo::MOTIVOS,
+            'motivosTodos' => \Classes\MonitoreoLineatiempo::MOTIVOS_TODOS,
+            'usuariosLt' => $monitoreo['disponible'] ? \Classes\MonitoreoLineatiempo::usuarios((int)$proyecto->id) : [],
         ]);
+    }
+
+    /** Activa o pausa la grabación del historial de cambios de la Línea de tiempo (persistente por proyecto) */
+    public static function monitoreo()
+    {
+        $p = proyecto_api('gestionar');
+        if (!\Classes\MonitoreoLineatiempo::disponible()) {
+            json_respuesta(['success' => false, 'error' => 'Falta aplicar la migración del historial de la Línea de tiempo'], 422);
+        }
+        $usuario = usuario_actual();
+        try {
+            if (!empty($_POST['activo'])) {
+                $filtros = json_decode(texto_param($_POST['filtros'] ?? ''), true);
+                if (!is_array($filtros)) $filtros = [];
+                $r = \Classes\MonitoreoLineatiempo::activar($p, \Classes\MonitoreoLineatiempo::sanearFiltros($filtros), $usuario);
+                $est = $r['estado'];
+                $res = $est['captura_resumen'] ?? null;
+                $textoCaptura = '';
+                if ($res) {
+                    $na = (int)($res['actividades'] ?? 0);
+                    $ns = (int)($res['subactividades'] ?? 0);
+                    $textoCaptura = ': ' . $na . ' actividad' . ($na === 1 ? '' : 'es') . ' y ' . $ns . ' subactividad' . ($ns === 1 ? '' : 'es') . '.';
+                }
+                $msg = !empty($r['ya_activo'])
+                    ? 'La grabación ya estaba activa.'
+                    : 'Grabación activada. Captura inicial guardada' . ($res ? $textoCaptura : '.');
+                json_respuesta(['success' => true, 'estado' => $est, 'ya_activo' => !empty($r['ya_activo']), 'mensaje' => $msg]);
+            }
+            $r = \Classes\MonitoreoLineatiempo::desactivar($p, $usuario);
+            json_respuesta(['success' => true, 'estado' => $r['estado'], 'mensaje' => 'Grabación en pausa. El historial registrado se conserva.']);
+        } catch (\Throwable $e) {
+            json_respuesta(['success' => false, 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /** Lista paginada de cambios para el panel «Historial» de la Línea de tiempo */
+    public static function historial()
+    {
+        $p = proyecto_api('ver');
+        if (!herramienta_permitida('lineatiempo')) {
+            json_respuesta(['success' => false, 'error' => 'No tienes acceso a esta herramienta'], 403);
+        }
+        $pid = (int)$p->id;
+        if (!\Classes\MonitoreoLineatiempo::disponible()) {
+            json_respuesta(['success' => true, 'eventos' => [], 'total' => 0, 'pagina' => 1, 'paginas' => 1,
+                'resumen' => null, 'usuarios' => [], 'motivos' => \Classes\MonitoreoLineatiempo::MOTIVOS_TODOS,
+                'monitoreo' => ['disponible' => false, 'activo' => false, 'total_eventos' => 0]]);
+        }
+        $f = [
+            'motivo' => texto_param($_GET['motivo'] ?? ''),
+            'usuario_id' => filter_var($_GET['usuario_id'] ?? null, FILTER_VALIDATE_INT) ?: 0,
+            'desde' => texto_param($_GET['desde'] ?? ''),
+            'hasta' => texto_param($_GET['hasta'] ?? ''),
+            'q' => mb_substr(trim(texto_param($_GET['q'] ?? '')), 0, 80),
+        ];
+        $datos = \Classes\MonitoreoLineatiempo::listarEventos($pid, $f, max(1, (int)($_GET['pagina'] ?? 1)), 20);
+        json_respuesta([
+            'success' => true,
+            'eventos' => $datos['eventos'],
+            'total' => $datos['total'],
+            'pagina' => $datos['pagina'],
+            'paginas' => $datos['paginas'],
+            'resumen' => \Classes\MonitoreoLineatiempo::resumen($pid),
+            'usuarios' => \Classes\MonitoreoLineatiempo::usuarios($pid),
+            'motivos' => \Classes\MonitoreoLineatiempo::MOTIVOS_TODOS,
+            'monitoreo' => \Classes\MonitoreoLineatiempo::estado($pid),
+        ]);
+    }
+
+    /** Descarga directa del reporte PDF del historial (también se exporta desde el Centro de Exportación) */
+    public static function exportarHistorial()
+    {
+        $proyecto = proyecto_de_peticion();
+        $volver = function (string $msg) use ($proyecto) {
+            header('Location: /lineatiempo?proyecto=' . (int)$proyecto->id . '&error=' . urlencode($msg));
+            exit;
+        };
+        if (!puede_descargar()) $volver('No tienes permiso para descargar archivos.');
+        if (!herramienta_permitida('lineatiempo')) $volver('No tienes acceso a la Línea de tiempo.');
+        if (!\Classes\MonitoreoLineatiempo::disponible()) $volver('Falta aplicar la migración del historial de la Línea de tiempo.');
+        try {
+            $exporter = (new \Classes\Exportadores\HistorialLineatiempoPdfExporter($proyecto))->setFiltros([
+                'captura_id' => filter_var($_GET['captura_id'] ?? null, FILTER_VALIDATE_INT) ?: null,
+                'motivo' => texto_param($_GET['motivo'] ?? ''),
+                'usuario_id' => filter_var($_GET['usuario_id'] ?? null, FILTER_VALIDATE_INT) ?: 0,
+                'desde' => texto_param($_GET['desde'] ?? ''),
+                'hasta' => texto_param($_GET['hasta'] ?? ''),
+            ]);
+            $ruta = $exporter->generar('Historial-linea-de-tiempo');
+            $datos = (string)file_get_contents($ruta);
+            $nombre = basename($ruta);
+            @unlink($ruta);
+            enviar_descarga($datos, 'application/pdf', $nombre);
+        } catch (\Throwable $e) {
+            $volver($e->getMessage());
+        }
     }
 
     /**
@@ -341,6 +444,41 @@ class LineatiempoController
         $p = proyecto_api('gestionar');
         $proyectoId = (int)$p->id;
         $antes = self::instantaneaNodos($proyectoId);
+        $origen = texto_param($_POST['origen'] ?? '') === 'lineatiempo' ? 'lineatiempo' : 'otro';
+        $usuario = usuario_actual();
+        $motivo = texto_param($_POST['motivo'] ?? '');
+        $nota = trim(texto_param($_POST['nota'] ?? ''));
+        $accionUuid = texto_param($_POST['accion_id'] ?? '');
+        $monDisponible = \Classes\MonitoreoLineatiempo::disponible();
+        $monEstado = $origen === 'lineatiempo' && $monDisponible ? \Classes\MonitoreoLineatiempo::estado($proyectoId) : null;
+        $exigeMotivo = $monEstado && !empty($monEstado['activo']);
+        if ($origen === 'lineatiempo' && $monDisponible) {
+            if ($exigeMotivo && $motivo === '') {
+                json_respuesta([
+                    'success' => false, 'requiere_motivo' => true,
+                    'error' => 'Indica por qué se movió la actividad o guarda el cambio sin motivo.',
+                    'monitoreo' => $monEstado,
+                ], 428);
+            }
+            if ($motivo !== '') {
+                $errorMotivo = \Classes\MonitoreoLineatiempo::validarMotivo($motivo, $nota);
+                if ($errorMotivo !== null) json_respuesta(['success' => false, 'error' => $errorMotivo], 422);
+            }
+        }
+        $registrarEvento = $exigeMotivo && $motivo !== '' && $monDisponible;
+        $finalizar = function (array $payload, string $principalClave) use ($p, $proyectoId, $antes, $origen, $monDisponible, $registrarEvento, $motivo, $nota, $usuario, $accionUuid) {
+            $payload['cambios'] = self::cambiosFechas($antes, $proyectoId);
+            if ($origen === 'lineatiempo' && $monDisponible) {
+                if ($registrarEvento) {
+                    $ev = \Classes\MonitoreoLineatiempo::registrarEvento(
+                        $p, $antes, null, $principalClave, $motivo, $nota, $usuario, 'lineatiempo', $accionUuid
+                    );
+                    if ($ev && !empty($ev['id'])) $payload['evento_id'] = (int)$ev['id'];
+                }
+                $payload['monitoreo'] = \Classes\MonitoreoLineatiempo::estado($proyectoId);
+            }
+            json_respuesta($payload);
+        };
         $subId = filter_var($_POST['subactividad_id'] ?? null, FILTER_VALIDATE_INT);
 
         // Subactividad: se mueve ella y se recalcula el envolvente de su actividad.
@@ -365,15 +503,14 @@ class LineatiempoController
                 $r = \Classes\Subactividades::guardar($sub, $actividad);
                 if (!$r['ok']) json_respuesta(['success' => false, 'error' => implode(' ', $r['errores'])], 422);
                 $actividad = Actividad::find((int)$actividad->id);
-                json_respuesta([
+                $finalizar([
                     'success' => true, 'dependientes_movidas' => (int)($r['movidas'] ?? 0),
                     'fecha_inicio' => $sub->fecha_inicio, 'fecha_fin' => $sub->fecha_fin,
                     'duracion_dias' => (int)ceil($sub->duracion($calSub)),
                     'duracion_real' => $sub->duracion($calSub),
                     'actividad_fecha_inicio' => $actividad->fecha_inicio ?? null,
                     'actividad_fecha_fin' => $actividad->fecha_fin ?? null,
-                    'cambios' => self::cambiosFechas($antes, $proyectoId),
-                ]);
+                ], 's' . (int)$sub->id);
             } catch (\Throwable $e) {
                 json_respuesta(['success' => false, 'error' => $e->getMessage()], 500);
             }
@@ -412,14 +549,13 @@ class LineatiempoController
                         'duracion_dias' => (int)ceil($s->duracion($calSub)),
                     ];
                 }
-                json_respuesta([
+                $finalizar([
                     'success' => true, 'dependientes_movidas' => (int)($r['dependencias_movidas'] ?? 0),
                     'subactividades' => $subs,
                     'fecha_inicio' => $actividad->fecha_inicio, 'fecha_fin' => $actividad->fecha_fin,
                     'duracion_dias' => (int)$actividad->duracion_dias,
                     'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),
-                    'cambios' => self::cambiosFechas($antes, $proyectoId),
-                ]);
+                ], 'a' . (int)$actividad->id);
             }
 
             $actividad->fecha_inicio = $ini;
@@ -437,13 +573,12 @@ class LineatiempoController
             // Los materiales nunca deben tumbar el guardado de fechas (igual que en MaterialController)
             try { DependenciasMateriales::propagar($p); } catch (\Throwable $e) { error_log('Dependencias de materiales: ' . $e->getMessage()); }
 
-            json_respuesta([
+            $finalizar([
                 'success' => true, 'dependientes_movidas' => $movidas,
                 'fecha_inicio' => $actividad->fecha_inicio, 'fecha_fin' => $actividad->fecha_fin,
                 'duracion_dias' => (int)$actividad->duracion_dias,
                 'duracion_real' => $calendario->calcularDuracion($actividad->fecha_inicio, $actividad->fecha_fin),
-                'cambios' => self::cambiosFechas($antes, $proyectoId),
-            ]);
+            ], 'a' . (int)$actividad->id);
         } catch (\Throwable $e) {   // \Throwable: un \Error también debe devolver JSON, no un 500 genérico
             json_respuesta(['success' => false, 'error' => $e->getMessage()], 500);
         }
@@ -452,23 +587,16 @@ class LineatiempoController
     /**
      * Fechas actuales de todos los nodos del proyecto para detectar quién se movió
      * tras propagar dependencias (incluye actividades y subactividades).
-     * @return array<string, array{fecha_inicio:string, fecha_fin:string, duracion_dias:int}>
+     * @return array<string, array<string, mixed>>
      */
     private static function instantaneaNodos(int $proyectoId): array
     {
-        $out = [];
         try {
-            foreach (Dependencias::nodos($proyectoId) as $id => $n) {
-                $out[$id] = [
-                    'fecha_inicio' => (string)($n['fecha_inicio'] ?? ''),
-                    'fecha_fin' => (string)($n['fecha_fin'] ?? ''),
-                    'duracion_dias' => (int)($n['duracion_dias'] ?? 0),
-                ];
-            }
+            return \Classes\MonitoreoLineatiempo::instantanea($proyectoId);
         } catch (\Throwable $e) {
             error_log('Lineatiempo · instantánea de nodos: ' . $e->getMessage());
+            return [];
         }
-        return $out;
     }
 
     /**

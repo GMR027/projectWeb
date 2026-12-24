@@ -326,6 +326,7 @@
     &.prg-kpi-warning { border-color: color-mix(in srgb, var(--warning) 28%, var(--border)); .prg-kpi-icono { background: color-mix(in srgb, var(--warning) 14%, transparent); border-color: color-mix(in srgb, var(--warning) 38%, transparent); color: var(--warning-ink); } }
     &.prg-kpi-danger { border-color: color-mix(in srgb, var(--danger) 28%, var(--border)); .prg-kpi-icono { background: color-mix(in srgb, var(--danger) 14%, transparent); border-color: color-mix(in srgb, var(--danger) 38%, transparent); color: var(--danger-ink); } }
     &.prg-kpi-info { border-color: color-mix(in srgb, var(--secondary) 28%, var(--border)); .prg-kpi-icono { background: color-mix(in srgb, var(--secondary) 14%, transparent); border-color: color-mix(in srgb, var(--secondary) 38%, transparent); color: var(--info-ink); } }
+    &.prg-kpi-monitoreo { border-color: color-mix(in srgb, var(--success) 28%, var(--border)); .prg-kpi-icono { background: color-mix(in srgb, var(--success) 14%, transparent); border-color: color-mix(in srgb, var(--success) 38%, transparent); color: var(--success-ink); } }
     &.prg-kpi-bloqueo { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); background: color-mix(in srgb, var(--danger) 6%, var(--surface)); }
   }
 

@@ -125,11 +125,17 @@ class InicioUsuario
         try { self::db()->query("UPDATE usuarios SET inicio_json = NULL WHERE id = $uid"); } catch (\Throwable $e) {}
     }
 
-    /** Datos de los bloques activos que necesitan consultas (actividades de hoy y atrasadas) sobre los proyectos visibles */
-    public static function datos(array $proyectos, array $activos): array
+    /** Datos de los bloques activos que necesitan consultas (actividades de hoy y atrasadas) sobre los proyectos visibles.
+     *  $excluirIds = proyectos con las notificaciones apagadas por el usuario: no cuentan en los avisos del inicio. */
+    public static function datos(array $proyectos, array $activos, array $excluirIds = []): array
     {
-        $ids = array_map(fn($p) => (int)$p->id, $proyectos);
-        $d = ['hoy' => [], 'atrasadas' => [], 'n_hoy' => 0, 'n_atrasadas' => 0];
+        $excluir = array_fill_keys(array_map('intval', $excluirIds), true);
+        $ids = [];
+        foreach ($proyectos as $p) {
+            $pid = (int)$p->id;
+            if (!isset($excluir[$pid])) $ids[] = $pid;
+        }
+        $d = ['hoy' => [], 'atrasadas' => [], 'n_hoy' => 0, 'n_atrasadas' => 0, 'n_restricciones' => 0];
         if (!$ids || !array_intersect(['resumen', 'atencion'], $activos)) return $d;
         $in = implode(',', $ids);
         $base = "FROM actividades a JOIN partidas pa ON pa.id = a.partida_id JOIN proyectos pr ON pr.id = pa.proyecto_id WHERE pr.id IN ($in) AND a.hito = 0 AND a.progreso < 100";

@@ -50,6 +50,7 @@ use Controllers\MaterialesInteligentesController;
 use Controllers\EspecialidadController;
 use Controllers\DirectorioController;
 use Controllers\AccionesController;
+use Controllers\SeguimientoController;
 use Controllers\PlanificadorController;
 use Controllers\SubmittalController;
 use Controllers\CambioController;
@@ -165,6 +166,7 @@ $router->post('/novedades/vistas', [NovedadesController::class, 'vistas']);
 $router->get('/dashboard', [DashboardController::class, 'index']);
 $router->post('/dashboard/banner-android', [DashboardController::class, 'ocultarBannerAndroid']);
 $router->post('/inicio/guardar', [DashboardController::class, 'guardarInicio']);
+$router->post('/inicio/proyecto-notificaciones', [DashboardController::class, 'notificacionesProyecto']);
 
 // ========== PROYECTOS ==========
 $router->get('/proyectos', [ProyectoController::class, 'listar']);
@@ -195,8 +197,11 @@ $router->post('/recorrido/deshacer', [RecorridoController::class, 'deshacer']);
 // Línea de tiempo activa (Gantt diario del mes, barras arrastrables)
 $router->get('/lineatiempo', [LineatiempoController::class, 'index']);
 $router->get('/lineatiempo/exportar', [LineatiempoController::class, 'exportar']);
+$router->get('/lineatiempo/historial/exportar', [LineatiempoController::class, 'exportarHistorial']);
 $router->post('/api/lineatiempo/fechas', [LineatiempoController::class, 'fechas']);
 $router->post('/api/lineatiempo/resolver', [LineatiempoController::class, 'resolver']);
+$router->post('/api/lineatiempo/monitoreo', [LineatiempoController::class, 'monitoreo']);
+$router->get('/api/lineatiempo/historial', [LineatiempoController::class, 'historial']);
 $router->get('/programa/importar', [ProgramaController::class, 'importar']);
 $router->post('/programa/importar', [ProgramaController::class, 'importar']);
 $router->post('/programa/importar/confirmar', [ProgramaController::class, 'confirmarImportacion']);
@@ -276,6 +281,7 @@ $router->get('/lookahead', [LookaheadController::class, 'index']);
 $router->post('/api/actividad/pta', [LookaheadController::class, 'togglePta']);
 $router->post('/api/lookahead/config', [LookaheadController::class, 'guardarConfig']);
 $router->post('/api/lookahead/limitacion', [LookaheadController::class, 'guardarLimitacion']);
+$router->post('/api/lookahead/columnas', [LookaheadController::class, 'ordenColumnas']);
 
 // ========== MATERIALES / SUBMITTALS / MSR ==========
 $router->get('/materiales', [MaterialController::class, 'index']);
@@ -304,6 +310,10 @@ $router->post('/api/materiales/dependencias/aplicar-sugerencias', [MaterialDepen
 $router->get('/planificador', [PlanificadorController::class, 'index']);
 $router->get('/acciones', [AccionesController::class, 'index']);
 $router->get('/api/acciones', [AccionesController::class, 'fragmento']);
+// Seguimiento de pendientes (vencidos, responsables, posposición e historial)
+$router->get('/seguimiento', [SeguimientoController::class, 'index']);
+$router->post('/seguimiento/accion', [SeguimientoController::class, 'accion']);
+$router->post('/api/seguimiento/accion', [SeguimientoController::class, 'accion']);
 // Historial de cambios del proyecto (sección Administración): lo ven admin, cliente y visitante habilitado
 $router->get('/historial', [HistorialCambiosController::class, 'index']);
 $router->get('/historial/exportar', [HistorialCambiosController::class, 'exportar']);
@@ -660,6 +670,7 @@ $router->get('/curvas/s', [CurvaController::class, 'curvaS']);
 $router->post('/curvas/s/manual', [CurvaController::class, 'guardarCurvaSManual']);
 $router->get('/curvas/maestra', [CurvaController::class, 'maestra']);
 $router->post('/api/curvas/real', [CurvaController::class, 'guardarReal']);
+$router->post('/api/curvas/estilo', [CurvaController::class, 'guardarEstilo']);
 
 // ========== CALENDARIO ==========
 $router->get('/calendario', [CalendarioController::class, 'index']);
@@ -1161,6 +1172,14 @@ if (is_admin() && \Classes\ResumenObra::pendiente()) {
         ignore_user_abort(true);
         if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
         try { \Classes\ResumenObra::ejecutarSiToca(); } catch (\Throwable $e) { error_log('Resumen de obra: ' . $e->getMessage()); }
+    });
+}
+// Seguimiento de pendientes sin cron: pasada la hora, la primera visita de un admin lo sincroniza al terminar
+if (is_admin() && \Classes\Seguimiento::pendiente()) {
+    register_shutdown_function(function () {
+        ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+        try { \Classes\Seguimiento::ejecutarSiToca(); } catch (\Throwable $e) { error_log('Seguimiento programado: ' . $e->getMessage()); }
     });
 }
 // Recordatorios de restricciones sin cron: igual que el clima, solo si entra un admin pasada la hora

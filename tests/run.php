@@ -174,18 +174,20 @@ $ok('el código se deriva del padre', (new Subactividad())->codigo('1.2', 3) ===
 echo "Programa: filas y filtros con subactividades\n";
 $filasPrueba = [
     ['tipo' => 'partida', 'id' => 1, 'partida_id' => 1, 'codigo' => '1', 'nombre' => 'Cimentación'],
-    ['tipo' => 'actividad', 'id' => 10, 'partida_id' => 1, 'codigo' => '1.1', 'nombre' => 'Colado de pilotes', 'responsable' => 'Ing. López', 'status' => 'no_iniciada', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 0],
+    ['tipo' => 'actividad', 'id' => 10, 'partida_id' => 1, 'codigo' => '1.1', 'nombre' => 'Colado de pilotes', 'responsable' => 'Ing. López', 'status' => 'no_iniciada', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 0, 'recorrido_automatico' => 1],
     ['tipo' => 'subactividad', 'id' => 100, 'actividad_id' => 10, 'partida_id' => 1, 'codigo' => '1.1.1', 'nombre' => 'Tramo A', 'responsable' => 'Ing. López', 'status' => 'en_proceso', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 50],
     ['tipo' => 'actividad', 'id' => 11, 'partida_id' => 1, 'codigo' => '1.2', 'nombre' => 'Muros de contención', 'responsable' => 'Ing. López', 'status' => 'en_proceso', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 50],
     ['tipo' => 'subactividad', 'id' => 101, 'actividad_id' => 11, 'partida_id' => 1, 'codigo' => '1.2.1', 'nombre' => 'Tramo B', 'responsable' => 'Ing. Ramírez', 'status' => 'no_iniciada', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 0],
     ['tipo' => 'partida', 'id' => 2, 'partida_id' => 2, 'codigo' => '2', 'nombre' => 'Acabados'],
     ['tipo' => 'actividad', 'id' => 12, 'partida_id' => 2, 'codigo' => '2.1', 'nombre' => 'Pintura', 'responsable' => 'Ing. Ramírez', 'status' => 'completada', 'prioridad' => 'media', 'tiene_restriccion' => false, 'progreso' => 100],
 ];
-$filtrosVacios = ['partida' => 0, 'status' => '', 'prioridad' => '', 'restriccion' => '', 'riesgo' => ''];
+$filtrosVacios = ['partida' => 0, 'status' => '', 'prioridad' => '', 'restriccion' => '', 'riesgo' => '', 'monitoreo' => ''];
 $ids = fn(array $fs) => array_column($fs, 'id');
 $ok('sin filtros se muestran todas las filas', count(\Classes\ProgramaFilas::filtrar($filasPrueba, $filtrosVacios, [], [], [], [])) === 7);
 $porEstado = \Classes\ProgramaFilas::filtrar($filasPrueba, ['status' => 'no_iniciada'] + $filtrosVacios, [], [], [], []);
 $ok('un hijo que cumple se ve con su actividad de cabecera', $ids($porEstado) === [1, 10, 11, 101]);
+$porMonitoreo = \Classes\ProgramaFilas::filtrar($filasPrueba, ['monitoreo' => '1'] + $filtrosVacios, [], [], [], []);
+$ok('el filtro de monitoreo muestra solo actividades monitoreadas y sus subactividades', $ids($porMonitoreo) === [1, 10, 100]);
 $porPartida = \Classes\ProgramaFilas::filtrar($filasPrueba, ['partida' => 2] + $filtrosVacios, [], [], [], []);
 $ok('el filtro por partida conserva su cabecera y sus filas', $ids($porPartida) === [2, 12]);
 $porCp = \Classes\ProgramaFilas::filtrar($filasPrueba, $filtrosVacios, [7 => 'Nivel A'], [7 => ['id' => 7, 'tipo' => 'texto']], [], [10 => [7 => 'Nivel A'], 11 => [7 => 'Nivel B']]);
@@ -204,7 +206,12 @@ echo "Programa: resumen de cabecera\n";
 $resumenPrueba = \Classes\ProgramaResumen::deFilas($filasPrueba, 42.5);
 $ok('cuenta partidas, actividades, subactividades y estados', $resumenPrueba['partidas'] === 2 && $resumenPrueba['actividades'] === 3 && $resumenPrueba['subactividades'] === 2
     && $resumenPrueba['completadas'] === 1 && $resumenPrueba['en_proceso'] === 2 && $resumenPrueba['no_iniciadas'] === 2
+    && $resumenPrueba['monitoreadas'] === 1
     && $resumenPrueba['avance'] === 42.5);
+$ok('la cabecera del Programa pinta la tarjeta y el filtro de monitoreo',
+    str_contains((string)@file_get_contents(__DIR__ . '/../views/programa/_hero.php'), 'prg-kpi-monitoreo')
+    && str_contains((string)@file_get_contents(__DIR__ . '/../views/programa/_hero.php'), 'monitoreo=1')
+    && str_contains((string)@file_get_contents(__DIR__ . '/../views/programa/_barra.php'), 'name="monitoreo"'));
 $mesesPrueba = \Classes\ProgramaResumen::mesesDeSemanas([
     ['inicio' => '2026-11-02', 'fin' => '2026-11-08'],
     ['inicio' => '2026-11-09', 'fin' => '2026-11-15'],
@@ -1065,6 +1072,37 @@ $ok('campo fecha: solo Y-m-d válida', CPz::normalizarValor(['tipo' => 'fecha'],
 $ok('campo lista: solo una de sus opciones', CPz::normalizarValor(['tipo' => 'lista', 'opciones' => ['N1', 'N2']], 'N2') === [true, 'N2'] && CPz::normalizarValor(['tipo' => 'lista', 'opciones' => ['N1']], 'N3')[0] === false);
 $cpPost = CPz::desdePost([7 => ['nombre' => 'Nivel', 'tipo' => 'texto'], 8 => ['nombre' => 'Frente', 'tipo' => 'numero']], ['cp' => [7 => 'N3', 8 => 'x']]);
 $ok('desdePost conserva lo capturado y reporta el error del número', $cpPost['valores'][7] === 'N3' && $cpPost['leidos'][8] === 'x' && count($cpPost['errores']) === 1);
+$ok('el tipo de campo ya no incluye Color: el color es del título del campo', !isset(CPz::TIPOS['color']) && count(CPz::TIPOS) === 4);
+$cpColor = ['id' => 11, 'nombre' => 'Nivel', 'tipo' => 'texto', 'color' => '#0EA5E9'];
+$ok('color del título: normaliza a #rrggbb, descarta valores inválidos y calcula el estilo con contraste',
+    CPz::colorTitulo($cpColor) === '#0ea5e9' && CPz::colorTitulo(['color' => 'rojo']) === ''
+    && str_contains(CPz::estiloTitulo($cpColor), 'background-color:#0ea5e9;color:#')
+    && CPz::estiloTitulo(['color' => '']) === '');
+$ok('el color del título viaja de la migración a los encabezados de tablas y exportaciones',
+    str_contains($asset('database/migracion_campos_color.sql'), 'ADD COLUMN color VARCHAR(7)')
+    && str_contains($asset('database/schema.sql'), 'color VARCHAR(7) NOT NULL DEFAULT')
+    && str_contains($asset('database/schema.sql'), "tipo ENUM('texto','numero','fecha','lista')")
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_campos_color')
+    && str_contains($asset('controllers/PersonalizacionController.php'), "texto_param(\$_POST['color']")
+    && str_contains($asset('views/campos/index.php'), 'name="color"')
+    && str_contains($asset('views/campos/index.php'), 'name="sin_color"')
+    && str_contains($asset('views/programa/_tabla.php'), 'CamposPersonalizados::estiloTitulo')
+    && str_contains($asset('views/lookahead/index.php'), 'CamposPersonalizados::estiloTitulo')
+    && str_contains($asset('views/submittals/index.php'), 'CamposPersonalizados::estiloTitulo')
+    && str_contains($asset('views/bitacora/index.php'), 'CamposPersonalizados::estiloTitulo')
+    && str_contains($asset('views/reportes/index.php'), 'CamposPersonalizados::estiloTitulo')
+    && str_contains($asset('views/punch/index.php'), 'cp-titulo-color')
+    && str_contains($asset('views/exportar/pdf-lookahead.php'), 'estiloTitulo')
+    && str_contains($asset('views/exportar/pdf-gantt.php'), 'colorTitulo')
+    && str_contains($asset('classes/Exportadores/LookaheadSheetExporter.php'), 'colorTitulo'));
+$ok('el diseñador de columnas (Lookahead) permite cambiar el color del título del campo en la misma ventana',
+    str_contains($asset('views/listas/diseno.php'), 'name="colores[')
+    && str_contains($asset('views/listas/diseno.php'), 'name="sin_color[')
+    && str_contains($asset('views/listas/diseno.php'), 'data-color-campo=')
+    && str_contains($asset('views/listas/diseno.php'), 'data-sin-color-campo=')
+    && str_contains($asset('controllers/PersonalizacionController.php'), 'CamposPersonalizados::fijarColor')
+    && str_contains($asset('classes/CamposPersonalizados.php'), 'function fijarColor')
+    && str_contains($asset('src/scss/paginas/_lookahead.scss'), '.cp-color-lista-wrap'));
 $htmlCp = CPz::controlForm(['id' => 8, 'nombre' => 'Frente', 'tipo' => 'lista', 'opciones' => ['Norte', 'Sur']], 'Sur', 'cp[8]', 'cp-8');
 $ok('controlForm arma el name del POST, el id y la opción elegida', str_contains($htmlCp, 'name="cp[8]"') && str_contains($htmlCp, 'id="cp-8"') && str_contains($htmlCp, 'selected>Sur'));
 $campos = [7 => ['tipo' => 'texto'], 8 => ['tipo' => 'lista']];
@@ -1072,6 +1110,15 @@ $ok('filtro de texto busca por fragmento sin importar mayúsculas', CPz::coincid
 $ok('filtro de lista es exacto y «(vacío)» busca los que no tienen valor', CPz::coincide([8 => 'N1'], [8 => 'N1'], $campos) && !CPz::coincide([8 => 'N10'], [8 => 'N1'], $campos) && CPz::coincide([], [8 => '__vacio'], $campos));
 $ok('sin filtros todo coincide', CPz::coincide([], [], $campos));
 $ok('claves cp_ del programa', Classes\ProgramaColumnas::esCp('cp_12') && !Classes\ProgramaColumnas::esCp('cp_x') && !Classes\ProgramaColumnas::esCp('nombre'));
+$ok('Lookahead es ordenable y admite campos personalizados alrededor de la rejilla fija', Classes\ListaDiseno::HERRAMIENTAS['lookahead'][3] === true && Classes\ListaDiseno::HERRAMIENTAS['lookahead'][1] === 'actividad');
+$ok('Lookahead pinta campos personalizados y los exportadores respetan el diseño', str_contains($asset('views/lookahead/index.php'), 'CamposPersonalizados::celda') && str_contains($asset('views/lookahead/index.php'), 'lookaheadPartes') && str_contains($asset('views/exportar/pdf-lookahead.php'), 'lookaheadPartes') && str_contains($asset('classes/Exportadores/LookaheadSheetExporter.php'), 'lookaheadPartes'));
+$ok('Campos personalizados presenta la sección de actividad como compartida con Lookahead',
+    str_contains(\Classes\CamposPersonalizados::ENTIDADES['actividad'], 'Lookahead')
+    && str_contains($asset('views/campos/index.php'), 'Estos campos se comparten entre el Programa y el Lookahead')
+    && str_contains($asset('views/campos/index.php'), 'Diseñar columnas (Lookahead)')
+    && str_contains($asset('views/campos/index.php'), 'href="/lookahead?proyecto=')
+    && str_contains($asset('views/listas/diseno.php'), 'se comparten con el Programa')
+    && str_contains($asset('views/manual/_secciones.php'), 'Actividades del programa y Lookahead'));
 $ok('colores de la marca: solo #rrggbb', Classes\Marca::colorValido('#0B6FC0') === '#0b6fc0' && Classes\Marca::colorValido('rojo') === null && Classes\Marca::colorValido('#fff') === null);
 $ok('el texto de la marca contrasta con el fondo', Classes\Marca::contraste('#ffffff') === '#111111' && Classes\Marca::contraste('#0b132b') === '#ffffff');
 $ok('la marca tiene catálogo de formatos y herramientas sin claves repetidas', (function () {
@@ -1131,6 +1178,22 @@ $ok('el inicio usa la rejilla de widgets y carga su hoja y su JS',
     && str_contains($asset('views/dashboard/index.php'), 'data-inicio-bloque')
     && str_contains($asset('includes/funciones.php'), "'dashboard' => ['dashboard', 'personalizacion', 'inicio']")
     && is_file(__DIR__ . '/../public/vendor/inicio.js'));
+$ok('notificaciones por proyecto: normaliza IDs únicos y positivos', Classes\NotificacionesProyecto::normalizar('["3","2",3,0,-1,"x"]') === [3, 2] && Classes\NotificacionesProyecto::normalizar(null) === [] && Classes\NotificacionesProyecto::normalizar([5, '5', 7]) === [5, 7]);
+$ok('notificaciones por proyecto: migración, columna y ruta', is_file(__DIR__ . '/../database/migracion_notificaciones_proyecto.sql')
+    && str_contains($asset('database/migracion_notificaciones_proyecto.sql'), 'proyectos_notif_off_json')
+    && str_contains($asset('database/schema.sql'), 'proyectos_notif_off_json')
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'proyectos_notif_off_json')
+    && str_contains($asset('public/index.php'), "/inicio/proyecto-notificaciones"));
+$ok('notificaciones por proyecto: tarjeta con interruptor y filtrado en inicio y campana',
+    str_contains($asset('views/dashboard/_proyectos.php'), 'data-notif-proyecto')
+    && str_contains($asset('views/dashboard/_proyectos.php'), 'inicio-proyecto--apagado')
+    && str_contains($asset('views/dashboard/_proyectos.php'), 'NotificacionesProyecto::paraSalud')
+    && str_contains($asset('public/vendor/inicio.js'), '/inicio/proyecto-notificaciones')
+    && str_contains($asset('controllers/DashboardController.php'), 'notificacionesProyecto')
+    && str_contains($asset('controllers/DashboardController.php'), 'InicioUsuario::datos($proyectos, $activos, $notifSilenciados)')
+    && str_contains($asset('views/templates/appbar.php'), '$notifProyectoApagado')
+    && str_contains($asset('classes/Portafolio.php'), '$excluirProyectos'));
+$ok('InicioUsuario::datos excluye proyectos sin notificaciones', Classes\InicioUsuario::datos([], ['resumen', 'atencion'], [7]) === ['hoy' => [], 'atrasadas' => [], 'n_hoy' => 0, 'n_atrasadas' => 0, 'n_restricciones' => 0]);
 
 echo "Pruebas de calidad de la IA (Fase 5.3)\n";
 use Classes\PruebasIA as PIA;
@@ -1332,6 +1395,20 @@ $ok('el visor de normativa entrega PDF convertido desde Word con control de admi
 $ok('el máximo se llama «Máximo de materiales por corrida»', str_contains($asset('classes/Herramientas/NormativaAplicar.php'), 'Máximo de materiales por corrida'));
 $ok('los atributos del material tienen tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS material_atributos') && is_file(__DIR__ . '/../database/migracion_material_atributos.sql') && is_file(__DIR__ . '/../models/MaterialAtributo.php'));
 $ok('las curvas vinculan varios materiales con su tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS curva_materiales') && str_contains($asset('database/migracion_curva_materiales.sql'), 'INSERT IGNORE INTO curva_materiales') && str_contains($asset('models/Curva.php'), 'function guardarMateriales') && str_contains($asset('views/curvas/formulario.php'), 'name="materiales[]"'));
+$ok('las curvas tienen estilo visual por curva y por gráfica del proyecto', str_contains($asset('database/schema.sql'), "estilo_grafica VARCHAR(20) NOT NULL DEFAULT 'clasico'") && str_contains($asset('database/schema.sql'), 'curva_s_estilo') && str_contains($asset('database/migracion_curvas_estilo.sql'), "column_name = 'estilo_grafica'") && is_file(__DIR__ . '/../classes/CurvasEstilo.php') && \Classes\CurvasEstilo::norm('ejecutivo') === 'ejecutivo' && \Classes\CurvasEstilo::norm('inexistente') === 'clasico');
+$ok('las vistas de curvas usan el motor compartido de gráficas y su hoja propia', str_contains($asset('views/curvas/_grafica.php'), 'curvas-graficas.js') || str_contains($asset('views/curvas/ver.php'), 'curvas-graficas.js')
+    && str_contains($asset('views/curvas/s.php'), 'curvas-graficas.js') && str_contains($asset('views/curvas/maestra.php'), 'curvas-graficas.js')
+    && str_contains($asset('views/curvas/formulario.php'), 'name="estilo_grafica"')
+    && in_array('curvas', css_paginas_de_vista('curvas/ver') ?? [], true)
+    && is_file(__DIR__ . '/../public/vendor/curvas-graficas.js'));
+$ok('las exportaciones de curvas aplican el estilo guardado sin tocar el clásico', str_contains($asset('classes/Exportadores/GraficaGd.php'), 'configEstilo') && str_contains($asset('classes/Exportadores/GraficaGd.php'), "string \$estilo = 'clasico'") && str_contains($asset('classes/Exportadores/CurvaPdfExporter.php'), 'CurvasEstilo::deCurva') && str_contains($asset('classes/Exportadores/CurvaPdfExporter.php'), 'curva_maestra_estilo'));
+$ok('el controlador de curvas expone el guardado del estilo por API', str_contains($asset('public/index.php'), "'/api/curvas/estilo'") && str_contains($asset('controllers/CurvaController.php'), 'function guardarEstilo'));
+if (function_exists('imagecreatetruecolor')) {
+    $serieMock = ['fechas' => ['2026-01-01', '2026-01-08', '2026-01-15'], 'planeado' => [1, 2, 3], 'actual' => [1, null, 2], 'planeado_acum' => [1, 3, 6], 'actual_acum' => [1, null, 3], 'hoy' => 1, 'hoy_fecha' => '2026-01-08'];
+    $pngClasico = \Classes\Exportadores\GraficaGd::curva($serieMock, 'Prueba', 'm');
+    $pngEjecutivo = \Classes\Exportadores\GraficaGd::curva($serieMock, 'Prueba', 'm', 'ejecutivo');
+    $ok('la gráfica GD produce PNG y distingue estilos', strncmp($pngClasico, "\x89PNG", 4) === 0 && strlen($pngClasico) > 1000 && $pngClasico !== $pngEjecutivo);
+}
 $ok('los partes capturan cantidades de curvas con tabla, migración y modelo', str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS reporte_curvas')
     && str_contains($asset('database/migracion_reporte_curvas.sql'), 'CREATE TABLE IF NOT EXISTS reporte_curvas')
     && is_file(__DIR__ . '/../models/ReporteCurva.php')
@@ -2729,6 +2806,162 @@ $tipos = ['Losa de cubierta técnica' => 'concreto', 'Fachada: cristal templado 
 $mal = array_filter(array_keys($tipos), fn($n) => $PT::para($n)['clave'] !== $tipos[$n]);
 $ok('cada trabajo toma su plantilla de inspección y seguridad' . ($mal ? ' (' . implode(' | ', array_map(fn($n) => "$n=" . $PT::para($n)['clave'], $mal)) . ')' : ''), !$mal);
 $ok('los requisitos de seguridad no entran al plan de calidad', $PT::esDeSeguridad('Andamios con barandales y arnés') && !$PT::esDeSeguridad('Cilindros cada 40 m³, probados a 7 y 28 días'));
+
+// ---------- Historial de la Línea de tiempo (monitoreo de cambios con motivo) ----------
+echo "Historial de la Línea de tiempo\n";
+$mlCtl = $asset('controllers/LineatiempoController.php');
+$mlJs = $asset('public/vendor/lineatiempo.js');
+$mlView = $asset('views/lineatiempo/index.php');
+$mlMig = $asset('database/migracion_lineatiempo_historial.sql');
+$ok('la migración crea las 4 tablas y también está en schema y en el script del clúster',
+    is_file(__DIR__ . '/../database/migracion_lineatiempo_historial.sql')
+    && str_contains($mlMig, 'CREATE TABLE IF NOT EXISTS lineatiempo_monitoreo')
+    && str_contains($mlMig, 'CREATE TABLE IF NOT EXISTS lineatiempo_capturas')
+    && str_contains($mlMig, 'CREATE TABLE IF NOT EXISTS lineatiempo_eventos')
+    && str_contains($mlMig, 'CREATE TABLE IF NOT EXISTS lineatiempo_evento_afectados')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS lineatiempo_eventos')
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_lineatiempo_historial'));
+$ok('los 5 motivos del modal y el motivo «Sin motivo» vienen de una sola clase',
+    count(\Classes\MonitoreoLineatiempo::MOTIVOS) === 5
+    && array_keys(\Classes\MonitoreoLineatiempo::MOTIVOS) === ['propio', 'cliente', 'restriccion', 'vencida', 'otro']
+    && \Classes\MonitoreoLineatiempo::motivoValido('sin_motivo')
+    && !\Classes\MonitoreoLineatiempo::motivoValido('inventado')
+    && \Classes\MonitoreoLineatiempo::etiquetaMotivo('vencida') !== '');
+$ok('los filtros de la captura se sanean y conservan los de la vista',
+    \Classes\MonitoreoLineatiempo::sanearFiltros(['partida' => '3', 'estado' => 'pendientes', 'restriccion' => '1', 'icono' => 0, 'sub' => '1', 'mes' => '2026-11', 'malo' => 'x', 'estados' => ['en_proceso', 'otro']])
+    === ['partida' => 3, 'estado' => 'pendientes', 'estados' => ['en_proceso'], 'restriccion' => true, 'icono' => false, 'sub' => 1, 'mes' => '2026-11']);
+$ok('las rutas del interruptor, el panel y la exportación están registradas',
+    str_contains($asset('public/index.php'), "'/api/lineatiempo/monitoreo'")
+    && str_contains($asset('public/index.php'), "'/api/lineatiempo/historial'")
+    && str_contains($asset('public/index.php'), "'/lineatiempo/historial/exportar'"));
+$ok('el interruptor y el panel solo piden permiso de edición al activar; el historial se consulta con ver',
+    str_contains($mlCtl, "proyecto_api('gestionar')")
+    && str_contains($mlCtl, "public static function monitoreo()")
+    && str_contains($mlCtl, "public static function historial()")
+    && str_contains($mlCtl, 'herramienta_permitida(\'lineatiempo\')'));
+$ok('la vista trae interruptor, modal de motivo, panel de historial y enlace de exportación',
+    str_contains($mlView, 'id="lt-mon-btn"')
+    && str_contains($mlView, 'id="lt-motivo-modal"')
+    && str_contains($mlView, 'name="lt-motivo"')
+    && str_contains($mlView, 'id="lt-motivo-sin"')
+    && str_contains($mlView, 'id="lt-hist-panel"')
+    && str_contains($mlView, 'id="lt-hist-resumen"')
+    && str_contains($mlView, 'id="lt-hist-usuario"')
+    && str_contains($mlView, 'Historial de cambios (PDF)'));
+$ok('el JS pide el motivo, guarda sin motivo al cerrar y registra solo con origen de Línea de tiempo',
+    str_contains($mlJs, "origen', 'lineatiempo'")
+    && str_contains($mlJs, 'requiere_motivo')
+    && str_contains($mlJs, "motivo: 'sin_motivo'")
+    && str_contains($mlJs, 'accion_id')
+    && str_contains($mlJs, '/api/lineatiempo/monitoreo')
+    && str_contains($mlJs, '/api/lineatiempo/historial')
+    && str_contains($mlJs, 'Afectó a '));
+$ok('el endpoint de fechas exige motivo cuando corresponde y no cambia a Dependencias',
+    str_contains($mlCtl, "=== 'lineatiempo' ? 'lineatiempo' : 'otro'")
+    && str_contains($mlCtl, 'requiere_motivo')
+    && str_contains($mlCtl, 'MonitoreoLineatiempo::registrarEvento')
+    && str_contains($asset('public/vendor/dependencias.js'), "fd.append('fecha_fin', fin)")
+    && !str_contains($asset('public/vendor/dependencias.js'), 'lineatiempo/monitoreo'));
+$ok('la comparación guarda afectados por rol y detecta la cascada',
+    str_contains($asset('classes/MonitoreoLineatiempo.php'), "['propio', 'cliente', 'restriccion', 'vencida', 'otro']") === false
+    && str_contains($asset('classes/MonitoreoLineatiempo.php'), "'principal'")
+    && str_contains($asset('classes/MonitoreoLineatiempo.php'), "'padre'")
+    && str_contains($asset('classes/MonitoreoLineatiempo.php'), "'hija'")
+    && str_contains($asset('classes/MonitoreoLineatiempo.php'), "'dependencia'"));
+$ok('el Centro de Exportación ofrece el historial en PDF y el exportador existe',
+    str_contains($asset('controllers/AjustesController.php'), "'historial_lineatiempo' => 'lineatiempo'")
+    && str_contains($asset('controllers/AjustesController.php'), "case 'historial_lineatiempo'")
+    && str_contains($asset('views/exportar/index.php'), 'value="historial_lineatiempo"')
+    && str_contains($asset('views/exportar/index.php'), 'Historial de la Línea de tiempo')
+    && is_file(__DIR__ . '/../classes/Exportadores/HistorialLineatiempoPdfExporter.php')
+    && is_file(__DIR__ . '/../views/exportar/pdf-historial-lineatiempo.php')
+    && str_contains($asset('views/exportar/pdf-historial-lineatiempo.php'), 'Resumen por motivo')
+    && str_contains($asset('views/exportar/pdf-historial-lineatiempo.php'), 'Captura inicial vs. fechas actuales')
+    && str_contains($asset('views/exportar/pdf-historial-lineatiempo.php'), 'Anexo · impacto en cascada'));
+$ok('el manual y la ayuda describen el historial', str_contains($asset('views/manual/_secciones.php'), 'Historial de cambios')
+    && str_contains($asset('views/templates/herramientas-proyecto.php'), 'Grabar historial')
+    && is_file(__DIR__ . '/../docs/historial-lineatiempo.md'));
+$ok('los estilos propios viven en la hoja de la Línea de tiempo y están compilados',
+    str_contains($asset('src/scss/paginas/_lineatiempo.scss'), '.lt-motivo-opciones')
+    && str_contains($asset('src/scss/paginas/_lineatiempo.scss'), '.lt-hist-panel')
+    && is_file(__DIR__ . '/../public/build/css/paginas/lineatiempo.css'));
+
+echo "Seguimiento de pendientes\n";
+$seg = $asset('classes/Seguimiento.php');
+$segView = $asset('views/seguimiento/index.php');
+$segMig = $asset('database/migracion_seguimiento.sql');
+$ok('la migración crea las dos tablas y está en schema y en el script del clúster',
+    str_contains($segMig, 'CREATE TABLE IF NOT EXISTS seguimiento_items')
+    && str_contains($segMig, 'CREATE TABLE IF NOT EXISTS seguimiento_eventos')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS seguimiento_items')
+    && str_contains($asset('database/schema.sql'), 'CREATE TABLE IF NOT EXISTS seguimiento_eventos')
+    && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_seguimiento'));
+$ok('la herramienta está declarada en el menú, permisos y rutas',
+    str_contains($asset('models/Usuario.php'), "'seguimiento' => ['Seguimiento', ['/seguimiento', '/api/seguimiento']]")
+    && str_contains($asset('models/Usuario.php'), "'Obra y seguimiento' => [")
+    && str_contains($asset('views/templates/herramientas-proyecto.php'), "['Administración', '/seguimiento', 'fa-inbox', 'Seguimiento', true]")
+    && str_contains($asset('views/templates/herramientas-proyecto.php'), "'/seguimiento' => ['Pendientes y vencidos")
+    && str_contains($asset('public/index.php'), "'/seguimiento', [SeguimientoController::class, 'index']")
+    && str_contains($asset('public/index.php'), "'/seguimiento/accion', [SeguimientoController::class, 'accion']")
+    && str_contains($asset('public/index.php'), "'/api/seguimiento/accion', [SeguimientoController::class, 'accion']")
+    && str_contains($asset('includes/funciones.php'), "'seguimiento' => ['administracion', 'seguimiento']"));
+$ok('el motor deriva las fuentes del núcleo y guarda seguimiento con historial',
+    str_contains($seg, 'function pendientes')
+    && str_contains($seg, 'function sincronizar')
+    && str_contains($seg, 'function resumen')
+    && str_contains($seg, 'function accion')
+    && str_contains($seg, "'clave' => 'actividad:'")
+    && str_contains($seg, "fecha_compra_prog")
+    && str_contains($seg, "fecha_entrega_prog")
+    && str_contains($seg, "fecha_envio_requerida")
+    && str_contains($seg, "restriccion_recordatorios")
+    && str_contains($seg, "'resuelto_auto'")
+    && str_contains($seg, "'reabierto'")
+    && str_contains($seg, "'descartado'"));
+$ok('los tipos y estados del seguimiento son consistentes y activos solo los vigentes',
+    count(\Classes\Seguimiento::TIPOS) === 10
+    && isset(\Classes\Seguimiento::ESTADOS['pendiente'], \Classes\Seguimiento::ESTADOS['en_atencion'], \Classes\Seguimiento::ESTADOS['pospuesto'], \Classes\Seguimiento::ESTADOS['descartado'], \Classes\Seguimiento::ESTADOS['resuelto'])
+    && \Classes\Seguimiento::diasVencido(date('Y-m-d', strtotime('-2 days'))) === 2
+    && \Classes\Seguimiento::diasVencido(date('Y-m-d')) === 0
+    && \Classes\Seguimiento::diasVencido(null) === 0
+    && \Classes\Seguimiento::esActivo(['estado' => 'pendiente'])
+    && \Classes\Seguimiento::esActivo(['estado' => 'en_atencion'])
+    && \Classes\Seguimiento::esActivo(['estado' => 'pospuesto', 'pospuesto_hasta' => date('Y-m-d', strtotime('-1 day'))])
+    && !\Classes\Seguimiento::esActivo(['estado' => 'pospuesto', 'pospuesto_hasta' => date('Y-m-d', strtotime('+1 day'))])
+    && !\Classes\Seguimiento::esActivo(['estado' => 'descartado'])
+    && !\Classes\Seguimiento::esActivo(['estado' => 'resuelto']));
+$ok('la vista tiene pestañas, filtros, formularios de gestión e historial',
+    str_contains($segView, 'Por atender')
+    && str_contains($segView, 'Vencidos')
+    && str_contains($segView, 'Míos')
+    && str_contains($segView, 'Pospuestos')
+    && str_contains($segView, 'Resueltos')
+    && str_contains($segView, 'name="responsable_id"')
+    && str_contains($segView, 'name="dias" value="1"')
+    && str_contains($segView, 'name="motivo_texto"')
+    && str_contains($segView, 'Historial (')
+    && str_contains($segView, '/vendor/seguimiento.js')
+    && is_file(__DIR__ . '/../public/vendor/seguimiento.js'));
+$ok('la campana muestra el seguimiento y conserva el respaldo de recordatorios',
+    str_contains($asset('views/templates/appbar.php'), 'Seguimiento::resumen')
+    && str_contains($asset('views/templates/appbar.php'), 'Pendientes por atender')
+    && str_contains($asset('views/templates/appbar.php'), '/seguimiento?proyecto=')
+    && str_contains($asset('views/templates/appbar.php'), 'Recordatorios de restricciones')
+    && !str_contains($asset('views/templates/appbar.php'), '$notifAcciones')
+    && str_contains($asset('views/acciones/index.php'), '/seguimiento?proyecto=')
+    && str_contains($asset('public/index.php'), 'Seguimiento::pendiente()')
+    && str_contains($asset('bin/seguimiento_programado.php'), 'Seguimiento::ejecutarSiToca'));
+$ok('el manual, la ayuda, las novedades y la documentación describen el seguimiento',
+    str_contains($asset('views/manual/_secciones.php'), "'id' => 'seguimiento'")
+    && str_contains($asset('classes/Novedades.php'), 'Seguimiento de pendientes con responsable e historial')
+    && is_file(__DIR__ . '/../docs/seguimiento.md')
+    && str_contains($asset('docs/notificaciones.md'), 'docs/seguimiento.md'));
+$ok('los estilos del seguimiento están en su hoja y compilados',
+    str_contains($asset('src/scss/paginas/_seguimiento.scss'), '.seg-item')
+    && str_contains($asset('src/scss/paginas/_seguimiento.scss'), '.seg-tabs')
+    && str_contains($asset('src/scss/paginas/_administracion.scss'), 'body[data-vista^="seguimiento"]')
+    && str_contains($asset('src/scss/app.scss'), "paginas/seguimiento")
+    && is_file(__DIR__ . '/../public/build/css/paginas/seguimiento.css'));
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

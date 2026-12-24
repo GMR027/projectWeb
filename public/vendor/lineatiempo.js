@@ -25,6 +25,31 @@
   const partidas = new Map(LT.partidas.map(p => [p.id, p]));
   let mesesIdx = [];   // [{i0, i1, etiqueta}] de la última pintada
 
+  // ---------- historial de cambios (monitoreo) ----------
+  let monitoreo = Object.assign({ disponible: false, activo: false, total_eventos: 0, capturas: 0 }, LT.monitoreo || {});
+  const hist = { abierto: false, pagina: 1, paginas: 1, filtros: { motivo: '', usuario_id: '', desde: '', hasta: '', q: '' }, cargando: false, pendiente: false };
+  let guardandoMov = false;
+  const fmtFechaHora = s => {
+    s = String(s || '');
+    return s.length >= 16 ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) + ' ' + s.slice(11, 16) : s;
+  };
+  const nuevoUuid = () => (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = (Math.random() * 16) | 0, v = c === 'x' ? r : ((r & 0x3) | 0x8);
+      return v.toString(16);
+    });
+  const deltaTxt = (desp, dur) => {
+    const p = [];
+    if (Number(desp)) p.push((Number(desp) > 0 ? '+' : '') + Number(desp) + ' d inicio');
+    if (Number(dur)) p.push((Number(dur) > 0 ? '+' : '') + Number(dur) + ' d duración');
+    return p.join(' · ');
+  };
+  function bloquearScroll() {
+    const modal = $('lt-motivo-modal');
+    document.body.classList.toggle('lt-modal-abierto', hist.abierto || !!(modal && modal.classList.contains('abierto')));
+  }
+
   /** Índice de día hábil más cercano (por delante si hay empate) */
   function snap(i) {
     if (esHabil(i)) return i;
@@ -211,49 +236,103 @@
   }
 
   // ---------- guardar ----------
-  function guardar(a, ini, fin) {
+  async function enviarFechas(a, ini, fin, extra, accionId) {
     const fd = new FormData();
     fd.append('proyecto', LT.proyecto);
     const id = String(a.id);
     if (id.startsWith('s')) fd.append('subactividad_id', id.slice(1));
     else fd.append('actividad_id', a.id);
     fd.append('fecha_inicio', ini); fd.append('fecha_fin', fin);
-    return fetch('/api/lineatiempo/fechas', { method: 'POST', body: fd })
-      .then(r => r.json())
-      .then(d => {
-        if (!d.success) { aviso(d.error || 'No se pudo guardar el cambio', 'error'); return false; }
-        a.fecha_inicio = d.fecha_inicio; a.fecha_fin = d.fecha_fin; a.duracion_dias = d.duracion_dias;
-        // Una subactividad mueve el envolvente del padre; un padre con hijas las desplaza a todas (se actualizan abajo).
-        if (a.tipo === 'subactividad' && d.actividad_fecha_inicio) {
-          const padre = LT.actividades.find(x => x.tipo !== 'subactividad' && x.id === a.actividad_id);
-          if (padre) { padre.fecha_inicio = d.actividad_fecha_inicio; padre.fecha_fin = d.actividad_fecha_fin; }
+    // La Línea de tiempo siempre se identifica: si la grabación está activa en el servidor
+    // (aunque esta pestaña aún no lo sepa) el guardado pide el motivo en lugar de saltarse el historial.
+    fd.append('origen', 'lineatiempo');
+    if (accionId) fd.append('accion_id', accionId);
+    if (extra) {
+      fd.append('motivo', extra.motivo || '');
+      if (extra.nota) fd.append('nota', extra.nota);
+    }
+    try {
+      const r = await fetch('/api/lineatiempo/fechas', { method: 'POST', body: fd, credentials: 'same-origin' });
+      let d = null;
+      try { d = await r.json(); } catch (_) { }
+      return { status: r.status, data: d };
+    } catch (_) {
+      return { status: 0, data: null };
+    }
+  }
+
+  function aplicarRespuestaGuardado(d, a) {
+    a.fecha_inicio = d.fecha_inicio; a.fecha_fin = d.fecha_fin; a.duracion_dias = d.duracion_dias;
+    // Una subactividad mueve el envolvente del padre; un padre con hijas las desplaza a todas (se actualizan abajo).
+    if (a.tipo === 'subactividad' && d.actividad_fecha_inicio) {
+      const padre = LT.actividades.find(x => x.tipo !== 'subactividad' && x.id === a.actividad_id);
+      if (padre) { padre.fecha_inicio = d.actividad_fecha_inicio; padre.fecha_fin = d.actividad_fecha_fin; }
+    }
+    // Actividad con subactividades: el servidor devuelve las hijas ya desplazadas; se
+    // actualizan en el mismo diagrama sin recargar (se conserva el desplazamiento).
+    if (Array.isArray(d.subactividades)) {
+      d.subactividades.forEach(s => {
+        const hija = LT.actividades.find(x => String(x.id) === String(s.id));
+        if (!hija) return;
+        hija.fecha_inicio = s.fecha_inicio;
+        hija.fecha_fin = s.fecha_fin;
+        hija.duracion_dias = s.duracion_dias;
+      });
+    }
+    // Todos los nodos que cambiaron en el servidor (la movida, sus hijas y las dependientes
+    // recorridas en modo automático): se actualizan en el mismo diagrama sin recargar.
+    if (Array.isArray(d.cambios)) {
+      d.cambios.forEach(c => {
+        const nodo = LT.actividades.find(x => String(x.id) === String(c.id));
+        if (!nodo) return;
+        nodo.fecha_inicio = c.fecha_inicio;
+        nodo.fecha_fin = c.fecha_fin;
+        nodo.duracion_dias = c.duracion_dias;
+      });
+    }
+    if (d.monitoreo) {
+      monitoreo = Object.assign({}, monitoreo, d.monitoreo);
+      actualizarMonitoreoUI();
+    }
+    if (hist.abierto) recargarHistorial();
+  }
+
+  async function guardarMovimiento(a, ini, fin, orig) {
+    guardandoMov = true;
+    const mov = { a, ini, fin, orig, uuid: nuevoUuid() };
+    a.fecha_inicio = ini; a.fecha_fin = fin;   // optimista: se pinta ya en su lugar
+    pintar();
+    try {
+      let extra = null;
+      if (monitoreo.activo) {
+        const r = await pedirMotivo(mov);
+        extra = { motivo: r.motivo, nota: r.nota || '' };
+      }
+      let res = await enviarFechas(a, ini, fin, extra, mov.uuid);
+      // El servidor puede tener la grabación activa aunque esta pestaña aún no lo sepa
+      if (res.status === 428 && res.data && res.data.requiere_motivo) {
+        if (res.data.monitoreo) {
+          monitoreo = Object.assign({}, monitoreo, res.data.monitoreo);
+          actualizarMonitoreoUI();
         }
-        // Actividad con subactividades: el servidor devuelve las hijas ya desplazadas; se
-        // actualizan en el mismo diagrama sin recargar (se conserva el desplazamiento).
-        if (Array.isArray(d.subactividades)) {
-          d.subactividades.forEach(s => {
-            const hija = LT.actividades.find(x => String(x.id) === String(s.id));
-            if (!hija) return;
-            hija.fecha_inicio = s.fecha_inicio;
-            hija.fecha_fin = s.fecha_fin;
-            hija.duracion_dias = s.duracion_dias;
-          });
-        }
-        // Todos los nodos que cambiaron en el servidor (la movida, sus hijas y las dependientes
-        // recorridas en modo automático): se actualizan en el mismo diagrama sin recargar.
-        if (Array.isArray(d.cambios)) {
-          d.cambios.forEach(c => {
-            const nodo = LT.actividades.find(x => String(x.id) === String(c.id));
-            if (!nodo) return;
-            nodo.fecha_inicio = c.fecha_inicio;
-            nodo.fecha_fin = c.fecha_fin;
-            nodo.duracion_dias = c.duracion_dias;
-          });
-        }
-        if (d.dependientes_movidas > 0) aviso('<strong>' + d.dependientes_movidas + '</strong> actividad(es) dependiente(s) se reprogramaron con este movimiento (dependencias en modo automático).', 'ok');
-        return true;
-      })
-      .catch(() => { aviso('Error de conexión: el cambio no se guardó.', 'error'); return false; });
+        const r = await pedirMotivo(mov);
+        extra = { motivo: r.motivo, nota: r.nota || '' };
+        res = await enviarFechas(a, ini, fin, extra, mov.uuid);
+      }
+      if (!res.data || !res.data.success) {
+        a.fecha_inicio = orig.ini; a.fecha_fin = orig.fin;
+        pintar();
+        aviso(esc((res.data && res.data.error) || 'No se pudo guardar el cambio'), 'error');
+        return;
+      }
+      aplicarRespuestaGuardado(res.data, a);
+      if (res.data.dependientes_movidas > 0) {
+        aviso('<strong>' + (res.data.dependientes_movidas | 0) + '</strong> actividad(es) dependiente(s) se reprogramaron con este movimiento (dependencias en modo automático).', 'ok');
+      }
+      pintar();
+    } finally {
+      guardandoMov = false;
+    }
   }
 
   // ---------- arrastre y redimensionado ----------
@@ -275,7 +354,7 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
       return;
     }
-    if (!LT.puedeEditar) return;
+    if (!LT.puedeEditar || guardandoMov) return;
     const barraEl = e.target.closest('.lt-barra');
     if (!barraEl) return;
     const a = act(barraEl.dataset.id);
@@ -326,12 +405,7 @@
     ocultarTooltip();
     if (!d.movido || (d.ni0 === d.i0orig && d.ni1 === d.i1orig)) { pintar(); return; }   // nada que guardar: se restaura
     const ini = fecha(d0 + d.ni0), fin = fecha(d0 + d.ni1);
-    const orig = { ini: d.ini, fin: d.fin };
-    d.a.fecha_inicio = ini; d.a.fecha_fin = fin;   // optimista: se pinta ya en su lugar
-    guardar(d.a, ini, fin).then(ok => {
-      if (!ok) { d.a.fecha_inicio = orig.ini; d.a.fecha_fin = orig.fin; }   // rollback
-      pintar();
-    });
+    guardarMovimiento(d.a, ini, fin, { ini: d.ini, fin: d.fin });
   }
   function terminarPan() {
     if (!panear) return;
@@ -496,7 +570,353 @@
   addEventListener('scroll', () => { if (pop && !pop.hidden) popOcultar(); }, true);
   addEventListener('resize', () => { if (pop && !pop.hidden) popOcultar(); });
 
+  // ---------- monitoreo: interruptor, modal de motivo y panel de historial ----------
+  function actualizarMonitoreoUI() {
+    const btn = $('lt-mon-btn'), txt = $('lt-mon-txt');
+    if (btn) {
+      btn.classList.toggle('is-on', !!monitoreo.activo);
+      btn.setAttribute('aria-pressed', monitoreo.activo ? 'true' : 'false');
+      if (txt) txt.textContent = monitoreo.activo ? 'Grabando cambios' : 'Grabar historial';
+    }
+    const n = $('lt-hist-n');
+    if (n) {
+      const tot = Number(monitoreo.total_eventos) || 0;
+      n.textContent = tot;
+      n.hidden = tot <= 0;
+    }
+    const est = $('lt-hist-estado');
+    if (est) {
+      const caps = Number(monitoreo.capturas) || 0;
+      let texto = monitoreo.activo ? 'Grabando cambios' : (caps ? 'Grabación en pausa' : 'Sin grabación');
+      if (monitoreo.activo && monitoreo.captura_resumen) {
+        texto += ' · ' + (Number(monitoreo.captura_resumen.actividades) || 0) + ' act. / ' + (Number(monitoreo.captura_resumen.subactividades) || 0) + ' sub.';
+      }
+      est.textContent = texto;
+    }
+  }
+
+  let movModal = null, resolverMotivo = null, guardandoMotivo = false;
+  const modalMotivo = $('lt-motivo-modal');
+  function motivoSeleccionado() {
+    if (!modalMotivo) return '';
+    const r = modalMotivo.querySelector('input[name="lt-motivo"]:checked');
+    return r ? r.value : '';
+  }
+  function actualizarEtiquetaNota() {
+    const lbl = $('lt-motivo-nota-lbl'), nota = $('lt-motivo-nota');
+    if (!lbl || !nota) return;
+    const esOtro = motivoSeleccionado() === 'otro';
+    lbl.textContent = esOtro ? 'Describe el motivo (obligatorio)' : 'Detalle (opcional)';
+    nota.placeholder = esOtro ? 'Escribe por qué se movió la actividad…' : 'Agrega una nota para el historial…';
+  }
+  function abrirModalMotivo(mov) {
+    if (!modalMotivo) return Promise.resolve({ motivo: 'sin_motivo', nota: '' });
+    return new Promise(resolve => {
+      resolverMotivo = resolve;
+      movModal = mov;
+      guardandoMotivo = false;
+      const a = mov.a;
+      const actEl = $('lt-motivo-act'), fechasEl = $('lt-motivo-fechas');
+      if (actEl) {
+        const padre = a.tipo === 'subactividad' ? LT.actividades.find(x => x.tipo !== 'subactividad' && x.id === a.actividad_id) : null;
+        actEl.innerHTML = '<b>' + esc(a.codigo) + '</b> ' + esc(a.nombre)
+          + (a.tipo === 'subactividad' ? ' <span class="lt-motivo-tag">Subactividad' + (padre ? ' de ' + esc(padre.codigo) : '') + '</span>' : '');
+      }
+      if (fechasEl) fechasEl.textContent = 'Antes: ' + fmt(mov.orig.ini) + ' → ' + fmt(mov.orig.fin) + '  ·  Ahora: ' + fmt(mov.ini) + ' → ' + fmt(mov.fin);
+      modalMotivo.querySelectorAll('input[name="lt-motivo"]').forEach(r => { r.checked = false; r.disabled = false; });
+      const nota = $('lt-motivo-nota');
+      if (nota) { nota.value = ''; nota.disabled = false; }
+      actualizarEtiquetaNota();
+      const err = $('lt-motivo-error');
+      if (err) { err.hidden = true; err.textContent = ''; }
+      ['lt-motivo-ok', 'lt-motivo-sin', 'lt-motivo-x'].forEach(id => { const b = $(id); if (b) b.disabled = false; });
+      modalMotivo.classList.add('abierto');
+      modalMotivo.setAttribute('aria-hidden', 'false');
+      bloquearScroll();
+      const primero = modalMotivo.querySelector('input[name="lt-motivo"]');
+      if (primero) setTimeout(() => { try { primero.focus(); } catch (_) { } }, 30);
+    });
+  }
+  function cerrarModalMotivo(res) {
+    if (!modalMotivo) return;
+    modalMotivo.classList.remove('abierto');
+    modalMotivo.setAttribute('aria-hidden', 'true');
+    movModal = null;
+    bloquearScroll();
+    const r = resolverMotivo; resolverMotivo = null;
+    if (r) r(res || { motivo: 'sin_motivo', nota: '' });
+  }
+  function pedirMotivo(mov) {
+    if (!modalMotivo) return Promise.resolve({ motivo: 'sin_motivo', nota: '' });
+    return abrirModalMotivo(mov);
+  }
+
+  const btnMon = $('lt-mon-btn');
+  if (btnMon) {
+    btnMon.addEventListener('click', async () => {
+      if (btnMon.disabled) return;
+      btnMon.disabled = true;
+      const activar = !monitoreo.activo;
+      const fd = new FormData();
+      fd.append('proyecto', LT.proyecto);
+      fd.append('activo', activar ? '1' : '0');
+      fd.append('filtros', JSON.stringify(LT.filtros || {}));
+      try {
+        const r = await fetch('/api/lineatiempo/monitoreo', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const d = await r.json();
+        if (!d || !d.success) {
+          aviso(esc((d && d.error) || 'No se pudo cambiar la grabación del historial.'), 'error');
+          return;
+        }
+        monitoreo = Object.assign({}, monitoreo, d.estado || {});
+        actualizarMonitoreoUI();
+        aviso(esc(d.mensaje || (monitoreo.activo ? 'Grabación activada.' : 'Grabación en pausa.')), 'ok');
+        if (hist.abierto) recargarHistorial();
+      } catch (_) {
+        aviso('Error de conexión: no se pudo cambiar la grabación del historial.', 'error');
+      } finally {
+        btnMon.disabled = false;
+      }
+    });
+  }
+
+  if (modalMotivo) {
+    modalMotivo.addEventListener('change', e => {
+      if (e.target && e.target.name === 'lt-motivo') {
+        actualizarEtiquetaNota();
+        const err = $('lt-motivo-error');
+        if (err) { err.hidden = true; err.textContent = ''; }
+      }
+    });
+    const ok = $('lt-motivo-ok');
+    if (ok) ok.addEventListener('click', () => {
+      if (guardandoMotivo) return;
+      const motivo = motivoSeleccionado();
+      const notaEl = $('lt-motivo-nota');
+      const nota = notaEl ? notaEl.value.trim() : '';
+      const err = $('lt-motivo-error');
+      const mostrarError = txt => { if (err) { err.textContent = txt; err.hidden = false; } };
+      if (!motivo) { mostrarError('Elige un motivo o pulsa «Guardar sin motivo».'); return; }
+      if (motivo === 'otro' && !nota) { mostrarError('Describe el motivo del cambio.'); if (notaEl) notaEl.focus(); return; }
+      if (nota.length > 500) { mostrarError('La nota no puede superar 500 caracteres.'); return; }
+      guardandoMotivo = true;
+      cerrarModalMotivo({ motivo, nota });
+    });
+    const sin = $('lt-motivo-sin');
+    if (sin) sin.addEventListener('click', () => {
+      if (guardandoMotivo) return;
+      guardandoMotivo = true;
+      cerrarModalMotivo({ motivo: 'sin_motivo', nota: '' });
+    });
+    const x = $('lt-motivo-x');
+    if (x) x.addEventListener('click', () => {
+      if (guardandoMotivo) return;
+      guardandoMotivo = true;
+      cerrarModalMotivo({ motivo: 'sin_motivo', nota: '' });
+    });
+  }
+
+  // ---------- panel de historial ----------
+  const panelHist = $('lt-hist-panel'), overlayHist = $('lt-hist-overlay');
+  function actualizarEnlaceExport() {
+    const a = $('lt-hist-export');
+    if (!a) return;
+    const params = new URLSearchParams({ proyecto: String(LT.proyecto) });
+    ['motivo', 'usuario_id', 'desde', 'hasta'].forEach(k => {
+      const v = hist.filtros[k];
+      if (v !== '' && v != null) params.set(k, v);
+    });
+    a.href = '/lineatiempo/historial/exportar?' + params.toString();
+  }
+  function abrirHistorial() {
+    if (!panelHist) return;
+    hist.abierto = true;
+    panelHist.classList.add('abierto');
+    panelHist.setAttribute('aria-hidden', 'false');
+    if (overlayHist) overlayHist.hidden = false;
+    bloquearScroll();
+    hist.pagina = 1;
+    cargarHistorial(false);
+  }
+  function cerrarHistorial() {
+    if (!panelHist) return;
+    hist.abierto = false;
+    panelHist.classList.remove('abierto');
+    panelHist.setAttribute('aria-hidden', 'true');
+    if (overlayHist) overlayHist.hidden = true;
+    bloquearScroll();
+  }
+  function recargarHistorial() {
+    if (!hist.abierto) return;
+    if (hist.cargando) { hist.pendiente = true; return; }
+    hist.pagina = 1;
+    cargarHistorial(false);
+  }
+  function renderResumenHistorial(res) {
+    const cont = $('lt-hist-resumen');
+    if (!cont) return;
+    const pm = Array.isArray(res.por_motivo) ? res.por_motivo : [];
+    let html = '<button type="button" class="pn-chip' + (hist.filtros.motivo === '' ? ' activo' : '') + '" data-motivo-hist="">Todos <span>' + (Number(res.total_eventos) || 0) + '</span></button>';
+    pm.forEach(m => {
+      const total = Number(m.total) || 0;
+      if (!total) return;
+      html += '<button type="button" class="pn-chip' + (hist.filtros.motivo === m.clave ? ' activo' : '') + '" data-motivo-hist="' + esc(m.clave) + '" data-motivo="' + esc(m.clave) + '">'
+        + esc(m.titulo) + ' <span>' + total + '</span></button>';
+    });
+    cont.innerHTML = html;
+    cont.querySelectorAll('[data-motivo-hist]').forEach(b => b.addEventListener('click', () => {
+      const m = b.dataset.motivoHist || '';
+      hist.filtros.motivo = (m === '' || hist.filtros.motivo === m) ? '' : m;
+      const sel = $('lt-hist-motivo');
+      if (sel) sel.value = hist.filtros.motivo;
+      recargarHistorial();
+    }));
+  }
+  function eventoCard(ev) {
+    const iniA = fmt(ev.fecha_inicio_antes), finA = fmt(ev.fecha_fin_antes);
+    const iniD = fmt(ev.fecha_inicio_despues), finD = fmt(ev.fecha_fin_despues);
+    const dTxt = deltaTxt(ev.desplazamiento_dias, ev.cambio_duracion_dias);
+    const afectados = Array.isArray(ev.afectados) ? ev.afectados : [];
+    let afHtml = '';
+    if (afectados.length > 1) {
+      afHtml = '<details class="lt-hist-afect"><summary><i class="fa-solid fa-diagram-project"></i> Afectó a ' + afectados.length + ' nodos</summary><ul>'
+        + afectados.map(af => {
+          const subDelta = deltaTxt(af.desplazamiento_dias, af.cambio_duracion_dias);
+          return '<li><span class="lt-hist-af-rol">' + esc(af.rol_titulo || af.rol) + '</span> '
+            + '<b class="mono">' + esc(af.codigo) + '</b> ' + esc(af.nombre)
+            + '<span class="lt-hist-af-fechas mono">' + fmt(af.fecha_inicio_antes) + ' → ' + fmt(af.fecha_fin_antes)
+            + '  ⇒  ' + fmt(af.fecha_inicio_despues) + ' → ' + fmt(af.fecha_fin_despues) + '</span>'
+            + (subDelta ? '<span class="lt-hist-af-delta">' + esc(subDelta) + '</span>' : '') + '</li>';
+        }).join('') + '</ul></details>';
+    }
+    return '<article class="lt-hist-ev" data-motivo="' + esc(ev.motivo) + '">'
+      + '<header class="lt-hist-ev-cab">'
+      + '<span class="lt-hist-motivo" data-motivo="' + esc(ev.motivo) + '">' + esc(ev.motivo_titulo || ev.motivo) + '</span>'
+      + '<time class="lt-hist-fecha mono"><i class="fa-regular fa-clock"></i> ' + esc(fmtFechaHora(ev.creado)) + '</time>'
+      + '<span class="lt-hist-user"><i class="fa-regular fa-user"></i> ' + esc(ev.usuario_nombre || 'Sistema') + '</span>'
+      + '</header>'
+      + '<div class="lt-hist-ev-nodo"><b class="mono">' + esc(ev.codigo) + '</b> ' + esc(ev.nombre)
+      + (ev.nodo_tipo === 'subactividad' ? ' <span class="lt-motivo-tag">Subactividad</span>' : '')
+      + (ev.partida ? ' <span class="lt-hist-partida">· ' + esc(ev.partida) + '</span>' : '') + '</div>'
+      + '<div class="lt-hist-ev-cambio"><span class="lt-hist-antes mono">' + iniA + ' → ' + finA + '</span>'
+      + '<i class="fa-solid fa-arrow-right-long" aria-hidden="true"></i>'
+      + '<span class="lt-hist-despues mono">' + iniD + ' → ' + finD + '</span>'
+      + (dTxt ? '<span class="lt-hist-delta">' + esc(dTxt) + '</span>' : '') + '</div>'
+      + (ev.nota ? '<p class="lt-hist-nota"><i class="fa-solid fa-quote-left" aria-hidden="true"></i> ' + esc(ev.nota) + '</p>' : '')
+      + afHtml + '</article>';
+  }
+  function renderEventosHistorial(eventos, append) {
+    const lista = $('lt-hist-lista');
+    if (!lista) return;
+    if (!eventos.length) {
+      if (append) return;
+      lista.innerHTML = '<div class="pn-vacio"><i class="fa-solid fa-clock-rotate-left"></i><b>Aún no hay cambios registrados</b><p>Activa «Grabar historial» y mueve una actividad o subactividad para registrar el primer motivo.</p></div>';
+      return;
+    }
+    const html = eventos.map(eventoCard).join('');
+    if (append) lista.insertAdjacentHTML('beforeend', html);
+    else lista.innerHTML = html;
+  }
+  async function cargarHistorial(append) {
+    if (!panelHist || hist.cargando) return;
+    if (append && hist.pagina >= hist.paginas) return;
+    const pagina = append ? hist.pagina + 1 : 1;
+    hist.cargando = true;
+    const params = new URLSearchParams({ proyecto: String(LT.proyecto), pagina: String(pagina) });
+    ['motivo', 'usuario_id', 'desde', 'hasta', 'q'].forEach(k => {
+      const v = hist.filtros[k];
+      if (v !== '' && v != null) params.set(k, v);
+    });
+    const lista = $('lt-hist-lista'), mas = $('lt-hist-mas');
+    if (!append && lista) lista.innerHTML = '<div class="lt-hist-cargando"><i class="fa-solid fa-spinner fa-spin"></i> Cargando historial…</div>';
+    try {
+      const r = await fetch('/api/lineatiempo/historial?' + params.toString(), { credentials: 'same-origin' });
+      const d = await r.json();
+      if (!d || !d.success) {
+        if (lista) lista.innerHTML = '<div class="pn-vacio"><i class="fa-solid fa-triangle-exclamation"></i><b>No se pudo cargar el historial</b><p>' + esc((d && d.error) || 'Revisa la conexión e inténtalo de nuevo.') + '</p></div>';
+        if (mas) mas.hidden = true;
+        return;
+      }
+      if (d.monitoreo) {
+        monitoreo = Object.assign({}, monitoreo, d.monitoreo);
+        actualizarMonitoreoUI();
+      }
+      hist.pagina = Number(d.pagina) || pagina;
+      hist.paginas = Number(d.paginas) || 1;
+      renderResumenHistorial(d.resumen || {});
+      renderEventosHistorial(d.eventos || [], append);
+      if (mas) mas.hidden = hist.pagina >= hist.paginas;
+      actualizarEnlaceExport();
+      const selU = $('lt-hist-usuario');
+      if (selU && Array.isArray(d.usuarios)) {
+        const actuales = new Set(Array.from(selU.options).map(o => o.value));
+        d.usuarios.forEach(u => {
+          if (actuales.has(String(u.id))) return;
+          const op = document.createElement('option');
+          op.value = String(u.id);
+          op.textContent = u.nombre || ('Usuario #' + u.id);
+          selU.appendChild(op);
+        });
+      }
+    } catch (_) {
+      if (lista) lista.innerHTML = '<div class="pn-vacio"><i class="fa-solid fa-plug-circle-xmark"></i><b>Sin conexión</b><p>No se pudo consultar el historial. Inténtalo de nuevo.</p></div>';
+    } finally {
+      hist.cargando = false;
+      if (hist.pendiente && hist.abierto) {
+        hist.pendiente = false;
+        hist.pagina = 1;
+        cargarHistorial(false);
+      }
+    }
+  }
+  function leerFiltrosHistorial() {
+    hist.filtros = {
+      motivo: ($('lt-hist-motivo') && $('lt-hist-motivo').value) || '',
+      usuario_id: ($('lt-hist-usuario') && $('lt-hist-usuario').value) || '',
+      desde: ($('lt-hist-desde') && $('lt-hist-desde').value) || '',
+      hasta: ($('lt-hist-hasta') && $('lt-hist-hasta').value) || '',
+      q: ($('lt-hist-q') && $('lt-hist-q').value.trim()) || '',
+    };
+  }
+  const btnHist = $('lt-hist-btn');
+  if (btnHist) btnHist.addEventListener('click', abrirHistorial);
+  const histCerrar = $('lt-hist-cerrar');
+  if (histCerrar) histCerrar.addEventListener('click', cerrarHistorial);
+  if (overlayHist) overlayHist.addEventListener('click', cerrarHistorial);
+  const histMas = $('lt-hist-mas');
+  if (histMas) histMas.addEventListener('click', () => cargarHistorial(true));
+  ['lt-hist-motivo', 'lt-hist-usuario', 'lt-hist-desde', 'lt-hist-hasta'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('change', () => { leerFiltrosHistorial(); recargarHistorial(); });
+  });
+  const histQ = $('lt-hist-q');
+  let tHistQ = null;
+  if (histQ) histQ.addEventListener('input', () => {
+    clearTimeout(tHistQ);
+    tHistQ = setTimeout(() => { leerFiltrosHistorial(); recargarHistorial(); }, 320);
+  });
+  const histLimpiar = $('lt-hist-limpiar');
+  if (histLimpiar) histLimpiar.addEventListener('click', () => {
+    ['lt-hist-q', 'lt-hist-motivo', 'lt-hist-usuario', 'lt-hist-desde', 'lt-hist-hasta'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+    hist.filtros = { motivo: '', usuario_id: '', desde: '', hasta: '', q: '' };
+    recargarHistorial();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (modalMotivo && modalMotivo.classList.contains('abierto')) {
+      e.preventDefault();
+      if (!guardandoMotivo) {
+        guardandoMotivo = true;
+        cerrarModalMotivo({ motivo: 'sin_motivo', nota: '' });
+      }
+      return;
+    }
+    if (hist.abierto) { e.preventDefault(); cerrarHistorial(); }
+  });
+
   // ---------- inicio ----------
+  actualizarMonitoreoUI();
   pintar();
   let iInicial = 0, anclado = false;
   if (LT.mesAncla) {

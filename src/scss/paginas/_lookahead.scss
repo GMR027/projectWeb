@@ -42,10 +42,21 @@
   .la-semanas th.la-actual { background: #086f88; color: #fff; }
   .la-meses th { font-weight: 500; font-size: 1.1rem; }
 
-  .la-id { min-width: 5.4rem; width: 5.4rem; position: sticky; left: 0; z-index: 4; background: var(--bg-tertiary); font-family: $font-mono; font-size: 1.1rem; }
-  .la-act-cab { min-width: 36rem; width: 36rem; position: sticky; left: 5.4rem; z-index: 4; text-align: left;
-    strong { display: block; } span { display: block; font-size: 1.1rem; color: var(--text-muted); } }
+  .la-id { min-width: 5.4rem; width: 5.4rem; background: var(--bg-tertiary); font-family: $font-mono; font-size: 1.1rem; }
+  .la-act-cab { min-width: 36rem; width: 36rem; text-align: left;
+    strong { display: block; } span { display: block; font-size: 1.1rem; color: var(--text-muted); }
+    .la-act-etiqueta { text-align: center; font-weight: 700; font-size: 1.2rem; color: var(--text); letter-spacing: .04em; margin-top: .8rem; } }
+  .la-col-dato { min-width: 12rem; }
+  .la-cp-celda { min-width: 10rem; }
+  // Columnas fijas a la izquierda (solo cuando ID y Actividad van al principio)
+  .la-fija-1 { left: 0; }
+  .la-fija-2 { left: 5.4rem; }
+  th.la-fija-1, th.la-fija-2 { z-index: 4; }
+  td.la-fija-1, td.la-fija-2 { position: sticky; z-index: 2; background: var(--surface); }
+  .la-partida td.la-fija-1, .la-partida td.la-fija-2 { background: var(--bg-tertiary); }
   .la-act-titulo { text-align: center; }
+  thead th[draggable="true"] { cursor: grab; }
+  thead th.la-arrastrando { opacity: .45; }
   .la-logos { float: right; display: flex !important; gap: .8rem; align-items: center; }
   .la-logo { max-height: 3.2rem; background: #fff; padding: .2rem .4rem; border-radius: .3rem; }
 
@@ -60,8 +71,8 @@
   .la-tipo { min-width: 3rem; height: 11rem; background: #0b6fc0 !important; color: #fff;
     span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 1.1rem; white-space: nowrap; } }
 
-  .la-partida td { background: var(--bg-tertiary); font-weight: 700; text-align: left; text-transform: uppercase;
-    border-left: 4px solid var(--la-color, var(--border-accent)); }
+  .la-partida td { background: var(--bg-tertiary); font-weight: 700; text-align: left; text-transform: uppercase; }
+  .la-partida td:first-child { border-left: 4px solid var(--la-color, var(--border-accent)); }
   .la-partida .la-id { text-align: center; }
 
   .la-subactividad {
@@ -71,9 +82,10 @@
 
   .la-actividad {
     .la-id { background: var(--surface); }
-    .la-nombre { text-align: left; min-width: 36rem; width: 36rem; position: sticky; left: 5.4rem; background: var(--surface); z-index: 2; }
+    .la-nombre { text-align: left; min-width: 36rem; width: 36rem; background: var(--surface); }
     &:hover td:not(.la-barra) { background-color: var(--surface-hover); }
   }
+  .la-partida-nombre { text-align: left; font-weight: 700; text-transform: uppercase; }
   .la-atrasada { color: var(--estado-atrasada-ink, var(--danger-ink)); }
   .la-tag { margin-left: 0.6rem; padding: 0 0.5rem; border-radius: 0.4rem; background: var(--estado-atrasada, var(--danger)); color: var(--estado-atrasada-tinta, var(--on-danger)); font-size: 1rem; }
 
@@ -107,8 +119,8 @@
   body { background: #fff; }
   .la-wrap { max-height: none; overflow: visible; border: 0; }
   .la-tabla { font-size: 8px; min-width: 0; width: 100%;
-    .la-act-cab, .la-nombre { min-width: 0; width: auto; position: static; }
-    .la-id { position: static; }
+    .la-act-cab, .la-nombre { min-width: 0; width: auto; }
+    .la-id, .la-fija-1, .la-fija-2 { position: static !important; left: auto !important; }
     thead th { position: static; }
     .la-dias th { width: auto; min-width: 0; } }
   .vp-hoja { overflow: visible; max-width: none; }
@@ -1116,6 +1128,41 @@ body.gr-editor-page {
     input[type="color"] { width: 3.6rem; height: 3rem; padding: 0; border: 0; background: none; cursor: pointer; }
     &.arrastrando { opacity: .4; } }
   .col-asa { cursor: grab; opacity: .7; user-select: none; } }
+// Campos personalizados en el diseñador de columnas: color del título (paleta selector-color.js)
+.msr-cols li.cp-col-fila { flex-wrap: wrap; }
+.msr-cols li.cp-col-fila .cp-color-lista-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .95em;
+  white-space: nowrap;
+  .ve-color { flex: none; gap: .25rem; }
+  input[type="color"] {
+    flex: none;
+    width: 3.2rem;
+    min-width: 3.2rem;
+    height: 2.8rem;
+    padding: .1rem;
+    border: 1px solid var(--border);
+    border-radius: .5rem;
+    background: var(--bg-tertiary);
+    cursor: pointer;
+  }
+  .ve-paleta-btn { height: 2.8rem; width: 2.8rem; flex: none; }
+}
+.msr-cols li.cp-col-fila .cp-sin-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: .95em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cp-color-apagado { opacity: .35; }
 .msr-tabla thead th[draggable="true"] { cursor: grab; }
 .msr-origen { font-size: 1.1rem; padding: .2rem .8rem; border-radius: 2rem; white-space: nowrap; border: 1px solid currentColor;
   &-dato { color: #3b82f6; } &-calculo { color: #a855f7; } &-texto { color: #64748b; } }
@@ -1142,6 +1189,13 @@ body.gr-editor-page {
 .msr-mover { white-space: nowrap; text-align: center; width: 6rem; }
 .msr-ord { background: var(--bg-secondary); color: var(--text); border: 1px solid var(--border); border-radius: .3rem; width: 2.4rem; height: 2.4rem; cursor: pointer; font-size: 1rem; padding: 0; margin: 0 .1rem; &:hover { background: var(--primary); color: var(--on-primary); } &:disabled { opacity: .4; } }
 .carpeta-mover { max-width: 14rem; font-size: 1.2rem; padding: .3rem .5rem; }
+
+// Diseño de columnas del Lookahead: separador de la rejilla fija
+#lista-diseno li.la-cols-divisor { background: var(--bg-tertiary); border-style: dashed; font-weight: 600; cursor: default; gap: 1rem; }
+
+@media (max-width: $bp-mobile) {
+  .la-tabla .la-fija-1, .la-tabla .la-fija-2 { position: static; left: auto; }
+}
 
 // Ajustes del Lookahead (no se imprimen ni van al PDF)
 .la-semanas-ctl { display: inline-flex; align-items: center; gap: .4rem; margin-left: .8rem; }

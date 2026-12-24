@@ -228,17 +228,20 @@ class Portafolio
         return self::guardarAlertas(self::filas($usuario));
     }
 
-    /** Alertas recientes para la campana de notificaciones (solo las obras que el usuario puede ver) */
-    public static function alertasRecientes(array $usuario, int $limite = 4): array
+    /** Alertas recientes para la campana de notificaciones o el inicio (solo las obras que el usuario puede ver).
+     *  $excluirProyectos = proyectos con las notificaciones apagadas por el usuario. */
+    public static function alertasRecientes(array $usuario, int $limite = 4, array $excluirProyectos = []): array
     {
         if (!self::disponible()) return [];
         $uid = (int)($usuario['id'] ?? 0);
         $filtro = $usuario['rol'] === 'admin'
             ? '1=1'
             : "p.usuario_id = $uid OR p.id IN (SELECT proyecto_id FROM proyecto_accesos WHERE usuario_id = $uid)";
+        $excluir = NotificacionesProyecto::normalizar($excluirProyectos);
+        if ($excluir) $filtro = "($filtro) AND p.id NOT IN (" . implode(',', $excluir) . ")";
         return self::consulta("SELECT a.*, p.nombre proyecto, p.codigo FROM portafolio_alertas a JOIN proyectos p ON p.id = a.proyecto_id
             WHERE ($filtro) AND a.actualizado >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-            ORDER BY FIELD(a.nivel, 'critico', 'aviso'), a.actualizado DESC LIMIT " . max(1, min(20, $limite)));
+            ORDER BY FIELD(a.nivel, 'critico', 'aviso'), a.actualizado DESC LIMIT " . max(1, min(200, $limite)));
     }
 
     public static function resumen(array $filas): array

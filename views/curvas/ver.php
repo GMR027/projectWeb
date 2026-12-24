@@ -1,5 +1,6 @@
 <?php
 use Classes\CurvaProductividad as CP;
+use Classes\CurvasEstilo;
 $n = $serie['n'];
 $fmtF = fn($f) => date('n/j/y', strtotime($f));
 $datos = [
@@ -7,6 +8,19 @@ $datos = [
     'planeado' => $serie['planeado'], 'actual' => $serie['actual'], 'planeadoAcum' => $serie['planeado_acum'], 'actualAcum' => $serie['actual_acum'],
     'partes' => $serie['actual_partes'] ?? [],
     'hoy' => $serie['hoy'], 'hoyTexto' => 'HOY ' . date('d/m/y'),
+];
+$estilo = CurvasEstilo::deCurva($curva);
+$totalPlan = array_sum(array_map(fn($v) => (float)$v, $serie['planeado']));
+$totalReal = 0.0;
+foreach ($serie['actual'] as $v) { if ($v !== null) $totalReal += (float)$v; }
+$ultimoAcum = null;
+foreach ($serie['actual_acum'] as $v) { if ($v !== null) $ultimoAcum = $v; }
+$avanceReal = $ultimoAcum === null ? null : round($ultimoAcum / max(1, (int)$curva->cantidad) * 100, 1);
+$kpis = [
+    ['etiqueta' => 'Planeado (' . $curva->unidad . ')', 'valor' => number_format($totalPlan), 'titulo' => 'Suma del planeado en todas las semanas'],
+    ['etiqueta' => 'Real (' . $curva->unidad . ')', 'valor' => number_format($totalReal), 'titulo' => 'Suma de los reales capturados o de los partes diarios'],
+    ['etiqueta' => 'Avance real acumulado', 'valor' => $avanceReal === null ? '—' : number_format($avanceReal, 1) . ' %', 'tono' => 'primario'],
+    ['etiqueta' => 'Semanas', 'valor' => (string)$n],
 ];
 ?>
 <div class="page-header">
@@ -55,58 +69,38 @@ $datos = [
     <p class="text-muted text-sm curva-nota">Las celdas con borde punteado suman las cantidades capturadas en el <a href="/reportes?proyecto=<?php echo s($proyecto->id); ?>">parte diario</a>. Si escribes un valor en una semana, reemplaza a esa suma; si lo dejas vacío, vuelve a la suma de partes.</p>
 </div>
 
-<div class="card curva-grafica"><div class="curva-lienzo" style="--semanas:<?php echo (int)$n; ?>"><canvas id="grafica" height="120"></canvas></div></div>
+<?php
+$gTipo = 'curva';
+$gEstilo = $estilo;
+$gEditable = $puedeEditar;
+$gProyectoId = (int)$proyecto->id;
+$gCurvaId = (int)$curva->id;
+$gCanvasId = 'grafica';
+$gIcono = 'fa-chart-column';
+$gEtiqueta = 'Curva de productividad';
+$gMeta = $n . ' semana' . ($n === 1 ? '' : 's') . ' · ' . $curva->unidad;
+$gKpis = $kpis;
+$gNota = '';
+$gAria = 'Gráfica de avance planeado y real de la curva ' . $curva->nombre;
+$gSemanas = $n;
+include __DIR__ . '/_grafica.php';
+?>
 </div>
 
 <script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/curvas-graficas.js"></script>
 <script>
 (function () {
     const D = <?php echo json_encode($datos, JSON_UNESCAPED_UNICODE); ?>;
     const curvaId = <?php echo (int)$curva->id; ?>;
-    const estilo = getComputedStyle(document.documentElement);
-    const texto = estilo.getPropertyValue('--text').trim() || '#888';
-    Chart.defaults.color = texto;
-    Chart.defaults.borderColor = 'rgba(128,128,128,.3)';
-    const movil = window.matchMedia('(max-width: 64rem)').matches;
+    const card = document.querySelector('[data-curvas-card]');
     const nf = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-
-    // Línea vertical de la fecha actual
-    const lineaHoy = {
-        id: 'lineaHoy',
-        afterDatasetsDraw(chart) {
-            if (D.hoy === null) return;
-            const { ctx, chartArea: a, scales: { x } } = chart;
-            const px = x.getPixelForValue(D.hoy);
-            if (px < a.left || px > a.right) return;
-            ctx.save();
-            ctx.strokeStyle = '#0070C0'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
-            ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
-            ctx.setLineDash([]); ctx.fillStyle = '#0070C0'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText(D.hoyTexto, px, a.top - 6);
-            ctx.restore();
-        },
-    };
-    const grafica = new Chart(document.getElementById('grafica'), {
-        plugins: [lineaHoy],
-        data: {
-            labels: D.labels,
-            datasets: [
-                { type: 'bar', label: 'Planned ' + D.unidad, data: D.planeado, backgroundColor: 'rgba(160,160,160,.45)', borderColor: texto, borderWidth: 1, yAxisID: 'y', order: 3 },
-                { type: 'bar', label: 'Actual ' + D.unidad, data: D.actual, backgroundColor: 'rgba(60,60,60,.75)', borderColor: texto, borderWidth: 1, yAxisID: 'y', order: 3 },
-                { type: 'line', label: 'Planned Cumulative ' + D.unidad, data: D.planeadoAcum, borderColor: '#ff0000', backgroundColor: '#ff0000', pointStyle: 'triangle', pointRadius: 6, borderWidth: 3, yAxisID: 'y2', order: 1 },
-                { type: 'line', label: 'Actual Cumulative ' + D.unidad, data: D.actualAcum, borderColor: texto, backgroundColor: texto, pointStyle: 'circle', pointRadius: 5, borderWidth: 3, borderDash: [12, 6], yAxisID: 'y2', spanGaps: false, order: 2 },
-            ],
-        },
-        options: {
-            responsive: true, maintainAspectRatio: !movil,
-            plugins: { title: { display: true, text: D.nombre.toUpperCase(), font: { size: movil ? 14 : 20, weight: 'bold' } }, legend: { position: 'bottom', labels: { boxWidth: movil ? 12 : 40, font: { size: movil ? 11 : 12 } } } },
-            scales: {
-                x: { ticks: { maxRotation: 90, minRotation: movil ? 60 : 0, font: { size: movil ? 10 : 12 } } },
-                y: { beginAtZero: true, position: 'left', title: { display: true, text: D.unidad, font: { weight: 'bold' } } },
-                y2: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Cumulative', font: { weight: 'bold' } } },
-            },
-        },
+    const ctrl = CurvasGraficas.crear('curva', document.getElementById('grafica'), {
+        labels: D.labels, nombre: D.nombre, unidad: D.unidad,
+        planeado: D.planeado, actual: D.actual, planeadoAcum: D.planeadoAcum, actualAcum: D.actualAcum,
+        hoy: D.hoy, hoyTexto: D.hoyTexto, estilo: <?php echo json_encode($estilo); ?>,
     });
+    CurvasGraficas.montarBarra(card, ctrl, { guardar: <?php echo $puedeEditar ? 'true' : 'false'; ?>, nombre: D.nombre });
 
     // Captura del real: guarda, recalcula el acumulado y actualiza gráfica y tabla
     const inputs = [...document.querySelectorAll('.curva-real')];
@@ -116,9 +110,7 @@ $datos = [
         let ultimo = -1; vals.forEach((v, i) => { if (v !== null && !isNaN(v)) ultimo = i; });
         let acc = 0;
         const acum = vals.map((v, i) => { acc += (v && !isNaN(v)) ? v : 0; return i <= ultimo ? acc : null; });
-        grafica.data.datasets[1].data = vals;
-        grafica.data.datasets[3].data = acum;
-        grafica.update();
+        ctrl.actualizarDatos({ actual: vals, actualAcum: acum });
         filaAcum.forEach((td, i) => { td.textContent = acum[i] === null ? '' : nf.format(acum[i]); });
     };
     inputs.forEach(inp => inp.addEventListener('change', async () => {

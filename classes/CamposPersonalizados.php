@@ -11,7 +11,7 @@ class CamposPersonalizados
 {
     use AccesoDb;
 
-    public const ENTIDADES = ['actividad' => 'Actividades del programa', 'punch' => 'Punch list', 'submittal' => 'Submittals', 'bitacora' => 'Bitácora', 'reporte' => 'Reporte diario'];
+    public const ENTIDADES = ['actividad' => 'Actividades del programa y Lookahead', 'punch' => 'Punch list', 'submittal' => 'Submittals', 'bitacora' => 'Bitácora', 'reporte' => 'Reporte diario'];
     public const TIPOS = ['texto' => 'Texto', 'numero' => 'Número', 'fecha' => 'Fecha', 'lista' => 'Lista de opciones'];
     /** Cómo se comprueba que un registro es del proyecto */
     private const TABLAS = [
@@ -51,7 +51,7 @@ class CamposPersonalizados
     }
 
     /** Crea o edita un campo. Devuelve [ok, mensaje] */
-    public static function guardar(int $pid, int $id, string $entidad, string $nombre, string $tipo, string $opciones): array
+    public static function guardar(int $pid, int $id, string $entidad, string $nombre, string $tipo, string $opciones, string $color = ''): array
     {
         $nombre = mb_substr(trim(strip_tags($nombre)), 0, 60);
         if ($nombre === '') return [false, 'Escribe el nombre del campo.'];
@@ -59,23 +59,24 @@ class CamposPersonalizados
         $ops = $tipo === 'lista' ? self::listaOpciones($opciones) : [];
         if ($tipo === 'lista' && !$ops) return [false, 'Escribe al menos una opción (una por línea).'];
         $opTexto = $ops ? implode("\n", $ops) : null;
+        $color = \Classes\Color::normalizar($color) ?? '';
         $db = self::db();
         $nuevoId = 0;
         if ($id > 0) {
             $actual = self::deProyecto($pid)[$id] ?? null;
             if (!$actual) return [false, 'El campo no existe.'];
-            $ok = HistorialCambios::escribir('campos_personalizados', 'modificado', $id, function () use ($db, $nombre, $tipo, $opTexto, $id, $pid) {
-                $st = $db->prepare('UPDATE campos_personalizados SET nombre = ?, tipo = ?, opciones = ? WHERE id = ? AND proyecto_id = ?');
-                $st->bind_param('sssii', $nombre, $tipo, $opTexto, $id, $pid);
+            $ok = HistorialCambios::escribir('campos_personalizados', 'modificado', $id, function () use ($db, $nombre, $tipo, $opTexto, $color, $id, $pid) {
+                $st = $db->prepare('UPDATE campos_personalizados SET nombre = ?, tipo = ?, opciones = ?, color = ? WHERE id = ? AND proyecto_id = ?');
+                $st->bind_param('ssssii', $nombre, $tipo, $opTexto, $color, $id, $pid);
                 return $st->execute();
             });
         } else {
             if (count(self::deProyecto($pid, $entidad)) >= self::MAX_POR_ENTIDAD) return [false, 'Máximo ' . self::MAX_POR_ENTIDAD . ' campos por herramienta.'];
             foreach (self::deProyecto($pid, $entidad) as $c) if (mb_strtolower($c['nombre']) === mb_strtolower($nombre)) return [false, 'Ya existe un campo con ese nombre.'];
             $orden = count(self::deProyecto($pid));
-            $ok = HistorialCambios::escribir('campos_personalizados', 'creado', 0, function () use ($db, $pid, $entidad, $nombre, $tipo, $opTexto, $orden, &$nuevoId) {
-                $st = $db->prepare('INSERT INTO campos_personalizados (proyecto_id, entidad, nombre, tipo, opciones, orden) VALUES (?, ?, ?, ?, ?, ?)');
-                $st->bind_param('issssi', $pid, $entidad, $nombre, $tipo, $opTexto, $orden);
+            $ok = HistorialCambios::escribir('campos_personalizados', 'creado', 0, function () use ($db, $pid, $entidad, $nombre, $tipo, $opTexto, $color, $orden, &$nuevoId) {
+                $st = $db->prepare('INSERT INTO campos_personalizados (proyecto_id, entidad, nombre, tipo, opciones, color, orden) VALUES (?, ?, ?, ?, ?, ?, ?)');
+                $st->bind_param('isssssi', $pid, $entidad, $nombre, $tipo, $opTexto, $color, $orden);
                 if (!$st->execute()) return false;
                 $nuevoId = (int)$db->insert_id;
                 return true;
@@ -91,12 +92,30 @@ class CamposPersonalizados
         return $ok ? [true, ''] : [false, 'No se pudo guardar.'];
     }
 
+    /** Actualiza solo el color del título de un campo (lo usa también el diseñador de columnas). */
+    public static function fijarColor(int $pid, int $id, string $color): bool
+    {
+        $actual = self::deProyecto($pid)[$id] ?? null;
+        if (!$actual) return false;
+        $color = \Classes\Color::normalizar($color) ?? '';
+        if ((string)($actual['color'] ?? '') === $color) return true;
+        $db = self::db();
+        $ok = HistorialCambios::escribir('campos_personalizados', 'modificado', $id, function () use ($db, $color, $id, $pid) {
+            $st = $db->prepare('UPDATE campos_personalizados SET color = ? WHERE id = ? AND proyecto_id = ?');
+            $st->bind_param('sii', $color, $id, $pid);
+            return $st->execute();
+        });
+        self::deProyecto($pid, null, true);
+        return $ok;
+    }
+
     /** Asegura que un campo esté en el diseño guardado de su herramienta (las listas o el Programa) */
     private static function agregarADiseno(int $pid, string $entidad, int $campoId): void
     {
         $clave = 'cp_' . $campoId;
         if ($entidad === 'actividad') {
             ProgramaColumnas::agregarClave($pid, $clave);
+            ListaDiseno::agregarClave($pid, 'lookahead', $clave);
             return;
         }
         if (isset(self::LISTA[$entidad])) ListaDiseno::agregarClave($pid, self::LISTA[$entidad], $clave);
@@ -112,6 +131,7 @@ class CamposPersonalizados
         $n = ['listas' => 0, 'programa' => 0];
         self::deProyecto($pid, null, true);
         foreach (self::LISTA as $herramienta) $n['listas'] += ListaDiseno::sincronizarCampos($pid, $herramienta);
+        $n['listas'] += ListaDiseno::sincronizarCampos($pid, 'lookahead');
         $n['programa'] = ProgramaColumnas::sincronizarCampos($pid);
         return $n;
     }
@@ -261,6 +281,20 @@ class CamposPersonalizados
     {
         if ($valor === null || $valor === '') return '';
         return $campo['tipo'] === 'fecha' ? date('d/m/y', strtotime($valor)) : $valor;
+    }
+
+    /** Color válido del título del campo (encabezado) o vacío si no tiene */
+    public static function colorTitulo(array $campo): string
+    {
+        return \Classes\Color::normalizar((string)($campo['color'] ?? '')) ?? '';
+    }
+
+    /** Atributo style para pintar el título del campo como encabezado (fondo + texto con contraste) */
+    public static function estiloTitulo(array $campo): string
+    {
+        $hex = self::colorTitulo($campo);
+        if ($hex === '') return '';
+        return ' style="background-color:' . $hex . ';color:' . \Classes\Color::tinta($hex) . '"';
     }
 
     /** Control (o texto) de un campo para un registro; editable se guarda por /api/campos/valor */

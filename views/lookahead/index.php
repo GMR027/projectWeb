@@ -5,13 +5,35 @@ $pta = $config->pta();
 $nSig = (int)$config->semanas;
 $encEst = $config->encabezado();
 $puedeEditar = puede_gestionar_proyecto($proyecto);
-// Diseño de columnas (Diseñar): qué columnas fijas se ven y cómo se llaman
-$dis = $diseno['por'];
-$verId = isset($dis['id']); $verComp = isset($dis['comp']); $verPta = isset($dis['pta']); $verLim = isset($dis['limitaciones']);
-if (isset($dis['pta']) && $dis['pta']['propio']) $pta = $dis['pta']['n'];
-$nLim = $verLim ? count($tipos) : 0;
-$colsFijas = ($verId ? 1 : 0) + 1;                      // ID + actividad
-$colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tras la primera semana)
+// Diseño de columnas: bloques en orden alrededor de la rejilla fija de semanas
+$partes = $laPartes ?? \Classes\ListaDiseno::lookaheadPartes((int)$proyecto->id);
+$bloques = [];
+foreach ($partes['bloques'] as $b) {
+    if ($b['tipo'] === 'limitaciones' && empty($tipos)) continue;
+    $bloques[] = $b;
+}
+$compCol = $partes['comp'] ?? null;
+$ptaCol = $partes['pta'] ?? null;
+$verComp = $compCol !== null;
+$verPta = $ptaCol !== null;
+$compLabel = $verComp ? $compCol['n'] : '';
+$ptaLabel = $verPta ? (!empty($ptaCol['propio']) ? $ptaCol['n'] : $pta) : '';
+$verLim = false;
+$nLim = 0;
+foreach ($bloques as $b) if ($b['tipo'] === 'limitaciones') { $verLim = true; $nLim = count($tipos); }
+$gridSpan = $totalCols + ($verComp ? 1 : 0) + ($verPta ? 1 : 0);
+$nTotal = 0;
+foreach ($bloques as $b) $nTotal += $b['tipo'] === 'columna' ? 1 : ($b['tipo'] === 'limitaciones' ? $nLim : $gridSpan);
+// Columnas fijas (pegadas a la izquierda) solo si ID y Actividad siguen al principio, como en el diseño clásico
+$claseCol = [];
+$b0 = $bloques[0] ?? null;
+if ($b0 && $b0['tipo'] === 'columna' && $b0['col']['k'] === 'id') {
+    $claseCol['id'] = 'la-fija-1';
+    $b1 = $bloques[1] ?? null;
+    if ($b1 && $b1['tipo'] === 'columna' && $b1['col']['k'] === 'actividad') $claseCol['actividad'] = 'la-fija-2';
+} elseif ($b0 && $b0['tipo'] === 'columna' && $b0['col']['k'] === 'actividad') {
+    $claseCol['actividad'] = 'la-fija-1';
+}
 ?>
 <?php require_once __DIR__ . '/../templates/herramientas-proyecto.php'; pestanas_herramienta('lookahead', '/lookahead', $proyecto); ?>
 <div class="page-header no-print">
@@ -106,95 +128,150 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
     <table class="la-tabla">
         <thead>
             <tr class="la-titulo">
-                <?php if ($verId): ?><th rowspan="4" class="la-id"><?php echo $dis['id']['propio'] ? s($dis['id']['n']) : 'ID<br>(EDT)'; ?></th><?php endif; ?>
-                <th rowspan="2" colspan="1" class="la-act-cab">
-                    <?php if (!$encEst): ?>
-                    <span class="la-logos">
-                        <?php if ($le = $proyecto->logoEmpresa()): ?><img src="/build/img/logos/<?php echo s($le); ?>" alt="" class="la-logo"><?php endif; ?>
-                        <?php if ($proyecto->contratista_logo): ?><img src="/build/img/logos/<?php echo s($proyecto->contratista_logo); ?>" alt="<?php echo s($proyecto->contratista); ?>" class="la-logo"><?php endif; ?>
-                    </span>
-                    <strong><?php echo s($proyecto->nombre); ?></strong>
-                    <span>Fecha de actualización: <?php echo date('d/m/Y'); ?></span>
-                    <?php endif; ?>
-                </th>
-                <th colspan="<?php echo $totalCols + $colsExtra; ?>" class="la-banner hide-m"><?php echo s($config->tituloBanner($proyecto)); ?></th>
-                <?php if ($verLim): ?><th colspan="<?php echo $nLim; ?>" rowspan="2" class="la-banner la-banner-lim hide-m"><?php echo s($dis['limitaciones']['n']); ?></th><?php endif; ?>
+                <?php foreach ($bloques as $b):
+                    if ($b['tipo'] === 'columna'):
+                        $c = $b['col']; $k = $c['k'];
+                        $cl = [];
+                        if ($k === 'id') $cl[] = 'la-id';
+                        if ($k === 'actividad') $cl[] = 'la-act-cab la-col-act';
+                        if (!in_array($k, ['id', 'actividad'], true)) $cl[] = 'la-col-dato';
+                        if (isset($claseCol[$k])) $cl[] = $claseCol[$k];
+                        $arr = $puedeEditar ? ' data-la-col="' . s($k) . '" draggable="true" title="Arrastra para mover esta columna"' : '';
+                ?>
+                    <th rowspan="4" class="<?php echo s(implode(' ', $cl)); ?>"<?php echo !empty($c['campo']) ? \Classes\CamposPersonalizados::estiloTitulo($c['campo']) : ''; ?><?php echo $arr; ?>>
+                        <?php if ($k === 'actividad'): ?>
+                            <?php if (!$encEst): ?>
+                            <span class="la-logos">
+                                <?php if ($le = $proyecto->logoEmpresa()): ?><img src="/build/img/logos/<?php echo s($le); ?>" alt="" class="la-logo"><?php endif; ?>
+                                <?php if ($proyecto->contratista_logo): ?><img src="/build/img/logos/<?php echo s($proyecto->contratista_logo); ?>" alt="<?php echo s($proyecto->contratista); ?>" class="la-logo"><?php endif; ?>
+                            </span>
+                            <strong><?php echo s($proyecto->nombre); ?></strong>
+                            <span>Fecha de actualización: <?php echo date('d/m/Y'); ?></span>
+                            <?php endif; ?>
+                            <span class="la-act-etiqueta"><?php echo s($c['n']); ?></span>
+                        <?php else: ?>
+                            <?php echo s($c['n']); ?>
+                        <?php endif; ?>
+                    </th>
+                <?php elseif ($b['tipo'] === 'limitaciones'):
+                    $arr = $puedeEditar ? ' data-la-col="limitaciones" draggable="true" title="Arrastra para mover Limitaciones"' : '';
+                ?>
+                    <th colspan="<?php echo $nLim; ?>" rowspan="2" class="la-banner la-banner-lim hide-m"<?php echo $arr; ?>><?php echo s($b['col']['n']); ?></th>
+                <?php else: ?>
+                    <th colspan="<?php echo $gridSpan; ?>" class="la-banner hide-m" data-la-rejilla="1"><?php echo s($config->tituloBanner($proyecto)); ?></th>
+                <?php endif; endforeach; ?>
             </tr>
             <tr class="la-semanas">
-                <?php foreach ($semanas as $i => $sem): ?>
-                    <th colspan="7" class="hide-m <?php echo $i === 0 ? 'la-actual' : ''; ?>"><?php echo s($sem['etiqueta']); ?> · S<?php echo s($sem['iso']); ?></th>
-                    <?php if ($i === 0): ?><?php if ($verComp): ?><th rowspan="3" class="la-comp"><?php echo s($dis['comp']['n']); ?></th><?php endif; ?><?php if ($verPta): ?><th rowspan="3" class="la-pta hide-m"><span><?php echo s($pta); ?></span></th><?php endif; ?><?php endif; ?>
-                <?php endforeach; ?>
+                <?php foreach ($bloques as $b) { if ($b['tipo'] !== 'rejilla') continue; ?>
+                    <?php foreach ($semanas as $i => $sem): ?>
+                        <th colspan="7" class="hide-m <?php echo $i === 0 ? 'la-actual' : ''; ?>"><?php echo s($sem['etiqueta']); ?> · S<?php echo s($sem['iso']); ?></th>
+                        <?php if ($i === 0): ?>
+                            <?php if ($verComp): ?><th rowspan="3" class="la-comp"><?php echo s($compLabel); ?></th><?php endif; ?>
+                            <?php if ($verPta): ?><th rowspan="3" class="la-pta hide-m"><span><?php echo s($ptaLabel); ?></span></th><?php endif; ?>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                <?php } ?>
             </tr>
             <tr class="la-meses">
-                <th rowspan="2" class="la-act-cab la-act-titulo"><?php echo $dis['actividad']['propio'] ? s($dis['actividad']['n']) : 'ACTIVIDAD'; ?></th>
-                <?php foreach ($semanas as $i => $sem): ?>
-                    <th colspan="7" class="hide-m"><?php echo s($sem['mes']); ?></th>
-                <?php endforeach; ?>
-                <?php if ($verLim): foreach ($tipos as $t): ?>
-                    <th rowspan="2" class="la-tipo hide-m"><span><?php echo s($t->nombre); ?></span></th>
-                <?php endforeach; endif; ?>
+                <?php foreach ($bloques as $b):
+                    if ($b['tipo'] === 'limitaciones'):
+                        foreach ($tipos as $t): ?>
+                            <th rowspan="2" class="la-tipo hide-m"><span><?php echo s($t->nombre); ?></span></th>
+                        <?php endforeach;
+                    elseif ($b['tipo'] === 'rejilla'):
+                        foreach ($semanas as $sem): ?>
+                            <th colspan="7" class="hide-m"><?php echo s($sem['mes']); ?></th>
+                        <?php endforeach;
+                    endif;
+                endforeach; ?>
             </tr>
             <tr class="la-dias">
-                <?php foreach ($semanas as $i => $sem): foreach ($sem['dias'] as $d): ?>
-                    <th class="<?php echo !$d['habil'] ? 'la-inhabil' : ''; ?> <?php echo $d['hoy'] ? 'la-hoy' : ''; ?> hide-m">
-                        <span class="la-num"><?php echo s($d['numero']); ?></span>
-                        <span class="la-letra"><?php echo s($d['letra']); ?></span>
-                    </th>
-                <?php endforeach; endforeach; ?>
+                <?php foreach ($bloques as $b) { if ($b['tipo'] !== 'rejilla') continue;
+                    foreach ($semanas as $sem): foreach ($sem['dias'] as $d): ?>
+                        <th class="<?php echo !$d['habil'] ? 'la-inhabil' : ''; ?> <?php echo $d['hoy'] ? 'la-hoy' : ''; ?> hide-m">
+                            <span class="la-num"><?php echo s($d['numero']); ?></span>
+                            <span class="la-letra"><?php echo s($d['letra']); ?></span>
+                        </th>
+                    <?php endforeach; endforeach; } ?>
             </tr>
         </thead>
         <tbody>
             <?php if (empty($filas)): ?>
-                <tr><td colspan="<?php echo $colsFijas + $totalCols + $colsExtra + $nLim; ?>" class="text-center text-muted la-vacio">
+                <tr><td colspan="<?php echo $nTotal; ?>" class="text-center text-muted la-vacio">
                     Este proyecto aún no tiene actividades.
                 </td></tr>
             <?php endif; ?>
             <?php foreach ($filas as $bloque): $partida = $bloque['partida']; ?>
                 <tr class="la-partida" <?php if ($partida->color_bg) echo 'style="--la-color:' . s($partida->color_bg) . '"'; ?>>
-                    <?php if ($verId): ?><td class="la-id"><?php echo s($partida->codigo); ?></td><?php endif; ?>
-                    <td colspan="<?php echo 1 + $totalCols + $colsExtra + $nLim; ?>"><?php echo s($partida->nombre); ?></td>
+                    <?php foreach ($bloques as $b):
+                        if ($b['tipo'] === 'columna'):
+                            $k = $b['col']['k'];
+                            if ($k === 'id'): ?>
+                                <td class="la-id<?php echo isset($claseCol['id']) ? ' ' . $claseCol['id'] : ''; ?>"><?php echo s($partida->codigo); ?></td>
+                            <?php elseif ($k === 'actividad'): ?>
+                                <td class="la-partida-nombre<?php echo isset($claseCol['actividad']) ? ' ' . $claseCol['actividad'] : ''; ?>"><?php echo s($partida->nombre); ?></td>
+                            <?php else: ?>
+                                <td class="cp-celda"></td>
+                            <?php endif;
+                        elseif ($b['tipo'] === 'limitaciones'): ?>
+                            <td colspan="<?php echo $nLim; ?>"></td>
+                        <?php else: ?>
+                            <td colspan="<?php echo $gridSpan; ?>"></td>
+                        <?php endif; endforeach; ?>
                 </tr>
                 <?php foreach ($bloque['actividades'] as $fila): $act = $fila['actividad']; $esSub = ($fila['tipo'] ?? '') === 'subactividad'; ?>
                     <tr class="la-actividad<?php echo $esSub ? ' la-subactividad' : ''; ?>">
-                        <?php if ($verId): ?><td class="la-id"><?php echo s($act->codigo); ?></td><?php endif; ?>
-                        <td class="la-nombre <?php echo $fila['atrasada'] ? 'la-atrasada' : ''; ?>">
-                            <?php echo marca_subactividad($esSub); ?><?php echo s($act->nombre); ?>
-                            <?php if ($fila['atrasada']): ?><span class="la-tag">Atrasada</span><?php endif; ?>
-                            <?php if (!$esSub) echo \Classes\Salud::insignia(\Classes\Salud::riesgosActividades((int)$proyecto->id), (int)$act->id); ?>
-                            <?php if ($puedeEditar): $urlNuevaR = $esSub
-                                ? '/programa/restricciones/crear?' . http_build_query(['subactividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')])
-                                : '/programa/restricciones/crear?' . http_build_query(['actividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')]); ?>
-                                <a href="<?php echo s($urlNuevaR); ?>" class="la-restr-add" title="<?php echo s($fila['con_restriccion'] ? 'Ver / agregar restricción' : 'Agregar restricción'); ?>" aria-label="<?php echo s($fila['con_restriccion'] ? 'Ver o agregar restricción' : 'Agregar restricción'); ?>"><i class="fa-solid fa-triangle-exclamation"></i><?php echo $fila['con_restriccion'] ? '<span>' . count($fila['tipos']) . '</span>' : '<i class="fa-solid fa-plus"></i>'; ?></a>
-                            <?php endif; ?>
-                        </td>
-                        <?php foreach ($semanas as $i => $sem): ?>
-                            <?php foreach ($sem['dias'] as $d): ?>
-                                <?php
-                                $on = $fila['celdas'][$d['fecha']] ?? false;
-                                $clase = (!$d['habil'] ? 'la-inhabil' : '') . ' hide-m';
-                                if ($on) {
-                                    $clase .= ' la-barra la-' . ($fila['con_restriccion'] ? 'restriccion' : $act->status);
-                                }
-                                ?>
-                                <td class="<?php echo trim($clase); ?>"><?php echo $on ? 'X' : ''; ?></td>
-                            <?php endforeach; ?>
-                            <?php if ($i === 0): ?>
-                                <?php if ($verComp): ?><td class="la-comp <?php echo (int)$act->progreso >= 100 ? 'la-comp-ok' : ((int)$act->progreso > 0 ? 'la-comp-parcial' : ''); ?>"><?php echo s((int)$act->progreso); ?>%</td><?php endif; ?>
-                                <?php if ($verPta): ?><td class="la-pta-celda hide-m">
-                                    <?php if ($puedeEditar): ?>
-                                        <button type="button" class="la-pta-btn <?php echo $fila['pta_ok'] ? 'la-pta-ok' : 'la-pta-no'; ?>" <?php if ($esSub): ?>data-subactividad="<?php echo s($act->id); ?>"<?php else: ?>data-actividad="<?php echo s($act->id); ?>"<?php endif; ?> title="Clic para alternar OK / !"><?php echo $fila['pta_ok'] ? 'OK' : '!'; ?></button>
-                                    <?php else: ?>
-                                        <span class="<?php echo $fila['pta_ok'] ? 'la-pta-ok' : 'la-pta-no'; ?>"><?php echo $fila['pta_ok'] ? 'OK' : '!'; ?></span>
+                        <?php foreach ($bloques as $b):
+                            if ($b['tipo'] === 'columna'):
+                                $c = $b['col']; $k = $c['k'];
+                                if ($k === 'id'): ?>
+                                    <td class="la-id<?php echo isset($claseCol['id']) ? ' ' . $claseCol['id'] : ''; ?>"><?php echo s($act->codigo); ?></td>
+                                <?php elseif ($k === 'actividad'): ?>
+                                    <td class="la-nombre <?php echo $fila['atrasada'] ? 'la-atrasada' : ''; ?><?php echo isset($claseCol['actividad']) ? ' ' . $claseCol['actividad'] : ''; ?>">
+                                        <?php echo marca_subactividad($esSub); ?><?php echo s($act->nombre); ?>
+                                        <?php if ($fila['atrasada']): ?><span class="la-tag">Atrasada</span><?php endif; ?>
+                                        <?php if (!$esSub) echo \Classes\Salud::insignia(\Classes\Salud::riesgosActividades((int)$proyecto->id), (int)$act->id); ?>
+                                        <?php if ($puedeEditar): $urlNuevaR = $esSub
+                                            ? '/programa/restricciones/crear?' . http_build_query(['subactividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')])
+                                            : '/programa/restricciones/crear?' . http_build_query(['actividad' => (int)$act->id, 'volver' => 'lookahead', 'volver_fecha' => $lunes->format('Y-m-d')]); ?>
+                                            <a href="<?php echo s($urlNuevaR); ?>" class="la-restr-add" title="<?php echo s($fila['con_restriccion'] ? 'Ver / agregar restricción' : 'Agregar restricción'); ?>" aria-label="<?php echo s($fila['con_restriccion'] ? 'Ver o agregar restricción' : 'Agregar restricción'); ?>"><i class="fa-solid fa-triangle-exclamation"></i><?php echo $fila['con_restriccion'] ? '<span>' . count($fila['tipos']) . '</span>' : '<i class="fa-solid fa-plus"></i>'; ?></a>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php else:
+                                    if (!$esSub && !empty($c['campo'])):
+                                        echo \Classes\CamposPersonalizados::celda($c['campo'], (int)$act->id, $cp['valores'][(int)$act->id][$c['campo']['id']] ?? '', $puedeEditar, $c['movil'] ? '' : 'hide-m');
+                                    else: ?>
+                                        <td class="cp-celda<?php echo $c['movil'] ? '' : ' hide-m'; ?>">—</td>
+                                    <?php endif;
+                                endif;
+                            elseif ($b['tipo'] === 'limitaciones'):
+                                foreach ($tipos as $t): $cnt = (int)($fila['tipos'][$t->id] ?? 0); ?>
+                                    <td class="la-lim hide-m <?php echo $cnt ? 'la-lim-on' : ''; ?>" <?php if ($cnt) echo 'style="--tipo:' . s($t->color) . '"'; ?>>
+                                        <?php if ($cnt): ?><a href="<?php echo s('/restricciones?' . http_build_query(['proyecto' => (int)$proyecto->id, 'tab' => 'lista', 'tipo' => (int)$t->id, 'actividad' => $esSub ? (int)$fila['actividad_id'] : (int)$act->id])); ?>" title="<?php echo s($t->nombre . ': ' . $cnt . ' restricción(es) activa(s)'); ?>" class="la-lim-link">●</a><?php endif; ?>
+                                    </td>
+                                <?php endforeach;
+                            else:
+                                foreach ($semanas as $i => $sem):
+                                    foreach ($sem['dias'] as $d):
+                                        $on = $fila['celdas'][$d['fecha']] ?? false;
+                                        $clase = (!$d['habil'] ? 'la-inhabil' : '') . ' hide-m';
+                                        if ($on) $clase .= ' la-barra la-' . ($fila['con_restriccion'] ? 'restriccion' : $act->status);
+                                        ?>
+                                        <td class="<?php echo trim($clase); ?>"><?php echo $on ? 'X' : ''; ?></td>
+                                    <?php endforeach; ?>
+                                    <?php if ($i === 0): ?>
+                                        <?php if ($verComp): ?><td class="la-comp <?php echo (int)$act->progreso >= 100 ? 'la-comp-ok' : ((int)$act->progreso > 0 ? 'la-comp-parcial' : ''); ?>"><?php echo s((int)$act->progreso); ?>%</td><?php endif; ?>
+                                        <?php if ($verPta): ?><td class="la-pta-celda hide-m">
+                                            <?php if ($puedeEditar): ?>
+                                                <button type="button" class="la-pta-btn <?php echo $fila['pta_ok'] ? 'la-pta-ok' : 'la-pta-no'; ?>" <?php if ($esSub): ?>data-subactividad="<?php echo s($act->id); ?>"<?php else: ?>data-actividad="<?php echo s($act->id); ?>"<?php endif; ?> title="Clic para alternar OK / !"><?php echo $fila['pta_ok'] ? 'OK' : '!'; ?></button>
+                                            <?php else: ?>
+                                                <span class="<?php echo $fila['pta_ok'] ? 'la-pta-ok' : 'la-pta-no'; ?>"><?php echo $fila['pta_ok'] ? 'OK' : '!'; ?></span>
+                                            <?php endif; ?>
+                                        </td><?php endif; ?>
                                     <?php endif; ?>
-                                </td><?php endif; ?>
-                            <?php endif; ?>
-                        <?php endforeach; ?>
-                        <?php if ($verLim): foreach ($tipos as $t): $cnt = (int)($fila['tipos'][$t->id] ?? 0); ?>
-                            <td class="la-lim hide-m <?php echo $cnt ? 'la-lim-on' : ''; ?>" <?php if ($cnt) echo 'style="--tipo:' . s($t->color) . '"'; ?>>
-                                <?php if ($cnt): ?><a href="<?php echo s('/restricciones?' . http_build_query(['proyecto' => (int)$proyecto->id, 'tab' => 'lista', 'tipo' => (int)$t->id, 'actividad' => $esSub ? (int)$fila['actividad_id'] : (int)$act->id])); ?>" title="<?php echo s($t->nombre . ': ' . $cnt . ' restricción(es) activa(s)'); ?>" class="la-lim-link">●</a><?php endif; ?>
-                            </td>
-                        <?php endforeach; endif; ?>
+                                <?php endforeach;
+                            endif;
+                        endforeach; ?>
                     </tr>
                 <?php endforeach; ?>
             <?php endforeach; ?>
@@ -245,6 +322,51 @@ $colsExtra = ($verComp ? 1 : 0) + ($verPta ? 1 : 0);    // % Comp y PTA (van tra
             await post('/api/lookahead/limitacion', {id: fila.dataset.id, nombre: nombre.value, color: color.value, accion: b.dataset.accion});
             location.reload();
         } catch (e) { window.avisoModal('Limitaciones', e.message); }
+    });
+})();
+(() => {
+    const cabeza = document.querySelector('.la-tabla thead tr.la-titulo');
+    if (!cabeza) return;
+    const claveDe = (th) => th?.dataset.laCol || (th?.dataset.laRejilla ? '__rejilla' : null);
+    let arrastrada = null;
+    cabeza.addEventListener('dragstart', (e) => {
+        const th = e.target.closest('th[data-la-col]');
+        if (!th) return;
+        arrastrada = th;
+        th.classList.add('la-arrastrando');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', th.dataset.laCol);
+    });
+    cabeza.addEventListener('dragend', (e) => {
+        const th = e.target.closest('th[data-la-col]');
+        if (th) th.classList.remove('la-arrastrando');
+        arrastrada = null;
+    });
+    cabeza.addEventListener('dragover', (e) => {
+        if (arrastrada && e.target.closest('th[data-la-col], th[data-la-rejilla]')) e.preventDefault();
+    });
+    cabeza.addEventListener('drop', async (e) => {
+        const dest = e.target.closest('th[data-la-col], th[data-la-rejilla]');
+        if (!arrastrada || !dest) { arrastrada = null; return; }
+        e.preventDefault();
+        const key = arrastrada.dataset.laCol;
+        const destKey = claveDe(dest);
+        if (!key || !destKey || key === destKey) { arrastrada = null; return; }
+        const orden = [...cabeza.children].map(claveDe).filter(Boolean);
+        const sin = orden.filter((k) => k !== key);
+        const idx = sin.indexOf(destKey);
+        if (idx < 0) { arrastrada = null; return; }
+        const r = dest.getBoundingClientRect();
+        const antes = e.clientX < r.left + r.width / 2;
+        sin.splice(antes ? idx : idx + 1, 0, key);
+        arrastrada = null;
+        try {
+            const cuerpo = new URLSearchParams({proyecto: '<?php echo (int)$proyecto->id; ?>', orden: sin.join(',')});
+            const res = await fetch('/api/lookahead/columnas', {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: cuerpo});
+            const d = await res.json();
+            if (!d.success) throw new Error(d.error || 'No se pudo guardar el orden');
+            location.reload();
+        } catch (err) { window.avisoModal('No se pudo ordenar', err.message); }
     });
 })();
 </script>

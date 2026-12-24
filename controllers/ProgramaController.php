@@ -67,6 +67,7 @@ class ProgramaController
             'prioridad' => in_array($_GET['prioridad'] ?? '', array_keys(Actividad::PRIORIDADES), true) ? $_GET['prioridad'] : '',
             'restriccion' => in_array($_GET['restriccion'] ?? '', ['con', 'sin'], true) ? $_GET['restriccion'] : '',
             'riesgo' => ($_GET['riesgo'] ?? '') === '1' ? '1' : '',
+            'monitoreo' => ($_GET['monitoreo'] ?? '') === '1' ? '1' : '',
         ];
         $texto = mb_substr(trim(texto_param($_GET['q'] ?? '')), 0, 80);
         $vista = in_array($_GET['vista'] ?? '', ['tabla', 'gantt', 'ambos'], true) ? $_GET['vista'] : 'ambos';

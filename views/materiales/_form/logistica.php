@@ -16,7 +16,7 @@
             </div>
             <div class="campo mat-col-4">
                 <label for="compra">Estado de compra</label>
-                <select id="compra" name="compra" data-mat-preview-compra>
+                <select id="compra" name="compra">
                     <?php foreach (\Model\Material::COMPRA as $k => $etq): ?>
                         <option value="<?php echo s($k); ?>"<?php echo $compra === $k ? ' selected' : ''; ?>><?php echo s($etq); ?></option>
                     <?php endforeach; ?>

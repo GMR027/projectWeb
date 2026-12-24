@@ -576,6 +576,44 @@
 
 .inicio-proyecto-cab { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 
+.inicio-proyecto-notif-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.15rem 0;
+  color: var(--text-muted);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+.inicio-proyecto-notif-etq {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  i { color: var(--primary-ink); }
+}
+
+.inicio-proyecto-apagado-aviso {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.65rem;
+  color: var(--text-dim);
+  font-size: 0.98rem;
+  line-height: 1.35;
+  i { margin-right: 0.3rem; }
+}
+
+.inicio-proyecto--apagado {
+  opacity: 0.72;
+  border-style: dashed;
+  &::before { opacity: 0.35; }
+  &:hover { transform: none; }
+  .inicio-proyecto-notif-etq i { color: var(--text-dim); }
+}
+
 .inicio-proyecto-codigo {
   color: var(--text-dim);
   font-family: $font-mono;

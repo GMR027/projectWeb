@@ -40,7 +40,7 @@ class CurvaPdfExporter extends BaseExporter
                     "Planned $u" => $s['planeado'], "Actual $u" => $s['actual'],
                     "Planned Cumulative $u" => $s['planeado_acum'], "Actual Cumulative $u" => $s['actual_acum'],
                 ],
-                'png' => GraficaGd::curva($s, $curva->nombre, $u),
+                'png' => GraficaGd::curva($s, $curva->nombre, $u, \Classes\CurvasEstilo::deCurva($curva)),
                 'decimales' => 0,
             ];
         }
@@ -54,7 +54,7 @@ class CurvaPdfExporter extends BaseExporter
             'titulo' => 'GRÁFICA MAESTRA · ' . mb_strtoupper($proyecto->nombre),
             'cols' => array_map(fn($f) => date('d/m/y', strtotime($f)), $m['semanas']),
             'filas' => $filas,
-            'png' => GraficaGd::maestra($m, 'GRÁFICA MAESTRA'),
+            'png' => GraficaGd::maestra($m, 'GRÁFICA MAESTRA', \Classes\CurvasEstilo::deProyecto($proyecto, 'curva_maestra_estilo')),
             'decimales' => 1,
         ];
     }

@@ -56,6 +56,7 @@ CREATE TABLE usuarios (
     android_banner_oculto TINYINT(1) NOT NULL DEFAULT 0, -- cerró el aviso de descarga de la app
     novedades_vistas DATETIME NULL,   -- última vez que abrió las novedades de la plataforma
     inicio_json TEXT NULL,            -- Inicio personalizado (bloques y orden), Fase 4.5
+    proyectos_notif_off_json TEXT NULL, -- IDs de proyecto con notificaciones apagadas para este usuario
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_usuarios_org (organizacion_id),
     FOREIGN KEY (creado_por) REFERENCES usuarios(id) ON DELETE CASCADE
@@ -200,6 +201,8 @@ CREATE TABLE proyectos (
     nombres_herramientas TINYINT(1) NOT NULL DEFAULT 1,   -- barra compacta: nombre junto al icono (Ajustes → Apariencia)
     menu_superior ENUM('clasico','panel','pestanas','lateral') NOT NULL DEFAULT 'clasico',   -- barra superior: clásico, riel, pestañas o panel lateral con nombres
     ayuda_burbujas TINYINT(1) NOT NULL DEFAULT 1,   -- mensajes emergentes de ayuda de la interfaz (Ajustes → Apariencia)
+    curva_s_estilo VARCHAR(20) NOT NULL DEFAULT 'clasico',   -- estilo de la gráfica Curva S (migracion_curvas_estilo.sql)
+    curva_maestra_estilo VARCHAR(20) NOT NULL DEFAULT 'clasico',   -- estilo de la Gráfica maestra (migracion_curvas_estilo.sql)
     clima_auto TINYINT(1) NOT NULL DEFAULT 0,     -- bitácora de clima automática + aviso del pronóstico (Telegram)
     clima_ultimo DATE NULL,
     clima_aviso DATE NULL,
@@ -633,6 +636,7 @@ CREATE TABLE curvas (
     cantidad INT NOT NULL DEFAULT 0,
     unidad VARCHAR(20) NOT NULL DEFAULT 'm',
     tipo_curva ENUM('lineal','final','inicio','campana') NOT NULL DEFAULT 'campana',
+    estilo_grafica VARCHAR(20) NOT NULL DEFAULT 'clasico',   -- estilo visual de la gráfica (migracion_curvas_estilo.sql)
     fecha_inicio DATE NOT NULL,
     fecha_fin DATE NOT NULL,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -2440,6 +2444,7 @@ CREATE TABLE IF NOT EXISTS campos_personalizados (
     nombre VARCHAR(60) NOT NULL,
     tipo ENUM('texto','numero','fecha','lista') NOT NULL DEFAULT 'texto',
     opciones TEXT NULL,                       -- tipo lista: una opción por línea
+    color VARCHAR(7) NOT NULL DEFAULT '',     -- color del título del campo (encabezado), vacío = sin color
     orden INT NOT NULL DEFAULT 0,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     KEY idx_cpers (proyecto_id, entidad),
@@ -3616,3 +3621,129 @@ CREATE TABLE IF NOT EXISTS restricciones_historial (
     KEY idx_rh_restriccion (restriccion_id),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+-- Historial de la Línea de tiempo activa.
+-- Guarda el estado del monitoreo por proyecto, las capturas (snapshot de todos los nodos),
+-- los eventos de cada gesto de arrastre/redimensionado con su motivo y los nodos afectados.
+-- Migración idempotente: solo crea tablas nuevas.
+
+CREATE TABLE IF NOT EXISTS lineatiempo_monitoreo (
+    proyecto_id INT NOT NULL PRIMARY KEY,
+    activo TINYINT(1) NOT NULL DEFAULT 0,
+    captura_id INT NULL,
+    iniciado_por INT NULL,
+    iniciado_en DATETIME NULL,
+    detenido_por INT NULL,
+    detenido_en DATETIME NULL,
+    actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_lt_mon_captura (captura_id),
+    CONSTRAINT fk_lt_mon_proyecto FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lineatiempo_capturas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    usuario_id INT NULL,
+    evento VARCHAR(20) NOT NULL DEFAULT 'inicio',
+    filtros_json LONGTEXT NULL,
+    resumen_json LONGTEXT NULL,
+    nodos_json LONGTEXT NOT NULL,
+    creado TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_lt_cap_proyecto (proyecto_id, id),
+    CONSTRAINT fk_lt_cap_proyecto FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lineatiempo_eventos (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    usuario_id INT NULL,
+    captura_id INT NULL,
+    origen VARCHAR(20) NOT NULL DEFAULT 'lineatiempo',
+    motivo VARCHAR(20) NOT NULL DEFAULT 'sin_motivo',
+    nota VARCHAR(500) NULL,
+    nodo_tipo VARCHAR(15) NOT NULL,
+    nodo_id INT NOT NULL,
+    codigo VARCHAR(60) NULL,
+    nombre VARCHAR(255) NULL,
+    fecha_inicio_antes DATE NULL,
+    fecha_fin_antes DATE NULL,
+    duracion_antes INT NULL,
+    fecha_inicio_despues DATE NULL,
+    fecha_fin_despues DATE NULL,
+    duracion_despues INT NULL,
+    afectados_total INT NOT NULL DEFAULT 0,
+    accion_uuid CHAR(36) NULL,
+    creado TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_lt_ev_proyecto (proyecto_id, id),
+    KEY idx_lt_ev_fecha (proyecto_id, creado),
+    KEY idx_lt_ev_motivo (proyecto_id, motivo),
+    UNIQUE KEY uq_lt_ev_uuid (accion_uuid),
+    CONSTRAINT fk_lt_ev_proyecto FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS lineatiempo_evento_afectados (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    evento_id BIGINT NOT NULL,
+    nodo_tipo VARCHAR(15) NOT NULL,
+    nodo_id INT NOT NULL,
+    codigo VARCHAR(60) NULL,
+    nombre VARCHAR(255) NULL,
+    partida_id INT NULL,
+    partida VARCHAR(255) NULL,
+    rol VARCHAR(20) NOT NULL DEFAULT 'principal',
+    fecha_inicio_antes DATE NULL,
+    fecha_fin_antes DATE NULL,
+    duracion_antes INT NULL,
+    fecha_inicio_despues DATE NULL,
+    fecha_fin_despues DATE NULL,
+    duracion_despues INT NULL,
+    desplazamiento_dias INT NULL,
+    cambio_duracion_dias INT NULL,
+    KEY idx_lt_af_evento (evento_id),
+    KEY idx_lt_af_nodo (nodo_tipo, nodo_id),
+    CONSTRAINT fk_lt_af_evento FOREIGN KEY (evento_id) REFERENCES lineatiempo_eventos(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============================================================
+-- Seguimiento de pendientes (Centro de seguimiento)
+-- ============================================================
+-- Estado derivado de cada módulo + seguimiento humano (responsable, nota, posposición, descarte e historial).
+CREATE TABLE IF NOT EXISTS seguimiento_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    clave VARCHAR(120) NOT NULL,
+    tipo VARCHAR(40) NOT NULL,
+    ref_id INT NOT NULL DEFAULT 0,
+    titulo VARCHAR(255) NOT NULL,
+    detalle VARCHAR(500) NOT NULL DEFAULT '',
+    severidad ENUM('aviso','critico') NOT NULL DEFAULT 'aviso',
+    vence DATE NULL,
+    url VARCHAR(255) NOT NULL DEFAULT '',
+    estado ENUM('pendiente','en_atencion','pospuesto','descartado','resuelto') NOT NULL DEFAULT 'pendiente',
+    responsable_id INT NULL,
+    nota TEXT NULL,
+    pospuesto_hasta DATE NULL,
+    detectado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en DATETIME NULL,
+    resuelto_en DATETIME NULL,
+    resuelto_auto TINYINT(1) NOT NULL DEFAULT 0,
+    resuelto_por INT NULL,
+    motivo_cierre VARCHAR(255) NOT NULL DEFAULT '',
+    UNIQUE KEY uq_seguimiento_clave (proyecto_id, clave),
+    KEY idx_seguimiento_estado (proyecto_id, estado, pospuesto_hasta),
+    KEY idx_seguimiento_resp (responsable_id, estado),
+    KEY idx_seguimiento_vence (proyecto_id, vence),
+    CONSTRAINT fk_seguimiento_proyecto FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
+    CONSTRAINT fk_seguimiento_resp FOREIGN KEY (responsable_id) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS seguimiento_eventos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    item_id INT NOT NULL,
+    usuario_id INT NULL,
+    accion VARCHAR(30) NOT NULL,
+    detalle VARCHAR(500) NOT NULL DEFAULT '',
+    creado TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_seguimiento_ev_item (item_id, id),
+    CONSTRAINT fk_seguimiento_ev_item FOREIGN KEY (item_id) REFERENCES seguimiento_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

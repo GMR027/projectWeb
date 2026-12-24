@@ -1,8 +1,11 @@
 <?php
-/** Proyectos recientes. Variables: $proyectos, $inicio, $fechaCorta */
+/** Proyectos recientes. Variables: $proyectos, $inicio, $fechaCorta; opcionales $notifSilenciados, $notifDisponible, $alertasPorProyecto */
 $hoyISO = date('Y-m-d');
 $total = count($proyectos);
 $visibles = array_slice($proyectos, 0, (int)$inicio['proyectos_n']);
+$notifDisponible = !empty($notifDisponible);
+$notifSilenciados = array_map('intval', (array)($notifSilenciados ?? []));
+$alertasPorProyecto = (array)($alertasPorProyecto ?? []);
 ?>
 <section class="card inicio-panel">
     <header class="inicio-panel-cab">
@@ -31,8 +34,9 @@ $visibles = array_slice($proyectos, 0, (int)$inicio['proyectos_n']);
                     $estado = ['En ejecución', 'ok'];
                 }
                 $color = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($proyecto->color ?? '')) ? $proyecto->color : 'var(--primary)';
+                $apagado = $notifDisponible && in_array((int)$proyecto->id, $notifSilenciados, true);
             ?>
-            <article class="inicio-proyecto" style="--pc: <?php echo s($color); ?>">
+            <article class="inicio-proyecto<?php echo $apagado ? ' inicio-proyecto--apagado' : ''; ?>" style="--pc: <?php echo s($color); ?>">
                 <div class="inicio-proyecto-cab">
                     <span class="inicio-proyecto-codigo mono"><?php echo s($proyecto->codigo); ?></span>
                     <span class="inicio-estado inicio-estado--<?php echo s($estado[1]); ?>"><span aria-hidden="true"></span><?php echo s($estado[0]); ?></span>
@@ -50,8 +54,26 @@ $visibles = array_slice($proyectos, 0, (int)$inicio['proyectos_n']);
                     <span><i class="fa-regular fa-calendar-check" aria-hidden="true"></i> <?php echo s($fechaCorta($proyecto->fecha_inicio)); ?></span>
                     <span><i class="fa-regular fa-calendar-xmark" aria-hidden="true"></i> <?php echo s($fechaCorta($proyecto->fecha_fin)); ?></span>
                 </div>
-                <?php $saludCompacto = true; include __DIR__ . '/../salud/_semaforo.php'; ?>
-                <?php include __DIR__ . '/../revisiones/_mini.php'; ?>
+                <?php if ($notifDisponible): ?>
+                    <div class="inicio-proyecto-notif-toggle">
+                        <span class="inicio-proyecto-notif-etq"><i class="fa-solid <?php echo $apagado ? 'fa-bell-slash' : 'fa-bell'; ?>" aria-hidden="true"></i> <?php echo s($apagado ? t('Notificaciones apagadas') : t('Notificaciones del proyecto')); ?></span>
+                        <label class="inicio-switch" title="<?php echo s($apagado ? t('Activar notificaciones del proyecto') : t('Apagar notificaciones del proyecto')); ?>">
+                            <input type="checkbox" class="inicio-notif-campo" data-notif-proyecto="<?php echo (int)$proyecto->id; ?>" aria-label="<?php echo s(t('Notificaciones del proyecto')); ?> <?php echo s($proyecto->nombre); ?>"<?php echo $apagado ? '' : ' checked'; ?>>
+                            <span class="inicio-switch-caja" aria-hidden="true"><span class="inicio-switch-punto"></span></span>
+                        </label>
+                    </div>
+                <?php endif; ?>
+                <?php if ($apagado): ?>
+                    <p class="inicio-proyecto-apagado-aviso"><i class="fa-solid fa-bell-slash" aria-hidden="true"></i> <?php echo s(t('Este proyecto no muestra avisos en el inicio, la campana ni portafolio.')); ?></p>
+                <?php elseif (!es_demo()): ?>
+                    <?php
+                    $sal = \Classes\NotificacionesProyecto::paraSalud($proyecto, $alertasPorProyecto[(int)$proyecto->id] ?? []);
+                    $saludCompacto = true;
+                    include __DIR__ . '/../salud/_semaforo.php';
+                    unset($sal, $saludCompacto, $saludMax);
+                    ?>
+                    <?php include __DIR__ . '/../revisiones/_mini.php'; ?>
+                <?php endif; ?>
                 <div class="inicio-proyecto-acciones">
                     <a href="<?php echo s(url_inicio_proyecto((int)$proyecto->id)); ?>" class="btn btn-sm btn-primary"><?php echo s(t('Abrir')); ?></a>
                     <a href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>" class="btn btn-sm btn-ghost"><i class="fa-solid fa-chart-gantt" aria-hidden="true"></i> <?php echo s(t('Programa')); ?></a>

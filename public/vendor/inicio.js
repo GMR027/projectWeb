@@ -310,4 +310,28 @@
         }
         aplicarFiltroDlg();
     }
+
+    // ---------- Notificaciones por proyecto ----------
+    document.addEventListener('change', async (e) => {
+        const inp = e.target.closest('[data-notif-proyecto]');
+        if (!inp) return;
+        const tarjeta = inp.closest('.inicio-proyecto');
+        const activo = inp.checked ? '1' : '0';
+        inp.disabled = true;
+        try {
+            const r = await fetch('/inicio/proyecto-notificaciones', {
+                method: 'POST',
+                headers: { Accept: 'application/json' },
+                body: new URLSearchParams({ proyecto_id: inp.dataset.notifProyecto || '', activo })
+            });
+            const j = await r.json().catch(() => ({}));
+            if (!r.ok || !j.success) throw new Error(j.error || 'No se pudo guardar la preferencia');
+            if (tarjeta) tarjeta.classList.toggle('inicio-proyecto--apagado', !inp.checked);
+            location.reload();
+        } catch (err) {
+            inp.checked = !inp.checked;
+            inp.disabled = false;
+            window.alert(err && err.message ? err.message : 'No se pudo guardar la preferencia de notificaciones');
+        }
+    });
 })();

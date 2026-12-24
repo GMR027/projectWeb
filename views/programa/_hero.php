@@ -110,6 +110,14 @@ $completadas = (int)$resumen['completadas'];
             <span><?php echo (int)($resumen['con_restriccion'] ?? 0); ?> <?php echo s(t('actividades afectadas')); ?></span>
         </span>
     </a>
+    <a class="prg-kpi prg-kpi-monitoreo" href="/programa?proyecto=<?php echo (int)$proyecto->id; ?>&monitoreo=1">
+        <span class="prg-kpi-icono"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></span>
+        <span class="prg-kpi-txt">
+            <small><?php echo s(t('Con monitoreo')); ?></small>
+            <strong><?php echo (int)($resumen['monitoreadas'] ?? 0); ?></strong>
+            <span><?php echo s(t('Se recorren al vencer su inicio')); ?></span>
+        </span>
+    </a>
     <a class="prg-kpi prg-kpi-info" href="/lineatiempo?proyecto=<?php echo (int)$proyecto->id; ?>">
         <span class="prg-kpi-icono"><i class="fa-regular fa-calendar-check" aria-hidden="true"></i></span>
         <span class="prg-kpi-txt">

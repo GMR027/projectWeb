@@ -358,3 +358,4 @@ tr[hidden] { display: none; }
 }
 .cp-grupo-li { list-style: none; font-weight: 700; margin: 1.2rem 0 .4rem; padding-bottom: .4rem; border-bottom: 2px solid var(--primary); }
 .cp-chip { display: inline-flex; gap: .4rem; align-items: center; .cp-input { min-width: 8rem; width: auto; } }
+.cp-chip .cp-titulo-color { padding: .1rem .4rem; border-radius: .35rem; }

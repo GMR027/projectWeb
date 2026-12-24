@@ -56,6 +56,10 @@ class Proyecto extends ActiveRecord
     public $menu_superior;
     // Mostrar los mensajes emergentes de ayuda de la interfaz (Ajustes → Apariencia)
     public $ayuda_burbujas;
+    // Estilos de las gráficas de Curvas que no pertenecen a una curva concreta
+    // (migración database/migracion_curvas_estilo.sql; se escriben con SQL propio)
+    public $curva_s_estilo = 'clasico';
+    public $curva_maestra_estilo = 'clasico';
     // Espacio propio del proyecto en MB (lo asigna el admin; NULL = hereda del cliente dueño)
     public $limite_almacenamiento_mb;
     // Organización dueña del proyecto (NULL en proyectos antiguos sin migrar)
@@ -88,6 +92,8 @@ class Proyecto extends ActiveRecord
         $this->recorrido_ultimo = $args['recorrido_ultimo'] ?? null;
         $this->mostrar_subactividades = (int)($args['mostrar_subactividades'] ?? 0);
         $this->ayuda_burbujas = $args['ayuda_burbujas'] ?? 1;
+        $this->curva_s_estilo = \Classes\CurvasEstilo::norm($args['curva_s_estilo'] ?? 'clasico');
+        $this->curva_maestra_estilo = \Classes\CurvasEstilo::norm($args['curva_maestra_estilo'] ?? 'clasico');
         $this->tema_textura = $args['tema_textura'] ?? 'ninguna';
         $this->tema_textura_intensidad = $args['tema_textura_intensidad'] ?? 35;
         $this->tema_halo_color = $args['tema_halo_color'] ?? '';

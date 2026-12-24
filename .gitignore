@@ -61,6 +61,7 @@
 /storage/secretos/
 /storage/clima_auto.json*
 /storage/restricciones_avisos.json*
+/storage/seguimiento_programado.json*
 
 # Contexto temporal de las herramientas de IA (se regenera solo)
 /storage/cache/

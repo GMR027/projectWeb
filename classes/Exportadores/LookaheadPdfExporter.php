@@ -36,6 +36,11 @@ class LookaheadPdfExporter extends BaseExporter
             $tiposImg[$t->id] = $this->textoVertical($t->nombre);
         }
         $marcarSub = $this->marcarSubactividades;
+        $partes = \Classes\ListaDiseno::lookaheadPartes((int)$proyecto->id);
+        $cpValores = [];
+        foreach ($partes['cols'] as $c) {
+            if (!empty($c['campo'])) { $cpValores = \Classes\CamposPersonalizados::valores((int)$proyecto->id, 'actividad'); break; }
+        }
 
         ob_start();
         include __DIR__ . '/../../views/exportar/pdf-lookahead.php';

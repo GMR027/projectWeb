@@ -178,6 +178,37 @@ $reparado = \Classes\CamposPersonalizados::sincronizarDisenos($pidCp);
 $colsReparadas = array_column(\Classes\ListaDiseno::columnas($pidCp, 'reportes'), 'k');
 $ok('el reparador vuelve a poner el campo en el diseño', $reparado['listas'] >= 1 && in_array('cp_' . $idCampoReporte, $colsReparadas, true));
 
+// Lookahead: columnas alrededor de la rejilla fija, campos personalizados y auto-alta en diseños guardados
+$cpActKey = 'cp_' . $idCampoActividad;
+\Classes\ListaDiseno::guardar($pidCp, 'lookahead', [
+    ['k' => 'actividad', 'n' => 'Tarea'], ['k' => 'id', 'n' => ''], ['k' => $cpActKey, 'n' => ''],
+    ['k' => 'id', 'n' => 'repetida'], ['k' => '__rejilla', 'n' => ''],
+    ['k' => 'limitaciones', 'n' => ''], ['k' => 'comp', 'n' => ''], ['k' => 'pta', 'n' => ''],
+]);
+$partesLa = \Classes\ListaDiseno::lookaheadPartes($pidCp);
+$ordenLa = array_map(fn($b) => $b['tipo'] === 'columna' ? $b['col']['k'] : ($b['tipo'] === 'rejilla' ? '__rejilla' : 'limitaciones'), $partesLa['bloques']);
+$colsLa = array_column($partesLa['cols'], 'k');
+$ok('el diseño del Lookahead respeta el orden de columnas y la posición de la rejilla',
+    $ordenLa === ['actividad', 'id', $cpActKey, '__rejilla', 'limitaciones']
+    && $partesLa['comp'] !== null && $partesLa['pta'] !== null
+    && array_column($partesLa['cols'], 'k') === ['actividad', 'id', 'cp_' . $idCampoActividad, '__rejilla', 'limitaciones', 'comp', 'pta']);
+$ok('una columna dada de alta tras guardar el diseño entra antes de la rejilla', (function () use ($pidCp) {
+    [$okC] = \Classes\CamposPersonalizados::guardar($pidCp, 0, 'actividad', 'Frente CI', 'texto', '');
+    $campos = \Classes\CamposPersonalizados::deProyecto($pidCp, 'actividad', true);
+    $id = 0;
+    foreach ($campos as $c) if ($c['nombre'] === 'Frente CI') $id = (int)$c['id'];
+    $cols = array_column(\Classes\ListaDiseno::columnas($pidCp, 'lookahead'), 'k');
+    $iCampo = array_search('cp_' . $id, $cols, true);
+    $iRej = array_search('__rejilla', $cols, true);
+    return $okC && $id > 0 && $iCampo !== false && $iRej !== false && $iCampo < $iRej;
+})());
+\Classes\ListaDiseno::guardar($pidCp, 'lookahead', [
+    ['k' => 'id', 'n' => ''], ['k' => 'actividad', 'n' => ''], ['k' => 'limitaciones', 'n' => ''],
+]);
+$partesViejo = \Classes\ListaDiseno::lookaheadPartes($pidCp);
+$ordenViejo = array_map(fn($b) => $b['tipo'] === 'columna' ? $b['col']['k'] : ($b['tipo'] === 'rejilla' ? '__rejilla' : 'limitaciones'), $partesViejo['bloques']);
+$ok('un diseño viejo sin rejilla la recibe tras Actividad', $ordenViejo === ['id', 'actividad', '__rejilla', 'limitaciones']);
+
 $GLOBALS['db']->query("INSERT INTO reportes_diarios (proyecto_id, fecha, area) VALUES ($pidCp, '2026-11-02', 'Prueba de campos')");
 $reporteCp = (int)$GLOBALS['db']->insert_id;
 [$okValor] = \Classes\CamposPersonalizados::guardarValor($pidCp, $idCampoReporte, $reporteCp, 'Estructura');
@@ -260,6 +291,12 @@ $rcCurva = $curvaCi->guardar(); $curvaCi->id = (int)($rcCurva['id'] ?? 0);
 $curvaCi->guardarMateriales((int)$proy->id, [(int)$matPrueba->id, (int)$matCurva2->id, (int)$matPrueba->id, 999999]);
 $curvaCargada = Model\Curva::find($curvaCi->id);
 $ok('una curva guarda varios materiales del proyecto', $curvaCargada && count($curvaCargada->materiales()) === 2 && (int)$curvaCargada->material_id === (int)$matPrueba->id);
+$ok('una curva guarda su estilo de gráfica y las gráficas del proyecto también',
+    $curvaCargada && $curvaCargada->estilo_grafica === 'clasico'
+    && Classes\CurvasEstilo::guardarCurva((int)$curvaCi->id, 'ejecutivo')
+    && Model\Curva::find($curvaCi->id)->estilo_grafica === 'ejecutivo'
+    && Classes\CurvasEstilo::guardarProyecto((int)$proy->id, 'curva_s_estilo', 'tecnico')
+    && Model\Proyecto::find((int)$proy->id)->curva_s_estilo === 'tecnico');
 $listaCurvas = Model\Curva::deProyecto((int)$proy->id);
 $ok('la lista de curvas carga los materiales de cada curva', count($listaCurvas) === 1 && count($listaCurvas[0]->materiales) === 2);
 $curvaCi->guardarMateriales((int)$proy->id, [(int)$matCurva2->id]);
@@ -1942,6 +1979,293 @@ $_GET = [];
 
 $db->query("DELETE FROM proyectos WHERE id = " . (int)$proyRec->id);
 $db->query("DELETE FROM proyectos WHERE id = " . (int)$proyRecInf->id);
+
+// ---- Historial de la Línea de tiempo: captura, motivo y cascada ----
+echo "Historial de la Línea de tiempo\n";
+$_SESSION = ['id' => (int)$u->id, 'rol' => 'admin', 'nombre' => 'Admin CI', 'email' => 'admin@po.local'];
+$ML = \Classes\MonitoreoLineatiempo::class;
+$ok('las tablas del historial de la Línea de tiempo existen', $ML::disponible());
+$proyH = new Model\Proyecto(['codigo' => 'CI-LTH', 'nombre' => 'Historial LT', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
+$proyH->id = (int)$proyH->guardar()['id'];
+$proyH->inicializarJornadaDefault();
+$partH = new Model\Partida(['proyecto_id' => $proyH->id, 'codigo' => 'LTH.1', 'nombre' => 'Partida historial', 'orden' => 1]);
+$partH->id = (int)$partH->guardar()['id'];
+$mkH = function (string $codigo, string $ini, string $fin, int $dur) use ($partH) {
+    $a = new Model\Actividad(['partida_id' => $partH->id, 'codigo' => $codigo, 'nombre' => 'Actividad ' . $codigo, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'duracion_dias' => $dur, 'progreso' => 0]);
+    $a->id = (int)$a->guardar()['id'];
+    return Model\Actividad::find($a->id);
+};
+$hPad = $mkH('LTH.1.1', '2026-11-02', '2026-11-06', 5);
+$hSucc = $mkH('LTH.1.2', '2026-11-09', '2026-11-10', 2);
+$mkS = function (string $nom, string $ini, string $fin) use ($hPad) {
+    $s = new Model\Subactividad(['actividad_id' => $hPad->id, 'nombre' => $nom, 'fecha_inicio' => $ini, 'fecha_fin' => $fin, 'progreso' => 0]);
+    $s->id = (int)$s->guardar()['id'];
+    return Model\Subactividad::find($s->id);
+};
+$hS1 = $mkS('Tramo 1', '2026-11-02', '2026-11-04');
+$hS2 = $mkS('Tramo 2', '2026-11-05', '2026-11-06');
+\Classes\Dependencias::guardar((int)$proyH->id, 'a' . $hPad->id, 'a' . $hSucc->id, 'FS', 0);
+
+$snapIni = $ML::instantanea((int)$proyH->id, true);
+$ok('la instantánea incluye actividades, subactividades y restricciones', count($snapIni) === 4
+    && isset($snapIni['a' . $hPad->id], $snapIni['a' . $hSucc->id], $snapIni['s' . $hS1->id], $snapIni['s' . $hS2->id])
+    && array_key_exists('restricciones', $snapIni['a' . $hPad->id]));
+$estH = $ML::estado((int)$proyH->id);
+$ok('el monitoreo nace apagado y sin capturas', !$estH['activo'] && $estH['capturas'] === 0 && $estH['total_eventos'] === 0);
+$actH = $ML::activar($proyH, ['partida' => (int)$partH->id, 'sub' => 1, 'restriccion' => true, 'malo' => 'x'], ['id' => (int)$u->id]);
+$ok('activar guarda la captura inicial con todos los nodos y los filtros visibles', $actH['estado']['activo'] && empty($actH['ya_activo'])
+    && $actH['estado']['capturas'] === 1 && ($actH['estado']['captura_resumen']['actividades'] ?? 0) === 2
+    && ($actH['estado']['captura_resumen']['subactividades'] ?? 0) === 2);
+$capRow = $db->query("SELECT * FROM lineatiempo_capturas WHERE proyecto_id = {$proyH->id} ORDER BY id DESC LIMIT 1")->fetch_assoc();
+$capFiltros = json_decode((string)$capRow['filtros_json'], true);
+$capNodos = json_decode((string)$capRow['nodos_json'], true);
+$ok('la captura guarda filtros saneados y los 4 nodos del proyecto', $capFiltros['partida'] === (int)$partH->id && $capFiltros['sub'] === 1 && !isset($capFiltros['malo'])
+    && is_array($capNodos) && count($capNodos) === 4);
+$actH2 = $ML::activar($proyH, [], ['id' => (int)$u->id]);
+$ok('activar de nuevo no duplica la captura', !empty($actH2['ya_activo']) && $actH2['estado']['capturas'] === 1);
+$desH = $ML::desactivar($proyH, ['id' => (int)$u->id]);
+$ok('desactivar conserva capturas y devuelve la grabación a pausa', !$desH['estado']['activo'] && $desH['estado']['capturas'] === 1);
+$actH3 = $ML::activar($proyH, ['estado' => 'pendientes'], ['id' => (int)$u->id]);
+$ok('reactivar crea una captura nueva y conserva el historial', $actH3['estado']['activo'] && $actH3['estado']['capturas'] === 2);
+
+$antesH = $ML::instantanea((int)$proyH->id);
+\Classes\Subactividades::moverInicio(Model\Actividad::find((int)$hPad->id), '2026-11-09');
+\Classes\Dependencias::propagar(Model\Proyecto::find((int)$proyH->id));
+$hPad = Model\Actividad::find((int)$hPad->id); $hSucc = Model\Actividad::find((int)$hSucc->id);
+$hS1 = Model\Subactividad::find((int)$hS1->id); $hS2 = Model\Subactividad::find((int)$hS2->id);
+$ok('mover el padre desplaza sus subactividades y la sucesora automática', $hPad->fecha_inicio === '2026-11-09'
+    && $hSucc->fecha_inicio !== '2026-11-09' && $hS1->fecha_inicio === '2026-11-09');
+$ev1 = $ML::registrarEvento($proyH, $antesH, null, 'a' . $hPad->id, 'propio', 'Cambio de prueba', ['id' => (int)$u->id], 'lineatiempo', '11111111-1111-4111-8111-111111111111');
+$rolesEv1 = $ev1 ? array_column($ev1['afectados'], 'rol') : [];
+$ok('el evento guarda motivo, nota y todos los afectados con su rol', $ev1 && $ev1['total'] >= 4
+    && in_array('principal', $rolesEv1, true) && in_array('hija', $rolesEv1, true) && in_array('dependencia', $rolesEv1, true));
+$evRow = $db->query("SELECT * FROM lineatiempo_eventos WHERE id = " . (int)($ev1['id'] ?? 0))->fetch_assoc();
+$ok('la fila del evento coincide con el motivo y la nota', ($evRow['motivo'] ?? '') === 'propio' && ($evRow['nota'] ?? '') === 'Cambio de prueba'
+    && ($evRow['nodo_tipo'] ?? '') === 'actividad' && (int)($evRow['nodo_id'] ?? 0) === (int)$hPad->id && (int)($evRow['afectados_total'] ?? 0) === (int)($ev1['total'] ?? -1));
+$evDup = $ML::registrarEvento($proyH, $antesH, null, 'a' . $hPad->id, 'propio', 'Cambio de prueba', ['id' => (int)$u->id], 'lineatiempo', '11111111-1111-4111-8111-111111111111');
+$ok('el mismo gesto reenviado no duplica el evento', $evDup && !empty($evDup['duplicado'])
+    && (int)$db->query("SELECT COUNT(*) FROM lineatiempo_eventos WHERE proyecto_id = {$proyH->id}")->fetch_row()[0] === 1);
+
+$antesH = $ML::instantanea((int)$proyH->id);
+$subMov = Model\Subactividad::find((int)$hS1->id);
+$subMov->fecha_inicio = '2026-11-10'; $subMov->fecha_fin = '2026-11-12';
+$rSub = \Classes\Subactividades::guardar($subMov, Model\Actividad::find((int)$hPad->id), ['propagar' => false, 'hoja' => false]);
+$ev2 = $ML::registrarEvento($proyH, $antesH, null, 's' . $hS1->id, 'sin_motivo', 'nota que se descarta', ['id' => (int)$u->id], 'lineatiempo', '22222222-2222-4222-8222-222222222222');
+$afEv2 = $ev2 ? $ev2['afectados'] : [];
+$afPrin = null;
+foreach ($afEv2 as $af) if ($af['rol'] === 'principal') $afPrin = $af;
+$ok('mover una subactividad registra su evento con «Sin motivo» y al padre como afectado', !empty($rSub['ok']) && $ev2
+    && $afPrin && $afPrin['nodo_tipo'] === 'subactividad' && in_array('padre', array_column($afEv2, 'rol'), true)
+    && (string)$db->query("SELECT nota FROM lineatiempo_eventos WHERE id = " . (int)$ev2['id'])->fetch_row()[0] === '');
+
+$resH = $ML::resumen((int)$proyH->id);
+$porMot = [];
+foreach ($resH['por_motivo'] as $pm) $porMot[$pm['clave']] = $pm['total'];
+$ok('el resumen cuenta eventos y motivos', $resH['total_eventos'] === 2 && $resH['nodos_afectados'] >= 4
+    && ($porMot['propio'] ?? 0) === 1 && ($porMot['sin_motivo'] ?? 0) === 1);
+$evProp = $ML::listarEventos((int)$proyH->id, ['motivo' => 'propio'], 1, 20);
+$ok('el panel filtra por motivo y trae los afectados', $evProp['total'] === 1 && $evProp['eventos'][0]['motivo'] === 'propio'
+    && $evProp['eventos'][0]['usuario_nombre'] === (string)$u->nombre && count($evProp['eventos'][0]['afectados']) >= 4);
+$evQ = $ML::listarEventos((int)$proyH->id, ['q' => 'LTH.1.2'], 1, 20);
+$ok('el panel busca también en actividades afectadas', $evQ['total'] === 1 && $evQ['eventos'][0]['motivo'] === 'propio');
+$usH = $ML::usuarios((int)$proyH->id);
+$ok('el filtro de usuarios trae a quien registró cambios', count($usH) === 1 && $usH[0]['nombre'] === (string)$u->nombre);
+$ok('la validación exige texto en «Otro motivo» y limita la nota a 500', $ML::validarMotivo('otro', '') !== null
+    && $ML::validarMotivo('propio', str_repeat('x', 501)) !== null
+    && $ML::validarMotivo('otro', 'Motivo escrito') === null && $ML::validarMotivo('sin_motivo', '') === null);
+
+$capsH = $ML::capturas((int)$proyH->id);
+$ok('las capturas se listan de la más reciente a la más antigua', count($capsH) === 2 && $capsH[0]['id'] > $capsH[1]['id'] && $capsH[0]['usuario_nombre'] === (string)$u->nombre);
+$cmpH = $ML::compararConCaptura((int)$proyH->id);
+$ok('la comparación de la última captura detecta las fechas cambiadas', $cmpH['captura'] !== null && $cmpH['total'] >= 3
+    && in_array('fechas', array_column($cmpH['filas'], 'situacion'), true));
+$cmpVieja = $ML::compararConCaptura((int)$proyH->id, (int)$capsH[1]['id']);
+$ok('se puede comparar una captura anterior', $cmpVieja['captura']['id'] === (int)$capsH[1]['id'] && $cmpVieja['total'] >= 3);
+
+$datosRep = $ML::datosReporte($proyH, ['motivo' => 'propio']);
+$ok('los datos del reporte respetan el filtro de motivo', count($datosRep['eventos']) === 1
+    && $datosRep['resumen']['total_eventos'] === 1 && !empty($datosRep['comparacion']['captura']));
+$expH = new \Classes\Exportadores\HistorialLineatiempoPdfExporter($proyH);
+$rutaH = $expH->setFiltros(['motivo' => 'propio'])->generar('Historial-linea-de-tiempo');
+$pdfH = (string)@file_get_contents($rutaH);
+$ok('el reporte PDF del historial se genera', str_starts_with($pdfH, '%PDF') && strlen($pdfH) > 1000);
+@unlink($rutaH);
+
+$desH2 = $ML::desactivar($proyH, ['id' => (int)$u->id]);
+$ok('el historial sigue disponible tras pausar', !$desH2['estado']['activo'] && $desH2['estado']['total_eventos'] === 2 && $desH2['estado']['capturas'] === 2);
+$db->query("DELETE FROM proyectos WHERE id = " . (int)$proyH->id);
+$ok('borrar el proyecto elimina también su historial', (int)$db->query("SELECT COUNT(*) FROM lineatiempo_eventos WHERE proyecto_id = {$proyH->id}")->fetch_row()[0] === 0);
+
+// ---- Campos personalizados de actividad compartidos con Lookahead ----
+echo "Campos personalizados en Lookahead\n";
+$_SESSION = ['id' => (int)$u->id, 'rol' => 'admin', 'nombre' => (string)$u->nombre, 'email' => (string)$u->email];
+$proyCP = new Model\Proyecto(['codigo' => 'CP-LA', 'nombre' => 'Campos Lookahead', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-12-31', 'usuario_id' => (int)$u->id]);
+$proyCP->id = (int)$proyCP->guardar()['id'];
+$proyCP->inicializarJornadaDefault();
+$partCP = new Model\Partida(['proyecto_id' => $proyCP->id, 'codigo' => 'CPL.1', 'nombre' => 'Partida CP', 'orden' => 1]);
+$partCP->id = (int)$partCP->guardar()['id'];
+$actCP = new Model\Actividad(['partida_id' => $partCP->id, 'codigo' => 'CPL.1.1', 'nombre' => 'Actividad CP', 'fecha_inicio' => '2026-11-02', 'fecha_fin' => '2026-11-06', 'duracion_dias' => 5, 'progreso' => 0]);
+$actCP->id = (int)$actCP->guardar()['id'];
+$okDis = \Classes\ListaDiseno::guardar((int)$proyCP->id, 'lookahead', [
+    ['k' => 'id', 'n' => ''], ['k' => 'actividad', 'n' => ''], ['k' => \Classes\ListaDiseno::LOOKAHEAD_REJILLA, 'n' => ''],
+    ['k' => 'limitaciones', 'n' => ''], ['k' => 'comp', 'n' => ''], ['k' => 'pta', 'n' => ''],
+]);
+$ok('se guarda un diseño de Lookahead sin campos personalizados', $okDis);
+[$okCP, $msgCP] = \Classes\CamposPersonalizados::guardar((int)$proyCP->id, 0, 'actividad', 'Turno', 'lista', "A\nB");
+$camposCP = \Classes\CamposPersonalizados::deProyecto((int)$proyCP->id, 'actividad');
+$campoCPId = (int)array_key_first($camposCP);
+$colsLA = \Classes\ListaDiseno::columnas((int)$proyCP->id, 'lookahead');
+$colCP = null;
+foreach ($colsLA as $c) if ($c['k'] === 'cp_' . $campoCPId) $colCP = $c;
+$ok('el campo de actividad se agrega al diseño guardado de Lookahead', $okCP && $campoCPId > 0
+    && in_array('cp_' . $campoCPId, array_column($colsLA, 'k'), true)
+    && $colCP && (int)($colCP['campo']['id'] ?? 0) === $campoCPId && ($colCP['campo']['nombre'] ?? '') === 'Turno');
+$db->query("DELETE FROM disenos_lista WHERE proyecto_id = {$proyCP->id} AND herramienta = 'lookahead'");
+$colsDef = \Classes\ListaDiseno::columnas((int)$proyCP->id, 'lookahead');
+$ok('sin diseño guardado el Lookahead también trae el campo de actividad', in_array('cp_' . $campoCPId, array_column($colsDef, 'k'), true));
+$okValCP = \Classes\CamposPersonalizados::guardarValor((int)$proyCP->id, $campoCPId, (int)$actCP->id, 'A');
+$valsCP = \Classes\CamposPersonalizados::valores((int)$proyCP->id, 'actividad');
+$ok('el valor del campo se guarda y el filtro del Lookahead coincide', $okValCP[0]
+    && \Classes\CamposPersonalizados::coincide($valsCP[(int)$actCP->id] ?? [], [$campoCPId => 'A'], $camposCP)
+    && !\Classes\CamposPersonalizados::coincide($valsCP[(int)$actCP->id] ?? [], [$campoCPId => 'B'], $camposCP));
+$ok('la etiqueta de la entidad actividad menciona Lookahead', str_contains(\Classes\CamposPersonalizados::ENTIDADES['actividad'], 'Lookahead'));
+[$okNoColorType] = \Classes\CamposPersonalizados::guardar((int)$proyCP->id, 0, 'actividad', 'Tipo inválido', 'color', '');
+$ok('el tipo de campo Color ya no se acepta', $okNoColorType === false);
+[$okColTitle, $msgColTitle] = \Classes\CamposPersonalizados::guardar((int)$proyCP->id, $campoCPId, 'actividad', 'Turno', 'lista', "A\nB", '#0EA5E9');
+$camposTit = \Classes\CamposPersonalizados::deProyecto((int)$proyCP->id, 'actividad');
+$ok('editar un campo guarda el color del título normalizado', $okColTitle && ($camposTit[$campoCPId]['color'] ?? '') === '#0ea5e9'
+    && str_contains(\Classes\CamposPersonalizados::estiloTitulo($camposTit[$campoCPId]), 'background-color:#0ea5e9;color:#'));
+$ok('un color inválido en el campo se guarda como sin color', (function () use ($proyCP, $campoCPId) {
+    \Classes\CamposPersonalizados::guardar((int)$proyCP->id, $campoCPId, 'actividad', 'Turno', 'lista', "A\nB", 'rojo');
+    $c = \Classes\CamposPersonalizados::deProyecto((int)$proyCP->id, 'actividad')[$campoCPId] ?? [];
+    return ($c['color'] ?? 'x') === '';
+})());
+$okFijarColor = \Classes\CamposPersonalizados::fijarColor((int)$proyCP->id, $campoCPId, '#DC2626');
+$ok('fijarColor actualiza solo el color del título del campo', $okFijarColor
+    && (\Classes\CamposPersonalizados::deProyecto((int)$proyCP->id, 'actividad')[$campoCPId]['color'] ?? '') === '#dc2626'
+    && !\Classes\CamposPersonalizados::fijarColor((int)$proyCP->id, 999999, '#dc2626'));
+\Classes\CamposPersonalizados::fijarColor((int)$proyCP->id, $campoCPId, '#0EA5E9');
+$colsLA2 = \Classes\ListaDiseno::columnas((int)$proyCP->id, 'lookahead');
+$colTit2 = null;
+foreach ($colsLA2 as $c) if ($c['k'] === 'cp_' . $campoCPId) $colTit2 = $c;
+$ok('el diseño de Lookahead lleva el color del título del campo', $colTit2
+    && ($colTit2['campo']['color'] ?? '') === '#0ea5e9'
+    && str_contains(\Classes\CamposPersonalizados::estiloTitulo($colTit2['campo']), 'background-color:#0ea5e9;color:#'));
+$db->query("DELETE FROM proyectos WHERE id = " . (int)$proyCP->id);
+
+// ---------- Seguimiento de pendientes ----------
+echo "Seguimiento de pendientes\n";
+$_SESSION = ['id' => (int)$u->id, 'nombre' => 'Admin CI', 'email' => $u->email, 'rol' => 'admin'];
+$proyS = new Model\Proyecto(['codigo' => 'CI-SEG', 'nombre' => 'Seguimiento CI', 'fecha_inicio' => date('Y-m-d', strtotime('-30 days')), 'fecha_fin' => date('Y-m-d', strtotime('+30 days')), 'usuario_id' => (int)$u->id]);
+$proyS->id = (int)($proyS->guardar()['id'] ?? 0);
+$pidS = (int)$proyS->id;
+$ok('se crea el proyecto de seguimiento', $pidS > 0 && \Classes\Seguimiento::disponible());
+if ($pidS > 0) {
+    $hoyS = date('Y-m-d');
+    $ayerS = date('Y-m-d', strtotime('-3 days'));
+    $hace5S = date('Y-m-d', strtotime('-5 days'));
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidS, 'S1', 'Partida seguimiento', 1)");
+    $partS = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso, prioridad) VALUES ($partS, 'S1.1', 'Actividad atrasada CI', '$hace5S', 1, '$ayerS', 1, 20, 'alta')");
+    $actS = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, duracion_dias, fecha_fin, orden, progreso, restriccion_tipo, restriccion_fecha) VALUES ($partS, 'S1.2', 'Actividad limite CI', '$hace5S', 1, '" . date('Y-m-d', strtotime('+5 days')) . "', 2, 10, 'no_despues', '$ayerS')");
+    $actLimS = (int)$db->insert_id;
+    $tipoS = (int)$db->query("SELECT id FROM tipos_restriccion LIMIT 1")->fetch_row()[0];
+    $db->query("INSERT INTO restricciones (actividad_id, tipo_id, descripcion, fecha_limite, responsable_texto) VALUES ($actS, $tipoS, 'Restriccion vencida CI', '$ayerS', 'Residente CI')");
+    $resS = (int)$db->insert_id;
+    $db->query("INSERT INTO restriccion_recordatorios (restriccion_id, fecha, mensaje) VALUES ($resS, '$hoyS', 'Recordar CI')");
+    $db->query("INSERT INTO materiales (proyecto_id, nombre, referencia, unidad, cantidad, compra, fecha_compra_prog, fecha_entrega_prog) VALUES ($pidS, 'Acero CI', 'AC-1', 'kg', 10, 'pendiente', '$ayerS', '$ayerS')");
+    $matS = (int)$db->insert_id;
+    $db->query("INSERT INTO msrs (proyecto_id, nombre) VALUES ($pidS, 'MSR CI')");
+    $msrS = (int)$db->insert_id;
+    $db->query("INSERT INTO msr_items (proyecto_id, msr_id, material_id, status, fecha_envio_requerida, fecha_compra_prog) VALUES ($pidS, $msrS, $matS, 'P', '$ayerS', '$hace5S')");
+    $msrItemS = (int)$db->insert_id;
+    $db->query("INSERT INTO submittals (proyecto_id, fecha, numero_submittal, estatus) VALUES ($pidS, '$ayerS', 'SUB-CI-1', 'rechazado')");
+    $subS = (int)$db->insert_id;
+    $db->query("INSERT INTO punch_items (proyecto_id, titulo, severidad, estado, fecha_limite) VALUES ($pidS, 'Punch CI critico', 'critica', 'abierto', '$ayerS')");
+    $punS = (int)$db->insert_id;
+    $db->query("INSERT INTO rfis (proyecto_id, numero, asunto, fecha, fecha_limite, estado) VALUES ($pidS, 'RFI-CI-1', 'Consulta CI', '$ayerS', '$ayerS', 'abierto')");
+    $rfiS = (int)$db->insert_id;
+    $db->query("INSERT INTO ordenes_cambio (proyecto_id, numero, titulo, estado, fecha) VALUES ($pidS, 'OC-1', 'Cambio CI', 'solicitada', '$ayerS')");
+    $camS = (int)$db->insert_id;
+
+    $pendS = \Classes\Seguimiento::pendientes($pidS);
+    $ok('el motor detecta las fuentes del núcleo: actividades, restricciones, materiales, MSR, submittals, punch, RFI y cambios',
+        isset($pendS['actividad:' . $actS], $pendS['actividad_limite:' . $actLimS], $pendS['restriccion:' . $resS],
+            $pendS['material_compra:' . $matS], $pendS['material_entrega:' . $matS], $pendS['msr_envio:' . $msrItemS],
+            $pendS['submittal:' . $subS], $pendS['punch:' . $punS], $pendS['rfi:' . $rfiS], $pendS['cambio:' . $camS]));
+    $ok('materiales vencidos cruzan catálogo y MSR sin duplicar y usan la fecha más vencida',
+        isset($pendS['material_compra:' . $matS])
+        && $pendS['material_compra:' . $matS]['vence'] === $hace5S
+        && str_contains($pendS['material_compra:' . $matS]['detalle'], 'Catálogo')
+        && str_contains($pendS['material_compra:' . $matS]['detalle'], 'MSR'));
+    $ok('la severidad clasifica actividad alta, punch crítico y restricción con recordatorio',
+        $pendS['actividad:' . $actS]['severidad'] === 'critico'
+        && $pendS['punch:' . $punS]['severidad'] === 'critico'
+        && str_contains($pendS['restriccion:' . $resS]['detalle'], 'Recordatorio')
+        && $pendS['actividad_limite:' . $actLimS]['severidad'] === 'critico');
+
+    $listaS = \Classes\Seguimiento::sincronizar($pidS);
+    $porClaveS = [];
+    foreach ($listaS as $x) $porClaveS[$x['clave']] = $x;
+    $ok('sincronizar guarda los pendientes y registra la detección',
+        isset($porClaveS['actividad:' . $actS]) && $porClaveS['actividad:' . $actS]['estado'] === 'pendiente'
+        && (int)$db->query("SELECT COUNT(*) FROM seguimiento_items WHERE proyecto_id = $pidS")->fetch_row()[0] >= 10
+        && (int)$db->query("SELECT COUNT(*) FROM seguimiento_eventos e JOIN seguimiento_items i ON i.id = e.item_id WHERE i.proyecto_id = $pidS AND e.accion = 'detectado'")->fetch_row()[0] >= 10);
+    $ok('el resumen de la campana trae los críticos primero y respeta el límite',
+        ($resS = \Classes\Seguimiento::resumen($pidS, 5)) && $resS['total'] >= 10 && $resS['criticos'] >= 2
+        && count($resS['items']) === 5 && $resS['items'][0]['severidad'] === 'critico');
+
+    $rTomar = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'tomar', [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('tomar asigna al usuario y deja el pendiente en atención', $rTomar['ok'] && $rTomar['item']['estado'] === 'en_atencion' && (int)$rTomar['item']['responsable_id'] === (int)$u->id);
+    $rAsig = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'asignar', ['responsable_id' => '999999'], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('asignar rechaza a una persona sin acceso al proyecto', !$rAsig['ok']);
+    $rAsig0 = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'asignar', ['responsable_id' => '0'], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('quitar el responsable devuelve el pendiente a pendiente', $rAsig0['ok'] && $rAsig0['item']['estado'] === 'pendiente' && $rAsig0['item']['responsable_id'] === null);
+    $rPos = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'pospender', ['dias' => '3'], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('posponer guarda la fecha futura y el estado pospuesto', $rPos['ok'] && $rPos['item']['estado'] === 'pospuesto' && $rPos['item']['pospuesto_hasta'] === date('Y-m-d', strtotime('+3 days')));
+    $db->query("UPDATE seguimiento_items SET pospuesto_hasta = '" . date('Y-m-d', strtotime('-1 day')) . "' WHERE proyecto_id = $pidS AND clave = 'actividad:" . $actS . "'");
+    \Classes\Seguimiento::sincronizar($pidS);
+    $itemWake = \Classes\Seguimiento::item($pidS, 'actividad:' . $actS);
+    $ok('al vencer la posposición vuelve a pendiente', $itemWake && $itemWake['estado'] === 'pendiente' && $itemWake['pospuesto_hasta'] === null);
+    $rNota = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'nota', ['nota' => 'Llamar al proveedor'], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('la nota se guarda y queda en el evento', $rNota['ok'] && $rNota['item']['nota'] === 'Llamar al proveedor'
+        && (int)$db->query("SELECT COUNT(*) FROM seguimiento_eventos WHERE accion = 'nota' AND item_id = " . (int)$rNota['item']['id'])->fetch_row()[0] === 1);
+
+    $rDescMal = \Classes\Seguimiento::accion($pidS, 'rfi:' . $rfiS, 'descartar', ['motivo' => 'otro', 'motivo_texto' => ''], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('descartar con «Otro motivo» exige texto', !$rDescMal['ok']);
+    $rDesc = \Classes\Seguimiento::accion($pidS, 'rfi:' . $rfiS, 'descartar', ['motivo' => 'no_aplica', 'motivo_texto' => 'Prueba'], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('descartar guarda el motivo y lo saca de la campana', $rDesc['ok'] && $rDesc['item']['estado'] === 'descartado'
+        && str_contains($rDesc['item']['motivo_cierre'], 'No aplica')
+        && !in_array('rfi:' . $rfiS, array_column(\Classes\Seguimiento::resumen($pidS, 50)['items'], 'clave'), true));
+    $db->query("UPDATE rfis SET estado = 'cerrado' WHERE id = $rfiS");
+    \Classes\Seguimiento::sincronizar($pidS);
+    $ok('un descartado no se cierra ni se borra cuando desaparece su origen',
+        (\Classes\Seguimiento::item($pidS, 'rfi:' . $rfiS)['estado'] ?? '') === 'descartado');
+    $rReac = \Classes\Seguimiento::accion($pidS, 'rfi:' . $rfiS, 'reactivar', [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('reactivar devuelve un descartado a pendiente', $rReac['ok'] && $rReac['item']['estado'] === 'pendiente');
+
+    $db->query("UPDATE actividades SET progreso = 100, status = 'completada' WHERE id = $actS");
+    \Classes\Seguimiento::sincronizar($pidS);
+    $itemRes = \Classes\Seguimiento::item($pidS, 'actividad:' . $actS);
+    $ok('al completar la actividad el pendiente se cierra automáticamente con su motivo',
+        $itemRes && $itemRes['estado'] === 'resuelto' && (int)$itemRes['resuelto_auto'] === 1 && $itemRes['resuelto_en'] !== null
+        && str_contains((string)$itemRes['motivo_cierre'], 'dejó de existir'));
+    $rRes = \Classes\Seguimiento::accion($pidS, 'actividad:' . $actS, 'tomar', [], ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('un pendiente resuelto ya no acepta acciones de seguimiento', !$rRes['ok']);
+    $db->query("UPDATE actividades SET progreso = 20, status = 'en_proceso' WHERE id = $actS");
+    \Classes\Seguimiento::sincronizar($pidS);
+    $itemReab = \Classes\Seguimiento::item($pidS, 'actividad:' . $actS);
+    $ok('si el problema vuelve, el pendiente se reabre solo', $itemReab && $itemReab['estado'] === 'pendiente' && $itemReab['resuelto_en'] === null);
+    $nEvS = (int)$db->query("SELECT COUNT(*) FROM seguimiento_eventos e JOIN seguimiento_items i ON i.id = e.item_id WHERE i.proyecto_id = $pidS AND i.clave = 'actividad:" . $actS . "'")->fetch_row()[0];
+    $ok('el historial conserva detección, acciones, cierre y reapertura', $nEvS >= 7);
+
+    $idsS = array_map(fn($x) => (int)$x['id'], $db->query("SELECT id FROM seguimiento_items WHERE proyecto_id = $pidS")->fetch_all(MYSQLI_ASSOC));
+    $db->query("DELETE FROM proyectos WHERE id = $pidS");
+    $ok('borrar el proyecto elimina su seguimiento e historial',
+        (int)$db->query("SELECT COUNT(*) FROM seguimiento_items WHERE proyecto_id = $pidS")->fetch_row()[0] === 0
+        && (!$idsS || (int)$db->query("SELECT COUNT(*) FROM seguimiento_eventos WHERE item_id IN (" . implode(',', $idsS) . ")")->fetch_row()[0] === 0));
+}
 
 $_SESSION = [];
 

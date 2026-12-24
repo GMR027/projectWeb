@@ -103,3 +103,42 @@
   code { font-family: 'Fira Code', monospace; font-size: .92em; }
   pre.integ-codigo { white-space: pre-wrap; word-break: break-word; }
 }
+
+// Campos personalizados: color del título (encabezado) con la paleta de la app
+.cp-fila {
+  .cp-color-campo {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    color: var(--text-muted);
+    font-size: .95em;
+    white-space: nowrap;
+
+    .ve-color { flex: none; gap: .25rem; }
+    input[type=color] {
+      width: 3.4rem;
+      min-width: 3.4rem;
+      height: 2.9rem;
+      padding: .1rem;
+      border: 1px solid var(--border);
+      border-radius: .5rem;
+      background: var(--bg-tertiary);
+      cursor: pointer;
+      flex: none;
+    }
+    input[type=color]::-webkit-color-swatch-wrapper { padding: 1px; }
+    input[type=color]::-webkit-color-swatch { border: 0; border-radius: .3rem; }
+    .ve-paleta-btn { height: 2.9rem; width: 2.9rem; flex: none; }
+  }
+
+  .cp-sin-color {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    color: var(--text-muted);
+    font-size: .95em;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+}
+.cp-color-apagado { opacity: .35; }

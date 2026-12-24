@@ -12,7 +12,7 @@
 // formularios por secciones. No cambia rutas, permisos ni IDs.
 // ============================================================
 
-$adm: 'body[data-vista^="directorio"], body[data-vista^="contratos"], body[data-vista^="subcontratos"], body[data-vista^="cierre"], body[data-vista^="costos"], body[data-vista^="conceptos"], body[data-vista^="cambios"], body[data-vista^="riesgos"], body[data-vista^="recursos"], body[data-vista^="equipo"], body[data-vista^="datos-obra"], body[data-vista^="historial"], body[data-vista^="acciones"], body[data-vista^="auth-listar"], body[data-vista^="auth-visitantes"], body[data-vista^="auth-crear"], body[data-vista^="auth-editar"], body[data-vista^="auth-visitante-form"], body[data-vista^="organizaciones"], body[data-vista^="bandeja"], body[data-vista^="sistema"], body[data-vista^="ajustes"]';
+$adm: 'body[data-vista^="directorio"], body[data-vista^="contratos"], body[data-vista^="subcontratos"], body[data-vista^="cierre"], body[data-vista^="costos"], body[data-vista^="conceptos"], body[data-vista^="cambios"], body[data-vista^="riesgos"], body[data-vista^="recursos"], body[data-vista^="equipo"], body[data-vista^="datos-obra"], body[data-vista^="historial"], body[data-vista^="acciones"], body[data-vista^="seguimiento"], body[data-vista^="auth-listar"], body[data-vista^="auth-visitantes"], body[data-vista^="auth-crear"], body[data-vista^="auth-editar"], body[data-vista^="auth-visitante-form"], body[data-vista^="organizaciones"], body[data-vista^="bandeja"], body[data-vista^="sistema"], body[data-vista^="ajustes"]';
 
 #{$adm} {
   // ----------------------------------------------------------

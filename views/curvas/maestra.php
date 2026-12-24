@@ -14,48 +14,46 @@
         'Crea al menos una curva para comparar su productividad en la gráfica maestra.',
         null, null, '', 'estado-vacio-sm'); ?></div>
 <?php else: ?>
-<div class="card curva-grafica">
-    <p class="text-muted text-sm">Línea continua = planeado · línea discontinua = real. Haz clic en una leyenda para ocultar o mostrar esa curva.</p>
-    <canvas id="maestra" height="130"></canvas>
+<?php
+$estilo = $estiloGrafica ?? \Classes\CurvasEstilo::deProyecto($proyecto, 'curva_maestra_estilo');
+$gTipo = 'maestra';
+$gEstilo = $estilo;
+$gEditable = $puedeEditar ?? false;
+$gProyectoId = (int)$proyecto->id;
+$gCurvaId = 0;
+$gCanvasId = 'maestra';
+$gIcono = 'fa-chart-area';
+$gEtiqueta = 'Gráfica maestra';
+$gMeta = count($series) . ' curva' . (count($series) === 1 ? '' : 's') . ' · ' . count($maestra['semanas']) . ' semanas';
+$gKpis = [
+    ['etiqueta' => 'Curvas comparadas', 'valor' => (string)count($series), 'tono' => 'primario'],
+    ['etiqueta' => 'Semanas del programa', 'valor' => (string)count($maestra['semanas'])],
+    ['etiqueta' => 'Inicio del programa', 'valor' => date('d/m/y', strtotime($proyecto->fecha_inicio))],
+    ['etiqueta' => 'Fin del programa', 'valor' => date('d/m/y', strtotime($proyecto->fecha_fin))],
+];
+$gNota = 'Línea continua = planeado · línea discontinua = real. Haz clic en una leyenda para ocultar o mostrar esa curva.';
+$gAria = 'Gráfica maestra de avance acumulado de las curvas del proyecto';
+?>
+<div class="curva-pagina">
+<?php include __DIR__ . '/_grafica.php'; ?>
 </div>
 <script src="/vendor/chart.umd.js"></script>
+<script src="/vendor/curvas-graficas.js"></script>
 <script>
 (function () {
     const M = <?php echo json_encode($maestra, JSON_UNESCAPED_UNICODE); ?>;
-    const texto = getComputedStyle(document.documentElement).getPropertyValue('--text').trim() || '#888';
-    Chart.defaults.color = texto;
-    Chart.defaults.borderColor = 'rgba(128,128,128,.3)';
-    const paleta = ['#ff5a1f', '#00b4d8', '#16a34a', '#a855f7', '#eab308', '#ec4899', '#0ea5e9', '#84cc16', '#f43f5e', '#14b8a6'];
+    const card = document.querySelector('[data-curvas-card]');
     const fmt = d => { const [y, m, dd] = d.split('-'); return dd + '/' + m + '/' + y.slice(2); };
-    const datasets = [];
-    M.series.forEach((s, i) => {
-        const color = paleta[i % paleta.length];
-        datasets.push({ label: s.nombre + ' (plan)', data: s.planeado, borderColor: color, backgroundColor: color, borderWidth: 3, pointRadius: 0, tension: .25 });
-        datasets.push({ label: s.nombre + ' (real)', data: s.real, borderColor: color, backgroundColor: color, borderWidth: 3, borderDash: [10, 6], pointRadius: 3, spanGaps: false, tension: .25 });
+    const ctrl = CurvasGraficas.crear('maestra', document.getElementById('maestra'), {
+        labels: M.semanas.map(fmt),
+        series: M.series,
+        hoy: M.hoy,
+        hoyTexto: 'HOY <?php echo date('d/m/y', strtotime($maestra['hoy_fecha'] ?? 'today')); ?>',
+        titulo: 'GRÁFICA MAESTRA',
+        estilo: <?php echo json_encode($estilo); ?>,
+        nombre: 'gráfica maestra',
     });
-    const lineaHoy = {
-        id: 'lineaHoy',
-        afterDatasetsDraw(chart) {
-            if (M.hoy === null) return;
-            const { ctx, chartArea: a, scales: { x } } = chart;
-            const px = x.getPixelForValue(M.hoy);
-            ctx.save();
-            ctx.strokeStyle = '#0070C0'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 5]);
-            ctx.beginPath(); ctx.moveTo(px, a.top); ctx.lineTo(px, a.bottom); ctx.stroke();
-            ctx.setLineDash([]); ctx.fillStyle = '#0070C0'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'center';
-            ctx.fillText('HOY <?php echo date('d/m/y'); ?>', px, a.top - 6);
-            ctx.restore();
-        },
-    };
-    new Chart(document.getElementById('maestra'), {
-        type: 'line', plugins: [lineaHoy],
-        data: { labels: M.semanas.map(fmt), datasets },
-        options: {
-            responsive: true, interaction: { mode: 'index', intersect: false },
-            plugins: { title: { display: true, text: 'GRÁFICA MAESTRA', font: { size: 20, weight: 'bold' } }, legend: { position: 'bottom' } },
-            scales: { y: { min: 0, max: 100, title: { display: true, text: 'Avance acumulado (%)', font: { weight: 'bold' } } }, x: { ticks: { maxTicksLimit: 20 } } },
-        },
-    });
+    CurvasGraficas.montarBarra(card, ctrl, { guardar: <?php echo !empty($gEditable) ? 'true' : 'false'; ?>, nombre: 'grafica-maestra' });
 })();
 </script>
 <?php endif; ?>

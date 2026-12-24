@@ -131,8 +131,8 @@ $desdeComparador = ($_GET['desde'] ?? '') === 'comparador';
                 }
                 echo implode(' · ', $partes);
             ?></small>
-            <?php foreach ($diseno['cols'] as $c): if (!$c['campo']) continue; ?>
-                <label class="cp-chip text-sm"><span class="text-muted"><?php echo s($c['n']); ?></span> <?php echo \Classes\CamposPersonalizados::control($c['campo'], (int)$x['id'], $cp['valores'][(int)$x['id']][$c['campo']['id']] ?? '', $puede); ?></label>
+            <?php foreach ($diseno['cols'] as $c): if (!$c['campo']) continue; $estCp = \Classes\CamposPersonalizados::estiloTitulo($c['campo']); ?>
+                <label class="cp-chip text-sm"><span class="text-muted<?php echo $estCp !== '' ? ' cp-titulo-color' : ''; ?>"<?php echo $estCp; ?>><?php echo s($c['n']); ?></span> <?php echo \Classes\CamposPersonalizados::control($c['campo'], (int)$x['id'], $cp['valores'][(int)$x['id']][$c['campo']['id']] ?? '', $puede); ?></label>
             <?php endforeach; ?>
         </div>
         <?php if ($puede && in_array($x['estado'], ['abierto', 'en_proceso', 'corregido'], true)): ?><div class="inc-botones">
