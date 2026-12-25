@@ -1829,7 +1829,8 @@ if ($pidR > 0) {
     $hD = fn(string $k, string $cat, string $origen, string $accion, array $params, int $a) => ['huella' => sha1("prueba:$k"), 'categoria' => $cat, 'severidad' => 'media', 'origen' => $origen, 'titulo' => $k, 'descripcion' => 'd', 'actividades' => [$a], 'solucion' => ['texto' => $k, 'accion' => $accion, 'params' => $params]];
     $estD = fn(string $t) => $db->query("SELECT estado FROM inconsistencias WHERE proyecto_id = $pidD AND titulo = '$t' ORDER BY id DESC LIMIT 1")->fetch_assoc()['estado'] ?? null;
     $porGrupoD = fn(string $g) => array_column($db->query("SELECT id, estado FROM inconsistencias WHERE proyecto_id = $pidD AND grupo = '$g' ORDER BY id")->fetch_all(MYSQLI_ASSOC), 'estado');
-    $fotoD = fn() => json_encode(\Classes\FotoDatos::tomar($pidD));
+    // sin la hora de última modificación: la base la cambia sola y difiere si el deshacer cae en otro segundo
+    $fotoD = fn() => json_encode(array_map(fn($t) => array_map(fn($f) => array_diff_key($f, ['actualizado' => 1]), $t), \Classes\FotoDatos::tomar($pidD)));
     $casoD = fn(int $a) => array_column($D::lista($proyD)['casos'], null, 'clave')["a:$a"] ?? null;
     $refsD = fn(array $c, callable $f) => array_map(fn($x) => [$x['herramienta'], $x['id']], array_values(array_filter($c['propuestas'], $f)));
 
