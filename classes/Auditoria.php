@@ -15,6 +15,10 @@ class Auditoria
     public const HERRAMIENTAS = ['programador' => 'Programador de actividades', 'inconsistencias' => 'Inconsistencias de proyecto', 'materiales' => 'Análisis de materiales', 'informes' => 'Informes de IA', 'normativa' => 'Normativa y especificaciones', 'seguridad' => 'Seguridad y permisos', 'punch' => 'Punch list', 'plantillas' => 'Plantillas por tipo de obra', 'ensamblador' => 'Ensamblador de documentos', 'ordenar' => 'Ordenar y renumerar', 'tabla-documento' => 'Tabla desde documento', 'ordenes' => 'Órdenes del asistente'];
     public const EVENTOS = ['aplicado' => 'Aplicado', 'corregido' => 'Corregido a mano', 'revertido' => 'Revertido', 'rechazado' => 'Rechazado', 'reabierto' => 'Reabierto'];
     public const POR_PAGINA = 50;
+    /** Prefijo de lo que aplicó sola una ronda con una acción en nivel «Automático» */
+    public const AUTOMATICO = 'Automático: ';
+    /** Encendido solo mientras la ronda aplica lo automático (Classes\RondaIA) */
+    public static bool $automatico = false;
 
     /** Qué entidad toca una acción: [tipo, id, nombre] */
     public static function entidad(int $pid, string $accion, array $p): array
@@ -75,6 +79,7 @@ class Auditoria
     {
         try {
             $db = self::db();
+            if (self::$automatico && $evento === 'aplicado') $resumen = self::AUTOMATICO . $resumen;
             [$tipo, $eid, $nombre] = $entidad ?? self::entidad($pid, $accion, $despues ?? []);
             $esc = fn($v) => $db->real_escape_string((string)$v);
             unset($antes['filas']);   // la foto completa para deshacer vive con el hallazgo o la orden; aquí queda el resumen legible

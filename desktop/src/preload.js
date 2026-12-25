@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('pw', {
   estadosHerramientas: inv('herr:estados'),
   usoHerramientas: inv('herr:uso'),
   apiIA: inv('ia:api'),
+  ronda: inv('ronda:ejecutar'), cancelarRonda: inv('ronda:cancelar'), alAvanceRonda: fn => ipcRenderer.on('ronda:progreso', (_e, p) => fn(p)),
   pingServidor: inv('srv:ping'),
   alAvanceAnalisis: fn => ipcRenderer.on('prog:progreso', (_e, p) => fn(p)),
   analizarInconsistencias: inv('inc:ejecutar'),

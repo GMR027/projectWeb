@@ -11,6 +11,7 @@ const programador = require('./programador');
 const inconsistencias = require('./inconsistencias');
 const analisisMateriales = require('./analisis-materiales');
 const inteligentes = require('./materiales-inteligentes');
+const ronda = require('./ronda');
 const capacidad = require('./capacidad');
 const catalogo = require('./herramientas');
 const informes = require('./informes');
@@ -260,8 +261,9 @@ app.whenReady().then(() => {
   };
   const conexionPrincipalMI = () => cfg.conexionPara('rapida');
   // Centro de IA dentro de la app: resultados guardados, espacio, pendientes y auditoría (solo rutas conocidas; el servidor exige sesión de administrador)
-  const API_IA_GET = new Set(['/api/ia/centro', '/api/ia/pendientes', '/api/ia/analisis', '/api/ia/auditoria', '/api/ia/dias-sin-reporte', '/api/ia/informe']);
-  const API_IA_POST = new Set(['/api/ia/biblioteca', '/propuestas-ia/aceptar', '/propuestas-ia/rechazar', '/propuestas-ia/aceptar-lote', '/propuestas-ia/reabrir', '/propuestas-ia/impacto', '/propuestas-ia/revisar', '/api/ia/informe-resolver']);
+  const API_IA_GET = new Set(['/api/ia/centro', '/api/ia/decisiones', '/api/ia/pendientes', '/api/ia/analisis', '/api/ia/auditoria', '/api/ia/dias-sin-reporte', '/api/ia/informe']);
+  const API_IA_POST = new Set(['/api/ia/biblioteca', '/propuestas-ia/aceptar', '/propuestas-ia/rechazar', '/propuestas-ia/aceptar-lote', '/propuestas-ia/reabrir', '/propuestas-ia/impacto', '/propuestas-ia/revisar', '/api/ia/informe-resolver',
+    '/api/ia/decisiones/ensayar', '/api/ia/decisiones/resolver', '/api/ia/decisiones/deshacer', '/api/ia/ronda/cerrar', '/api/seguimiento/accion']);
   // Comprobación ligera de que el servidor responde y de que hay sesión de administrador (indicador de conexión)
   ipcMain.handle('srv:ping', async () => {
     const t0 = Date.now();
@@ -298,6 +300,20 @@ app.whenReady().then(() => {
     avisarNoAprobados(ctx.proyectoId, r.resumen);
     return r;
   } });
+  // Ronda: reglas, IA en lo que cambió y cierre, con la conexión elegida para cada tipo de tarea (src/ronda.js)
+  tarea({ nombre: 'ronda', ocupado: 'Ya hay una ronda en curso.',
+    leer: ([proyectoId, op]) => ({ proyectoId, sinConexion: true, extra: { todo: !!op?.todo, programador: !!op?.programador } }),
+    hacer: ctx => {
+      const con = t => { const c = cfg.conexionPara(t); return c ? { conexion: c, clave: cfg.secreto(c.id) } : null; };
+      return ronda.ejecutar({ ...ctx, csrf: () => csrfWeb(), conexiones: { rapida: con('rapida'), avanzada: con('avanzada') },
+        medir: (herramienta, fn) => prov.conUso({ herramienta, proyectoId: ctx.proyectoId }, () => prov.conSenal(ctx.senal, fn)),
+        herramientas: { inconsistencias: inconsistencias.ejecutar, materiales: analisisMateriales.ejecutar, programador: programador.ejecutar,
+          inteligentes: async a => {
+            if (verificandoMI || verificacion.enCurso()) throw new Error('ya había una verificación en curso');
+            verificandoMI = true;
+            try { const r = await inteligentes.ejecutar(a); avisarNoAprobados(ctx.proyectoId, r.resumen); return r; } finally { verificandoMI = false; }
+          } } });
+    } });
   function avisarNoAprobados(pid, r) {
     if (!r.no_aprobados?.length) return;
     const n = new Notification({ title: 'Material no aprobado por la normativa', body: r.no_aprobados.slice(0, 3).map(m => m.nombre + ': ' + m.resumen).join('\n') + (r.no_aprobados.length > 3 ? '\n…y ' + (r.no_aprobados.length - 3) + ' más' : '') });

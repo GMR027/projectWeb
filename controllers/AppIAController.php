@@ -64,7 +64,7 @@ class AppIAController
         json_respuesta(['success' => true, 'items' => $r['items'], 'conteo' => $r['conteo'], 'motivos' => \Classes\HallazgosIA::MOTIVOS]);
     }
 
-    /** Una sección del Análisis inteligente (conteo, segmentos y elementos) para la app de escritorio */
+    /** Una sección de Decisiones → Por tema (conteo, segmentos y elementos) para la app de escritorio */
     public static function analisis()
     {
         $p = proyecto_api();

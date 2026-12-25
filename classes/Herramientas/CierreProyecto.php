@@ -89,7 +89,7 @@ class CierreProyecto extends Base
             ['Permisos de trabajo cerrados', $datos['permisos_abiertos'] === 0, $datos['permisos_abiertos'] ? "{$datos['permisos_abiertos']} sin cerrar" : 'Completo'],
             ['Incidentes de seguridad cerrados', $datos['incidentes'] === 0, $datos['incidentes'] ? "{$datos['incidentes']} abierto(s)" : 'Completo'],
             ['Vínculos de normativa decididos', $datos['normativa'] === 0, $datos['normativa'] ? "{$datos['normativa']} por revisar" : 'Completo'],
-            ['Análisis inteligente resuelto', $datos['propuestas_ia'] === 0, $datos['propuestas_ia'] ? "{$datos['propuestas_ia']} pendiente(s)" : 'Completo'],
+            ['Propuestas de IA resueltas', $datos['propuestas_ia'] === 0, $datos['propuestas_ia'] ? "{$datos['propuestas_ia']} pendiente(s)" : 'Completo'],
             ['Planos finales (as-built) en Archivo', $ar['asbuilt'] > 0, $ar['asbuilt'] ? "{$ar['asbuilt']} archivo(s)" : 'No se encontró ningún archivo con «as-built» o «planos finales» en el nombre'],
             ['Garantías en Archivo', $ar['garantias'] > 0, $ar['garantias'] ? "{$ar['garantias']} archivo(s)" : 'No se encontró ningún archivo con «garantía» en el nombre'],
             ['Manuales, memorias o protocolos en Archivo', $ar['manuales'] > 0, $ar['manuales'] ? "{$ar['manuales']} archivo(s)" : 'No se encontró ningún archivo de manuales, memorias o protocolos'],

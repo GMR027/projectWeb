@@ -122,7 +122,7 @@ return [
 
 'escritorio' => ['App de escritorio: ① menú de Herramientas IA agrupado, ② panel de la herramienta, ③ Ajustes, ④ conexión de IA activa.',
     mf_svg(640, 290, 'App de escritorio', mf_r(0, 23, 150, 266, 'fg-lat', 0) . mf_t(12, 44, 'Project Web', 'fg-pri-t', 12, 'start', true)
-        . mf_t(12, 66, 'Resultados y control', 'fg-mut', 9, 'start', true) . mf_t(20, 82, 'Análisis inteligente', 'fg-txt', 10)
+        . mf_t(12, 66, 'Resultados y control', 'fg-mut', 9, 'start', true) . mf_t(20, 82, 'Decisiones', 'fg-txt', 10)
         . mf_t(12, 102, 'Planeación', 'fg-mut', 9, 'start', true) . mf_r(8, 108, 134, 18, 'fg-act', 4) . mf_t(20, 121, 'Programador de act.', 'fg-blanco', 10)
         . mf_t(12, 142, 'Ensamblador', 'fg-mut', 9, 'start', true) . mf_t(20, 158, 'Ensamblador de docs', 'fg-txt', 10) . mf_t(20, 174, 'Ordenar por fechas', 'fg-txt', 10)
         . mf_t(12, 194, 'Revisión de datos', 'fg-mut', 9, 'start', true) . mf_t(20, 210, 'Calidad de datos', 'fg-txt', 10) . mf_chip(100, 198, 42, 'al día', 'fg-ok')

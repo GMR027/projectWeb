@@ -48,7 +48,8 @@ class Consultas
             'salud' => ['descripcion' => 'Salud del proyecto: semáforo con sus indicadores y cuántas actividades están en riesgo.', 'parametros' => []],
             'bloqueos' => ['descripcion' => 'Por qué no avanza una actividad o qué está detenido: restricciones activas, calidad, material sin aprobar, punch grave, RFI, permisos y predecesoras sin terminar. Con codigo o texto, solo esa actividad.', 'parametros' => ['codigo', 'texto', 'limite']],
             'curva_s' => ['descripcion' => 'Avance programado contra avance real de las últimas semanas (Curva S).', 'parametros' => ['semanas']],
-            'propuestas' => ['descripcion' => 'Análisis inteligente: pendientes de aceptar o rechazar (inconsistencias y análisis de materiales), por severidad.', 'parametros' => []],
+            'decisiones' => ['descripcion' => 'Qué decidir hoy: actividades y materiales con propuestas de IA o pendientes de obra por resolver, de lo más urgente a lo menos, y por qué.', 'parametros' => []],
+            'propuestas' => ['descripcion' => 'Propuestas de IA pendientes de aceptar o rechazar (inconsistencias y análisis de materiales), por severidad.', 'parametros' => []],
             'historial' => ['descripcion' => 'Últimos cambios aplicados o revertidos por las herramientas de IA.', 'parametros' => ['limite']],
         ];
     }
@@ -76,7 +77,7 @@ class Consultas
                     ['Fechas del proyecto', $p->fecha_inicio . ' a ' . $p->fecha_fin], ['Hoy', $hoy], ['Actividades', "$n ($comp completadas, $atr atrasadas)"], ['En ruta crítica', $dep['resumen']['criticas'] ?? 0],
                     ['Avance programado / real (semana actual)', $per ? $per['plan'] . '% / ' . ($per['real'] ?? 's/d') . '%' : 's/d'], ['Restricciones activas', $c("SELECT COUNT(*) n FROM restricciones r JOIN actividades a ON a.id = r.actividad_id JOIN partidas pa ON pa.id = a.partida_id WHERE pa.proyecto_id = $pid AND r.estado = 'activa'")],
                     ['Submittals en revisión', $c("SELECT COUNT(*) n FROM submittals WHERE proyecto_id = $pid AND estatus = 'enviado'")], ['Submittals rechazados', $c("SELECT COUNT(*) n FROM submittals WHERE proyecto_id = $pid AND estatus = 'rechazado'")],
-                    ['Materiales sin entrega real', $c("SELECT COUNT(*) n FROM materiales WHERE proyecto_id = $pid AND fecha_entrega_real IS NULL")], ['Análisis inteligente: pendientes', $c("SELECT COUNT(*) n FROM inconsistencias WHERE proyecto_id = $pid AND estado = 'pendiente'") + $c("SELECT COUNT(*) n FROM analisis_materiales_hallazgos WHERE proyecto_id = $pid AND estado = 'pendiente'")],
+                    ['Materiales sin entrega real', $c("SELECT COUNT(*) n FROM materiales WHERE proyecto_id = $pid AND fecha_entrega_real IS NULL")], ['Propuestas de IA pendientes', $c("SELECT COUNT(*) n FROM inconsistencias WHERE proyecto_id = $pid AND estado = 'pendiente'") + $c("SELECT COUNT(*) n FROM analisis_materiales_hallazgos WHERE proyecto_id = $pid AND estado = 'pendiente'")],
                 ]);
             case 'actividades':
                 $estado = in_array($a['estado'] ?? '', ['todas', 'atrasadas', 'en_curso', 'proximas', 'completadas', 'criticas', 'sin_iniciar'], true) ? $a['estado'] : 'todas';
@@ -183,9 +184,14 @@ class Consultas
                 $n = max(2, min(12, (int)($a['semanas'] ?? 6)));
                 $per = array_values(array_filter(CurvaS::calcular($p)['periodos'] ?? [], fn($x) => $x['inicio'] <= $hoy));
                 return self::res('Curva S (últimas semanas)', ['Semana', 'Programado', 'Real'], array_map(fn($x) => [$x['inicio'] . ' a ' . $x['fin'], $x['plan'] . '%', $x['real'] !== null ? $x['real'] . '%' : 's/d'], array_slice($per, -$n)));
+            case 'decisiones':
+                $d = Decisiones::lista($p);
+                $t = $d['totales'];
+                return self::res("Por decidir: {$t['casos']} caso(s)", ['Caso', 'Por qué', 'Propuestas', 'Pendientes de obra'], array_map(fn($x) => [self::corto($x['titulo'], 80), implode('; ', $x['razones']), count($x['propuestas']), count($x['obra'])], array_slice($d['casos'], 0, min($L, 12))),
+                    'Van por urgencia. Se resuelven en Herramientas IA → Decisiones' . ($t['seguras'] ? "; además hay {$t['seguras']} corrección(es) simple(s) que se aplican por grupo" : '') . '.');
             case 'propuestas':
                 $r = self::filas("SELECT 'Inconsistencias' h, severidad, COUNT(*) n FROM inconsistencias WHERE proyecto_id = $pid AND estado = 'pendiente' GROUP BY severidad UNION ALL SELECT 'Análisis de materiales', severidad, COUNT(*) FROM analisis_materiales_hallazgos WHERE proyecto_id = $pid AND estado = 'pendiente' GROUP BY severidad");
-                return self::res('Análisis inteligente: pendientes', ['Herramienta', 'Severidad', 'Cantidad'], array_map(fn($x) => [$x['h'], $x['severidad'], $x['n']], $r), 'Se aceptan o rechazan en Análisis inteligente.');
+                return self::res('Propuestas de IA pendientes', ['Herramienta', 'Severidad', 'Cantidad'], array_map(fn($x) => [$x['h'], $x['severidad'], $x['n']], $r), 'Se aceptan o rechazan en Decisiones.');
             case 'historial':
                 $r = self::filas("SELECT creado, usuario, herramienta, evento, resumen FROM auditoria_cambios WHERE proyecto_id = $pid ORDER BY id DESC LIMIT $L");
                 return self::res('Auditoría de la IA', ['Fecha', 'Usuario', 'Herramienta', 'Evento', 'Resumen'], array_map(fn($x) => [$x['creado'], $x['usuario'], $x['herramienta'], $x['evento'], self::corto($x['resumen'], 120)], $r));
@@ -219,7 +225,7 @@ class Consultas
     }
 
     /** Palabras que no distinguen de qué registro se habla: si no queda ninguna otra, las palabras clave bastan y no hace falta que la IA planee */
-    private const GENERICAS = '/^(?:actividad|atras|retras|vencid|fecha|critic|ruta|proxim|siguient|seman|lookahead|sigue|empez|inici|curso|ejecuci|trabaj|proces|material|entreg|compr|suministr|tarde|llega|lleg|submittal|aproba|aprob|rechaz|restric|bitacora|report|obstacul|riesg|problem|bloque|deten|avanz|avance|curva|program|real|plan|partid|propuest|inconsist|pendient|histori|cambio|audit|resum|estad|vamos|llevamos|general|proyect|obra|punch|rfi|salud|semaforo|abiert|cerrad|dia|hoy|manana|mes|falt|activ|total|cuant|cuand|cual|quien|respons|termin|grav|que|como|por|esta|estan|van|hay|tien|tenemos|list|muestra|dame|dime|ver|todo|toda|ultim|recient|import|principal|sin|con|del|los|las|una|respond|hola|buen|gracias|favor|quiero|saber|necesito|bien|mal|respecto|sobre|actual|ahora|semaf|registr|haya|son|fue|para)/';
+    private const GENERICAS = '/^(?:actividad|atras|retras|vencid|fecha|critic|ruta|proxim|siguient|seman|lookahead|sigue|empez|inici|curso|ejecuci|trabaj|proces|material|entreg|compr|suministr|tarde|llega|lleg|submittal|aproba|aprob|rechaz|restric|bitacora|report|obstacul|riesg|problem|bloque|deten|avanz|avance|curva|program|real|plan|partid|propuest|inconsist|pendient|histori|cambio|audit|resum|estad|vamos|llevamos|general|proyect|obra|punch|rfi|salud|semaforo|abiert|cerrad|dia|hoy|manana|mes|falt|activ|total|cuant|cuand|cual|quien|respons|termin|grav|que|como|por|esta|estan|van|hay|tien|tenemos|list|muestra|dame|dime|ver|todo|toda|ultim|recient|import|principal|sin|con|del|los|las|una|respond|hola|buen|gracias|favor|quiero|saber|necesito|bien|mal|respecto|sobre|actual|ahora|semaf|registr|haya|son|fue|para|decid|decis|resuelv|atiend)/';
 
     /** @return array{0:array,1:bool} consultas por palabras clave y si con ellas basta (se entendió toda la pregunta) */
     public static function rutearClaro(Proyecto $p, string $pregunta): array
@@ -266,6 +272,7 @@ class Consultas
         if (preg_match('/obstacul|riesgo|problema/', $q)) $add('obstaculos');
         if (preg_match('/curva|programado contra real|plan.*real/', $q)) $add('curva_s');
         if (preg_match('/partida/', $q)) $add('partidas');
+        if (preg_match('/que (?:decido|decidimos|resuelvo|atiendo|debo decidir|hay que decidir|tengo que decidir)|por decidir|\bdecisiones\b/', $q)) $add('decisiones');
         if (preg_match('/propuesta|inconsisten|pendientes de ia/', $q)) $add('propuestas');
         if (preg_match('/historial|cambios|auditor|quien cambio/', $q)) $add('historial');
         if (preg_match('/avance|resumen|estado|como va|cuanto llevamos|general/', $q) || !$out) array_unshift($out, ['resumen', []]);

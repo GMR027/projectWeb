@@ -37,6 +37,21 @@ $u = $r['uso'];
     <a class="card" href="/uso-ia?proyecto=<?php echo $pid; ?>"><small>Llamadas al modelo</small><strong><?php echo (int)($u['llamadas'] ?? 0); ?></strong></a>
 </div>
 
+<section class="card ia-bloque" id="casos">
+    <h3><i class="fa-solid fa-list-check"></i> Por decidir (<?php echo (int)$r['casos']['total']; ?>)</h3>
+    <?php if ($r['ronda']): ?><p class="text-muted">Última ronda<?php echo $r['ronda']['estado'] === 'cancelada' ? ' (cancelada)' : ''; ?> · <?php echo s($fmt($r['ronda']['fecha'])); ?> · <?php echo s($r['ronda']['texto']); ?></p><?php endif; ?>
+    <?php if (!$r['casos']['primeros']): ?>
+        <p class="text-muted">No hay actividades ni materiales esperando una decisión.</p>
+    <?php else: ?>
+        <ul class="ia-lista">
+            <?php foreach ($r['casos']['primeros'] as $x): ?>
+                <li><a href="<?php echo s($x['url']); ?>"><strong><?php echo s($x['titulo']); ?></strong></a> <?php echo s(implode(' · ', $x['razones'])); ?> <small class="text-muted">· <?php echo (int)$x['propuestas']; ?> propuesta(s), <?php echo (int)$x['obra']; ?> pendiente(s) de obra</small></li>
+            <?php endforeach; ?>
+        </ul>
+        <p class="text-muted text-sm">Van de lo más urgente a lo menos. Se resuelven de corrido en la app de escritorio: Herramientas IA → Decisiones.</p>
+    <?php endif; ?>
+</section>
+
 <section class="card ia-bloque">
     <h3><i class="fa-solid fa-clock-rotate-left"></i> Qué cambió</h3>
     <?php if (!array_sum($c['conteo'])): ?>

@@ -16,19 +16,20 @@ class CentroIA
     public const SEVERIDADES = ['baja' => 1, 'media' => 2, 'alta' => 3, 'critica' => 4];
     public const HERRAMIENTAS = ['inconsistencias' => 'Inconsistencias de proyecto', 'materiales' => 'Análisis de materiales', 'programador' => 'Programador de actividades', 'normativa' => 'Normativa y especificaciones'];
 
+    /** Actividades y relaciones de la lista que se está armando (se leen una vez por lista) */
+    private static array $programa = [];
+
     // ---------- bandeja ----------
 
     /** Actividades implicadas en un hallazgo (con su partida, fechas y avance) y las relaciones entre ellas, para verlas sin abrir el proyecto */
-    private static function detalleActividades(int $pid, array $ids, array $sol): array
+    private static function detalleActividades(array $ids, array $sol): array
     {
-        static $cache = [];
-        if (!isset($cache[$pid])) $cache[$pid] = ['acts' => Dependencias::actividades($pid), 'rels' => Dependencias::relaciones($pid)];
-        $acts = $cache[$pid]['acts'];
+        $acts = self::$programa['acts'];
         foreach ([$sol['params']['pred'] ?? 0, $sol['params']['suc'] ?? 0, $sol['params']['actividad_id'] ?? 0] as $i) if ($i) $ids[] = $i;
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => isset($acts[$i]))));
         $lista = array_map(fn($i) => ['id' => $i, 'codigo' => $acts[$i]['codigo'], 'nombre' => $acts[$i]['nombre'], 'partida_codigo' => $acts[$i]['partida_codigo'], 'partida' => $acts[$i]['partida'], 'color' => $acts[$i]['color'],
             'inicio' => $acts[$i]['fecha_inicio'], 'fin' => $acts[$i]['fecha_fin'], 'dur' => (int)$acts[$i]['duracion_dias'], 'progreso' => (float)$acts[$i]['progreso'], 'status' => $acts[$i]['status'], 'hito' => (int)$acts[$i]['hito']], $ids);
-        $rels = array_values(array_filter($cache[$pid]['rels'], fn($r) => in_array($r['pred'], $ids, true) && in_array($r['suc'], $ids, true)));
+        $rels = array_values(array_filter(self::$programa['rels'], fn($r) => in_array($r['pred'], $ids, true) && in_array($r['suc'], $ids, true)));
         return ['actividades' => $lista, 'relaciones' => array_map(fn($r) => ['pred' => $r['pred'], 'suc' => $r['suc'], 'tipo' => $r['tipo'], 'retraso' => $r['retraso']], $rels), 'params' => $sol['params'] ?? new \stdClass()];
     }
 
@@ -36,23 +37,26 @@ class CentroIA
     public static function pendientes(Proyecto $p, array $f = []): array
     {
         $pid = (int)$p->id;
+        self::$programa = ['acts' => Dependencias::actividades($pid), 'rels' => Dependencias::relaciones($pid)];
         $out = [];
         $unica = fn(string $tabla) => "i.id IN (SELECT m FROM (SELECT MAX(id) m FROM $tabla WHERE proyecto_id = $pid AND estado = 'pendiente' AND huella NOT IN (SELECT huella FROM $tabla WHERE proyecto_id = $pid AND estado NOT IN ('pendiente', 'obsoleta')) GROUP BY huella) t)";
         foreach (self::filas("SELECT i.* FROM inconsistencias i WHERE i.proyecto_id = $pid AND i.estado = 'pendiente' AND " . $unica('inconsistencias')) as $x) {
             $s = json_decode($x['solucion_json'], true) ?: [];
             $out[] = ['herramienta' => 'inconsistencias', 'id' => (int)$x['id'], 'titulo' => $x['titulo'], 'descripcion' => $x['descripcion'], 'severidad' => $x['severidad'], 'categoria' => Inconsistencias::CATEGORIAS[$x['categoria']] ?? $x['categoria'],
                 'origen' => $x['origen'], 'accion' => $s['accion'] ?? 'nota', 'solucion' => $s['texto'] ?? '', 'fecha' => $x['detectado'], 'url' => '/inconsistencias?proyecto=' . $pid . '&corrida=' . (int)$x['corrida_id'], 'resoluble' => true,
-                'detalle' => self::detalleActividades($pid, (array)json_decode((string)$x['actividades_json'], true), $s)];
+                'detalle' => self::detalleActividades((array)json_decode((string)$x['actividades_json'], true), $s), 'params' => $s['params'] ?? [], 'grupo' => $x['grupo']];
         }
         foreach (self::filas("SELECT i.* FROM analisis_materiales_hallazgos i WHERE i.proyecto_id = $pid AND i.estado = 'pendiente' AND " . $unica('analisis_materiales_hallazgos')) as $x) {
             $s = json_decode($x['solucion_json'], true) ?: [];
             $out[] = ['herramienta' => 'materiales', 'id' => (int)$x['id'], 'titulo' => $x['titulo'], 'descripcion' => $x['descripcion'], 'severidad' => $x['severidad'], 'categoria' => AnalisisMateriales::CATEGORIAS[$x['categoria']] ?? $x['categoria'],
-                'origen' => $x['origen'], 'accion' => $s['accion'] ?? 'nota', 'solucion' => $s['texto'] ?? '', 'fecha' => $x['detectado'], 'url' => '/analisis-materiales?proyecto=' . $pid . '&corrida=' . (int)$x['corrida_id'], 'resoluble' => true];
+                'origen' => $x['origen'], 'accion' => $s['accion'] ?? 'nota', 'solucion' => $s['texto'] ?? '', 'fecha' => $x['detectado'], 'url' => '/analisis-materiales?proyecto=' . $pid . '&corrida=' . (int)$x['corrida_id'], 'resoluble' => true,
+                'params' => $s['params'] ?? [], 'materiales' => array_map('intval', (array)json_decode((string)$x['materiales_json'], true)), 'grupo' => $x['grupo']];
         }
         foreach (Normativa::aplicaciones($pid, ['estado' => 'propuesta']) as $x) {
             $out[] = ['herramienta' => 'normativa', 'id' => (int)$x['id'], 'titulo' => 'Normativa: ' . self::corto($x['entidad'], 70) . ' ← ' . ($x['doc'] ?: 'referencia') . ($x['clausula'] ? ' · ' . $x['clausula'] : ''),
                 'descripcion' => $x['requisito'] ?: self::corto(trim((string)$x['ftitulo'] . '. ' . (string)$x['ftexto']), 260), 'severidad' => $x['origen'] === 'csi' ? 'media' : 'baja', 'categoria' => $x['entidad_tipo'] === 'material' ? 'Material' : 'Actividad',
-                'origen' => $x['origen'] === 'ia' ? 'ia' : 'sistema', 'accion' => 'vincular_normativa', 'solucion' => 'Vincular esta cláusula al elemento (se muestra en su formulario como normativa aplicable).', 'fecha' => $x['creado'], 'url' => '/normativa/vinculos?proyecto=' . $pid, 'resoluble' => true];
+                'origen' => $x['origen'] === 'ia' ? 'ia' : 'sistema', 'accion' => 'vincular_normativa', 'solucion' => 'Vincular esta cláusula al elemento (se muestra en su formulario como normativa aplicable).', 'fecha' => $x['creado'], 'url' => '/normativa/vinculos?proyecto=' . $pid, 'resoluble' => true,
+                'entidad' => [$x['entidad_tipo'], (int)$x['entidad_id']], 'params' => [], 'grupo' => 'normativa'];
         }
         // Programador: una fila por propuesta reciente con partidas aún por aceptar (aceptar cambia el programa, se hace en su pantalla)
         foreach (array_slice(Programador::lista($pid), 0, 3) as $l) {
@@ -77,7 +81,7 @@ class CentroIA
         foreach ($out as $x) foreach ($x['partidas'] as $cod => $nom) $partidas[$cod] = $nom;
         ksort($partidas);
         $bajo = count(array_filter($out, [self::class, 'porLote']));
-        if (in_array($f['riesgo'] ?? '', ['simple', 'permiso'], true)) $out = array_filter($out, fn($x) => $x['riesgo'] === $f['riesgo']);
+        if (isset(RiesgoIA::NIVELES[$f['riesgo'] ?? ''])) $out = array_filter($out, fn($x) => $x['riesgo'] === $f['riesgo']);
         if (($f['partida'] ?? '') !== '') $out = array_filter($out, fn($x) => isset($x['partidas'][$f['partida']]));
         if (isset(self::HERRAMIENTAS[$f['herramienta'] ?? ''])) $out = array_filter($out, fn($x) => $x['herramienta'] === $f['herramienta']);
         if (isset(self::SEVERIDADES[$f['severidad'] ?? ''])) $out = array_filter($out, fn($x) => $x['severidad'] === $f['severidad']);
@@ -99,7 +103,7 @@ class CentroIA
     /** Puede aplicarse junto con otras: bajo riesgo y comprobable. Un nombre o un texto que redactó la IA siempre se mira uno por uno */
     public static function porLote(array $x): bool
     {
-        return $x['resoluble'] && $x['riesgo'] === 'simple' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true)
+        return $x['resoluble'] && $x['riesgo'] !== 'permiso' && !in_array($x['accion'], RiesgoIA::SIN_LOTE, true)
             && !($x['origen'] === 'ia' && in_array($x['accion'], ['renombrar_material', 'renombrar_actividad', 'editar_descripcion'], true));
     }
 
@@ -110,7 +114,7 @@ class CentroIA
      */
     public static function aceptarLote(Proyecto $p, array $f, int $max = 200): array
     {
-        $f['riesgo'] = 'simple';
+        unset($f['riesgo']);   // porLote() ya deja fuera lo que pide permiso
         $solo = isset($f['ids']) && is_array($f['ids']) ? array_flip($f['ids']) : null;   // solo las que el usuario vio: «herramienta:id»
         $items = array_filter(self::pendientes($p, $f)['items'], fn($x) => self::porLote($x) && ($solo === null || isset($solo[$x['herramienta'] . ':' . $x['id']])));
         $res = ['aplicadas' => 0, 'fallos' => [], 'omitidas' => max(0, count($items) - $max)];
@@ -138,6 +142,7 @@ class CentroIA
         return match ($herramienta) {
             'inconsistencias' => Inconsistencias::reabrir($p, $id),
             'materiales' => AnalisisMateriales::reabrir($p, $id),
+            'normativa' => Normativa::reabrir($p, $id),
             default => [false, 'Esta propuesta se revierte desde su propia pantalla'],
         };
     }
@@ -151,11 +156,15 @@ class CentroIA
         return $h ? OrdenesIA::ensayarSolucion($p, $clase, $accion, $params) : ['ok' => false, 'mensaje' => $motivo, 'cambios' => [], 'impacto' => ''];
     }
 
-    /** Pasa las reglas del sistema (sin IA) de Inconsistencias y Análisis de materiales y guarda lo que encuentren */
+    /** Pasa las reglas del sistema (sin IA) de Inconsistencias y Análisis de materiales, guarda lo que encuentren y retira lo que ya no sirve */
     public static function revisarReglas(Proyecto $p): array
     {
-        $r = ['nuevos' => 0, 'actualizados' => 0, 'ya_resueltos' => 0];
-        foreach ([Inconsistencias::class, AnalisisMateriales::class] as $c) foreach ($c::guardar($p, $c::detectarSistema($p)) as $k => $v) if (isset($r[$k])) $r[$k] += (int)$v;
+        $r = ['nuevos' => 0, 'actualizados' => 0, 'ya_resueltos' => 0, 'retiradas' => 0];
+        foreach ([Inconsistencias::class, AnalisisMateriales::class] as $c) {
+            $h = $c::detectarSistema($p);
+            foreach ($c::guardar($p, $h) as $k => $v) if (isset($r[$k])) $r[$k] += (int)$v;
+            $r['retiradas'] += $c::retirarCorregidas((int)$p->id, array_column($h, 'huella')) + count($c::retirarInaplicables($p));
+        }
         return $r;
     }
 

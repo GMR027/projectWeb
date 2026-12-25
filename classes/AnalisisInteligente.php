@@ -7,7 +7,7 @@ use Classes\Herramientas\RiesgosPatron;
 use Model\Proyecto;
 
 /**
- * Análisis inteligente: panel principal del Centro de IA. Cada tema (herramienta) se calcula por separado con `seccion()` para poder
+ * Análisis inteligente: la pestaña «Por tema» de Decisiones (app de escritorio). Cada tema (herramienta) se calcula por separado con `seccion()` para poder
  * cargarlo o recargarlo por partes. Todo lo calcula el servidor (sin modelo): lo pendiente sale de `CentroIA::pendientes()` y los riesgos
  * por patrón y las causas de retraso de `preparar()` de sus herramientas. No cambia datos: aceptar/rechazar delega en el Centro de IA.
  */

@@ -32,6 +32,13 @@ class Novedades
 
     private const ENTRADAS = [
         [
+            'fecha'  => '2026-12-25 12:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Decisiones: una ronda de IA y una sola lista por actividad',
+            'texto'  => 'En la app de escritorio, «Decisiones» sustituye a «Análisis inteligente». Un botón hace la ronda: pasa las reglas, retira lo que ya se corrigió y manda a la IA solo lo que cambió. Después resuelves actividad por actividad, con sus propuestas y pendientes de obra juntos, el impacto a la vista y el teclado; cada caso se puede deshacer completo. Si quieres, en Centro de IA → Propuestas → Niveles de riesgo eliges qué cambios menores se aplican al terminar una ronda (viene apagado).',
+            'roles'  => ['admin'],
+        ],
+        [
             'fecha'  => '2026-12-23 12:00',
             'tipo'   => 'nuevo',
             'titulo' => 'Seguimiento de pendientes con responsable e historial',

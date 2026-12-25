@@ -41,11 +41,15 @@ class ResumenIA
             'graves' => array_slice(array_values(array_filter($items, fn($x) => in_array($x['severidad'], ['critica', 'alta'], true))), 0, 5),
         ];
 
+        $dec = Decisiones::lista($p);
+        $casos = ['total' => $dec['totales']['casos'], 'primeros' => array_map(fn($c) => ['titulo' => $c['titulo'], 'razones' => $c['razones'], 'severidad' => $c['severidad'], 'propuestas' => count($c['propuestas']), 'obra' => count($c['obra']),
+            'url' => $c['tipo'] === 'actividad' ? '/programa/actividades/editar?id=' . $c['id'] : ($c['tipo'] === 'material' ? "/materiales/editar?proyecto=$pid&id={$c['id']}" : "/propuestas-ia?proyecto=$pid")], array_slice($dec['casos'], 0, 5))];
+
         $herr = array_values(array_filter(Revisiones::herramientas($pid), fn($h) => $h['estado'] !== 'al_dia'));
 
         $uso = UsoIA::resumen($pid, max(1, (int)ceil($horas / 24)));
 
-        return ['desde' => $desde, 'horas' => $horas, 'cambios' => $cambios, 'pendientes' => $pendientes, 'herramientas' => $herr,
+        return ['desde' => $desde, 'horas' => $horas, 'cambios' => $cambios, 'pendientes' => $pendientes, 'casos' => $casos, 'ronda' => RondaIA::ultima($pid), 'herramientas' => $herr,
             'vigilancia' => Inconsistencias::estadoVigilancia($pid), 'vigilancia_servidor' => VigilanciaServidor::config($pid), 'uso' => $uso['total']];
     }
 }

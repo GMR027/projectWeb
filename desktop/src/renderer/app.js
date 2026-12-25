@@ -22,6 +22,7 @@ async function abrirSeccion(ruta) {
 }
 const proyectoIA = () => $('#ia-menu-proyecto').value || proyectoActual;
 pw.alProyecto(p => { const cambio = p && p !== proyectoActual; proyectoActual = p || proyectoActual; if (cambio && modo === 'ia') { fijarProyectoMenu(p); pintarMenuIA(); } });
+Centro.alAbrirSeccion(sec => elegirSeccionIA(sec));
 Centro.alAbrirWeb((ruta, seccion) => { seccionActual = seccion || ruta; mostrar('web'); pw.irWeb(ruta).catch(x => { $('#hueco-msg').textContent = msgErr(x); }); });
 Ensamblador.alAbrirWeb((ruta, seccion) => { seccionActual = seccion || ruta; mostrar('web'); pw.irWeb(ruta).catch(x => { $('#hueco-msg').textContent = msgErr(x); }); });
 Ensamblador.alCambiar(() => pintarMenuIA());
@@ -192,7 +193,7 @@ function elegirCategoria(cat) {
 document.querySelectorAll('#ia-tabs button').forEach(b => b.addEventListener('click', () => elegirCategoria(b.dataset.cat)));
 
 // Secciones de Herramientas IA (la configuración de conexiones vive ahora en Ajustes → Configuración de IA)
-// Calidad de datos (Inconsistencias + Materiales y normativa) y Análisis inteligente (Pendientes + Historial) son una sola pantalla con pestañas
+// Calidad de datos (Inconsistencias + Materiales y normativa) y Decisiones (Decidir + Por tema + Auditoría) son una sola pantalla con pestañas
 let cdTab = 'inc', paTab = 'pend';
 function pintarCalidad() {
   document.querySelectorAll('#cd-tabs button').forEach(b => b.classList.toggle('on', b.dataset.cd === cdTab));
@@ -203,8 +204,10 @@ function pintarAnalisis() {
   sondearServidor();
   document.querySelectorAll('#pa-tabs button').forEach(b => b.classList.toggle('on', b.dataset.pa === paTab));
   pintarVigilancia();
-  $('#pa-pend').hidden = paTab !== 'pend'; $('#pa-hist').hidden = paTab !== 'hist';
-  if (paTab === 'pend') Centro.propuestas($('#propuestas-res'), proyectoIA(), pintarMenuIA); else Centro.auditoria($('#auditoria-res'), proyectoIA());
+  for (const t of ['pend', 'tema', 'hist']) $('#pa-' + t).hidden = paTab !== t;
+  if (paTab === 'pend') Centro.decidir($('#propuestas-res'), proyectoIA(), pintarMenuIA);
+  else if (paTab === 'tema') Centro.temas($('#temas-res'), proyectoIA(), pintarMenuIA);
+  else Centro.auditoria($('#auditoria-res'), proyectoIA());
 }
 document.querySelectorAll('#cd-tabs button').forEach(b => b.addEventListener('click', () => { cdTab = b.dataset.cd; pintarCalidad(); }));
 document.querySelectorAll('#pa-tabs button').forEach(b => b.addEventListener('click', () => { paTab = b.dataset.pa; pintarAnalisis(); }));
@@ -517,7 +520,7 @@ function grabadora(campo) {
   }
   return caja;
 }
-// ---- Indicador de conexión y sincronización con el servidor (Ajustes → Servidor y Análisis inteligente) ----
+// ---- Indicador de conexión y sincronización con el servidor (Ajustes → Servidor y Decisiones) ----
 let syncEstado = { nivel: 'conectando', texto: 'Conectando…', det: '' }, syncBusy = false;
 function pintarSync() {
   document.querySelectorAll('[data-sync]').forEach(c => {

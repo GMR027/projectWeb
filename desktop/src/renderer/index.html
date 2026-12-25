@@ -124,7 +124,7 @@
 </nav>
 <section id="ia-inc" hidden>
   <h2>Inconsistencias del programa</h2>
-  <p class="nota">La vigilancia continua (aviso automático de inconsistencias nuevas) se activa en <strong>Análisis inteligente</strong>. La IA revisa la información del proyecto abierto —actividades, fechas, avance, materiales, restricciones, bitácora y reportes diarios— y detecta contradicciones (además de las reglas automáticas del sistema). Cada inconsistencia llega con una <strong>solución propuesta</strong> que tú aceptas o rechazas en Project Web; nada se modifica sin tu aprobación.</p>
+  <p class="nota">La vigilancia continua (aviso automático de inconsistencias nuevas) se activa al pie de <strong>Decisiones</strong>. La IA revisa la información del proyecto abierto —actividades, fechas, avance, materiales, restricciones, bitácora y reportes diarios— y detecta contradicciones (además de las reglas automáticas del sistema). Cada inconsistencia llega con una <strong>solución propuesta</strong> que tú aceptas o rechazas en Project Web; nada se modifica sin tu aprobación.</p>
   <form id="inc-form">
     <label>Proyecto <select id="inc-proyecto"></select></label>
     <label>Conexión de IA <select id="inc-conexion"></select></label>
@@ -204,11 +204,12 @@
   </div>
 </section>
 <section id="ia-propuestas" hidden>
-  <h2>Análisis inteligente</h2>
+  <h2>Decisiones</h2>
   <div class="sync" data-sync><span class="sync-punto"></span><span class="sync-ico">⟳</span><span class="sync-txt">Conectando…</span><small class="sync-det"></small></div>
-  <nav id="pa-tabs" aria-label="Propuestas e historial"><button data-pa="pend" class="sec on">✨ Pendientes de tu decisión</button><button data-pa="hist" class="sec">📜 Auditoría de la IA</button></nav>
-  <div id="pa-pend"><p class="nota">Aceptar aplica el cambio y se puede revertir; rechazar lo descarta y no se vuelve a proponer.</p>
-  <div id="propuestas-res"></div></div>
+  <nav id="pa-tabs" aria-label="Decisiones"><button data-pa="pend" class="sec on">✨ Decidir</button><button data-pa="tema" class="sec">🧭 Por tema</button><button data-pa="hist" class="sec">📜 Auditoría</button></nav>
+  <div id="pa-pend"><div id="propuestas-res"></div></div>
+  <div id="pa-tema" hidden><p class="nota">Todo lo pendiente, visto por herramienta. Sirve para buscar algo concreto; para resolver de corrido usa «Decidir».</p>
+  <div id="temas-res"></div></div>
   <div id="pa-hist" hidden><p class="nota">Registro de cada cambio que se aplicó, revirtió o rechazó desde las herramientas de IA: quién, cuándo y con qué modelo. Desde aquí también puedes revertir.</p>
   <div id="auditoria-res"></div></div>
 <div id="vig-sec" class="subbloque vig-barra">

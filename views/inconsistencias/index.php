@@ -32,7 +32,7 @@ $tituloVacio = !$hayAnalisis ? 'Aún no hay análisis' : (($conteos['pendiente']
 
 <div class="ia-trust" role="note">
     <span class="ia-trust-icono"><i class="fa-solid fa-shield-halved"></i></span>
-    <p><strong>La IA propone; tú apruebas.</strong> Nada se aplica solo.</p>
+    <p><strong>La IA propone; tú apruebas.</strong> <?php echo s(\Classes\RiesgoIA::lema((int)$proyecto->id)); ?></p>
     <a href="/historial-cambios?proyecto=<?php echo $pid; ?>">Ver historial de cambios →</a>
 </div>
 

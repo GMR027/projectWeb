@@ -933,7 +933,6 @@ class OrdenesIA
         return self::VALORES[$v] ?? self::corto($v, 160);
     }
 
-    /** Antes → después del dato pedido, lo que se mueve con él y los valores con los que se comprobará al confirmar */
     /**
      * Qué cambiaría una solución de Inconsistencias o Análisis de materiales, ensayada con los datos de ahora y cancelada.
      * @param string $clase Inconsistencias::class | AnalisisMateriales::class
@@ -945,40 +944,61 @@ class OrdenesIA
         $x = $clase::validarAccion($pid, $accion, $params);
         if ($x === null) return ['ok' => false, 'mensaje' => 'Ya no se puede aplicar: los datos cambiaron desde el análisis.', 'cambios' => [], 'impacto' => ''];
         if ($accion === 'nota') return ['ok' => true, 'mensaje' => 'Solo informa: no cambia datos.', 'cambios' => [], 'impacto' => ''];
+        return self::ensayarVarias($p, [['clase' => $clase, 'accion' => $accion, 'params' => $x]]);
+    }
+
+    /**
+     * Impacto CONJUNTO de varias soluciones ya validadas, aplicadas en ese orden dentro de una transacción que siempre se cancela.
+     * Si una no se puede, no se calcula el resto: al resolver tampoco se aplicaría ninguna.
+     * @param list<array{clase: string, accion: string, params: array}> $acciones
+     * @return array{ok: bool, mensaje: string, cambios: list<array>, impacto: string, falla?: int}
+     */
+    public static function ensayarVarias(Proyecto $p, array $acciones): array
+    {
+        $pid = (int)$p->id;
         $db = self::db();
         $r = ['ok' => false, 'mensaje' => 'No se pudo calcular el impacto.', 'cambios' => [], 'impacto' => ''];
         $db->begin_transaction();
         try {
             // Con funciones normales y no flecha: las flecha copian $r y el resultado se perdería
-            $ensayo = function () use ($p, $pid, $clase, $accion, $x, &$r) {
+            $ensayo = function () use ($p, $pid, $acciones, &$r) {
                 $antes = FotoDatos::tomar($pid);
-                [$ok, $msg] = $clase::aplicarAccion($p, $accion, $x);
-                if (!$ok) { $r['mensaje'] = $msg; return; }
+                foreach (array_values($acciones) as $i => $s) {
+                    [$ok, $msg] = $s['clase']::aplicarAccion($p, $s['accion'], $s['params']);
+                    if (!$ok) { $r['mensaje'] = $msg; $r['falla'] = $i; return; }
+                }
                 $despues = FotoDatos::tomar($pid);
                 $dif = FotoDatos::diferencia($antes, $despues);
                 $r = ['ok' => true, 'mensaje' => $dif ? '' : 'No cambia nada: ya está así.', 'cambios' => [], 'impacto' => ''];
                 // La fila propia es la que nombra la solución; el resto es arrastre
-                $propia = '';
-                foreach (['actividad_id' => 'actividades', 'material_id' => 'materiales', 'restriccion_id' => 'restricciones', 'partida_id' => 'partidas'] as $k => $t) if (!empty($x[$k])) { $propia = $t . '#' . (int)$x[$k]; break; }
+                $propias = $pedidas = [];
+                $sinFila = false;
+                foreach ($acciones as $s) {
+                    $propia = '';
+                    foreach (['actividad_id' => 'actividades', 'material_id' => 'materiales', 'restriccion_id' => 'restricciones', 'partida_id' => 'partidas'] as $k => $t) if (!empty($s['params'][$k])) { $propia = $t . '#' . (int)$s['params'][$k]; break; }
+                    if ($propia !== '') $propias[$propia] = true; else $sinFila = true;
+                    if (!empty($s['params']['actividad_id'])) $pedidas[(string)(int)$s['params']['actividad_id']] = true;
+                }
                 foreach ($dif as $d) {
-                    if ($propia !== '' ? $d['t'] . '#' . $d['k'] !== $propia : in_array($d['t'], ['actividades', 'partidas', 'actividad_avance'], true)) continue;
+                    if (!isset($propias[$d['t'] . '#' . $d['k']]) && (!$sinFila || in_array($d['t'], ['actividades', 'partidas', 'actividad_avance'], true))) continue;
                     foreach ($d['despues'] ?? [] as $col => $v) {
                         if (!isset(self::ETIQUETAS[$col]) || ($d['antes'] === null && ($v === null || $v === '' || $v === '0'))) continue;
                         $r['cambios'][] = ['campo' => self::ETIQUETAS[$col], 'antes' => $d['antes'] === null ? '' : self::valor($col, $d['antes'][$col]), 'despues' => self::valor($col, $v)];
                     }
                 }
                 $r['cambios'] = array_slice($r['cambios'], 0, 12);
-                $r['impacto'] = self::impacto($dif, $antes, $despues, isset($x['actividad_id']) ? (string)(int)$x['actividad_id'] : '');
+                $r['impacto'] = self::impacto(array_filter($dif, fn($d) => $d['t'] !== 'actividades' || !isset($pedidas[$d['k']])), $antes, $despues, '');
             };
             Webhooks::retener(fn() => HistorialCambios::silenciar($ensayo));
         } catch (\Throwable $e) {
-            error_log('OrdenesIA::ensayarSolucion: ' . $e->getMessage());
+            error_log('OrdenesIA::ensayarVarias: ' . $e->getMessage());
         } finally {
             $db->rollback();
         }
         return $r;
     }
 
+    /** Antes → después del dato pedido, lo que se mueve con él y los valores con los que se comprobará al confirmar */
     private static function describir(array &$s, array $dif, array $inicial, array $antes, array $despues): void
     {
         $obj = self::objetivo($s);
@@ -1106,6 +1126,20 @@ class OrdenesIA
         return $out;
     }
 
+    /**
+     * Anota como orden ya aplicada un caso resuelto en «Decisiones»: así se deshace igual (incluido lo que se movió como consecuencia)
+     * y «deshaz lo último» del asistente también lo alcanza. Va dentro de la transacción de quien llama.
+     * @param list<array> $pasos {titulo, mensaje, hallazgo: [herramienta, id]}; $retiradas = alternativas que dejaron de aplicar
+     */
+    public static function anotarDecision(int $pid, string $texto, array $pasos, array $dif, array $retiradas): int
+    {
+        $pasos = array_map(fn($s) => ['titulo' => $s['titulo'], 'hallazgo' => $s['hallazgo'], 'resultado' => ['ok' => true, 'mensaje' => $s['mensaje']]], $pasos);
+        $j = fn($v) => self::esc((string)json_encode($v, JSON_UNESCAPED_UNICODE));
+        self::db()->query("INSERT INTO ia_ordenes (proyecto_id, usuario_id, texto, estado, pasos_json, cambios_json, aplicados, aplicada_por, aplicada_en) VALUES ($pid, " . ((int)(usuario_actual()['id'] ?? 0) ?: 'NULL') . ", '" . self::esc(self::corto($texto, 600)) . "', 'aplicada', '"
+            . $j(array_merge($pasos, $retiradas ? [['titulo' => '', 'retiradas' => $retiradas]] : [])) . "', '" . $j($dif) . "', " . count($pasos) . ", '" . self::esc(mb_substr(usuario_actual()['nombre'] ?? '', 0, 150)) . "', NOW())");
+        return (int)self::db()->insert_id;
+    }
+
     /** Regresa los datos a como estaban, incluido lo que se movió como consecuencia. Lo que alguien cambió después se respeta */
     public static function deshacer(Proyecto $p, int $id): array
     {
@@ -1117,13 +1151,16 @@ class OrdenesIA
             $o = $id ? self::orden($pid, $id, 'FOR UPDATE') : null;
             if (!$o || $o['estado'] !== 'aplicada') { $db->rollback(); return ['success' => false, 'error' => $o && $o['estado'] === 'deshecha' ? 'Esa orden ya se deshizo.' : 'No hay ninguna orden aplicada que deshacer.']; }
             $dif = json_decode((string)$o['cambios_json'], true) ?: [];
+            $pasos = json_decode((string)$o['pasos_json'], true) ?: [];
+            $decision = array_filter(array_column($pasos, 'hallazgo'));
             [$r] = Webhooks::retener(fn() => HistorialCambios::silenciar(function () use ($p, $pid, $dif) {
                 $r = FotoDatos::restaurar($dif);
                 if (!$r['restauradas']) return $r;
                 self::despuesDeRestaurar($p, $pid, $dif);
                 return $r;
             }));
-            if (!$r['restauradas']) { $db->rollback(); return ['success' => false, 'error' => 'No se deshizo nada: ' . ($r['omitidas'] ? 'alguien cambió después ' . implode(', ', array_slice($r['omitidas'], 0, 5)) . '.' : 'no hay cambios guardados.')]; }
+            if ($decision && (!$dif || $r['restauradas'])) Decisiones::reabrirTras($pid, $decision, array_merge(...array_values(array_column($pasos, 'retiradas') ?: [[]])));
+            elseif (!$r['restauradas']) { $db->rollback(); return ['success' => false, 'error' => 'No se deshizo nada: ' . ($r['omitidas'] ? 'alguien cambió después ' . implode(', ', array_slice($r['omitidas'], 0, 5)) . '.' : 'no hay cambios guardados.')]; }
             $db->query("UPDATE ia_ordenes SET estado = 'deshecha', deshecha_en = NOW() WHERE id = $id");
             Auditoria::registrar($pid, 'ordenes', 'revertido', 'orden', 'Orden deshecha: ' . self::corto($o['texto'], 300) . ($r['omitidas'] ? ' (se respetó: ' . implode(', ', $r['omitidas']) . ')' : ''), null, null, $id, (string)$o['modelo'], ['', null, '']);
             $db->commit();

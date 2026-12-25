@@ -1804,6 +1804,130 @@ if ($pidR > 0) {
     $ok('rechazar guarda el motivo', $okX && $db->query("SELECT motivo_rechazo m FROM inconsistencias WHERE id = $idM")->fetch_assoc()['m'] === 'dato_correcto');
     $db->query("DELETE FROM proyectos WHERE id = $pidQ");
 }
+// Decisiones: limpieza, casos por actividad, resolver todo o nada, ronda y acciones automáticas
+{
+    echo "Decisiones y ronda de IA\n";
+    $D = \Classes\Decisiones::class; $R = \Classes\RondaIA::class; $C = \Classes\CentroIA::class; $I = \Classes\Inconsistencias::class; $K = \Classes\RiesgoIA::class;
+    $dia = fn(string $d) => date('Y-m-d', strtotime($d));
+    $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin, modo_dependencias) VALUES ({$u->id}, 'Decisiones CI', 'DEC-CI', '" . $dia('-60 days') . "', '" . $dia('+300 days') . "', 'automatico')");
+    $pidD = (int)$db->insert_id;
+    $proyD = Model\Proyecto::find($pidD);
+    $proyD->inicializarJornadaDefault();
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden, fecha_inicio, fecha_fin) VALUES ($pidD, '1', 'Obra', 1, '" . $dia('-40 days') . "', '" . $dia('+30 days') . "')");
+    $paD = (int)$db->insert_id;
+    $actD = function (string $cod, string $nom, string $ini, string $fin, int $prog = 0, string $st = 'no_iniciada') use ($db, $paD, $dia) {
+        $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, fecha_fin, duracion_dias, progreso, status, orden) VALUES ($paD, '$cod', '$nom', '" . $dia($ini) . "', '" . $dia($fin) . "', 5, $prog, '$st', 1)");
+        return (int)$db->insert_id;
+    };
+    $d1 = $actD('1.1', 'Excavación de zanja', '-20 days', '-14 days');
+    $d2 = $actD('1.2', 'Colado de zapatas', '-13 days', '-7 days');
+    $d3 = $actD('1.3', 'Pintura exterior', '-6 days', '-1 days', 100, 'en_proceso');
+    $d4 = $actD('1.4', 'Montaje de tubería', '+40 days', '+46 days');
+    $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($pidD, $d1, $d2, 'FS', 0)");
+    $db->query("INSERT INTO restricciones (actividad_id, descripcion, estado, tipo_id, fecha, fecha_limite) VALUES ($d4, 'Falta el permiso', 'activa', (SELECT MIN(id) FROM tipos_restriccion), '" . $dia('-9 days') . "', '" . $dia('-5 days') . "')");
+    $rsD = (int)$db->insert_id;
+    $hD = fn(string $k, string $cat, string $origen, string $accion, array $params, int $a) => ['huella' => sha1("prueba:$k"), 'categoria' => $cat, 'severidad' => 'media', 'origen' => $origen, 'titulo' => $k, 'descripcion' => 'd', 'actividades' => [$a], 'solucion' => ['texto' => $k, 'accion' => $accion, 'params' => $params]];
+    $estD = fn(string $t) => $db->query("SELECT estado FROM inconsistencias WHERE proyecto_id = $pidD AND titulo = '$t' ORDER BY id DESC LIMIT 1")->fetch_assoc()['estado'] ?? null;
+    $porGrupoD = fn(string $g) => array_column($db->query("SELECT id, estado FROM inconsistencias WHERE proyecto_id = $pidD AND grupo = '$g' ORDER BY id")->fetch_all(MYSQLI_ASSOC), 'estado');
+    $fotoD = fn() => json_encode(\Classes\FotoDatos::tomar($pidD));
+    $casoD = fn(int $a) => array_column($D::lista($proyD)['casos'], null, 'clave')["a:$a"] ?? null;
+    $refsD = fn(array $c, callable $f) => array_map(fn($x) => [$x['herramienta'], $x['id']], array_values(array_filter($c['propuestas'], $f)));
+
+    // limpieza
+    $I::guardar($proyD, [$hD('Avance del plano', 'avance_plano', 'sistema', 'ajustar_progreso', ['actividad_id' => $d2, 'progreso' => 20], $d2), $hD('Lluvia', 'clima', 'sistema', 'agregar_dia_no_habil', ['fecha' => $dia('+3 days'), 'motivo' => 'Lluvia'], $d2)]);
+    $C::revisarReglas($proyD);
+    $antesD = $porGrupoD('status');
+    $db->query("UPDATE actividades SET status = 'completada' WHERE id = $d3");
+    $rD = $C::revisarReglas($proyD);
+    $corrD = $porGrupoD('status');
+    $db->query("UPDATE actividades SET status = 'en_proceso' WHERE id = $d3");
+    $C::revisarReglas($proyD);
+    $ok('lo que una regla ya no detecta se retira y vuelve si reaparece', $antesD === ['pendiente'] && $corrD === ['obsoleta'] && $rD['retiradas'] >= 1 && in_array('pendiente', $porGrupoD('status'), true));
+    $ok('la limpieza no toca lo de Mapa de avance ni Clima', $estD('Avance del plano') === 'pendiente' && $estD('Lluvia') === 'pendiente');
+    $I::guardar($proyD, [$hD('Caduca', 'fechas', 'ia', 'ajustar_fechas', ['actividad_id' => $d4, 'inicio' => $dia('+50 days'), 'fin' => $dia('+56 days')], $d4)], 'M');
+    $db->query("UPDATE inconsistencias SET vigente_hasta = NOW() - INTERVAL 1 DAY WHERE proyecto_id = $pidD AND titulo = 'Caduca'");
+    $C::revisarReglas($proyD);
+    $ok('lo que caducó sale de la lista sin borrarse', $estD('Caduca') === 'obsoleta');
+
+    // casos
+    $I::guardar($proyD, [$hD('Alargar', 'duraciones', 'ia', 'ajustar_duracion', ['actividad_id' => $d1, 'dur' => 9], $d1), $hD('Montaje al 30', 'avance', 'ia', 'ajustar_progreso', ['actividad_id' => $d4, 'progreso' => 30], $d4)], 'M');
+    $lD = $D::lista($proyD);
+    $c1 = $casoD($d1); $c4 = $casoD($d4);
+    $clavesD = array_column($lD['casos'], 'clave');
+    $ok('un caso por actividad, con su por qué, y lo más urgente arriba', count($clavesD) === count(array_unique($clavesD)) && $c1 && $c1['razones'] && array_search("a:$d1", $clavesD) < array_search("a:$d4", $clavesD));
+    $chD = array_values(array_filter($c1['propuestas'], fn($x) => $x['choque'] !== ''));
+    $ok('fechas y duración de la misma actividad son alternativas y ninguna sale marcada', count($chD) === 2 && !array_filter($chD, fn($x) => $x['marcada']));
+    $ok('lo mismo dicho por dos fuentes sale una vez', !array_filter($c1['obra'], fn($o) => $o['tipo'] === 'actividad') && !array_filter($c4['obra'], fn($o) => $o['tipo'] === 'restriccion') && $refsD($c4, fn($x) => $x['accion'] === 'resolver_restriccion'));
+    $ok('lo que afirma algo de obra no sale marcado', !array_filter($c4['propuestas'], fn($x) => $x['accion'] === 'resolver_restriccion' && $x['marcada']));
+    $f0 = $fotoD();
+    $chR = $D::resolver($proyD, $refsD($c1, fn($x) => $x['choque'] !== ''));
+    $ok('dos propuestas en choque no se aplican juntas', !$chR['success'] && str_contains($chR['error'], 'mismo dato') && $fotoD() === $f0);
+
+    // ensayo y todo o nada
+    $avD = $refsD($c4, fn($x) => $x['accion'] === 'ajustar_progreso');
+    $todoD = $refsD($c4, fn($x) => in_array($x['accion'], ['ajustar_progreso', 'resolver_restriccion'], true));
+    $ok('el avance solo no se puede con la restricción activa; junto con ella sí, y ensayar no cambia nada', !$D::ensayar($proyD, $avD)['ok'] && $D::ensayar($proyD, $todoD)['ok'] && $fotoD() === $f0);
+    $mixD = array_merge($refsD($c1, fn($x) => $x['grupo'] === 'vencida'), $avD);
+    $r3 = $D::resolver($proyD, $mixD);
+    $ok('si un paso falla no se aplica ninguno', !$r3['success'] && $fotoD() === $f0 && $casoD($d1) && $estD('Montaje al 30') === 'pendiente');
+    $r4 = $D::resolver($proyD, $todoD, '1.4 Montaje de tubería');
+    $ok('resuelve primero la restricción y luego el avance', $r4['success'] && $r4['aplicadas'] === 2 && (int)Model\Actividad::find($d4)->progreso === 30 && $db->query("SELECT estado e FROM restricciones WHERE id = $rsD")->fetch_assoc()['e'] === 'resuelta');
+    $ok('un segundo clic no lo aplica otra vez', !$D::resolver($proyD, $todoD)['success']);
+    $u4 = $D::deshacer($proyD, $r4['orden']);
+    $ok('deshacer un caso regresa los datos y sus propuestas', $u4['success'] && $fotoD() === $f0 && $estD('Montaje al 30') === 'pendiente' && !$D::deshacer($proyD, $r4['orden'])['success']);
+    $r5 = $D::resolver($proyD, $refsD($c1, fn($x) => $x['grupo'] === 'vencida'), '1.1');
+    $movD = Model\Actividad::find($d2)->fecha_inicio;
+    $ok('al elegir una alternativa la otra se retira y la sucesora se mueve', $r5['success'] && Model\Actividad::find($d1)->fecha_inicio >= date('Y-m-d') && $movD > Model\Actividad::find($d1)->fecha_inicio && $estD('Alargar') === 'obsoleta');
+    $u5 = $D::deshacer($proyD, $r5['orden']);
+    $ok('deshacer también regresa la sucesora y la alternativa', $u5['success'] && $fotoD() === $f0 && $estD('Alargar') === 'pendiente');
+    $rx = $D::rechazar($proyD, $avD, 'dato_correcto');
+    $ok('rechazar y deshacer el rechazo', $rx['success'] && $estD('Montaje al 30') === 'rechazada' && $D::deshacer($proyD, 0, $avD)['success'] && $estD('Montaje al 30') === 'pendiente');
+    $ok('las referencias raras se ignoran', $D::refs("inconsistencias:5,programador:1,materiales:x, inconsistencias:5,1 OR 1") === [['inconsistencias', 5]] && !$D::ensayar($proyD, [['inconsistencias', 999999999]])['ok']);
+    $sgD = \Classes\Seguimiento::accion($pidD, 'actividad:' . $d2, 'pospender', ['dias' => 3], ['id' => (int)$u->id, 'nombre' => 'CI']);
+    $c2 = $casoD($d2);
+    $ok('lo pospuesto en Seguimiento no vuelve a preguntar', $sgD['ok'] && !array_filter($c2['obra'] ?? [], fn($o) => $o['clave'] === "actividad:$d2"));
+
+    // fuera del modo Automático se propaga por el monitoreo, que abre su propia transacción: no debe confirmar el ensayo ni una aplicación que falla
+    $db->query("UPDATE proyectos SET modo_dependencias = 'apagado' WHERE id = $pidD");
+    $db->query("UPDATE actividades SET recorrido_automatico = 1 WHERE id = $d2");
+    $proyD = Model\Proyecto::find($pidD);
+    $fM = $fotoD();
+    $fechasD = $refsD($casoD($d1), fn($x) => $x['grupo'] === 'vencida');
+    $eM = $D::ensayar($proyD, $fechasD);
+    $ok('ensayar con monitoreo tampoco guarda nada', $eM['ok'] && $eM['impacto'] !== '' && $fotoD() === $fM);
+    $xM = $D::resolver($proyD, array_merge($fechasD, $refsD($casoD($d4), fn($x) => $x['accion'] === 'ajustar_progreso')));
+    $ok('y si un paso falla tampoco deja a medias el que movió fechas', !$xM['success'] && $fotoD() === $fM);
+    $aM = $D::resolver($proyD, $fechasD);
+    $ok('al aceptar sí se mueve la sucesora monitoreada, y deshacer la regresa', $aM['success'] && Model\Actividad::find($d2)->fecha_inicio > Model\Actividad::find($d1)->fecha_inicio && $D::deshacer($proyD, $aM['orden'])['success'] && $fotoD() === $fM);
+    $db->query("UPDATE actividades SET recorrido_automatico = 0 WHERE id = $d2");
+    $db->query("UPDATE proyectos SET modo_dependencias = 'automatico' WHERE id = $pidD");
+    $proyD = Model\Proyecto::find($pidD);
+
+    // automático
+    $ok('fechas en «Automático» se rechaza aunque se mande a mano', !$K::guardar($pidD, ['ajustar_fechas' => 'auto']) && !$K::fijar($pidD, 'resolver_restriccion', 'auto') && $K::nivel($pidD, 'ajustar_fechas') === 'permiso');
+    $db->query("INSERT INTO ia_ajustes (proyecto_id, riesgo_json) VALUES ($pidD, '{\"ajustar_fechas\":\"auto\"}') ON DUPLICATE KEY UPDATE riesgo_json = VALUES(riesgo_json)");
+    $ok('ni escrito directo en la base', ($K::niveles($pidD)['ajustar_fechas'] ?? '') === 'permiso');
+    $K::guardar($pidD, []);
+    $i0 = $R::iniciar($proyD);
+    $z0 = $R::cerrar($proyD, $i0['ronda']);
+    $ok('sin nada encendido la ronda no aplica nada', $z0['success'] && $z0['automaticas'] === 0 && Model\Actividad::find($d3)->status === 'en_proceso' && $z0['casos'] === $D::lista($proyD)['totales']['casos']);
+    $ok('una ronda se cierra una sola vez', !$R::cerrar($proyD, $i0['ronda'])['success']);
+    $K::fijar($pidD, 'sincronizar_status', 'auto');
+    $C::revisarReglas($proyD);
+    $ok('revisar reglas no aplica lo automático', Model\Actividad::find($d3)->status === 'en_proceso');
+    $ic = $R::iniciar($proyD);
+    $R::cerrar($proyD, $ic['ronda'], true);
+    $ok('una ronda cancelada tampoco', Model\Actividad::find($d3)->status === 'en_proceso');
+    $i1 = $R::iniciar($proyD);
+    $z1 = $R::cerrar($proyD, $i1['ronda']);
+    $audD = $db->query("SELECT resumen r FROM auditoria_cambios WHERE proyecto_id = $pidD AND accion = 'sincronizar_status' AND evento = 'aplicado' ORDER BY id DESC LIMIT 1")->fetch_assoc()['r'];
+    $ok('al terminar la ronda se aplica solo lo elegido y queda como automático', $z1['automaticas'] === 1 && Model\Actividad::find($d3)->status === 'completada' && str_starts_with($audD, 'Automático') && $R::ultima($pidD)['deshacer']);
+    $ud = $R::deshacerAutomaticas($proyD, $i1['ronda']);
+    $ok('«Deshacer lo automático» lo regresa y esa acción baja a «Simple»', $ud['success'] && $ud['revertidos'] === 1 && Model\Actividad::find($d3)->status === 'en_proceso' && $K::nivel($pidD, 'sincronizar_status') === 'simple' && !$R::ultima($pidD)['deshacer']);
+    $qD = \Classes\Consultas::rutear('¿qué decido hoy?');
+    $ok('el asistente contesta «¿qué decido hoy?» con la misma lista', $qD === [['decisiones', []]] && str_contains(json_encode(\Classes\Consultas::ejecutar($proyD, 'decisiones', []), JSON_UNESCAPED_UNICODE), 'Excavación de zanja'));
+    $db->query("DELETE FROM proyectos WHERE id = $pidD");
+}
 // Un ensayo o una aceptación tiene su transacción: propagar por el monitoreo no debe confirmarla
 {
     $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin, modo_dependencias) VALUES ({$u->id}, 'Tx CI', 'TX-CI', CURDATE(), CURDATE() + INTERVAL 200 DAY, 'apagado')");

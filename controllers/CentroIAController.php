@@ -90,8 +90,10 @@ class CentroIAController
     public static function guardarRiesgo()
     {
         $p = proyecto_api('admin');
-        $ok = RiesgoIA::guardar((int)$p->id, (array)($_POST['nivel'] ?? []));
-        $_SESSION['bandeja_msg'] = ['ok' => $ok, 'texto' => $ok ? 'Niveles de riesgo guardados.' : 'No se pudieron guardar (¿falta la migración ia_fase2?).'];
+        $niveles = (array)($_POST['nivel'] ?? []);
+        $ok = RiesgoIA::guardar((int)$p->id, $niveles);
+        $prohibidas = array_filter($niveles, fn($n, $a) => !is_string($n) || !RiesgoIA::permitido((string)$a, $n), ARRAY_FILTER_USE_BOTH);
+        $_SESSION['bandeja_msg'] = ['ok' => $ok, 'texto' => $ok ? 'Niveles de riesgo guardados.' : ($prohibidas ? 'No se guardó nada: «' . implode('», «', array_map(fn($a) => RiesgoIA::etiqueta((string)$a), array_keys($prohibidas))) . '» no puede ser automático.' : 'No se pudieron guardar (¿falta la migración ia_fase2?).')];
         header('Location: /propuestas-ia?proyecto=' . (int)$p->id . '#riesgo');
         exit;
     }

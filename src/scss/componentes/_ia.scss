@@ -475,6 +475,12 @@ a.suite-kpi {
     background: var(--primary-soft);
     color: var(--primary-ink);
   }
+
+  &.ia-risk--auto {
+    border-color: color-mix(in srgb, var(--secondary) 40%, var(--border));
+    background: color-mix(in srgb, var(--secondary) 12%, transparent);
+    color: var(--info-ink);
+  }
 }
 
 .ia-tag {

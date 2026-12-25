@@ -11,7 +11,7 @@ use Model\Proyecto;
 
 /**
  * Comandos de voz sobre actividades: «actividad 3.2 al 80 por ciento», «renombra la 4.1 a…», «descripción de la 5.3: …».
- * Nada se cambia al dictar: cada comando entendido se vuelve una propuesta en Análisis inteligente que el admin acepta o rechaza.
+ * Nada se cambia al dictar: cada comando entendido se vuelve una propuesta en Decisiones que el admin acepta o rechaza.
  */
 class ComandosVoz extends Base
 {
@@ -20,7 +20,7 @@ class ComandosVoz extends Base
     public static function ficha(): array
     {
         return ['titulo' => 'Comandos de voz', 'grupo' => 'campo', 'tipo' => 'comandos_voz', 'aplicable' => false, 'voz' => true,
-            'descripcion' => 'Dicta qué actividades actualizar: el avance, un nuevo nombre o una descripción. Cada comando entendido se convierte en una propuesta que tú aceptas o rechazas en Análisis inteligente; te avisa si el avance baja o si la actividad aún no debía empezar. Nada cambia al dictar. Los comandos de avance sencillos funcionan incluso sin IA.',
+            'descripcion' => 'Dicta qué actividades actualizar: el avance, un nuevo nombre o una descripción. Cada comando entendido se convierte en una propuesta que tú aceptas o rechazas en Decisiones; te avisa si el avance baja o si la actividad aún no debía empezar. Nada cambia al dictar. Los comandos de avance sencillos funcionan incluso sin IA.',
             'requiere' => ['minimo' => 'basico', 'recomendado' => 'basico'],
             'parametros' => [['nombre' => 'texto', 'etiqueta' => 'Lo dictado', 'tipo' => 'texto', 'defecto' => '', 'max' => 4000, 'voz' => true]]];
     }
@@ -92,7 +92,7 @@ class ComandosVoz extends Base
             $ref = "/propuestas-ia?proyecto=$pid";
         }
         return ['secciones' => [
-            Informes::texto('Resultado', $n ? "Se crearon $n propuesta(s). Nada se ha cambiado todavía: acéptalas o recházalas en Análisis inteligente ($ref)." : 'No se entendió ningún comando aplicable. Prueba con frases como «actividad 3.2 al 80 por ciento».'),
+            Informes::texto('Resultado', $n ? "Se crearon $n propuesta(s). Nada se ha cambiado todavía: acéptalas o recházalas en Decisiones ($ref)." : 'No se entendió ningún comando aplicable. Prueba con frases como «actividad 3.2 al 80 por ciento».'),
             Informes::tabla('Comandos interpretados', ['Dicho', 'Acción', 'Valor', 'Actividad', 'Resultado'], $filas),
             Informes::texto('Texto dictado', $datos['texto']),
         ]];

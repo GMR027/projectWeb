@@ -11,7 +11,7 @@ use Model\Proyecto;
 
 /**
  * Clima y calendario inteligente: con el pronóstico del lugar del proyecto señala los días de lluvia o viento que afectan actividades de exterior, registra las anomalías
- * recientes (días perdidos probables) y propone marcar como no hábiles los días de lluvia fuerte. Las propuestas se aceptan o rechazan en Análisis inteligente.
+ * recientes (días perdidos probables) y propone marcar como no hábiles los días de lluvia fuerte. Las propuestas se aceptan o rechazan en Decisiones.
  */
 class ClimaCalendario extends Base
 {
@@ -89,11 +89,11 @@ class ClimaCalendario extends Base
         if (!$ia) $resumen = !$pr ? ($act['mensaje'] ?? 'Sin datos de clima.') : (count($malos) ? 'En los próximos ' . count($pr) . ' días el pronóstico marca ' . count($malos) . ' día(s) con lluvia o viento que frenan el trabajo de exterior. ' . ($datos['exteriores'] ? 'Hay ' . $datos['exteriores'] . ' actividad(es) de exterior pendientes.' : '') : 'No se esperan días de lluvia o viento fuertes en los próximos ' . count($pr) . ' días.');
         $reco = self::textos(self::dato($respuestas, 'recomendaciones'), 6, 240);
         $secs = [
-            Informes::kpis('Clima de ' . ($act['lugar'] ?: 'el proyecto'), [['Días adversos pronosticados', count($malos), 'de ' . count($pr)], ['Actividades de exterior pendientes', $datos['exteriores']], ['Días no hábiles propuestos', $creadas, 'por aceptar en Análisis inteligente'], ['Días perdidos probables (60 d)', $datos['perdidos'], 'lluvia o viento con trabajo de exterior']]),
+            Informes::kpis('Clima de ' . ($act['lugar'] ?: 'el proyecto'), [['Días adversos pronosticados', count($malos), 'de ' . count($pr)], ['Actividades de exterior pendientes', $datos['exteriores']], ['Días no hábiles propuestos', $creadas, 'por aceptar en Decisiones'], ['Días perdidos probables (60 d)', $datos['perdidos'], 'lluvia o viento con trabajo de exterior']]),
             Informes::texto('Resumen', $resumen . ($act['ok'] ? '' : "\n\n" . $act['mensaje'])),
         ];
         if ($reco) $secs[] = Informes::lista('Recomendaciones', $reco);
-        if ($creadas) $secs[] = Informes::texto('Qué sigue', "Se crearon $creadas propuesta(s) de día no hábil. Nada cambió todavía: acéptalas o recházalas en Análisis inteligente; al aceptar, el calendario del proyecto las considera.");
+        if ($creadas) $secs[] = Informes::texto('Qué sigue', "Se crearon $creadas propuesta(s) de día no hábil. Nada cambió todavía: acéptalas o recházalas en Decisiones; al aceptar, el calendario del proyecto las considera.");
         $secs[] = Informes::tabla('Pronóstico', ['Fecha', 'Lluvia (mm)', 'Prob.', 'Viento (km/h)', 'Máx / mín (°C)', 'Condición', 'Actividades de exterior en curso'], array_map(fn($x) => [self::fmt($x['fecha']) . (!$x['habil'] ? ' (no hábil)' : ''), $x['precip'], $x['prob'] !== null ? $x['prob'] . ' %' : '—', $x['viento'], ($x['tmax'] ?? '—') . ' / ' . ($x['tmin'] ?? '—'), $x['cond'] ?: '—', $x['n_afect'] ?: '—'], $pr));
         $secs[] = Informes::tabla('Anomalías de los últimos 60 días (días laborables con lluvia o viento fuertes)', ['Fecha', 'Condición', 'Lluvia (mm)', 'Viento (km/h)', 'Actividades de exterior en curso', 'Ya marcado no hábil'], array_map(fn($x) => [self::fmt($x['fecha']), $x['cond'], $x['precip'], $x['viento'], $x['n_afect'] ?: '—', $x['registrado'] ? 'Sí' : 'No'], $datos['anomalias']));
         $secs[] = Informes::texto('Criterios', 'Se considera adverso un día con lluvia ≥ ' . Clima::LLUVIA_MM . ' mm (o probabilidad ≥ 80 % con ≥ 5 mm) o viento ≥ ' . Clima::VIENTO_KMH . ' km/h. Se propone día no hábil con lluvia ≥ ' . Clima::LLUVIA_FUERTE_MM . ' mm o viento ≥ ' . Clima::VIENTO_FUERTE_KMH . ' km/h. Las actividades de exterior se reconocen por palabras de su nombre (azotea, fachada, colado, excavación, estacionamiento…). Fuente: Open-Meteo.');

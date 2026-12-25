@@ -1,6 +1,6 @@
 'use strict';
 // Centro de IA dentro de la app: resultados de cada herramienta (guardar lote, aceptar/rechazar), guardado y espacio, propuestas y auditoría.
-// Todo se lee del servidor (/api/ia/*); aquí solo se dibuja. Nada cambia datos sin que el admin pulse Aceptar.
+// Todo se lee del servidor (/api/ia/*); aquí solo se dibuja. Aquí nada cambia datos sin un clic del admin; lo «Automático» solo se aplica al terminar una ronda (Classes\RondaIA).
 const Centro = (() => {
   const el = (tag, txt, cls) => { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; };
   const err = e => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -8,7 +8,7 @@ const Centro = (() => {
   const bytes = n => n >= 1073741824 ? (n / 1073741824).toFixed(2) + ' GB' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(0, Math.round(n / 1024)) + ' KB';
   const TITULOS = { inconsistencias: 'Inconsistencias de proyecto', materiales: 'Análisis de materiales', programador: 'Programador de actividades', normativa: 'Normativa y especificaciones' };
   const SEV = { critica: 'Crítica', alta: 'Alta', media: 'Media', baja: 'Baja' };
-  let abrirWeb = () => {};
+  let abrirWeb = () => {}, abrirSeccion = () => {};
 
   const api = (m, ruta, p) => pw.apiIA(m, ruta, p);
   const boton = (txt, fn, sec = true) => { const b = el('button', txt, sec ? 'sec' : ''); b.type = 'button'; b.addEventListener('click', async () => { b.disabled = true; try { await fn(b); } finally { b.disabled = false; } }); return b; };
@@ -132,7 +132,7 @@ const Centro = (() => {
     cont.replaceChildren(...partes);
   }
 
-  /** Sección «Análisis inteligente»: gráfico circular con los elementos por tema; al elegir un tema se ve su detalle. Cada tema se carga y recarga por separado */
+  /** «Por tema»: gráfico circular con los elementos por tema; al elegir un tema se ve su detalle. Cada tema se carga y recarga por separado */
   const TEMAS = [['inconsistencias', 'Inconsistencias', '#ea580c'], ['materiales', 'Análisis de materiales', '#0284c7'], ['programador', 'Programador', '#7c3aed'], ['normativa', 'Normativa', '#059669'], ['riesgos', 'Riesgos por patrón', '#dc2626'], ['causas', 'Causas de retraso', '#d97706']];
   const USO = { sin_ejecutar: 'Sin ejecutar', al_dia: 'Al día', desactualizada: 'Desactualizada' };
   const COLOR_SEG = ['#ea580c', '#0284c7', '#7c3aed', '#059669', '#dc2626', '#d97706', '#0d9488', '#64748b'], COLOR_SEV = { critica: '#991b1b', alta: '#dc2626', media: '#d97706', baja: '#0284c7' };
@@ -155,11 +155,11 @@ const Centro = (() => {
     return svg;
   }
 
-  /** Anillos concéntricos (estilo CodeLearning): un anillo por tema, su largo es proporcional al tema con más elementos; el color es el de cada herramienta y el estado del lote se ve en la opacidad/pulso */
+  /** Anillos concéntricos (estilo CodeLearning): un anillo por tema, su largo es proporcional al tema con más elementos y el color es el de cada herramienta */
   const DEG = 270, GRAD = { inconsistencias: ['#ea580c', '#fbbf24'], materiales: ['#0284c7', '#22d3ee'], programador: ['#7c3aed', '#c026d3'], normativa: ['#059669', '#84cc16'], riesgos: ['#dc2626', '#fb7185'], causas: ['#d97706', '#fcd34d'] };
   const polar = (cx, cy, r, deg) => { const a = deg * Math.PI / 180; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
   const arco = (cx, cy, r, deg) => { const [x0, y0] = polar(cx, cy, r, 0), [x1, y1] = polar(cx, cy, r, deg); return 'M' + x0.toFixed(2) + ' ' + y0.toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + (deg > 180 ? 1 : 0) + ' 1 ' + x1.toFixed(2) + ' ' + y1.toFixed(2); };
-  function anillos(partes, alClic, activa, lote) {
+  function anillos(partes, alClic, activa) {
     const mk = (tag, at, padre) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (padre) padre.append(n); return n; };
     const cx = 150, cy = 150, inner = 66, outer = 140, pitch = Math.min(14, (outer - inner) / partes.length), w = pitch - 3.5, max = Math.max(1, ...partes.map(p => p.valor));
     const svg = mk('svg', { viewBox: '0 0 300 300', class: 'ai-anillos', role: 'img', 'aria-label': 'Elementos por tema' }), defs = mk('defs', {}, svg);
@@ -169,7 +169,7 @@ const Centro = (() => {
     });
     mk('circle', { cx, cy, r: outer + 8, class: 'fondo' }, svg);
     partes.forEach((p, i) => {
-      const r = outer - i * pitch - w / 2, est = lote[p.clave] || 'espera', g = mk('g', { class: 'anillo ' + est + (activa === p.clave ? ' activa' : '') }, svg), t = mk('title', {}, g);
+      const r = outer - i * pitch - w / 2, g = mk('g', { class: 'anillo' + (activa === p.clave ? ' activa' : '') }, svg), t = mk('title', {}, g);
       t.textContent = p.etiqueta + ': ' + p.valor; g.addEventListener('click', () => alClic(p.clave));
       mk('path', { d: arco(cx, cy, r, DEG), class: 'pista', 'stroke-width': w }, g);
       mk('path', { d: arco(cx, cy, r, Math.max(p.valor ? DEG * p.valor / max : 0, p.valor ? 6 : 0.01)), class: 'relleno', stroke: 'url(#ar' + i + ')', 'stroke-width': w }, g);
@@ -194,44 +194,24 @@ const Centro = (() => {
     estado.datos[clave] = r.seccion; if (pend) estado.items[clave] = pend.items;
   }
 
-  async function propuestas(cont, pid, alCambiar) {
+  /** Pestaña «Decidir»: la ronda y los casos por actividad (cola.js) */
+  function decidir(cont, pid, alCambiar) {
+    if (!pid) { cont.replaceChildren(el('p', 'Elige un proyecto.', 'nota')); return; }
+    const zona = el('div', null, 'cola'); cont.replaceChildren(zona);
+    Cola.montar(zona, { pid, api, el, boton, err, SEV, abrirWeb: (...a) => abrirWeb(...a), abrirSeccion: s => abrirSeccion(s), alCambiar: () => alCambiar?.() });
+  }
+
+  /** Pestaña «Por tema»: todo lo pendiente visto por herramienta, para buscar algo concreto */
+  async function temas(cont, pid, alCambiar) {
     if (!pid) { cont.replaceChildren(el('p', 'Elige un proyecto.', 'nota')); return; }
     if (estado.pid !== pid) Object.assign(estado, { pid, datos: {}, items: {}, abierto: null, seg: null });
-    const cargando = new Set(), cambiar = () => { alCambiar?.(); }, lote = { estados: {}, corriendo: false, texto: '', fin: null, cancelar: () => {} };
-    /** Analizar por lotes: recorre los temas en orden; los que tienen herramienta de IA propia la ejecutan con la conexión principal y todos se recargan al terminar */
-    const EJECUTA = { inconsistencias: (p, c) => pw.analizarInconsistencias(p, c), materiales: (p, c) => pw.analizarMateriales(p, c), programador: (p, c) => pw.analizarPrograma(p, c) };
-    const CANCELA = { inconsistencias: () => pw.cancelarInconsistencias(), materiales: () => pw.cancelarMateriales(), programador: () => pw.cancelarAnalisis() };
-    const correrLote = async () => {
-      const c = await pw.config(), conexion = c.activa || (c.proveedores[0] || {}).id;
-      let paro = false, actual = null; lote.corriendo = true; lote.fin = null; lote.estados = {}; lote.cancelar = () => { paro = true; lote.texto = 'Cancelando…'; if (actual && CANCELA[actual]) CANCELA[actual](); dibujar(); };
-      for (const [i, [k, n]] of TEMAS.entries()) {
-        if (paro) break;
-        actual = k; lote.estados[k] = 'analizando'; lote.texto = (i + 1) + '/' + TEMAS.length + ' · ' + n; dibujar();
-        try { if (EJECUTA[k] && conexion) await EJECUTA[k](pid, conexion); await cargarTema(k, pid); lote.estados[k] = 'listo'; } catch (x) { delete lote.estados[k]; aviso(cont, '✘ ' + n + ': ' + err(x)); }
-        dibujar();
-      }
-      actual = null; lote.corriendo = false;
-      const ok = TEMAS.filter(([k]) => lote.estados[k] === 'listo').length;
-      lote.fin = { ok, total: TEMAS.length, cancelado: paro, hora: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }) };
-      cambiar(); cola.recargar(); dibujar();
-      try { if (window.Notification && Notification.permission !== 'denied') { const avisa = () => new Notification('Análisis inteligente', { body: paro ? 'Análisis cancelado (' + ok + '/' + TEMAS.length + ' temas).' : 'Terminó de analizar (' + ok + '/' + TEMAS.length + ' temas).' }); Notification.permission === 'granted' ? avisa() : Notification.requestPermission().then(r => r === 'granted' && avisa()); } } catch (_) {}
-      if (!conexion) aviso(cont, 'Sin conexión de IA guardada: solo se recargaron los datos de cada tema.', true);
-    };
-    // Arriba, los pendientes para resolver de corrido; se dibujan aparte para no perder el lugar al recargar un tema
-    const zonaCola = el('div', null, 'cola');
-    const cola = Cola.montar(zonaCola, { pid, api, el, boton, err, SEV, abrirWeb: (...a) => abrirWeb(...a), alCambiar: () => {
-      cambiar(); ['inconsistencias', 'materiales', 'normativa'].forEach(k => cargarTema(k, pid).then(dibujar).catch(() => {}));
-    } });
+    const cargando = new Set(), cambiar = () => { alCambiar?.(); };
     const dibujar = () => {
       const partes = TEMAS.map(([k, n, c], i) => ({ clave: k, etiqueta: n, valor: estado.datos[k]?.total || 0, color: c, num: i + 1 })), listos = TEMAS.filter(([k]) => estado.datos[k]).length, total = partes.reduce((a, p) => a + p.valor, 0);
       const elegir = k => { estado.abierto = k; estado.seg = null; dibujar(); };
       const caja = el('div', null, 'ai-donut-caja'), centro = el('div', null, 'ai-centro');
-      const hechos = TEMAS.filter(([k]) => lote.estados[k] === 'listo').length, fin = !lote.corriendo && lote.fin, completo = fin && !fin.cancelado && hechos === TEMAS.length, btn = el('button', null, 'ai-lote' + (lote.corriendo ? ' corriendo' : completo ? ' listo' : fin ? ' parcial' : '')); btn.type = 'button';
-      btn.append(el('strong', lote.corriendo ? 'Analizando…' : completo ? '✔ Análisis terminado' : fin ? (fin.cancelado ? '■ Cancelado' : '⚠ Terminó con fallos') : 'Analizar por lotes'), el('small', lote.corriendo ? lote.texto : fin ? fin.ok + '/' + fin.total + ' temas · ' + fin.hora : listos < TEMAS.length ? listos + '/' + TEMAS.length + ' cargados' : total + ' elementos'));
-      btn.title = lote.corriendo ? 'Pulsa para cancelar' : 'Analiza una por una las herramientas de IA del proyecto y actualiza cada tema';
-      btn.addEventListener('click', () => lote.corriendo ? lote.cancelar() : correrLote());
-      centro.append(btn);
-      caja.append(anillos(partes, elegir, estado.abierto, lote.estados), centro);
+      centro.append(el('strong', String(total)), el('small', listos < TEMAS.length ? listos + '/' + TEMAS.length + ' cargados' : 'elementos'));
+      caja.append(anillos(partes, elegir, estado.abierto), centro);
       const resumen = el('div', null, 'ai-resumen'); resumen.append(caja, leyenda(partes, elegir, estado.abierto));
       const tarjetas = el('div', null, 'ai-tarjetas');
       for (const [k, n, c] of TEMAS) {
@@ -242,7 +222,7 @@ const Centro = (() => {
         pie.append(el('small', s ? (USO[s.uso.estado] || '') + (s.uso.ejecutada ? ' · ' + String(s.uso.ejecutada).slice(0, 10) : '') : ''), re);
         t.append(ab, pie); tarjetas.append(t);
       }
-      const partesDom = [zonaCola, el('h3', 'Por tema'), resumen, tarjetas];
+      const partesDom = [resumen, tarjetas];
       const s = estado.datos[estado.abierto];
       if (s) partesDom.push(detalle(s));
       else partesDom.push(el('p', 'Elige un tema (en el círculo o en las tarjetas) para ver su detalle.', 'nota'));
@@ -257,7 +237,7 @@ const Centro = (() => {
       const items = estado.items[s.clave];
       if (items) {
         const vis = items.filter(i => !estado.seg || i.severidad === estado.seg);
-        d.append(...(vis.length ? vis.map(it => hallazgo(it, estado.pid, d, () => { cambiar(); cola.recargar(); cargarTema(s.clave, estado.pid).then(dibujar); })) : [el('p', s.total ? 'Nada con este filtro.' : '✔ Sin propuestas pendientes.', 'nota')]));
+        d.append(...(vis.length ? vis.map(it => hallazgo(it, estado.pid, d, () => { cambiar(); cargarTema(s.clave, estado.pid).then(dibujar); })) : [el('p', s.total ? 'Nada con este filtro.' : '✔ Sin propuestas pendientes.', 'nota')]));
       } else {
         const vis = s.items.filter(i => !estado.seg || (i.tipos || []).includes(estado.seg) || i.sev === estado.seg);
         d.append(...(vis.length ? vis.slice(0, 80).map(i => { const h = el('div', null, 'hallazgo sev-' + (i.sev || 'baja')), t = el('div'); t.append(el('strong', i.titulo), el('small', i.meta + ' · ' + i.etiqueta), el('small', i.texto, 'sol')); h.append(t); return h; }) : [el('p', 'Sin elementos en este tema.', 'nota')]));
@@ -289,5 +269,5 @@ const Centro = (() => {
     cont.replaceChildren(barra, ...filas, pie);
   }
 
-  return { resultados, guardado, propuestas, auditoria, bytes, alAbrirWeb: fn => { abrirWeb = fn; } };
+  return { resultados, guardado, decidir, temas, auditoria, bytes, alAbrirWeb: fn => { abrirWeb = fn; }, alAbrirSeccion: fn => { abrirSeccion = fn; } };
 })();

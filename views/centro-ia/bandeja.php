@@ -29,7 +29,7 @@ $herramientasActivas = count(array_filter($conteo));
 
 <div class="ia-trust" role="note">
     <span class="ia-trust-icono"><i class="fa-solid fa-shield-halved"></i></span>
-    <p><strong>La IA propone; tú apruebas.</strong> Nada se aplica solo.</p>
+    <p><strong>La IA propone; tú apruebas.</strong> <?php echo s(\Classes\RiesgoIA::lema((int)$proyecto->id)); ?></p>
     <a href="/historial-cambios?proyecto=<?php echo $pid; ?>">Ver historial de cambios →</a>
 </div>
 
@@ -130,7 +130,7 @@ $herramientasActivas = count(array_filter($conteo));
                         <p><?php echo s($x['descripcion']); ?></p>
                         <div class="inc-solucion ia-solution">
                             <span class="inc-tag ia-tag"><?php echo s($accionNombre[$x['accion']] ?? $x['accion']); ?></span>
-                            <span class="ia-risk ia-risk--<?php echo s($x['riesgo']); ?>" title="<?php echo $x['riesgo'] === 'permiso' ? 'Siempre pide tu confirmación y no entra en la aprobación por lotes' : 'Riesgo bajo: se acepta sin confirmación y puede entrar por lote'; ?>"><?php echo s(RiesgoIA::NIVELES[$x['riesgo']]); ?></span>
+                            <span class="ia-risk ia-risk--<?php echo s($x['riesgo']); ?>" title="<?php echo $x['riesgo'] === 'permiso' ? 'Siempre pide tu confirmación y no entra en la aprobación por lotes' : ($x['riesgo'] === 'auto' ? 'Se aplica al terminar la próxima ronda; también puedes aceptarla ahora' : 'Riesgo bajo: se acepta sin confirmación y puede entrar por lote'); ?>"><?php echo s(RiesgoIA::NIVELES[$x['riesgo']]); ?></span>
                             <span><strong>Solución propuesta:</strong> <?php echo s($x['solucion']); ?></span>
                         </div>
                         <div class="inc-botones ia-actions">
@@ -172,13 +172,13 @@ $herramientasActivas = count(array_filter($conteo));
             <summary><strong><i class="fa-solid fa-shield-halved"></i> Niveles de riesgo</strong> <span class="text-muted text-sm">— qué cambios piden permiso</span></summary>
             <form method="post" action="/propuestas-ia/riesgo">
                 <input type="hidden" name="proyecto" value="<?php echo $pid; ?>">
-                <p class="text-muted text-sm">«Pide permiso»: se acepta una por una, con confirmación, y nunca entra en la aprobación por lotes. «Simple»: se acepta con un clic y puede entrar por lote. Nada se aplica solo en ningún caso.</p>
+                <p class="text-muted text-sm">«Pide permiso»: se acepta una por una, con confirmación, y nunca entra en la aprobación por lotes. «Simple»: se acepta con un clic y puede entrar por lote. «Automático»: se aplica al terminar una ronda que tú pidas en la app de escritorio, queda en la auditoría y se puede deshacer; viene apagado y solo existe para los cambios que no mueven el programa ni afirman algo de obra.</p>
                 <div class="ia-riesgos__lista">
                     <?php foreach (RiesgoIA::ACCIONES as $a => [$nombre, $def]): ?>
                         <label class="ia-riesgos__fila">
                             <span><?php echo s($nombre); ?><?php echo in_array($a, RiesgoIA::SIN_LOTE, true) ? ' <small class="text-muted">(siempre se revisa en su pantalla)</small>' : ''; ?></span>
                             <select name="nivel[<?php echo s($a); ?>]">
-                                <?php foreach (RiesgoIA::NIVELES as $k => $n): ?><option value="<?php echo $k; ?>"<?php echo ($niveles[$a] ?? $def) === $k ? ' selected' : ''; ?>><?php echo s($n); ?><?php echo $k === $def ? ' (por defecto)' : ''; ?></option><?php endforeach; ?>
+                                <?php foreach (RiesgoIA::NIVELES as $k => $n): if (!RiesgoIA::permitido($a, $k)) continue; ?><option value="<?php echo $k; ?>"<?php echo ($niveles[$a] ?? $def) === $k ? ' selected' : ''; ?>><?php echo s($n); ?><?php echo $k === $def ? ' (por defecto)' : ''; ?></option><?php endforeach; ?>
                             </select>
                         </label>
                     <?php endforeach; ?>

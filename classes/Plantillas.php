@@ -261,7 +261,7 @@ class Plantillas
                 foreach ($lista as $a) {
                     if ($a['fecha_inicio'] >= $iniPrev || isset($existe[$ultima['id'] . '>' . $a['id']]) || isset($vistos[$a['id']]) || (int)$a['fecha_fija'] || (int)$ultima['id'] === (int)$a['id']) continue;
                     $vistos[$a['id']] = true;
-                    $out[] = ['huella' => sha1("seq:{$p->id}:{$ultima['id']}:{$a['id']}"), 'categoria' => 'dependencias', 'severidad' => 'media', 'origen' => 'sistema',
+                    $out[] = ['huella' => sha1("seq:{$p->id}:{$ultima['id']}:{$a['id']}"), 'grupo' => 'secuencia', 'categoria' => 'dependencias', 'severidad' => 'media', 'origen' => 'sistema',
                         'titulo' => 'Secuencia fuera de orden: ' . $a['codigo'] . ' antes que ' . $ultima['codigo'], 'descripcion' => "«{$a['nombre']}» ({$t['etapas'][$k][0]}) inicia el {$a['fecha_inicio']}, antes de que empiece la etapa «{$t['etapas'][$k - 1][0]}» ({$iniPrev}). En obras de {$t['nombre']} esa etapa suele ir primero.",
                         'actividades' => [(int)$a['id'], (int)$ultima['id']], 'solucion' => ['texto' => "Hacer que «{$a['codigo']}» empiece cuando termine «{$ultima['codigo']}» (relación fin → inicio).", 'accion' => 'agregar_dependencia', 'params' => ['pred' => (int)$ultima['id'], 'suc' => (int)$a['id'], 'tipo' => 'FS', 'retraso' => 0]]];
                     if (count($out) >= 12) return $out;

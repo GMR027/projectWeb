@@ -610,6 +610,19 @@ class Normativa
         return [true, $estado === 'aceptada' ? 'Normativa vinculada' : 'Rechazado: no se volverá a proponer'];
     }
 
+    /** Un vínculo aceptado o rechazado vuelve a ser propuesta (los agregados a mano no) */
+    public static function reabrir(Proyecto $p, int $id): array
+    {
+        $pid = (int)$p->id;
+        $a = self::filas("SELECT * FROM normativa_aplicaciones WHERE id = $id AND proyecto_id = $pid AND estado IN ('aceptada', 'rechazada') AND origen <> 'manual'")[0] ?? null;
+        if (!$a) return [false, 'No hay nada que reabrir'];
+        self::db()->query("UPDATE normativa_aplicaciones SET estado = 'propuesta', resuelto_por = '' WHERE id = $id AND proyecto_id = $pid");
+        $nom = (string)(self::entidad($pid, $a['entidad_tipo'], (int)$a['entidad_id'])['nombre'] ?? '');
+        if ($a['estado'] === 'aceptada') RondaIA::alRevertir($pid, 'normativa', $id);
+        Auditoria::registrar($pid, 'normativa', 'reabierto', 'vincular_normativa', 'Vínculo de normativa devuelto a propuesta: ' . $nom, null, null, $id, '', [$a['entidad_tipo'], (int)$a['entidad_id'], $nom]);
+        return [true, 'Vínculo devuelto a propuesta'];
+    }
+
     public static function quitar(Proyecto $p, int $id): bool
     {
         $pid = (int)$p->id;

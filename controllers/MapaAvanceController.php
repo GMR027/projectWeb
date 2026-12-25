@@ -52,7 +52,7 @@ class MapaAvanceController
     {
         $p = self::gestion();
         $r = MapaAvance::proponer($p, (float)($_POST['umbral'] ?? 5));
-        $_SESSION['mapa_msg'] = ['ok' => true, 'texto' => $r['propuestas'] ? "Se guardó la foto de hoy y se crearon {$r['propuestas']} propuesta(s) de avance. Nada cambió todavía: acéptalas o recházalas en el Análisis inteligente." : 'Se guardó la foto de hoy. El avance de los planos coincide con el del programa (no hay propuestas).'];
+        $_SESSION['mapa_msg'] = ['ok' => true, 'texto' => $r['propuestas'] ? "Se guardó la foto de hoy y se crearon {$r['propuestas']} propuesta(s) de avance. Nada cambió todavía: acéptalas o recházalas en Decisiones." : 'Se guardó la foto de hoy. El avance de los planos coincide con el del programa (no hay propuestas).'];
         header('Location: ' . ($r['corrida'] ? '/inconsistencias?proyecto=' . (int)$p->id . '&corrida=' . $r['corrida'] : '/mapa-avance?proyecto=' . (int)$p->id));
         exit;
     }

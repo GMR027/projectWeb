@@ -28,14 +28,14 @@ abstract class HallazgosIA
     protected const TXT_ESTE = 'El hallazgo';
     protected const TXT_RECHAZADO = 'Rechazado';
     protected const TXT_CAMBIO = '';
+    /** Categorías que otras herramientas guardan aquí con origen «sistema»: las reglas no las detectan, así que no pueden darlas por corregidas */
+    protected const CATEGORIAS_AJENAS = [];
 
     /** Propuestas de la IA que la última normalización descartó por no poder comprobarse */
     public static int $descartadas = 0;   // cuenta de la última normalización
 
     /** Días que una propuesta que mueve el programa sigue siendo aplicable */
     public const VIGENCIA_DIAS = 14;
-    /** Acciones que NUNCA se aplican por lote: mueven fechas, avance, duración o relaciones */
-    public const ACCIONES_RIESGO = ['ajustar_fechas', 'ajustar_progreso', 'ajustar_duracion', 'agregar_dependencia', 'quitar_dependencia', 'recalcular_partida', 'sincronizar_instalacion', 'sincronizar_msr_material'];
     /** Motivos de rechazo: sirven para medir la precisión de cada regla y del modelo */
     public const MOTIVOS = [
         'no_aplica' => 'No aplica al proyecto',
@@ -234,10 +234,10 @@ abstract class HallazgosIA
         return $c;
     }
 
-    /** ¿Se puede aplicar por lote sin simulación de impacto? */
+    /** ¿Se puede aplicar por lote sin simulación de impacto? La regla es una sola para toda la IA: el nivel por defecto de RiesgoIA */
     public static function accionSegura(string $accion): bool
     {
-        return !in_array($accion, self::ACCIONES_RIESGO, true);
+        return (RiesgoIA::ACCIONES[$accion][1] ?? 'simple') !== 'permiso';
     }
 
     /** Vigencia de una propuesta: las que mueven el programa caducan; las observaciones no */
@@ -300,6 +300,34 @@ abstract class HallazgosIA
         self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'obsoleta' WHERE proyecto_id = $pid AND origen = 'ia' AND modelo <> '' AND estado = 'pendiente' AND corrida_id < $corrida
             AND corrida_id NOT IN (SELECT id FROM " . static::TABLA_CORRIDAS . " WHERE proyecto_id = $pid AND guardada = 1)");
         return self::db()->affected_rows;
+    }
+
+    /**
+     * Lo que detectó una regla y ya no se detecta está corregido: queda «obsoleta» (no se borra y vuelve si aparece otra vez).
+     * @param list<string> $huellas las que acaba de devolver detectarSistema()
+     */
+    public static function retirarCorregidas(int $pid, array $huellas): int
+    {
+        $w = '';
+        if (static::CATEGORIAS_AJENAS) $w .= " AND categoria NOT IN ('" . implode("', '", static::CATEGORIAS_AJENAS) . "')";
+        $huellas = array_filter($huellas, fn($h) => (bool)preg_match('/^[0-9a-f]{40}$/', (string)$h));
+        if ($huellas) $w .= " AND huella NOT IN ('" . implode("', '", $huellas) . "')";
+        self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'obsoleta' WHERE proyecto_id = $pid AND origen = 'sistema' AND estado = 'pendiente'$w");
+        return self::db()->affected_rows;
+    }
+
+    /**
+     * Retira lo que «Aceptar» rechazaría hoy: caducó o el dato cambió desde que se propuso.
+     * @return list<int> ids retirados
+     */
+    public static function retirarInaplicables(Proyecto $p): array
+    {
+        $ids = [];
+        foreach (self::filas('SELECT id FROM ' . static::TABLA_HALLAZGOS . ' WHERE proyecto_id = ' . (int)$p->id . " AND estado = 'pendiente' AND JSON_UNQUOTE(JSON_EXTRACT(solucion_json, '$.accion')) <> 'nota'") as $f) {
+            if (!self::aplicable($p, (int)$f['id'])[0]) $ids[] = (int)$f['id'];
+        }
+        if ($ids) self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'obsoleta' WHERE estado = 'pendiente' AND id IN (" . implode(',', $ids) . ')');
+        return $ids;
     }
 
     /**
@@ -426,6 +454,7 @@ abstract class HallazgosIA
         $sol = json_decode($h['solucion_json'], true) ?: [];
         $vig = self::vigenciaPara((string)($sol['accion'] ?? 'nota'));
         self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'pendiente', motivo_rechazo = '', vigente_hasta = " . ($vig ? "'$vig'" : 'NULL') . ", antes_json = NULL, resuelto_por = '', resuelto_en = NULL WHERE id = $id AND proyecto_id = $pid");
+        if ($revirtio) RondaIA::alRevertir($pid, static::HERRAMIENTA, $id);
         Auditoria::registrar($pid, static::HERRAMIENTA, $revirtio ? 'revertido' : 'reabierto', (string)($sol['accion'] ?? 'nota'), ($revirtio ? 'Cambio revertido: ' : 'Vuelve a pendiente: ') . $h['titulo'], $revirtio ? json_decode($h['antes_json'], true) : null, null, $id, '', Auditoria::entidad($pid, (string)($sol['accion'] ?? 'nota'), (array)($sol['params'] ?? [])));
         return [true, $revirtio ? 'Cambio revertido; vuelve a estar pendiente' . ($msg !== '' ? '. ' . $msg : '') : 'Vuelve a estar pendiente'];
     }
@@ -461,19 +490,46 @@ abstract class HallazgosIA
         $db = self::db();
         $db->begin_transaction();
         try {
-            // Los datos que mueve la IA se anotan en Auditoria; el historial manual no debe duplicarlos
-            [$ok, $msg, $antes] = \Classes\HistorialCambios::silenciar(fn() => static::ejecutarAccion($p, $accion, $params));
+            [$ok, $msg] = self::aplicarHallazgo($p, $h, $accion, $params);
             if (!$ok) { $db->rollback(); return [false, $msg]; }
-            self::cerrar($pid, $id, 'aceptada', $antes);
-            Auditoria::registrar($pid, static::HERRAMIENTA, 'aplicado', $accion, $msg, $antes, $params, $id, $h['origen'] === 'ia' ? (string)$h['modelo'] : '');
-            // un análisis con cambios aplicados no debe rotar
-            $db->query('UPDATE ' . static::TABLA_CORRIDAS . ' SET guardada = 1, nombre = IF(nombre = \'\', CONCAT(\'Análisis \', DATE_FORMAT(creado, \'%d/%m/%Y\')), nombre) WHERE id = ' . (int)$h['corrida_id']);
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollback();
             return [false, 'No se pudo aplicar: ' . $e->getMessage()];
         }
         return [true, $msg];
+    }
+
+    /**
+     * Aplica un hallazgo ya comprobado con aplicable() y lo cierra. No abre transacción: la pone quien llama (aceptar uno o resolver un caso completo).
+     * @return array{0: bool, 1: string}
+     */
+    public static function aplicarHallazgo(Proyecto $p, array $h, string $accion, array $params): array
+    {
+        $pid = (int)$p->id;
+        $id = (int)$h['id'];
+        // Los datos que mueve la IA se anotan en Auditoria; el historial manual no debe duplicarlos
+        [$ok, $msg, $antes] = \Classes\HistorialCambios::silenciar(fn() => static::ejecutarAccion($p, $accion, $params));
+        if (!$ok) return [false, $msg];
+        self::cerrar($pid, $id, 'aceptada', $antes);
+        Auditoria::registrar($pid, static::HERRAMIENTA, 'aplicado', $accion, $msg, $antes, $params, $id, $h['origen'] === 'ia' ? (string)$h['modelo'] : '');
+        // un análisis con cambios aplicados no debe rotar
+        self::db()->query('UPDATE ' . static::TABLA_CORRIDAS . ' SET guardada = 1, nombre = IF(nombre = \'\', CONCAT(\'Análisis \', DATE_FORMAT(creado, \'%d/%m/%Y\')), nombre) WHERE id = ' . (int)$h['corrida_id']);
+        return [true, $msg];
+    }
+
+    /** Reserva los pendientes que se van a resolver juntos: un segundo clic espera y ya no los encuentra. @return list<int> los que siguen pendientes */
+    public static function reservar(int $pid, array $ids): array
+    {
+        $ids = array_filter(array_map('intval', $ids));
+        return $ids ? array_map('intval', array_column(self::filas('SELECT id FROM ' . static::TABLA_HALLAZGOS . " WHERE proyecto_id = $pid AND estado = 'pendiente' AND id IN (" . implode(',', $ids) . ') FOR UPDATE'), 'id')) : [];
+    }
+
+    /** Devuelve a pendiente sin tocar datos: los datos ya los regresó quien deshizo el caso completo */
+    public static function devolverPendientes(int $pid, array $ids): void
+    {
+        $ids = array_filter(array_map('intval', $ids));
+        if ($ids) self::db()->query('UPDATE ' . static::TABLA_HALLAZGOS . " SET estado = 'pendiente', antes_json = NULL, motivo_rechazo = '', resuelto_por = '', resuelto_en = NULL WHERE proyecto_id = $pid AND estado IN ('aceptada', 'obsoleta') AND id IN (" . implode(',', $ids) . ')');
     }
 
     /**
@@ -528,7 +584,7 @@ abstract class HallazgosIA
             if (!$h) { $fallos[$id] = 'El hallazgo no existe'; continue; }
             $sol = json_decode((string)$h['solucion_json'], true) ?: [];
             $accion = (string)($sol['accion'] ?? 'nota');
-            // Fechas, avance, duración y relaciones NUNCA se aplican en lote: exigen revisar el impacto.
+            // Lo que pide permiso (fechas, avance, duración, relaciones…) NUNCA se aplica en lote: exige revisar el impacto.
             if (!$permitirRiesgo && !self::accionSegura($accion)) { $omitidos[$id] = 'Requiere revisión individual (mueve el programa)'; continue; }
             [$bien, $msg] = self::aceptar($p, $id);
             if ($bien) $ok++; else $fallos[$id] = $msg;

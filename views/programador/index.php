@@ -55,7 +55,7 @@ $hoyPos = $min ? round((strtotime($r['hoy'] ?? date('Y-m-d')) - strtotime($min))
 
 <div class="ia-trust" role="note">
     <span class="ia-trust-icono"><i class="fa-solid fa-shield-halved"></i></span>
-    <p><strong>La IA propone; tú apruebas.</strong> Nada se aplica solo.</p>
+    <p><strong>La IA propone; tú apruebas.</strong> <?php echo s(\Classes\RiesgoIA::lema((int)$proyecto->id)); ?></p>
     <a href="/historial-cambios?proyecto=<?php echo $pidP; ?>">Ver historial de cambios →</a>
 </div>
 

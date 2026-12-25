@@ -115,7 +115,7 @@ HTML],
 </ol>
 <h4>Recorrido de la pantalla</h4>
 <ul>
-<li><strong>① Menú de Herramientas IA</strong>, agrupado: <em>Resultados y control</em> (Análisis inteligente), <em>Planeación</em> (Programador), <em>Ensamblador</em> (documentos y ordenar por fechas), <em>Revisión de datos</em> (Calidad de datos) y <em>Project Web</em> (atajos a páginas que no son IA, plegado). Junto a cada herramienta ves una marca de uso: <strong>al día</strong>, <strong>desactualizada</strong> o <strong>sin ejecutar</strong>.</li>
+<li><strong>① Menú de Herramientas IA</strong>, agrupado: <em>Resultados y control</em> (Decisiones), <em>Planeación</em> (Programador), <em>Ensamblador</em> (documentos y ordenar por fechas), <em>Revisión de datos</em> (Calidad de datos) y <em>Project Web</em> (atajos a páginas que no son IA, plegado). Junto a cada herramienta ves una marca de uso: <strong>al día</strong>, <strong>desactualizada</strong> o <strong>sin ejecutar</strong>.</li>
 <li><strong>② Panel</strong> de la herramienta elegida.</li>
 <li><strong>③ Ajustes</strong> (abajo del menú): Configuración de IA, Voz, Apariencia, Almacenamiento, Servidor y actualización y Desinstalar.</li>
 <li><strong>④ Chip de IA</strong> del encabezado: muestra la conexión activa; al pulsarlo abre tus <em>conexiones guardadas</em>.</li>
@@ -130,15 +130,19 @@ HTML],
 <li><em>Deshacer</em> regresa los datos como estaban; si alguien los cambió después, te avisa y no los pisa.</li>
 <li>No borra partidas, actividades ni proyectos: eso se hace en su pantalla.</li>
 </ul>
-<h4>Resolver pendientes de corrido</h4>
+<h4>Decisiones: una ronda y una sola lista</h4>
 <ol>
-<li>En <em>Análisis inteligente</em> pulsa <strong>Revisar ahora</strong> (reglas del sistema, unos segundos) o <strong>Revisar también con IA</strong>. La IA solo vuelve a leer lo que cambió desde la última vez; <em>Analizar todo</em> la obliga a leerlo completo.</li>
-<li><strong>Se pueden aplicar juntas:</strong> correcciones que no mueven el programa. Ábrelas para ver la lista y pulsa <em>Aplicar</em>.</li>
-<li><strong>Una por una:</strong> cada ficha enseña qué cambiaría. Con el teclado: <strong>A</strong> acepta, <strong>R</strong> rechaza (eliges el motivo con un número) y <strong>→</strong> pasa a la siguiente. <em>Deshacer la última</em> corrige un error.</li>
+<li>Pulsa <strong>Hacer ronda</strong>. Primero pasan las reglas del sistema y se retira lo que ya se corrigió o caducó; la lista se puede usar desde ese momento. Después la IA lee solo lo que cambió. Se puede cancelar sin perder lo encontrado, y sin conexión de IA termina igual, solo con las reglas. En <em>Opciones</em> puedes pedir que analice todo o que incluya el Programador.</li>
+<li><strong>Se pueden aplicar juntas:</strong> correcciones que no mueven el programa, por tipo de cambio. Ábrelas para ver la lista y pulsa <em>Aplicar</em>.</li>
+<li><strong>Caso por caso:</strong> todo lo de una misma actividad o material llega junto, de lo más urgente a lo menos y con el porqué: propuestas de IA, pendientes de obra (Seguimiento) y qué cambiaría si aceptas lo marcado. Si dos propuestas cambian el mismo dato, eliges una. Se aplica todo lo marcado o nada.</li>
+<li>Con el teclado: <strong>1 a 9</strong> marcan, <strong>A</strong> acepta, <strong>R</strong> rechaza (con motivo), <strong>P</strong> pospone 1, 3 o 7 días y <strong>→</strong> pasa al siguiente. <em>Deshacer la última</em> regresa el caso completo.</li>
+<li>Los pendientes de obra no se «aceptan»: se toman, se posponen o se abren, porque se resuelven en su módulo.</li>
 <li><strong>Observaciones:</strong> avisos que solo informan, al final para que no estorben.</li>
 </ol>
+<h4>Qué se aplica solo (tú lo eliges)</h4>
+<p>De entrada, nada. En <em>Centro de IA → Propuestas → Niveles de riesgo</em> puedes poner en <strong>Automático</strong> algunos cambios que no mueven el programa (estatus según el avance, fechas de la partida, fechas del MSR, nombres…). Se aplican <strong>solo al terminar una ronda que pediste</strong>, como máximo 50, y quedan en la auditoría. <em>Deshacer lo automático</em> los regresa y esa acción vuelve a «Simple». Fechas, duración, avance, relaciones, restricciones resueltas y material comprado no se pueden automatizar.</p>
 <h4>Vigilancia continua</h4>
-<p>En <em>Análisis inteligente</em> hay un interruptor de <strong>Vigilancia continua</strong>: con él activo, la app revisa el proyecto en segundo plano y te avisa con una notificación (por ejemplo, un material por vencer o una inconsistencia nueva). Se guarda al cambiarlo.</p>
+<p>Al pie de <em>Decisiones</em> hay un interruptor de <strong>Vigilancia continua</strong>: con él activo, la app revisa el proyecto en segundo plano y te avisa con una notificación (por ejemplo, un material por vencer o una inconsistencia nueva). Solo avisa: nunca aplica cambios.</p>
 <h4>Modo sin conexión</h4>
 <p>En <em>Ajustes → Modo sin conexión</em> (por equipo) puedes guardar páginas y encolar cambios de estado de renglones de órdenes de cambio; se suben solos al volver la red. Si alguien más cambió el mismo renglón, la app te pregunta si aplicas el tuyo o descartas.</p>
 <p class="manual-nota">Las <strong>claves de API</strong> se guardan cifradas en tu equipo y nunca en el servidor.</p>
@@ -195,7 +199,7 @@ HTML],
 <li>Pulsa <strong>✖ Rechazar</strong> si no procede; queda registrado y no vuelve a molestarte.</li>
 <li>Si te arrepientes, en <em>Auditoría de la IA</em> usa <strong>Revertir</strong> sobre esa entrada.</li>
 </ol>
-<p class="manual-nota">En la app de escritorio, <em>Análisis inteligente</em> muestra un resumen gráfico de propuestas pendientes por herramienta y severidad, junto con el historial.</p>
+<p class="manual-nota">En la app de escritorio, <em>Decisiones → Por tema</em> muestra un resumen gráfico de las propuestas pendientes por herramienta y severidad, y <em>Auditoría</em>, lo que ya se cambió.</p>
 HTML],
 
 ['id' => 'ia-nuevas', 'despues' => 'centro-ia', 'titulo' => 'IA: predicción, RFI, contradicciones y calidad', 'icono' => 'fa-brain', 'roles' => $admin, 'herr' => null, 'cuerpo' => <<<'HTML'

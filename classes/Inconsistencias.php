@@ -16,6 +16,7 @@ class Inconsistencias extends HallazgosIA
 
     protected const TABLA_CORRIDAS = 'inconsistencias_corridas';
     protected const TABLA_HALLAZGOS = 'inconsistencias';
+    protected const CATEGORIAS_AJENAS = ['avance_plano', 'clima', 'voz'];   // Mapa de avance, Clima y calendario, Comandos de voz
     protected const TABLA_LOTES = 'inconsistencias_lotes';
     protected const HERRAMIENTA = 'inconsistencias';
     protected const ENTIDAD_LOTES = 'actividades';
