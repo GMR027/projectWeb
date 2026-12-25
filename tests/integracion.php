@@ -1804,6 +1804,34 @@ if ($pidR > 0) {
     $ok('rechazar guarda el motivo', $okX && $db->query("SELECT motivo_rechazo m FROM inconsistencias WHERE id = $idM")->fetch_assoc()['m'] === 'dato_correcto');
     $db->query("DELETE FROM proyectos WHERE id = $pidQ");
 }
+// Un ensayo o una aceptación tiene su transacción: propagar por el monitoreo no debe confirmarla
+{
+    $db->query("INSERT INTO proyectos (usuario_id, nombre, codigo, fecha_inicio, fecha_fin, modo_dependencias) VALUES ({$u->id}, 'Tx CI', 'TX-CI', CURDATE(), CURDATE() + INTERVAL 200 DAY, 'apagado')");
+    $pidT = (int)$db->insert_id;
+    $proyT = Model\Proyecto::find($pidT);
+    $proyT->inicializarJornadaDefault();
+    $db->query("INSERT INTO partidas (proyecto_id, codigo, nombre, orden) VALUES ($pidT, '1', 'Tx', 1)");
+    $paT = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, fecha_fin, duracion_dias, orden) VALUES ($paT, '1.1', 'Previa', CURDATE() + INTERVAL 20 DAY, CURDATE() + INTERVAL 24 DAY, 5, 1)");
+    $t1 = (int)$db->insert_id;
+    $db->query("INSERT INTO actividades (partida_id, codigo, nombre, fecha_inicio, fecha_fin, duracion_dias, orden, recorrido_automatico) VALUES ($paT, '1.2', 'Sigue', CURDATE() + INTERVAL 30 DAY, CURDATE() + INTERVAL 34 DAY, 5, 2, 1)");
+    $t2 = (int)$db->insert_id;
+    $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id, tipo, retraso) VALUES ($pidT, $t1, $t2, 'FS', 0)");
+    $iniT = fn(int $a) => $db->query("SELECT fecha_inicio f FROM actividades WHERE id = $a")->fetch_assoc()['f'];
+    $moverT = fn() => $db->query("UPDATE actividades SET fecha_inicio = CURDATE() + INTERVAL 60 DAY, fecha_fin = CURDATE() + INTERVAL 64 DAY WHERE id = $t1");
+    $antesT = [$iniT($t1), $iniT($t2)];
+    $db->begin_transaction();
+    $moverT();
+    $nT = \Classes\Dependencias::propagar($proyT);
+    $dentroT = $iniT($t2);
+    $db->rollback();
+    $ok('propagar por el monitoreo dentro de una transacción no la confirma', $nT === 1 && $dentroT > $antesT[1] && [$iniT($t1), $iniT($t2)] === $antesT);
+    $moverT();
+    \Classes\Dependencias::propagar($proyT);
+    $ok('y fuera de una transacción sí guarda', $iniT($t2) === $dentroT);
+    $db->query("DELETE FROM proyectos WHERE id = $pidT");
+}
+
 // ---------- Recorrido automático de actividades vencidas sin iniciar ----------
 echo "Recorrido automático\n";
 $hoyRec = '2026-11-10';

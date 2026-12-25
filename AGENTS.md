@@ -157,6 +157,8 @@ PHP 8 MVC project para gestión de programas de obra con Gantt, calendario opera
 
 19. **Marcas de subactividad:** usa `marca_subactividad()` (`includes/funciones.php`), una flecha SVG incrustada. No uses el carácter `↳` en HTML/PDF: la fuente Inter servida no lo trae y Dompdf con Helvetica lo imprime como `?`. El Centro de Exportación envía `marcar_subactividades=0` para ocultar la marca en los archivos (en pantalla se sigue viendo); la opción está en `views/exportar/index.php` y se pasa con `BaseExporter::setMarcarSubactividades()`.
 
+20. **Transacciones anidadas:** en MySQL un `begin_transaction()` dentro de otro **confirma** el que estaba abierto (un ensayo dejaría de cancelarse). Lo que pueda llamarse desde una aceptación o un ensayo usa `AccesoDb::abrirTx()/confirmarTx()/cancelarTx()`, que crea un punto de guardado si ya hay una transacción.
+
 ## 🔍 Need to Verify?
 
 - Login: `http://localhost:8000/login` con `admin@po.local / admin123`

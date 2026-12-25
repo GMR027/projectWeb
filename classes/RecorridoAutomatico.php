@@ -103,8 +103,9 @@ class RecorridoAutomatico
         $q = $db->query("SELECT GET_LOCK('" . self::esc($lock) . "', 5)");
         if (!$q || (int)$q->fetch_row()[0] !== 1) return 0;
         $movidas = 0;
+        $propia = null;
         try {
-            $db->begin_transaction();
+            $propia = self::abrirTx();   // se llama desde ensayos y aceptaciones que ya tienen la suya
             $res = self::vacio();
             self::faseCascada($p, $hoy, $res, true, true);
             if ($res['cambios']) {
@@ -112,9 +113,9 @@ class RecorridoAutomatico
                 self::guardarLog($pid, $hoy, 'dependencia', $res);
                 $movidas = count($res['cambios']);
             }
-            $db->commit();
+            self::confirmarTx($propia);
         } catch (\Throwable $e) {
-            try { $db->rollback(); } catch (\Throwable $ignore) {}
+            if ($propia !== null) self::cancelarTx($propia);
             error_log('Monitoreo automático · dependencias: ' . $e->getMessage());
             $movidas = 0;
         } finally {
