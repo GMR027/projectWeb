@@ -60,7 +60,7 @@ foreach ($filas as $f) {
         $q = $db->query("SELECT * FROM conceptos_obra WHERE proyecto_id = $pid AND clave = '" . $db->real_escape_string(mb_substr($clave, 0, 60)) . "'");
         $concepto = $q ? $q->fetch_assoc() : null;
         if ($concepto && ((float)$concepto['precio_unitario'] !== $precio || (string)$concepto['unidad'] !== $unidad)) {
-            $avisos[] = "La clave «$clave» ya existía con otro precio o unidad; se reutilizó la del catálogo.";
+            $avisos[] = "La clave «{$clave}» ya existía con otro precio o unidad; se reutilizó la del catálogo.";
         }
     } else {
         $q = $db->query("SELECT * FROM conceptos_obra WHERE proyecto_id = $pid AND partida_id = $partidaId

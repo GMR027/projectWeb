@@ -118,7 +118,7 @@ foreach ($plan as $p) {
     foreach ($p['fusiones'] as $f) {
         print("    " . ($aplicar ? 'fusionar' : 'fusionaría') . " material {$f['material']}: renglón {$f['origen']} → {$f['destino']}\n");
     }
-    foreach ($p['partidas'] as $t) print("    " . ($aplicar ? 'registrar' : 'registraría') . " partida «$t»\n");
+    foreach ($p['partidas'] as $t) print("    " . ($aplicar ? 'registrar' : 'registraría') . " partida «{$t}»\n");
 }
 
 print("\nResumen: $totalFusiones copia(s) " . ($aplicar ? 'a fusionar' : 'por fusionar')

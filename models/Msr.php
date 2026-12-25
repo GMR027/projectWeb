@@ -266,14 +266,14 @@ class Msr extends ActiveRecord
                 continue;
             }
             if (mb_strlen($t) > 150) $errores[] = "El título «" . mb_substr($t, 0, 30) . "…» es demasiado largo (máx. 150)";
-            if (isset($vistos[mb_strtolower($t)])) $errores[] = "La partida «$t» está repetida";
+            if (isset($vistos[mb_strtolower($t)])) $errores[] = "La partida «{$t}» está repetida";
             $vistos[mb_strtolower($t)] = true;
             foreach ((array)($p['materiales'] ?? []) as $id) {
                 $id = (int)$id;
                 if ($id <= 0) continue;
                 if (isset($materiales[$id])) {
                     if (!isset($avisados[$id])) {
-                        $errores[] = "El mismo material no puede estar en «{$materiales[$id]}» y «$t»; cada material va en una sola partida.";
+                        $errores[] = "El mismo material no puede estar en «{$materiales[$id]}» y «{$t}»; cada material va en una sola partida.";
                         $avisados[$id] = true;
                     }
                     continue;
