@@ -29,6 +29,7 @@ class Seguimiento
         'punch' => ['titulo' => 'Punch pendiente', 'icono' => 'fa-list-check', 'herramienta' => 'punch'],
         'rfi' => ['titulo' => 'RFI pendiente', 'icono' => 'fa-circle-question', 'herramienta' => 'rfi'],
         'cambio' => ['titulo' => 'Orden de cambio', 'icono' => 'fa-file-signature', 'herramienta' => 'cambios'],
+        'vplan_nota' => ['titulo' => 'Nota del plano vencida', 'icono' => 'fa-note-sticky', 'herramienta' => 'vplan'],
     ];
 
     public const ESTADOS = [
@@ -361,6 +362,26 @@ class Seguimiento
                     'vence' => $vence,
                     'responsable' => (string)($f['responsable'] ?? ''),
                     'url' => '/punch/ver?proyecto=' . $pid . '&id=' . (int)$f['id'],
+                ]);
+            }
+        }
+
+        // 7b) Notas del Vplan pendientes con la fecha límite vencida. Solo de láminas visibles: la lista es la misma para todos
+        if (self::permite('vplan') && \Model\VplanNota::conSeguimiento()) {
+            $rows = self::filas("SELECT n.id, n.lamina_id, n.descripcion, n.responsable, n.fecha_limite, l.titulo
+                FROM vplan_notas n JOIN vplan_laminas l ON l.id = n.lamina_id" . \Model\VplanLamina::sqlVivas('l') . "
+                WHERE l.proyecto_id = $pid AND l.visible = 1 AND n.estado = 'pendiente' AND n.fecha_limite < '$hoy' ORDER BY n.fecha_limite, n.id");
+            foreach ($rows as $f) {
+                $vence = (string)$f['fecha_limite'];
+                self::agregar($items, [
+                    'clave' => 'vplan_nota:' . (int)$f['id'],
+                    'tipo' => 'vplan_nota', 'ref_id' => (int)$f['id'],
+                    'titulo' => mb_strimwidth(preg_replace('/\s+/u', ' ', trim((string)$f['descripcion'])), 0, 180, '…'),
+                    'detalle' => 'Lámina «' . $f['titulo'] . '» · límite vencido el ' . self::fecha($vence) . ' (' . self::diasTexto(self::diasVencido($vence)) . ')',
+                    'severidad' => 'aviso',
+                    'vence' => $vence,
+                    'responsable' => (string)$f['responsable'],
+                    'url' => '/vplan/ver?proyecto=' . $pid . '&id=' . (int)$f['lamina_id'] . '&nota=' . (int)$f['id'],
                 ]);
             }
         }

@@ -105,7 +105,8 @@ body[data-vista='vplan-ver'][data-modo-lienzo='dibujar'] #vp-shell { display: no
     b { display: -webkit-box; font-size: 1.15rem; line-height: 1.25; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     small { color: var(--text-muted); font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } } }
 .vp-nav-mini { position: relative; display: block; width: 100%; min-width: 0; }
-.vp-nav-oculta { position: absolute; top: .35rem; right: .35rem; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 99rem; background: rgba(190, 18, 60, .92); color: #fff; font-size: .95rem; box-shadow: 0 2px 8px rgba(2, 6, 23, .28); }
+.vp-nav-oculta:not(.vp-shell) {   // insignia de la miniatura; .vp-shell usa la misma clase cuando el panel está oculto
+  position: absolute; top: .35rem; right: .35rem; display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 99rem; background: rgba(190, 18, 60, .92); color: #fff; font-size: .95rem; box-shadow: 0 2px 8px rgba(2, 6, 23, .28); }
 .vp-nav-nueva { width: 100%; }
 .vp-nav-abrir { width: 3.8rem; height: 3.8rem; border: 1px solid var(--border); border-radius: .8rem; background: var(--surface); color: var(--text); cursor: pointer; position: sticky; top: calc(var(--pw-appbar-h) + 1.6rem);
   &:hover { background: var(--surface-hover); } &[hidden] { display: none; } }
@@ -622,6 +623,99 @@ body.vp-arrastrando { user-select: none; cursor: grabbing; }
 .vp-tactil tr[data-actividad] { cursor: pointer; }
 tr.vp-fila-sel { outline: 2px solid var(--vplan-acento); outline-offset: -2px; }
 
+// Plano ↔ tabla: zonas invisibles sobre las marcas ligadas a una tarea; se encienden al señalar su renglón (y al revés)
+.vp-zonas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.vp-zona {
+  pointer-events: none; fill: transparent; stroke: transparent; stroke-width: 6; vector-effect: non-scaling-stroke;
+  > * { vector-effect: non-scaling-stroke; }
+  .vp-zona-linea { fill: none; stroke-width: 18; }
+  &.vp-zona-on { stroke: #ff3d00; fill: rgba(255, 61, 0, .16); > .vp-zona-linea { fill: none; stroke-width: 9; stroke-opacity: .75; } }
+}
+.vp-sheet:not(.vp-diseno) .vp-zona { pointer-events: all; cursor: pointer; .vp-zona-linea { pointer-events: stroke; } }
+.vp-lk-wrap .vp-lk { z-index: 2; }
+tr.vp-fila-plano > td { box-shadow: inset 0 2px 0 #ff3d00, inset 0 -2px 0 #ff3d00; }
+td.vp-mal { color: #dc2626; font-weight: 700; }
+.vp-filtro-marca { opacity: .7; font-size: .8em; cursor: help; }
+.vp-filtro {
+  > summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
+  label.text-sm { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; }
+}
+
+// Reportar desde el plano: elegir el punto y llenar la ficha
+.vp-punto-aviso {
+  position: fixed; left: 50%; bottom: 2.4rem; transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 1.2rem; max-width: calc(100vw - 2.4rem);
+  padding: 1rem 1.6rem; border-radius: 99rem; background: var(--text); color: var(--surface); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .35);
+  button { border: 0; background: transparent; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 3.2rem; }
+}
+body.vp-eligiendo-punto .vp-plano-ajuste { cursor: crosshair; outline: 3px dashed var(--vplan-acento); outline-offset: 2px; }
+body.vp-eligiendo-punto .vp-sheet :is(.vp-zona, .vp-lk, .vp-plano-esq) { pointer-events: none; }
+.vp-punto-form {
+  display: grid; gap: 1.2rem;
+  label { display: grid; gap: .4rem; font-weight: 600; }
+  > *, label { min-width: 0; }
+  input, select, textarea { width: 100%; min-width: 0; min-height: 4.4rem; }
+  input[type=file] { overflow: hidden; }
+  .vp-punto-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; @media (max-width: 30rem) { grid-template-columns: 1fr; } }
+  [hidden] { display: none !important; }
+}
+.vp-punto-tipos {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem;
+  button { display: grid; justify-items: center; gap: .4rem; min-height: 6rem; padding: .8rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
+  button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); font-weight: 700; }
+}
+.vp-punto-error { color: #dc2626; font-weight: 600; margin: 0; }
+
+// Notas con seguimiento y su pin sobre el plano
+.vp-nota-datos {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; margin-top: .8rem; color: var(--text-muted); font-size: 1.3rem;
+  .vp-nota-ir { border: 0; background: none; color: var(--primary-ink, var(--primary)); font: inherit; cursor: pointer; padding: .4rem 0; min-height: 3.2rem; }
+}
+.vp-nota-chip { padding: .2rem .9rem; border-radius: 99rem; border: 1px solid currentColor; font-weight: 700; }
+.vp-nota-chip.vp-nota-pendiente { color: var(--warning-ink); }
+.vp-nota-chip.vp-nota-resuelta { color: var(--success-ink, var(--success)); }
+.vp-nota-chip.vp-nota-vencida { color: #dc2626; }
+.vp-nota-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0 1.2rem; }
+.vp-nota-punto { display: flex; flex-wrap: wrap; gap: .8rem; }
+.vp-nota-pin {
+  position: absolute; z-index: 6; transform: translate(-50%, -50%); width: 2.8rem; height: 2.8rem; padding: 0; display: grid; place-items: center; cursor: pointer;
+  border: 2px solid #fff; border-radius: .6rem; background: #f59e0b; color: #1f2937; box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .4); font-size: 1.3rem;
+  &.vp-nota-vencida { background: #dc2626; color: #fff; }
+  @media (pointer: coarse) { &::after { content: ''; position: absolute; inset: -.9rem; } }
+}
+.vp-sheet.vp-diseno .vp-nota-pin { display: none; }
+body.vp-eligiendo-punto .vp-nota-pin { pointer-events: none; opacity: .5; }
+.vp-nota-foco { outline: 3px solid var(--primary); outline-offset: 3px; }
+.vp-mat-num { pointer-events: none; }
+
+// Crear en lote, aplicar diseño y plantillas (gestor de un Vplan)
+.vp-lote {
+  display: grid; gap: 1rem; margin-bottom: 1.6rem;
+  > .card { padding: 0; margin: 0; }
+  summary { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem; padding: 1.2rem 1.6rem; cursor: pointer; min-height: 4.4rem; i { color: var(--primary); } }
+  details[open] > summary { border-bottom: 1px solid var(--border); }
+}
+.vp-lote-form {
+  display: grid; gap: 1.4rem; padding: 1.6rem; max-width: 72rem; justify-items: start;
+  > * { min-width: 0; margin: 0; } .campo { width: 100%; }
+  fieldset { border: 1px solid var(--border); border-radius: .8rem; padding: 1rem 1.2rem; min-width: 0; }
+  legend { padding: 0 .6rem; font-weight: 600; }
+}
+.vp-lote-lista {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap: .2rem 1.6rem; max-height: 26rem; overflow-y: auto; margin: .6rem 0;
+  label { display: flex; align-items: center; gap: .8rem; min-height: 3.6rem; min-width: 0; overflow-wrap: anywhere; font-weight: 400; }
+  input, .mono { flex: none; }
+}
+.vp-lote-todas { display: inline-flex; align-items: center; gap: .8rem; font-weight: 600; }
+.vp-pl-nueva { padding-bottom: 0; }
+.vp-pl-lista { list-style: none; margin: 0; padding: 1rem 1.6rem 1.6rem; li { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; padding: .8rem 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; } li:first-child { border-top: 0; } }
+#vp-pl-error { margin: 1rem 1.6rem 0; }
+.vp-mat-tabla { .num { text-align: right; font-variant-numeric: tabular-nums; } .vp-mat-partida th { text-align: left; padding: .8rem 1rem; background: var(--bg-tertiary); } }
+
+// Acomodar: recuadro de selección, varios bloques y pegar
+.vp-marco-sel { position: absolute; z-index: 9990; border: 1px dashed var(--primary); background: var(--primary-soft); pointer-events: none; }
+.vp-dis-pegar { width: 100%; margin: 0 0 1rem; &[hidden] { display: none; } }
+.vp-mat-cfg { label { display: flex; align-items: center; gap: .6rem; margin: .3rem 0; } fieldset { border: 0; padding: 0; margin: .8rem 0 0; } }
+
 // ============================================================
 // Visor táctil: franja de láminas y controles flotantes de zoom
 // ============================================================
@@ -1122,3 +1216,73 @@ body[data-vista^="vplan"] {
   .campo { margin-bottom: .6rem; &:last-child { margin-bottom: 0; } }
   small { font-weight: 400; }
 }
+
+// ---------- Papelera (láminas y Vplan eliminados) ----------
+.vp-papelera { margin-top: 1.6rem;
+  > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; min-height: 3.6rem; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } } }
+.vp-papelera-lista { margin: 1.2rem 0; padding: 0; list-style: none;
+  li { display: flex; flex-wrap: wrap; align-items: center; gap: 1.2rem; padding: 1rem 0; border-top: 1px solid var(--border); } }
+.vp-papelera-img { flex: none; display: grid; place-items: center; width: 7.2rem; height: 4.8rem; overflow: hidden; border-radius: .6rem; background: var(--surface-hover); color: var(--text-muted);
+  img { width: 100%; height: 100%; object-fit: cover; } }
+.vp-papelera-txt { flex: 1 1 18rem; min-width: 0; b, small { display: block; overflow-wrap: anywhere; } }
+.vp-papelera-acc { display: flex; flex-wrap: wrap; gap: .6rem; form { margin: 0; } }
+.vp-papelera-vaciar { margin: 0; text-align: right; }
+.vp-marcas-plano { margin: .8rem 0; padding: .8rem 1rem; border: 1px solid var(--border); border-radius: .6rem; label { display: block; } p { margin: .6rem 0 0; color: var(--warning-ink); } &[hidden] { display: none; } }
+
+// ---------- Elegir plano (equipo, PDF o Archivo) y revisiones ----------
+.vp-elegir { width: min(64rem, calc(100vw - 2.4rem)); max-height: calc(100dvh - 2.4rem); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--border); border-radius: 1.2rem; background: var(--surface); color: var(--text); box-shadow: 0 2.4rem 6rem -2rem rgba(2, 6, 23, .6);
+  &::backdrop { background: rgba(2, 6, 23, .6); }
+  > * { margin-inline: 1.6rem; }
+  > header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block: 1.2rem .8rem; h3 { margin: 0; } }
+  > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .8rem; margin-block: 1.2rem 1.6rem; }
+  h4 { margin: 1.4rem 0 .6rem; }
+  [hidden] { display: none; } }
+.vp-el-x { display: grid; place-items: center; width: 4.4rem; height: 4.4rem; margin-right: -1rem; border: 0; border-radius: .8rem; background: none; color: var(--text-muted); font-size: 1.6rem; cursor: pointer; &:hover { background: var(--surface-hover); color: var(--text); } }
+.vp-el-drop { display: grid; justify-items: center; gap: .4rem; width: 100%; padding: 2rem 1.2rem; border: 2px dashed var(--border); border-radius: 1rem; background: none; color: var(--text); font: inherit; cursor: pointer; i { color: var(--primary-ink); font-size: 2.4rem; } span { color: var(--text-muted); font-size: 1.2rem; } &:hover { border-color: var(--primary); background: var(--primary-soft); } }
+.vp-el-busca { width: 100%; }
+.vp-el-lista { max-height: 28rem; margin: .8rem 0 0; padding: 0; overflow: auto; list-style: none; border: 1px solid var(--border); border-radius: .8rem;
+  li + li { border-top: 1px solid var(--border); } li:not(:has(button)) { padding: 1rem 1.2rem; }
+  button { display: flex; align-items: center; gap: 1rem; width: 100%; min-height: 4.4rem; padding: .6rem 1.2rem; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; i { flex: none; color: var(--primary-ink); } span { flex: 1; min-width: 0; overflow-wrap: anywhere; } small { flex: none; max-width: 35%; color: var(--text-muted); } &:hover { background: var(--surface-hover); } } }
+.vp-el-nom { margin: 0 0 .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.vp-el-vista { position: relative; display: grid; place-items: center; min-height: 20rem; padding: .8rem; border-radius: .8rem; background: var(--bg-tertiary); canvas { max-width: 100%; max-height: 52dvh; background: #fff; } }
+.vp-el-carga { position: absolute; padding: .4rem 1rem; border-radius: 2rem; background: var(--surface); color: var(--text-muted); font-size: 1.2rem; }
+.vp-el-pag { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; label { display: inline-flex; align-items: center; gap: .6rem; margin: 0; } input { width: 7rem; text-align: center; } }
+.vp-el-error { padding: .8rem 1.2rem; border: 1px solid var(--error); border-radius: .8rem; color: var(--error-ink, var(--error)); }
+.vp-plano-origen { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .6rem; small { flex: 1 1 16rem; overflow-wrap: anywhere; } }
+.vp-plano-sel { padding-right: .4rem !important; select { max-width: 18rem; min-height: 2.8rem; padding: 0 .6rem; border: 0; background: transparent; color: inherit; font: inherit; } select option { color: var(--text); background: var(--surface); } }
+.vp-rev { width: min(76rem, calc(100vw - 2.4rem)); form p { margin: 0 0 .8rem; } }
+.vp-rev-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; label { flex: 1 1 24rem; margin: 0; &:first-child { flex: 0 1 11rem; } } input { width: 100%; } }
+.vp-rev-lista { margin-block: 1.4rem 1.6rem; padding: 0; list-style: none; li { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--border); } p { margin: .3rem 0 0; } }
+.vp-rev-txt { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; small { display: block; color: var(--text-muted); } }
+.vp-rev-acc { display: flex; flex-wrap: wrap; gap: .6rem; }
+.vp-rev-chip { display: inline-block; padding: .1rem .8rem; border: 1px solid var(--primary-line); border-radius: 2rem; background: var(--primary-soft); font-size: 1.1rem; }
+.vp-rev-chip-av { border-color: var(--warning); background: none; color: var(--warning-ink); }
+.vp-rev-copia b { font-weight: 500; }
+
+// Bloque QR, aviso al escanearlo y presentación a pantalla completa
+.vp-qr { width: 100%; height: 100%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
+  span { display: block; flex: none; } svg { display: block; width: 100%; height: 100%; }
+  small { color: #000; line-height: 1.35; white-space: nowrap; } }
+.alerta a.btn-primary { color: var(--on-primary); text-decoration: none; }
+.vp-aviso-qr { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem 1.4rem; }
+.vp-descargar summary { min-width: 3.6rem; justify-content: center; }
+.vp-pre { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; background: #0b1120; }
+.vp-pre-hoja { flex: 1; min-height: 0; margin: 1rem 1rem 0; display: flex; overflow: hidden; touch-action: none; transition: opacity .15s;
+  &.vp-pre-zoom { overflow: auto; touch-action: pan-x pan-y; }
+  &[aria-busy] { opacity: .45; } }
+.vp-pre-lienzo { position: relative; flex: none; margin: auto; overflow: hidden; border-radius: .4rem; box-shadow: 0 1rem 4rem rgba(0, 0, 0, .6);
+  .vp-sheet { position: absolute; left: 0; top: 0; margin: 0; border-radius: 0; transform-origin: 0 0; } }
+.vp-pre-error { color: #e2e8f0; font-size: 1.6rem; }
+.vp-pre-barra { flex: none; display: flex; align-items: center; gap: .8rem; padding: .8rem 1.4rem; padding-bottom: max(.8rem, env(safe-area-inset-bottom)); color: #e2e8f0;
+  button { width: 4.4rem; height: 4.4rem; border: 1px solid rgba(148, 163, 184, .35); border-radius: .8rem; background: transparent; color: inherit; font-size: 1.5rem; cursor: pointer;
+    &:hover:not(:disabled), &:focus-visible { background: rgba(148, 163, 184, .2); } &:disabled { opacity: .35; cursor: default; } }
+  .vp-pre-num { min-width: 6rem; text-align: center; font-size: 1.3rem; }
+  .vp-pre-tit { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.4rem; font-weight: 600; } }
+@media (max-width: 48rem) {
+  .vp-pre-barra { flex-wrap: wrap; gap: .4rem; padding-inline: .8rem;
+    button { flex: 1 1 0; min-width: 0; max-width: 6rem; } .vp-pre-num { min-width: 4.6rem; }
+    .vp-pre-tit { order: -1; flex: 1 0 100%; text-align: center; } }
+}
+.vp-local { margin: -.6rem 0 1.4rem; font-size: 1.2rem; color: var(--text-muted); }
+.vp-guardadas-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr)); gap: .8rem;
+  .btn { justify-content: flex-start; text-align: left; white-space: normal; } }

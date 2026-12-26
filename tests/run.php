@@ -38,6 +38,40 @@ $errorFondo = strpos($crearGrafico, 'id="gr-error-fondo"');
 $ok('el pie del asistente queda fuera del paso 3 (si no, «Siguiente» no se ve)', $cierrePaso3 !== false && $pieAsistente !== false && $cierrePaso3 < $pieAsistente);
 $ok('las alertas del servidor quedan fuera del paso oculto', $errorFondo !== false && $cierrePaso3 !== false && $errorFondo > $cierrePaso3);
 
+echo "Vplan: cambiar el plano conserva las marcas\n";
+$marcasPl = json_encode(['v' => 2, 'w' => 1000, 'h' => 500, 'escala' => ['mmPorPx' => 10, 'unit' => 'm'], 'guides' => [['eje' => 'v', 'pos' => 100], ['eje' => 'h', 'pos' => 50]], 'layers' => [], 'shapes' => [
+    ['id' => 'a', 'type' => 'rect', 'x' => 100, 'y' => 50, 'w' => 200, 'h' => 80, 'strokeWidth' => 4, 'rotation' => 30, 'opacity' => 100],
+    ['id' => 'b', 'type' => 'line', 'x' => 0, 'y' => 0, 'points' => [10, 20, 30, 40], 'strokeWidth' => 2],
+    ['id' => 'c', 'type' => 'escala', 'x' => 10, 'y' => 10, 'largo' => 5, 'div' => 4, 'fontSize' => 12]]]);
+$pl = json_decode(\Classes\VplanPlano::escalar($marcasPl, 2000, 1000), true);
+$ok('a doble resolución, medidas y puntos se duplican', $pl['shapes'][0]['x'] == 200 && $pl['shapes'][0]['w'] == 400 && $pl['shapes'][0]['strokeWidth'] == 8 && $pl['shapes'][1]['points'] == [20, 40, 60, 80] && $pl['w'] == 2000);
+$ok('giro, opacidad y largo real no cambian', $pl['shapes'][0]['rotation'] === 30 && $pl['shapes'][0]['opacity'] === 100 && $pl['shapes'][2]['largo'] === 5 && $pl['shapes'][2]['div'] === 4);
+$ok('la calibración sigue midiendo lo mismo', abs(20 * $pl['escala']['mmPorPx'] - 10 * 10) < 1e-9 && $pl['guides'][0]['pos'] == 200);
+$pl2 = json_decode(\Classes\VplanPlano::escalar($marcasPl, 1000, 1000), true);
+$ok('con otra proporción se centra sin deformar', $pl2['shapes'][0]['w'] == 200 && $pl2['shapes'][0]['h'] == 80 && $pl2['shapes'][0]['x'] == 100 && $pl2['shapes'][0]['y'] == 300 && $pl2['guides'][1]['pos'] == 300);
+$ok('distingue el mismo plano de otro con distinta proporción', \Classes\VplanPlano::mismaProporcion(1000, 500, 2000, 1010) && !\Classes\VplanPlano::mismaProporcion(1000, 500, 1000, 700));
+$ok('unas marcas dañadas no se convierten', \Classes\VplanPlano::escalar('{', 10, 10) === null);
+$ok('los colores de avance se detectan solo si una marca los usa', Vplan::usaColoresDeAvance('{"shapes":[{"actividad_id":3}]}') && !Vplan::usaColoresDeAvance('{"shapes":[{"actividad_id":null},{"actividad_id":3,"material":{"items":[1]}}]}'));
+$esquemaVp = (string)file_get_contents(__DIR__ . '/../database/schema.sql');
+$faltanUsos = array_filter(\Classes\VplanArchivos::USOS, fn($u) => !preg_match('/CREATE TABLE (?:IF NOT EXISTS )?' . $u[0] . ' \((?:(?!ENGINE=).)*?\n\s+' . $u[1] . ' /s', $esquemaVp));
+$ok('la limpieza de imágenes consulta columnas que existen', $faltanUsos === [], implode(', ', array_map(fn($u) => $u[0] . '.' . $u[1], $faltanUsos)));
+$sinFiltro = [];
+foreach (array_merge(glob(__DIR__ . '/../classes/*.php'), glob(__DIR__ . '/../controllers/*.php')) as $fVp) {
+    if (in_array(basename($fVp), ['VplanPapelera.php', 'VplanArchivos.php', 'VplanRevisiones.php', 'Media.php'], true)) continue;
+    foreach (file($fVp) as $nVp => $lnVp) if (preg_match('/FROM vplan_laminas|JOIN vplan_laminas/', $lnVp) && !str_contains($lnVp, 'sqlVivas')) $sinFiltro[] = basename($fVp) . ':' . ($nVp + 1);
+}
+$ok('las consultas directas a las láminas dejan fuera la papelera', $sinFiltro === [], implode(', ', $sinFiltro));
+$ok('la insignia de lámina oculta no afecta a la hoja cuando se oculta el panel', !preg_match('/(^|[,}\s])\.vp-nav-oculta\s*[{,]/', (string)file_get_contents(__DIR__ . '/../public/build/css/paginas/vplan.css')));
+$ok('el código de la siguiente revisión', array_map([\Classes\VplanRevisiones::class, 'siguiente'], ['', 'A', 'Z', '3', 'R09', 'P-B']) === ['A', 'B', 'AA', '4', 'R10', 'P-C']);
+$ok('una revisión declara los archivos que usa y cuáles son copias propias', \Classes\VplanRevisiones::archivos('{"lamina":{"plano":"p.png","marcas_png":"m.png"},"planos":{"4":{"plano":"q.png","marcas_png":"n.png"}}}') === ['m.png', 'p.png', 'n.png', 'q.png'] && \Classes\VplanRevisiones::archivos('{"lamina":{"plano":"p.png","marcas_png":"m.png"}}', true) === ['m.png']);
+if (\Classes\PdfRaster::disponible()) {
+    $dp = new \Dompdf\Dompdf(); $dp->loadHtml('<p>uno</p><div style="page-break-before:always">dos</div>'); $dp->setPaper([0, 0, 400, 200]); $dp->render();
+    $pdfPl = tempnam(sys_get_temp_dir(), 'vpl'); file_put_contents($pdfPl, $dp->output());
+    $pg = \Classes\PdfRaster::pagina($pdfPl, 2, 800);
+    $ok('un PDF se convierte por la página pedida y una inexistente no', $pg && getimagesize($pg)[0] === 800 && \Classes\PdfRaster::pagina($pdfPl, 9, 800) === null);
+    @unlink($pdfPl); if ($pg) @unlink($pg);
+}
+
 echo "Vplan::coloresDeSimbologia\n";
 $formasSim = [
     ['id' => 'sd1', 'type' => 'rect', 'x' => 10, 'y' => 10, 'w' => 1180, 'h' => 680, 'fill' => '#ffffff', 'fillAlpha' => 100],
@@ -2919,7 +2953,7 @@ $ok('el motor deriva las fuentes del núcleo y guarda seguimiento con historial'
     && str_contains($seg, "'reabierto'")
     && str_contains($seg, "'descartado'"));
 $ok('los tipos y estados del seguimiento son consistentes y activos solo los vigentes',
-    count(\Classes\Seguimiento::TIPOS) === 10
+    count(\Classes\Seguimiento::TIPOS) === 11
     && isset(\Classes\Seguimiento::ESTADOS['pendiente'], \Classes\Seguimiento::ESTADOS['en_atencion'], \Classes\Seguimiento::ESTADOS['pospuesto'], \Classes\Seguimiento::ESTADOS['descartado'], \Classes\Seguimiento::ESTADOS['resuelto'])
     && \Classes\Seguimiento::diasVencido(date('Y-m-d', strtotime('-2 days'))) === 2
     && \Classes\Seguimiento::diasVencido(date('Y-m-d')) === 0
@@ -2962,6 +2996,49 @@ $ok('los estilos del seguimiento están en su hoja y compilados',
     && str_contains($asset('src/scss/paginas/_administracion.scss'), 'body[data-vista^="seguimiento"]')
     && str_contains($asset('src/scss/app.scss'), "paginas/seguimiento")
     && is_file(__DIR__ . '/../public/build/css/paginas/seguimiento.css'));
+
+echo "Vplan: productividad\n";
+$MM = \Classes\MaterialesMedidas::class;
+$ok('longitud y área de las marcas', $MM::geometria(['type' => 'line', 'points' => [0, 0, 30, 40, 30, 50]]) === [60.0, null] && $MM::geometria(['type' => 'polygon', 'points' => [0, 0, 10, 0, 10, 10, 0, 10]]) === [null, 100.0]
+    && $MM::geometria(['type' => 'rect', 'w' => -5, 'h' => 4]) === [null, 20.0] && $MM::geometria(['type' => 'text']) === [null, null]);
+$mmD = $MM::deMarcas([json_encode(['escala' => ['unit' => 'm', 'mmPorPx' => 10], 'shapes' => [['type' => 'line', 'points' => [0, 0, 100, 0], 'actividad_id' => 5], ['type' => 'rect', 'w' => 100, 'h' => 100, 'actividad_id' => 5]]]),
+    json_encode(['shapes' => [['type' => 'line', 'points' => [0, 0, 9, 0], 'actividad_id' => 5]]])])['a5'];
+$ok('cada plano mide con su escala y lo no calibrado se avisa', $MM::largo($mmD) === '1.00 m' && $MM::area($mmD) === '1.00 m²' && $mmD['sin'] === 1);
+$ok('una escala en pulgadas da pies', $MM::largo(['largo' => 3048.0, 'area' => 0, 'sin' => 0, 'pulgadas' => true]) === '10.0 ft');
+$mmE = $MM::etiquetas(json_encode(['layers' => [['id' => 'o', 'visible' => false]], 'shapes' => [['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'actividad_id' => 5], ['type' => 'rect', 'x' => 50, 'y' => 50, 'w' => 9, 'h' => 9, 'actividad_id' => 5, 'layer' => 'o'],
+    ['type' => 'rect', 'x' => 50, 'y' => 50, 'w' => 9, 'h' => 9, 'actividad_id' => 6]]]), ['a5' => 3], 1000, 800);
+$ok('el número del material va en sus marcas visibles y no se corta en el borde', count($mmE) === 1 && $mmE[0]['texto'] === 'M-03' && $mmE[0]['x'] > $MM::anchoRotulo($mmE[0]) / 2 && $mmE[0]['y'] > $mmE[0]['fs'] / 2);
+$ok('la configuración de la tabla de materiales se limpia', $MM::config('{"numerar":1,"ocultas":["Estatus",["x"],"Estatus"]}') === ['numerar' => true, 'medidas' => false, 'ocultas' => ['Estatus']] && $MM::config(null)['ocultas'] === []);
+$ok('cada bloque de tareas puede llevar sus recovery', \Classes\VplanDiseno::recoveryDe([], 2) === 2 && \Classes\VplanDiseno::recoveryDe(['recovery' => 0], 2) === 0 && \Classes\VplanDiseno::recoveryDe(['recovery' => 99], 2) === \Model\VplanLamina::MAX_RECOVERY);
+$ok('la migración de productividad está en el esquema y en el script del clúster', str_contains($asset('database/schema.sql'), 'CREATE TABLE vplan_plantillas') && str_contains($asset('database/aplicar_migraciones_cluster.sh'), 'migracion_vplan_productividad.sql')
+    && str_contains($asset('classes/VplanArchivos.php'), "'vplan_plantillas', 'datos_json'"));
+$ok('Acomodar: varios bloques, alinear y portapapeles por proyecto', str_contains($asset('public/vendor/vplan-diseno.js'), "'vp-portapapeles-' + D.proyecto") && str_contains($asset('public/vendor/vplan-diseno.js'), 'function acomodarVarios') && str_contains($asset('views/vplan/_diseno-panel.php'), 'id="vp-dis-varios"')
+    && str_contains($asset('public/vendor/vplan-editor.js'), "'vp-marcas-' + (C.modo"));
+
+echo "Vplan: compartir\n";
+$ok('el QR es un cuadro con su margen y sus tres marcas', \Classes\VplanQr::disponible() && ($qrM = \Classes\VplanQr::matriz('https://ejemplo.test/vplan/qr?l=1&r=0&v=abc123&d=20261226')) && count($qrM) === count($qrM[0]) && !in_array(true, $qrM[2], true) && $qrM[3][3] && $qrM[3][count($qrM) - 4] && $qrM[count($qrM) - 4][3] && !$qrM[count($qrM) - 4][count($qrM) - 4 - 6]);
+$qrT = \Classes\VplanQr::medidas(35, 39, 'Rev. A · Verifica si es la vigente');
+$ok('el código cabe en su bloque con o sin texto', $qrT['lado'] <= 35 && $qrT['lado'] + $qrT['letra'] * 1.35 <= 39 && \Classes\VplanQr::medidas(20, 60, '') === ['lado' => 20.0, 'letra' => 0.0]);
+$tbX = \Classes\Exportadores\VplanTablasExporter::class;
+$ok('fechas, porcentajes y números salen como valores; los códigos no', $tbX::valor('25/12/2026')[1] === 'dd/mm/yyyy' && $tbX::valor('25/12/26')[0] === $tbX::valor('25/12/2026')[0] && $tbX::valor('45%') === [0.45, '0%'] && $tbX::valor('12.5')[0] === 12.5
+    && $tbX::valor('007')[0] === null && $tbX::valor('1.2.3')[0] === null && $tbX::valor('31/02/2026')[0] === null && $tbX::valor('')[0] === null);
+$tbT = $tbX::tablasDe('<div class="vp-blk vp-b-tareas"><table><thead><tr><th colspan="3">Muro ñ</th></tr><tr><th rowspan="2">N</th><th class="no-print">x</th><th colspan="2">Fechas</th></tr><tr><th>A</th><th>B</th></tr></thead><tbody><tr><td>1</td><td><span class="vp-rombo"><b>1</b></span><span class="vp-rombo"><b>2</b></span></td><td>a<br>b</td></tr></tbody></table></div><div class="vp-blk vp-b-cajetin"><table><tr><td>no</td></tr></table></div>');
+$ok('las tablas de la hoja conservan celdas unidas, rombos y saltos', count($tbT) === 1 && $tbT[0]['titulo'] === 'Muro ñ' && $tbT[0]['encabezados'] === 3 && array_keys($tbT[0]['filas'][2]) === [1, 2] && $tbT[0]['filas'][1][1]['cols'] === 2 && $tbT[0]['filas'][3][1]['texto'] === '1, 2' && $tbT[0]['filas'][3][2]['texto'] === "a\nb");
+$tkP = str_repeat('a', 40);
+$ok('la hoja del cliente lleva el token en las imágenes y no enlaza a la plataforma', \Classes\Enlaces::hojaPublica('<a class="vp-lk" href="/punch/ver?id=1"><img src="/uploads/vplan/x.png"></a><a href="/x">y</a>', $tkP) === '<span class="vp-lk"><img src="/uploads/vplan/x.png?t=' . $tkP . '"></span><span>y</span>');
+$ok('las láminas del enlace del cliente se marcan a propósito', in_array('laminas', \Classes\Enlaces::APAGADAS, true) && str_contains($asset('views/compartir/index.php'), 'Enlaces::APAGADAS') && !str_contains($asset('classes/Media.php'), 'proyectoDeToken'));
+$ok('quien solo ve también recibe la hoja al día', str_contains($asset('public/index.php'), "get('/api/vplan/hoja'") && preg_match('/function hojaParcial\(\)\s*\{\s*\$proyecto = proyecto_de_peticion\(\);/', $asset('controllers/VplanController.php')));
+
+echo "Vplan: sin conexión\n";
+$ok('la hoja sin conexión no lleva enlaces y conserva las clases', \Classes\Vplan::sinEnlaces('<a class="vp-lk" href="/punch/ver?id=1">P</a><a href="/x">y</a><abbr>z</abbr>') === '<span class="vp-lk">P</span><span>y</span><abbr>z</abbr>');
+$swV = $asset('public/sw-vplan.js');
+$offV = $asset('public/vendor/vplan-offline.js');
+$ok('el service worker y la página usan la misma copia y cerrar sesión la borra', str_contains($swV, "'pwvplan-1'") && str_contains($offV, "'pwvplan-1'") && str_contains($asset('src/js/offline.js'), "caches.delete('pwvplan-1')") && str_contains($asset('public/build/js/bundle.min.js'), 'pwvplan-1'));
+$ok('el service worker de láminas solo controla su página y no toca la API', str_contains($offV, 'scope: PAGINA') && str_contains($offV, "PAGINA = '/vplan/sin-conexion'") && str_contains($swV, "startsWith('/api/')") && !str_contains($swV, '.put('));
+$ok('los datos sin conexión piden acceso al proyecto y a Vplan', preg_match('/function datosSinConexion\(\).*?puede_ver_proyecto\(\$p\).*?herramienta_permitida\(\'vplan\'\).*?laminas\(true\)/s', $asset('controllers/VplanController.php')) === 1);
+$ok('la app Android baja la lámina solo si es visible y la obra es suya', preg_match('/function laminaGet\(\).*?\$l->visible.*?puede_ver_proyecto\(\$p\).*?herramienta_permitida\(\'vplan\'\)/s', $asset('classes/AppApi.php')) === 1 && str_contains($asset('classes/AppApi.php'), "'laminas' => self::laminas(\$pid)"));
+$verA = array_map(fn($f) => preg_match('/version"?\s*[=:]\s*"(\d+\.\d+\.\d+)"/', $asset($f), $m) ? $m[1] : $f, ['android/package.json', 'android/src-tauri/Cargo.toml', 'android/src-tauri/tauri.conf.json']);
+$ok('la app Android lleva la misma versión en sus tres archivos', count(array_unique($verA)) === 1, implode(', ', $verA));
 
 echo $fallos ? "\n$fallos prueba(s) fallaron\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

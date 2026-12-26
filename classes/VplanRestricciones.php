@@ -60,6 +60,11 @@ class VplanRestricciones
             $nodos = Vplan::nodosDeLamina($lamina, $proyecto, $bloques);
             $datos = Vplan::restriccionesDeNodos((int)$proyecto->id, $nodos);
             $activas = $datos['lista'];
+            if (Vplan::conFiltro($bloques)) {   // el rombo se conserva aunque el filtro lo esconda; el número es el que se ve en la hoja
+                $n = array_column(Vplan::restriccionesDeNodos((int)$proyecto->id, Vplan::nodosDeLamina($lamina, $proyecto, $bloques, true))['lista'], 'n', 'id');
+                foreach ($activas as &$r) $r['n'] = $n[(int)$r['id']] ?? $r['n'];
+                unset($r);
+            }
             $porId = [];
             foreach ($activas as $r) $porId[(int)$r['id']] = $r;
 
@@ -265,7 +270,7 @@ class VplanRestricciones
     }
 
     /** Tamaño del lienzo de una lámina (guardado en marcas_json o el del plano) */
-    public static function dimensiones(VplanLamina $lamina, ?array $d = null): array
+    public static function dimensiones(VplanLamina|\Model\VplanPlanoAdicional $lamina, ?array $d = null): array
     {
         $d ??= json_decode((string)$lamina->marcas_json, true) ?: [];
         $W = (float)($d['w'] ?? 0);
@@ -281,14 +286,16 @@ class VplanRestricciones
     /**
      * Rombos vinculados activos para pintar la capa dinámica en la vista y el PDF.
      * @param array $restriccionesActivas lista de Vplan::restriccionesDeNodos()['lista']
-     * @return array{w:float,h:float,marcas:array}
+     * @param array $ocultas ids de restricciones cuya tarea esconde el filtro de su tabla: su rombo automático no se pinta
+     * @return array{w:float,h:float,marcas:array,vivos:array} `vivos`: marcadores de punch, RFI, actividad o restricción con su estado de hoy
      */
-    public static function marcasDinamicas(VplanLamina $lamina, array $restriccionesActivas): array
+    public static function marcasDinamicas(VplanLamina|\Model\VplanPlanoAdicional $lamina, array $restriccionesActivas, array $ocultas = []): array
     {
+        $ocultas = array_flip(array_map('intval', $ocultas));
         $d = json_decode((string)($lamina->marcas_json ?? ''), true);
-        if (!is_array($d)) return ['w' => 0.0, 'h' => 0.0, 'marcas' => []];
+        if (!is_array($d)) return ['w' => 0.0, 'h' => 0.0, 'marcas' => [], 'vivos' => []];
         [$W, $H] = self::dimensiones($lamina, $d);
-        if ($W <= 0 || $H <= 0) return ['w' => 0.0, 'h' => 0.0, 'marcas' => []];
+        if ($W <= 0 || $H <= 0) return ['w' => 0.0, 'h' => 0.0, 'marcas' => [], 'vivos' => []];
         $porId = [];
         foreach ($restriccionesActivas as $r) $porId[(int)$r['id']] = $r;
         // Rombos manuales vinculados a restricciones activas de otra actividad de la obra (no están en la lista de la lámina)
@@ -309,7 +316,8 @@ class VplanRestricciones
             $rid = (int)($s['restr_id'] ?? 0);
             if ($rid <= 0 || (!isset($porId[$rid]) && !isset($extraActivas[$rid]))) continue;
             $auto = !empty($s['restr_auto']);
-            $n = $auto ? (int)$porId[$rid]['n'] : (int)($s['n'] ?? $porId[$rid]['n'] ?? 1);
+            if ($auto && isset($ocultas[$rid])) continue;
+            $n = $auto ? (int)($porId[$rid]['n'] ?? $s['n'] ?? 1) : (int)($s['n'] ?? $porId[$rid]['n'] ?? 1);
             $size = max(4.0, (float)($s['size'] ?? 20));
             $fill = self::color((string)($s['fill'] ?? ''), self::RELLENO);
             $stroke = self::color((string)($s['stroke'] ?? ''), self::BORDE);
@@ -322,7 +330,7 @@ class VplanRestricciones
                 'fillAlpha' => max(0.0, min(100.0, (float)($s['fillAlpha'] ?? 100))) / 100,
             ];
         }
-        return ['w' => $W, 'h' => $H, 'marcas' => $out];
+        return ['w' => $W, 'h' => $H, 'marcas' => $out, 'vivos' => MarcadoresVivos::deMarcas((int)$lamina->proyecto_id, $d)];
     }
 
     /** rgba() de un color #rrggbb con alfa 0..1 (para la capa dinámica HTML) */

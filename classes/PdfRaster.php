@@ -2,7 +2,7 @@
 
 namespace Classes;
 
-/** Convierte la primera página de un PDF en PNG con las herramientas del servidor (pdftoppm o Ghostscript) */
+/** Convierte una página de un PDF en PNG con las herramientas del servidor (pdftoppm o Ghostscript) */
 class PdfRaster
 {
     public static function esPdf(string $ruta): bool
@@ -18,19 +18,24 @@ class PdfRaster
         return ShellTools::disponible('pdftoppm') || ShellTools::disponible('gs');
     }
 
-    /** Devuelve la ruta de un PNG temporal con la página 1 (lado mayor ≈ $lado px) o null si no se pudo. Quien llama borra el archivo. */
     public static function primeraPagina(string $pdf, int $lado = 4000): ?string
     {
-        if (!self::esPdf($pdf)) return null;
+        return self::pagina($pdf, 1, $lado);
+    }
+
+    /** Devuelve la ruta de un PNG temporal con la página pedida (lado mayor ≈ $lado px) o null si no se pudo. Quien llama borra el archivo. */
+    public static function pagina(string $pdf, int $n, int $lado = 4000): ?string
+    {
+        if ($n < 1 || !self::esPdf($pdf)) return null;
         $base = tempnam(sys_get_temp_dir(), 'pdfr');
         @unlink($base);
         $out = $base . '.png';
         $ok = false;
         if (ShellTools::disponible('pdftoppm')) {
-            $ok = ShellTools::correr(['pdftoppm', '-png', '-f', '1', '-l', '1', '-singlefile', '-scale-to', (string)$lado, $pdf, $base]);
+            $ok = ShellTools::correr(['pdftoppm', '-png', '-f', (string)$n, '-l', (string)$n, '-singlefile', '-scale-to', (string)$lado, $pdf, $base]);
         }
         if (!$ok && ShellTools::disponible('gs')) {
-            $ok = ShellTools::correr(['gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-dFirstPage=1', '-dLastPage=1', '-sDEVICE=png16m', '-r150', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=' . $out, $pdf]);
+            $ok = ShellTools::correr(['gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-dFirstPage=' . $n, '-dLastPage=' . $n, '-sDEVICE=png16m', '-r150', '-dTextAlphaBits=4', '-dGraphicsAlphaBits=4', '-sOutputFile=' . $out, $pdf]);
         }
         if ($ok && is_file($out) && filesize($out) > 0) return $out;
         @unlink($out);

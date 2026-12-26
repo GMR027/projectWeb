@@ -1488,6 +1488,28 @@ fn descargar_archivo(
     Ok(destino.display().to_string())
 }
 
+/// Borra un documento descargado (la copia anterior de una lámina). `nombre` es solo el nombre, sin carpetas.
+#[tauri::command]
+fn borrar_archivo(app: tauri::AppHandle, nombre: String) -> Result<(), String> {
+    if nombre.is_empty()
+        || nombre.starts_with('.')
+        || !nombre.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return Err("Nombre de archivo no válido.".into());
+    }
+    let ruta = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("files")
+        .join("archivos")
+        .join(&nombre);
+    if ruta.is_file() {
+        fs::remove_file(&ruta).map_err(|e| format!("No se pudo borrar el archivo: {e}"))?;
+    }
+    Ok(())
+}
+
 /// Lee un archivo ya descargado en `files/archivos` y lo entrega a la app como bytes
 /// (visor PDF/imágenes). Solo acepta rutas dentro de esa carpeta.
 #[tauri::command]
@@ -1769,6 +1791,7 @@ pub fn run() {    let builder = tauri::Builder::default()
             descargar_apk,
             instalar_apk,
             leer_archivo,
+            borrar_archivo,
             abrir_herramienta_web
         ])
         .setup(|app| {

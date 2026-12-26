@@ -10,6 +10,8 @@ class VplanLamina extends ActiveRecord
     public $id, $proyecto_id, $paquete_id, $partida_id, $titulo, $supervisor, $ancho_mm, $alto_mm, $preset, $recovery_cols, $recovery_n, $restr_auto, $plano, $simbologia, $simbologia_grafico_id, $marcas_json, $marcas_png, $marcas_estados_hash, $materiales_tabla_id, $guias_json, $orden, $visible, $grupo;
     // Unión (solo lectura)
     public $partida_nombre;
+    // Las maneja su propio SQL (no `guardar()`): versión para avisar si dos personas editan, y papelera
+    public $version_marcas, $version_diseno, $eliminada_en, $eliminada_por;
 
     /** Máximo de columnas de Recovery en una lámina */
     public const MAX_RECOVERY = 6;
@@ -39,13 +41,71 @@ class VplanLamina extends ActiveRecord
         return self::$alertas;
     }
 
+    private static ?bool $conSeguridad = null;
+
+    /** ¿Está aplicada `migracion_vplan_seguridad.sql`? Sin ella todo funciona como antes (sin versiones ni papelera) */
+    public static function conSeguridad(): bool
+    {
+        if (self::$conSeguridad !== null) return self::$conSeguridad;
+        try {
+            $r = self::$db->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE()
+                AND ((table_name = 'vplan_laminas' AND column_name IN ('version_marcas','version_diseno','eliminada_en','eliminada_por'))
+                  OR (table_name = 'vplan_paquetes' AND column_name IN ('eliminada_en','eliminada_por'))
+                  OR (table_name = 'vplan_archivos_sueltos' AND column_name = 'archivo'))");
+            return self::$conSeguridad = (int)$r->fetch_row()[0] === 7;
+        } catch (\Throwable $e) {
+            return self::$conSeguridad = false;
+        }
+    }
+
+    /** Condición SQL que deja fuera lo que está en la papelera ('' sin la migración) */
+    public static function sqlVivas(string $alias = ''): string
+    {
+        return self::conSeguridad() ? ' AND ' . ($alias !== '' ? $alias . '.' : '') . 'eliminada_en IS NULL' : '';
+    }
+
+    /** Una lámina de la papelera no existe para el resto de la plataforma (usa `conPapelera()` para restaurarla o borrarla) */
+    public static function find($id)
+    {
+        $l = parent::find($id);
+        return $l && $l->eliminada_en ? null : $l;
+    }
+
+    public static function conPapelera(int $id): ?self
+    {
+        return parent::find($id) ?: null;
+    }
+
+    /**
+     * Reserva el siguiente número de versión antes de escribir. `$cual`: 'marcas' o 'diseno'; `$vista` es la versión que
+     * tenía quien guarda. Devuelve la nueva, o null si otra sesión guardó antes. La comparación y el aumento son una
+     * sola sentencia: dos guardados simultáneos no pueden ganar los dos.
+     */
+    public function reservarVersion(string $cual, string $vista, bool $forzar = false): ?int
+    {
+        if (!self::conSeguridad()) return 0;
+        $col = $cual === 'diseno' ? 'version_diseno' : 'version_marcas';
+        $id = (int)$this->id;
+        $cond = $forzar || $vista === '' ? '' : " AND $col = " . (int)$vista;
+        self::$db->query("UPDATE vplan_laminas SET $col = LAST_INSERT_ID($col + 1) WHERE id = $id$cond");
+        if (self::$db->affected_rows < 1) return null;
+        return $this->$col = (int)self::$db->insert_id;
+    }
+
+    /** Láminas del proyecto que están en la papelera, la más reciente primero */
+    public static function enPapelera(int $proyectoId): array
+    {
+        if (!self::conSeguridad()) return [];
+        return self::consultarSQL("SELECT * FROM vplan_laminas WHERE proyecto_id = $proyectoId AND eliminada_en IS NOT NULL ORDER BY eliminada_en DESC, id DESC");
+    }
+
     public static function deProyecto(int $proyectoId): array
     {
         return self::consultarSQL(
             "SELECT l.*, p.nombre AS partida_nombre FROM vplan_laminas l
              LEFT JOIN partidas p ON p.id = l.partida_id
              LEFT JOIN vplan_paquetes q ON q.id = l.paquete_id
-             WHERE l.proyecto_id = $proyectoId ORDER BY COALESCE(q.orden, 9999), q.id, l.orden, l.id"
+             WHERE l.proyecto_id = $proyectoId" . self::sqlVivas('l') . " ORDER BY COALESCE(q.orden, 9999), q.id, l.orden, l.id"
         );
     }
 
@@ -185,7 +245,7 @@ class VplanLamina extends ActiveRecord
     public static function normalizarOrden(int $paqueteId): int
     {
         $ids = array_map(fn($l) => (int)$l->id, self::consultarSQL(
-            "SELECT id FROM vplan_laminas WHERE paquete_id = $paqueteId ORDER BY orden, id"
+            "SELECT id FROM vplan_laminas WHERE paquete_id = $paqueteId" . self::sqlVivas() . " ORDER BY orden, id"
         ));
         foreach ($ids as $i => $id) self::$db->query("UPDATE vplan_laminas SET orden = " . ($i + 1) . " WHERE id = $id");
         return count($ids);
@@ -225,6 +285,11 @@ class VplanLamina extends ActiveRecord
                 if ($t->esAutoGenerada()) $nt->marcarAutoGenerada(true);
                 self::$db->query("INSERT INTO vplan_lamina_tablas (lamina_id, tabla_id, orden) VALUES (" . (int)$copia->id . ", " . (int)$nt->id . ", " . (int)$b->z . ")");
                 $cfg['tabla_id'] = (int)$nt->id;
+            }
+            if ($b->tipo === 'plano' && !empty($cfg['plano_id'])) {   // como el principal: el hueco se copia, la imagen se sube
+                $np = VplanPlanoAdicional::crearEn($copia);
+                if (!$np) continue;
+                $cfg['plano_id'] = (int)$np->id;
             }
             $nb->setConfig($cfg);
             $nb->guardar();
@@ -289,10 +354,7 @@ class VplanLamina extends ActiveRecord
             $c['refv'] = $o['token'];
             $b->setConfig($c);
             $b->guardar();
-            if ($viejo !== '') {   // se borra solo si ningún otro bloque lo usa
-                $enUso = self::$db->query("SELECT COUNT(*) FROM vplan_bloques WHERE config_json LIKE '%" . self::$db->escape_string($viejo) . "%'")->fetch_row()[0] ?? 0;
-                if (!(int)$enUso) \Classes\Imagenes::eliminarVplan($viejo);
-            }
+            \Classes\VplanArchivos::soltar((int)$this->proyecto_id, [$viejo]);   // una revisión o una plantilla pueden seguir usándolo
         }
     }
 

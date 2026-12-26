@@ -126,14 +126,18 @@ foreach ($paginas as $pi => $d):
         case 'plano': ?>
             <div class="blk" style="<?php echo $caja; ?>">
                 <?php
-                $archivoPlano = $l->marcas_png ?: $l->plano;
-                echo $ajustar($archivoPlano, (string)$d['plano'], $bw, $bh, 0.5, 0.5, 'border:0.8pt solid #444;');
+                $planoId = (int)($cfg['plano_id'] ?? 0);
+                $lz = $planoId ? ($d['planos'][$planoId] ?? null) : $l;
+                $archivoPlano = $lz ? ($lz->marcas_png ?: $lz->plano) : null;
+                echo $ajustar($archivoPlano, (string)($planoId ? ($d['planosImg'][$planoId] ?? '') : $d['plano']), $bw, $bh, 0.5, 0.5, 'border:0.8pt solid #444;');
                 // Rombos de restricción vinculados: capa dinámica sobre el plano (no horneados en marcas_png)
-                $mv = $d['marcasDinamicas'] ?? [];
+                $mv = $planoId ? ($d['marcasPlanos'][$planoId] ?? []) : ($d['marcasDinamicas'] ?? []);
                 $mvW = (float)($mv['w'] ?? 0); $mvH = (float)($mv['h'] ?? 0); $mvMarks = $mv['marcas'] ?? [];
                 $rutaPlanPdf = $archivoPlano ? \Classes\Imagenes::CARPETA_VPLAN . '/' . basename((string)$archivoPlano) : null;
                 $dimPlanPdf = $rutaPlanPdf && is_file($rutaPlanPdf) ? @getimagesize($rutaPlanPdf) : false;
-                if ($mvMarks && $mvW > 0 && $mvH > 0 && $dimPlanPdf && $dimPlanPdf[0] > 0 && $dimPlanPdf[1] > 0) {
+                $mvVivos = $mv['vivos'] ?? [];
+                $mvEtq = $mv['etiquetas'] ?? [];
+                if (($mvMarks || $mvVivos || $mvEtq) && $mvW > 0 && $mvH > 0 && $dimPlanPdf && $dimPlanPdf[0] > 0 && $dimPlanPdf[1] > 0) {
                     $kPdf = min($bw / $dimPlanPdf[0], $bh / $dimPlanPdf[1]);
                     $iwPdf = $dimPlanPdf[0] * $kPdf; $ihPdf = $dimPlanPdf[1] * $kPdf;
                     $oxPdf = ($bw - $iwPdf) * 0.5; $oyPdf = ($bh - $ihPdf) * 0.5;
@@ -143,6 +147,18 @@ foreach ($paginas as $pi => $d):
                         $left = $oxPdf + (float)$m['x'] / $mvW * $iwPdf - $wpt / 2;
                         $top = $oyPdf + (float)$m['y'] / $mvH * $ihPdf - $hpt / 2;
                         echo '<img src="' . \Classes\Exportadores\VplanPdfExporter::rombo((int)$m['n'], (string)$m['fill']) . '" style="position:absolute;left:' . round($left, 2) . 'pt;top:' . round($top, 2) . 'pt;width:' . round($wpt, 2) . 'pt;height:' . round($hpt, 2) . 'pt">';
+                    }
+                    // Número de material (M-01…) sobre las marcas de la tabla de instalación
+                    foreach ($mvEtq as $e) {
+                        $u = $iwPdf / $mvW;
+                        $an = \Classes\MaterialesMedidas::anchoRotulo($e) * $u; $al = $e['fs'] * 1.5 * $u;
+                        echo '<div style="position:absolute;left:' . round($oxPdf + $e['x'] * $u - $an / 2, 2) . 'pt;top:' . round($oyPdf + $e['y'] / $mvH * $ihPdf - $al / 2, 2) . 'pt;width:' . round($an, 2) . 'pt;height:' . round($al, 2) . 'pt;line-height:' . round($al, 2)
+                            . 'pt;text-align:center;font-weight:bold;font-size:' . round($e['fs'] * $u, 2) . 'pt;color:#111827;background:#fff;border:' . round(max(0.4, $e['fs'] * 0.13 * $u), 2) . 'pt solid ' . s($e['color']) . '">' . s($e['texto']) . '</div>';
+                    }
+                    // Marcadores vivos (punch, RFI, actividad, restricción) con el estado del día en que se exporta
+                    foreach ($mvVivos as $v) {
+                        $lado = 2 * \Classes\Exportadores\VplanPdfExporter::VIVO_RADIO * (float)$v['size'] / $mvW * $iwPdf;
+                        echo '<img src="' . \Classes\Exportadores\VplanPdfExporter::vivo($v) . '" style="position:absolute;left:' . round($oxPdf + (float)$v['x'] / $mvW * $iwPdf - $lado / 2, 2) . 'pt;top:' . round($oyPdf + (float)$v['y'] / $mvH * $ihPdf - $lado / 2, 2) . 'pt;width:' . round($lado, 2) . 'pt;height:' . round($lado, 2) . 'pt">';
                     }
                 }
                 ?>
@@ -175,6 +191,14 @@ foreach ($paginas as $pi => $d):
                 <div class="blk" style="<?php echo $caja; ?>"><?php echo \Classes\Estampas::renderGuardada($est, $proyecto, $l, \Classes\Vplan::opcionesEstampa($cfg, $fechaReferencia), 'pt', $K); ?></div>
             <?php endif;
             break;
+        case 'qr':
+            if (!\Classes\VplanQr::disponible()) break;
+            $qrTxt = \Classes\VplanQr::texto($b, $l);
+            $mm = $W / (float)$l->ancho_mm;
+            $qrM = \Classes\VplanQr::medidas($bw / $mm, $bh / $mm, $qrTxt);
+            $lado = $qrM['lado'] * $mm; $fs = $qrM['letra'] * $mm; $arriba = ($bh - $lado - ($qrTxt === '' ? 0 : $fs * 1.35)) / 2; ?>
+            <div class="blk" style="<?php echo $caja; ?>background:#fff"><img src="<?php echo \Classes\VplanQr::png(\Classes\VplanQr::url($l)); ?>" style="position:absolute;left:<?php echo round(($bw - $lado) / 2, 2); ?>pt;top:<?php echo round($arriba, 2); ?>pt;width:<?php echo round($lado, 2); ?>pt;height:<?php echo round($lado, 2); ?>pt" alt=""><?php if ($qrTxt !== ''): ?><div style="position:absolute;left:0;top:<?php echo round($arriba + $lado, 2); ?>pt;width:<?php echo round($bw, 2); ?>pt;text-align:center;white-space:nowrap;line-height:1.2;font-size:<?php echo round($fs, 2); ?>pt;color:#000"><?php echo s($qrTxt); ?></div><?php endif; ?></div>
+            <?php break;
         case 'schedule':
             // Con paleta de proyecto se usa la leyenda estándar (colores del proyecto); la imagen de la simbología es la biblioteca.
             if (!$paletaProyecto && !empty($d['simb_schedule'])): ?>
@@ -194,6 +218,7 @@ foreach ($paginas as $pi => $d):
             if ($b->tipo === 'tareas') {
                 $td = $d['porBloque'][spl_object_id($b)] ?? null;
                 if (!$td) break;
+                $nRec = (int)($td['nRec'] ?? 0);   // cada tabla puede llevar los suyos
                 $idx = \Classes\VplanDiseno::escalaTareas($l, $b, $td, $nRec);
             } else {
                 $bt = $d['tablasPorId'][(int)($cfg['tabla_id'] ?? 0)] ?? null;
@@ -238,15 +263,16 @@ foreach ($paginas as $pi => $d):
                                     case 'rec': foreach ($t['rec'] as $r => $rc): ?><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['inicio'])); ?></td><td class="c<?php echo $r > 0 ? ' rojotxt' : ''; ?>"><?php echo s($fd($rc['fin'])); ?></td><?php endforeach; break;
                                     case 'pct': ?><td class="c <?php echo $pg >= 100 ? 'verde' : ($pg > 0 ? 'amarillo' : ''); ?>"><?php echo $pg; ?>%</td><?php break;
                                     case 'restr': ?><td class="c"><?php if ($t['restricciones']): foreach ($t['restricciones'] as $n): ?><img src="<?php echo \Classes\Exportadores\VplanPdfExporter::rombo((int)$n, $ce['restriccion'] ?? null); ?>" style="width:<?php echo round($fz * 1.45 * $K, 1); ?>pt"> <?php endforeach; elseif ($t['estado'] === 'completo'): ?>COMPLETE<?php endif; ?></td><?php break;
-                                    case 'responsable': case 'libre_texto': case 'libre_numero': case 'rec_inicio': case 'rec_fin': case 'libre_fecha': case 'predecesora': case 'sucesora': case 'indicador':
+                                    case 'responsable': case 'libre_texto': case 'libre_numero': case 'rec_inicio': case 'rec_fin': case 'libre_fecha': case 'predecesora': case 'sucesora': case 'indicador': case 'lb_inicio': case 'lb_fin': case 'variacion': case 'critica': case 'holgura':
                                         $vp = \Classes\ProgramaColumnas::valorVplan($o, $a, $prg); ?>
-                                        <td<?php echo in_array($o, ['responsable', 'libre_texto'], true) ? '' : ' class="c"'; ?>><?php if ($o === 'indicador'): if ($vp['color']): ?><span style="display:inline-block;width:<?php echo round($fz * 1.1, 2); ?>pt;height:<?php echo round($fz * 1.1, 2); ?>pt;border-radius:50%;background:<?php echo s($vp['color']); ?>;border:0.7pt solid rgba(0,0,0,.25);vertical-align:middle"></span><?php endif; else: echo s($vp['texto']); endif; ?></td><?php break;
+                                        <td<?php echo in_array($o, ['responsable', 'libre_texto'], true) ? '' : ' class="c' . (!empty($vp['mal']) ? ' rojotxt' : '') . '"'; ?>><?php if ($o === 'indicador'): if ($vp['color']): ?><span style="display:inline-block;width:<?php echo round($fz * 1.1, 2); ?>pt;height:<?php echo round($fz * 1.1, 2); ?>pt;border-radius:50%;background:<?php echo s($vp['color']); ?>;border:0.7pt solid rgba(0,0,0,.25);vertical-align:middle"></span><?php endif; else: echo s($vp['texto']); endif; ?></td><?php break;
                                     default: ?><td><?php echo s($t['textos'][substr($o, 2)] ?? ''); ?></td><?php
                                 endswitch;
                             endforeach; ?>
                         </tr>
                         <?php endforeach; ?>
                     <?php endforeach; ?>
+                    <?php if (!$td['grupos'] && !empty($td['filtro'])): ?><tr><td colspan="<?php echo $cols; ?>" class="c">Ninguna tarea cumple el filtro de esta tabla.</td></tr><?php endif; ?>
                 </table>
             <?php else: $b2 = $bt; $tb = $b2['tabla']; $campos = $b2['campos'];
                 // El mismo reparto de columnas que la vista (y que el estimador): la lámina y el PDF se ven igual
@@ -289,7 +315,7 @@ foreach ($paginas as $pi => $d):
                         <?php $estEncPdf = $tb->estiloEncabezados(); ?>
                         <tr><th>N.</th><?php foreach ($campos as $k => [$etq]): ?><th<?php echo !empty($estEncPdf[$k]) ? ' style="' . s($estEncPdf[$k]) . '"' : ''; ?>><?php echo s($etq); ?></th><?php endforeach; ?></tr>
                         <?php foreach ($b2['filas'] as $f): ?>
-                            <tr><td class="c"><?php echo (int)$f['n']; ?></td><?php foreach ($campos as $k => $c): ?><td<?php echo ($metaPdf[$k]['t'] ?? '') === 'foto' ? ' class="c"' : ''; ?><?php echo !empty($f['s' . substr($k, 1)]) ? ' style="' . s($f['s' . substr($k, 1)]) . '"' : ''; ?>><?php
+                            <tr><td class="c"><?php echo s((string)$f['n']); ?></td><?php foreach ($campos as $k => $c): ?><td<?php echo ($metaPdf[$k]['t'] ?? '') === 'foto' ? ' class="c"' : ''; ?><?php echo !empty($f['s' . substr($k, 1)]) ? ' style="' . s($f['s' . substr($k, 1)]) . '"' : ''; ?>><?php
                                 if (($metaPdf[$k]['t'] ?? '') === 'foto') { $mini = ($f['v' . substr($k, 1)] ?? '') !== '' ? \Classes\PunchVista::miniatura($f['v' . substr($k, 1)]) : null; echo $mini ? '<img src="' . $mini . '" style="height:' . round($fz * 3.4 * $K, 1) . 'pt">' : ''; }
                                 else echo s($f[$k] ?? ''); ?></td><?php endforeach; ?></tr>
                         <?php endforeach; ?>

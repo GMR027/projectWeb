@@ -12,14 +12,18 @@
     const { esc, post, guardado, guarda, masCercano, renombrarEnLinea, listaOrdenable } = window.KitEdicion;
     const num = (v, d) => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : d; };
     const redond = (v, d = 3) => Math.round(v * Math.pow(10, d)) / Math.pow(10, d);
-    const ICONOS = { titulo: 'fa-heading', logo: 'fa-copyright', plano: 'fa-map', tareas: 'fa-list-check', tabla: 'fa-table', simbologia: 'fa-icons', imagen: 'fa-shapes', cajetin: 'fa-table-list', estampa: 'fa-wand-magic-sparkles', schedule: 'fa-chart-gantt', supervisor: 'fa-user-tie', fecha: 'fa-calendar-day', texto: 'fa-font' };
-    const UNICOS = ['plano', 'schedule'];   // solo uno por lámina
+    const ICONOS = { titulo: 'fa-heading', logo: 'fa-copyright', plano: 'fa-map', tareas: 'fa-list-check', tabla: 'fa-table', simbologia: 'fa-icons', imagen: 'fa-shapes', cajetin: 'fa-table-list', estampa: 'fa-wand-magic-sparkles', qr: 'fa-qrcode', schedule: 'fa-chart-gantt', supervisor: 'fa-user-tie', fecha: 'fa-calendar-day', texto: 'fa-font' };
+    const UNICOS = ['schedule'];   // solo uno por lámina
+    const SIN_COPIA = ['plano', 'schedule', 'tabla'];   // no se duplican: cada plano tiene su propia imagen y su dibujo
+    const MAX_PLANOS = 12;
     const shell = $('vp-shell');
 
     let bloques = D.bloques.map(b => ({ ...b, config: { ...(b.config || {}) }, clave: String(b.id) }));
     let guias = (D.guias || []).map(g => ({ id: String(g.id), eje: g.eje, pos: +g.pos, visible: g.visible !== false, bloqueada: !!g.bloqueada, nombre: g.nombre || '' }));
     let tamano = { ...D.tamano };
-    let seleccion = null;      // bloque
+    let seleccion = null;      // bloque; null si hay varios elegidos
+    let grupo = [];            // todos los elegidos (con uno solo, también está aquí)
+    let sumando = false;       // «Elegir varios»: cada toque suma o quita (para pantallas táctiles)
     let guiaSel = null;        // guía
     let sucio = false;
     let nuevoN = 0;
@@ -100,7 +104,7 @@
         const c = [0, 50, 100].map(p => ({ pos: p }));
         if (opts.guias) guias.filter(g => g.visible && g.eje === (eje === 'x' ? 'v' : 'h')).forEach(g => c.push({ pos: g.pos, guia: g }));
         bloques.forEach(b => {
-            if (b === bloqueArrastre || b.config.oculto) return;
+            if (b === bloqueArrastre || (bloqueArrastre && grupo.includes(bloqueArrastre) && grupo.includes(b)) || b.config.oculto) return;
             const a = eje === 'x' ? b.x : b.y, d = eje === 'x' ? b.w : b.h;
             [a, a + d / 2, a + d].forEach(pos => c.push({ pos: pos, bloque: b }));
         });
@@ -137,10 +141,12 @@
         const el = ov.parentElement, b = porClave(el.dataset.clave);
         if (!b) return;
         e.preventDefault();
+        const asa = e.target.dataset.h || '';
+        if (!asa && (e.shiftKey || e.ctrlKey || e.metaKey || sumando)) { alternar(b); return; }
+        if (!asa && grupo.length > 1 && grupo.includes(b)) { arrastrarGrupo(b, ov, e); return; }
         seleccionar(b, true);
         if (b.config.bloqueado) return;
         bloqueArrastre = b;
-        const asa = e.target.dataset.h || '';
         const r = sheet.getBoundingClientRect();
         const ini = { x: b.x, y: b.y, w: b.w, h: b.h, px: e.clientX, py: e.clientY };
         const ux = 6 / r.width * 100, uy = 6 / r.height * 100;   // 6 px de imán
@@ -176,15 +182,79 @@
         const fin = () => { ov.removeEventListener('pointermove', mover); ov.removeEventListener('pointerup', fin); ov.removeEventListener('pointercancel', fin); resaltarGuias([]); limpiarSmart(); bloqueArrastre = null; };
         ov.addEventListener('pointermove', mover); ov.addEventListener('pointerup', fin); ov.addEventListener('pointercancel', fin);
     });
-    sheet.addEventListener('pointerdown', e => { if (e.target === sheet) { seleccionar(null); seleccionarGuia(null); } });
+    // Mueve juntos los bloques elegidos (los bloqueados se quedan); un clic sin arrastrar deja elegido solo ese
+    function arrastrarGrupo(b, ov, e) {
+        const mov = grupo.filter(x => !x.config.bloqueado), ini = mov.map(x => ({ x: x.x, y: x.y })), c = cajaDe(mov), r = sheet.getBoundingClientRect();
+        let movido = false;
+        bloqueArrastre = b;
+        ov.setPointerCapture(e.pointerId);
+        const mover = ev => {
+            if (!mov.length || (!movido && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4)) return;
+            movido = true;
+            limpiarSmart();
+            const tocadas = [], ux = 6 / r.width * 100, uy = 6 / r.height * 100;
+            let x = c.x + (ev.clientX - e.clientX) / r.width * 100, y = c.y + (ev.clientY - e.clientY) / r.height * 100;
+            const sx = imantar([x, x + c.w / 2, x + c.w], 'x', ux), sy = imantar([y, y + c.h / 2, y + c.h], 'y', uy);
+            if (sx) { x += sx.d; tocadas.push(sx.ref.guia); marcarSmart(sx, 'x'); } else x = rejilla(x);
+            if (sy) { y += sy.d; tocadas.push(sy.ref.guia); marcarSmart(sy, 'y'); } else y = rejilla(y);
+            const dx = Math.max(0, Math.min(100 - c.w, x)) - c.x, dy = Math.max(0, Math.min(100 - c.h, y)) - c.y;
+            mov.forEach((m, i) => { m.x = redond(ini[i].x + dx); m.y = redond(ini[i].y + dy); aplicar(m); });
+            marcarSucio(); resaltarGuias(tocadas);
+        };
+        const fin = () => {
+            ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => ov.removeEventListener(t, i ? fin : mover));
+            resaltarGuias([]); limpiarSmart(); bloqueArrastre = null;
+            if (!movido) seleccionar(b, true);
+        };
+        ov.addEventListener('pointermove', mover); ov.addEventListener('pointerup', fin); ov.addEventListener('pointercancel', fin);
+    }
+    // Clic en la hoja vacía: suelta la selección. Con ratón, arrastrar dibuja un recuadro y elige lo que quede dentro
+    sheet.addEventListener('pointerdown', e => {
+        if (e.target !== sheet || e.button !== 0) return;
+        const previos = e.shiftKey || e.ctrlKey || e.metaKey || sumando ? grupo.slice() : [];
+        if (!previos.length) { seleccionar(null); seleccionarGuia(null); }
+        if (e.pointerType === 'touch' || !sheet.classList.contains('vp-diseno')) return;
+        const r = sheet.getBoundingClientRect(), px = ev => Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100)), py = ev => Math.max(0, Math.min(100, (ev.clientY - r.top) / r.height * 100));
+        const x0 = px(e), y0 = py(e);
+        let marco = null, caja = null;
+        const mover = ev => {
+            if (!marco) {
+                if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
+                marco = document.createElement('div'); marco.className = 'vp-marco-sel'; sheet.appendChild(marco);
+            }
+            const x = px(ev), y = py(ev);
+            caja = { x: Math.min(x, x0), y: Math.min(y, y0), w: Math.abs(x - x0), h: Math.abs(y - y0) };
+            Object.assign(marco.style, { left: caja.x + '%', top: caja.y + '%', width: caja.w + '%', height: caja.h + '%' });
+        };
+        const fin = () => {
+            document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', fin); document.removeEventListener('pointercancel', fin);
+            if (!marco) return;
+            marco.remove();
+            const c = caja, dentro = bloques.filter(b => !b.config.oculto && b.x >= c.x && b.y >= c.y && b.x + b.w <= c.x + c.w && b.y + b.h <= c.y + c.h);
+            elegirVarios([...new Set([...previos, ...dentro])]);
+        };
+        document.addEventListener('pointermove', mover); document.addEventListener('pointerup', fin); document.addEventListener('pointercancel', fin);
+    });
 
     document.addEventListener('keydown', e => {
         if (document.body.dataset.modoLienzo && document.body.dataset.modoLienzo !== 'acomodar') return;
         if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
         const paso = e.shiftKey ? 1 : 0.2;
         const mueve = { ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso] }[e.key];
-        const b = seleccion, g = guiaSel;
-        if (b && !b.config.bloqueado && mueve) {
+        const b = seleccion, g = guiaSel, ctrl = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey, letra = ctrl ? e.key.toLowerCase() : '';
+        if (letra === 'a') { e.preventDefault(); elegirVarios(bloques.filter(x => !x.config.oculto)); return; }
+        if (letra === 'c' && grupo.length && !String(getSelection())) { e.preventDefault(); copiar(); return; }
+        if (letra === 'v' && leerClip()) { e.preventDefault(); pegar(); return; }
+        if (letra === 'd' && grupo.length) { e.preventDefault(); duplicarElegidos(); return; }
+        if (e.key === 'Escape' && (grupo.length > 1 || sumando)) { ponerSumando(false); seleccionar(null); return; }
+        if (grupo.length > 1 && mueve) {
+            e.preventDefault();
+            const mov = grupo.filter(x => !x.config.bloqueado);
+            if (!mov.length) return;
+            const c = cajaDe(mov), dx = Math.max(-c.x, Math.min(100 - c.x - c.w, mueve[0])), dy = Math.max(-c.y, Math.min(100 - c.y - c.h, mueve[1]));
+            mov.forEach(m => { m.x = redond(m.x + dx); m.y = redond(m.y + dy); aplicar(m); });
+            marcarSucio();
+        } else if (b && !b.config.bloqueado && mueve) {
             e.preventDefault();
             b.x = redond(Math.max(0, Math.min(100 - b.w, b.x + mueve[0]))); b.y = redond(Math.max(0, Math.min(100 - b.h, b.y + mueve[1])));
             aplicar(b); llenarPosicion(b); marcarSucio();
@@ -195,7 +265,7 @@
         } else if ((e.ctrlKey || e.metaKey) && (e.key === ']' || e.key === '[')) {
             if (b) { e.preventDefault(); mover(b, e.key === ']' ? 1 : -1); }
         } else if (e.key === 'Delete') {
-            if (b) { e.preventDefault(); quitar(b); } else if (g) { e.preventDefault(); quitarGuia(g); }
+            if (grupo.length > 1) { e.preventDefault(); quitarVarios(); } else if (b) { e.preventDefault(); quitar(b); } else if (g) { e.preventDefault(); quitarGuia(g); }
         }
     });
 
@@ -465,7 +535,7 @@
         $('vp-cont-capas').textContent = bloques.length + guias.length ? String(bloques.length + guias.length) : '';
         ul.innerHTML = orden.map((b, i) => {
             const oc = !!b.config.oculto, bl = !!b.config.bloqueado;
-            return '<li class="vp-capa' + (b === seleccion ? ' vp-capa-sel' : '') + (oc ? ' vp-capa-oculta' : '') + (bl ? ' vp-capa-bloq' : '') + '" data-clave="' + esc(b.clave) + '" draggable="true">' +
+            return '<li class="vp-capa' + (grupo.includes(b) ? ' vp-capa-sel' : '') + (oc ? ' vp-capa-oculta' : '') + (bl ? ' vp-capa-bloq' : '') + '" data-clave="' + esc(b.clave) + '" draggable="true">' +
                 '<span class="vp-capa-grip" title="Arrastra para cambiar el orden"><i class="fa-solid fa-grip-vertical"></i></span>' +
                 '<i class="fa-solid ' + (ICONOS[b.tipo] || 'fa-square') + ' vp-capa-ico"></i>' +
                 '<button type="button" class="vp-capa-nombre" data-acc="sel" title="Clic: seleccionar · doble clic: renombrar">' + esc(nombreDe(b)) + ' <small>' + esc(b.config.nombre ? D.tipos[b.tipo] : resumen(b)) + '</small></button>' +
@@ -526,7 +596,7 @@
             case 'cand': poneBloqueado(b, !b.config.bloqueado); break;
             case 'sube': mover(b, 1); break;
             case 'baja': mover(b, -1); break;
-            default: seleccionar(b);
+            default: e.shiftKey || e.ctrlKey || e.metaKey || sumando ? alternar(b) : seleccionar(b);
         }
     });
     // Arrastrar capas para reordenar
@@ -593,7 +663,9 @@
     ctx.innerHTML = [
         ['frente', 'fa-arrow-up-from-bracket', 'Al frente'],
         ['fondo', 'fa-arrow-down-short-wide', 'Al fondo'],
-        ['duplicar', 'fa-copy', 'Duplicar'],
+        ['varios', 'fa-object-group', 'Elegir varios'],
+        ['copiar', 'fa-copy', 'Copiar'],
+        ['duplicar', 'fa-clone', 'Duplicar'],
         ['oculto', 'fa-eye', 'Ocultar'],
         ['bloqueo', 'fa-lock-open', 'Bloquear'],
         ['quitar', 'fa-trash-can', 'Quitar'],
@@ -601,20 +673,27 @@
     if (window.CapaSuperior) CapaSuperior.adoptar(ctx); else document.body.appendChild(ctx);
 
     function pintarCtx() {
-        const b = seleccion;
-        ctx.hidden = !b || !!guiaSel;
+        const b = seleccion, varios = grupo.length > 1;
+        ctx.hidden = (!b && !varios) || !!guiaSel;
         document.body.classList.toggle('vp-con-ctx', !ctx.hidden);   // los flotantes del borde inferior se apartan
+        ctx.querySelector('[data-ctx="varios"]').setAttribute('aria-pressed', sumando ? 'true' : 'false');
+        ['frente', 'fondo', 'oculto', 'bloqueo'].forEach(k => { ctx.querySelector('[data-ctx="' + k + '"]').hidden = varios; });
+        if (varios) ctx.querySelector('[data-ctx="duplicar"]').hidden = false;
         if (!b) return;
         const oc = ctx.querySelector('[data-ctx="oculto"]'), bl = ctx.querySelector('[data-ctx="bloqueo"]');
         oc.querySelector('i').className = 'fa-solid ' + (b.config.oculto ? 'fa-eye-slash' : 'fa-eye');
         oc.setAttribute('aria-pressed', b.config.oculto ? 'true' : 'false');
         bl.querySelector('i').className = 'fa-solid ' + (b.config.bloqueado ? 'fa-lock' : 'fa-lock-open');
         bl.setAttribute('aria-pressed', b.config.bloqueado ? 'true' : 'false');
-        ctx.querySelector('[data-ctx="duplicar"]').hidden = UNICOS.includes(b.tipo) || b.tipo === 'tabla';
+        ctx.querySelector('[data-ctx="duplicar"]').hidden = SIN_COPIA.includes(b.tipo);
     }
     ctx.addEventListener('click', e => {
         const btn = e.target.closest('[data-ctx]'), b = seleccion;
-        if (!btn || !b) return;
+        if (!btn) return;
+        if (btn.dataset.ctx === 'varios') return ponerSumando(!sumando);
+        if (btn.dataset.ctx === 'copiar') return copiar();
+        if (grupo.length > 1) return btn.dataset.ctx === 'duplicar' ? duplicarElegidos() : btn.dataset.ctx === 'quitar' ? quitarVarios() : undefined;
+        if (!b) return;
         if (btn.dataset.ctx === 'frente') mover(b, bloques.length);
         else if (btn.dataset.ctx === 'fondo') mover(b, -bloques.length);
         else if (btn.dataset.ctx === 'duplicar') $('vp-dis-duplicar').click();
@@ -627,7 +706,10 @@
     function seleccionar(b, desdeLienzo) {
         if (b && panelLado && panelCerrado()) panelVisible(true);   // al elegir un bloque se abre el panel
         seleccion = b;
+        grupo = b ? [b] : [];
         if (b) guiaSel = null;
+        $('vp-dis-varios').hidden = true;
+        pintarPegar();
         sheet.querySelectorAll('.vp-blk.vp-sel').forEach(x => x.classList.remove('vp-sel'));
         sheet.querySelectorAll('.vp-guia-sel').forEach(x => x.classList.remove('vp-guia-sel'));
         const cuerpo = $('vp-dis-cuerpo'), vacio = $('vp-dis-vacio');
@@ -643,7 +725,7 @@
         $('vp-dis-tipo').textContent = nombreDe(b);
         $('vp-dis-tipo2').textContent = D.tipos[b.tipo] || b.tipo;
         $('vp-dis-ico').className = 'fa-solid ' + (ICONOS[b.tipo] || 'fa-square');
-        $('vp-dis-duplicar').hidden = UNICOS.includes(b.tipo) || b.tipo === 'tabla';
+        $('vp-dis-duplicar').hidden = SIN_COPIA.includes(b.tipo);
         llenarPosicion(b); bloquearPosicion(b);
         pintarCampos(b);
         pintarCtx();
@@ -651,7 +733,7 @@
     function seleccionarGuia(g, desdeLienzo) {
         if (g && panelLado && panelCerrado()) panelVisible(true);
         guiaSel = g;
-        if (g) seleccion = null;
+        if (g) { seleccion = null; grupo = []; $('vp-dis-varios').hidden = true; }
         sheet.querySelectorAll('.vp-blk.vp-sel').forEach(x => x.classList.remove('vp-sel'));
         sheet.querySelectorAll('.vp-guia-sel').forEach(x => x.classList.remove('vp-guia-sel'));
         $('vp-dis-cuerpo').hidden = true;
@@ -703,6 +785,111 @@
         seleccionar(copia);
     });
 
+    // ---- Varios bloques: elegir, alinear, distribuir y portapapeles ----
+    const cajaDe = l => { const x = Math.min(...l.map(b => b.x)), y = Math.min(...l.map(b => b.y)); return { x, y, w: Math.max(...l.map(b => b.x + b.w)) - x, h: Math.max(...l.map(b => b.y + b.h)) - y }; };
+    const avisar = txt => { const m = $('vp-dis-msg'); m.textContent = txt; setTimeout(() => { if (m.textContent === txt) m.textContent = sucio ? 'Cambios sin guardar' : ''; }, 4000); };
+    function ponerSumando(v) { sumando = v; pintarCtx(); if (v) avisar('Toca los bloques que quieras sumar'); }
+    function elegirVarios(lista) {
+        if (lista.length < 2) return seleccionar(lista[0] || null, true);
+        if (panelLado && panelCerrado() && !usarHoja) panelVisible(true);
+        seleccionar(null);
+        guiaSel = null; grupo = lista;
+        lista.forEach(b => { const el = elDe(b); if (el) el.classList.add('vp-sel'); });
+        $('vp-dis-vacio').hidden = true; $('vp-dis-guia-cuerpo').hidden = true; $('vp-dis-varios').hidden = false;
+        $('vp-varios-n').textContent = String(lista.length);
+        document.querySelectorAll('[data-dist]').forEach(b => { b.disabled = lista.filter(x => !x.config.bloqueado).length < 3; });
+        if (pestana === 'insertar' || pestana === 'hoja') irAPestana('props');
+        pintarCapas(); pintarCtx();
+    }
+    const alternar = b => elegirVarios(grupo.includes(b) ? grupo.filter(x => x !== b) : [...grupo, b]);
+    function acomodarVarios(modo) {
+        const mov = grupo.filter(b => !b.config.bloqueado);
+        if (!mov.length) return avisar('Todos están bloqueados');
+        // Si hay un bloque bloqueado, los demás se alinean con él: es el que no se puede mover
+        const fijos = grupo.filter(b => b.config.bloqueado), c = cajaDe(fijos.length ? fijos : mov);
+        const poner = {
+            izq: b => { b.x = c.x; }, cx: b => { b.x = c.x + (c.w - b.w) / 2; }, der: b => { b.x = c.x + c.w - b.w; },
+            sup: b => { b.y = c.y; }, cy: b => { b.y = c.y + (c.h - b.h) / 2; }, inf: b => { b.y = c.y + c.h - b.h; },
+            ancho: b => { b.w = (fijos[0] || mov[0]).w; }, alto: b => { b.h = (fijos[0] || mov[0]).h; },
+        }[modo];
+        if (poner) mov.forEach(poner);
+        else {   // distribuir: el mismo espacio entre todos, sin mover los de los extremos
+            const [p, l] = modo === 'dh' ? ['x', 'w'] : ['y', 'h'], o = mov.slice().sort((a, b) => a[p] - b[p]), u = o[o.length - 1];
+            if (o.length < 3) return;
+            const hueco = (Math.max(...o.map(b => b[p] + b[l])) - o[0][p] - o.reduce((t, b) => t + b[l], 0)) / (o.length - 1);
+            let pos = o[0][p];
+            o.forEach(b => { if (b !== o[0] && (b !== u || hueco < 0)) b[p] = pos; pos += b[l] + hueco; });
+        }
+        mov.forEach(b => { b.x = redond(Math.max(0, Math.min(100 - b.w, b.x))); b.y = redond(Math.max(0, Math.min(100 - b.h, b.y))); b.w = redond(b.w); b.h = redond(b.h); aplicar(b); });
+        marcarSucio();
+    }
+    $('vp-dis-varios').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.alin || b.dataset.dist) acomodarVarios(b.dataset.alin || b.dataset.dist);
+        else if (b.dataset.v === 'copiar') copiar();
+        else if (b.dataset.v === 'duplicar') duplicarElegidos();
+        else if (b.dataset.v === 'quitar') quitarVarios();
+    });
+    async function quitarVarios() {
+        const lista = grupo.slice();
+        if (!(await window.confirmarModal({ titulo: '¿Quitar ' + lista.length + ' bloques?', mensaje: 'Se quitan de esta lámina; las tablas siguen en el catálogo. Se aplica al guardar el diseño.', aceptar: 'Sí, quitar', iconoBoton: 'fa-trash-can' }))) return;
+        lista.forEach(b => { const el = elDe(b); if (el) el.remove(); });
+        bloques = bloques.filter(b => !lista.includes(b));
+        normalizarZ(); seleccionar(null); marcarSucio(); pintarCapas();
+    }
+
+    // Portapapeles del proyecto: sirve entre láminas y entre pestañas. Se guarda la referencia, no el contenido
+    const LLAVE_CLIP = 'vp-portapapeles-' + D.proyecto;
+    const leerClip = () => { try { const c = JSON.parse(guardado(LLAVE_CLIP, 'null')); return c && Array.isArray(c.bloques) && c.bloques.length ? c : null; } catch (_) { return null; } };
+    const esMateriales = b => b.tipo === 'tabla' && ((D.tablas || {})[b.config.tabla_id] || {}).tipo === 'materiales';
+    function copiar() {
+        const van = grupo.filter(b => b.tipo !== 'plano' && !esMateriales(b)).sort((a, b) => a.z - b.z);
+        if (!van.length) return avisar('El plano y la tabla de materiales son de cada lámina: no se copian');
+        guarda(LLAVE_CLIP, JSON.stringify({ lamina: D.lamina, bloques: van.map(b => ({ tipo: b.tipo, x: b.x, y: b.y, w: b.w, h: b.h, config: b.config, titulo: b.tipo === 'tabla' ? ((D.tablas || {})[b.config.tabla_id] || {}).titulo : undefined })) }));
+        pintarPegar();
+        avisar((van.length === 1 ? '1 bloque copiado' : van.length + ' bloques copiados') + (van.length < grupo.length ? ' (sin planos ni tabla de materiales)' : '') + '. Pega aquí o en otra lámina del proyecto');
+    }
+    function poner(lista, desp) {
+        const nuevos = [], fuera = [];
+        lista.forEach(o => {
+            if (bloques.length >= 80) { fuera.push(o); return; }
+            if (!D.tipos[o.tipo] || o.tipo === 'plano' || (UNICOS.includes(o.tipo) && bloques.some(b => b.tipo === o.tipo))) { fuera.push(o); return; }
+            const config = JSON.parse(JSON.stringify(o.config || {}));
+            delete config.bloqueado;
+            if (o.tipo === 'tabla') {
+                if (!config.tabla_id) { fuera.push(o); return; }
+                config.copiar = 1;   // al guardar, el servidor crea una copia independiente
+                if (!config.nombre && o.titulo) config.nombre = String(o.titulo).slice(0, 60);
+            }
+            const w = Math.max(1, Math.min(100, +o.w || 10)), h = Math.max(.5, Math.min(100, +o.h || 5));
+            const b = crearBloque(o.tipo, config, Math.max(0, Math.min(100 - w, (+o.x || 0) + desp)), Math.max(0, Math.min(100 - h, (+o.y || 0) + desp)), w, h);
+            if (config.oculto) { const el = elDe(b); if (el) el.classList.add('vp-b-oculto'); }
+            nuevos.push(b);
+        });
+        if (nuevos.length) elegirVarios(nuevos);
+        if (fuera.length) avisar(fuera.length + ' no se pegaron: ya estaban en la lámina o no caben más');
+        return nuevos;
+    }
+    function pegar() {
+        const c = leerClip();
+        if (!c) return;
+        const misma = +c.lamina === +D.lamina;
+        poner(c.bloques, misma ? 2 : 0);
+        if (misma) { c.bloques.forEach(b => { b.x = +b.x + 2; b.y = +b.y + 2; }); guarda(LLAVE_CLIP, JSON.stringify(c)); }   // otro pegado no queda encima
+    }
+    function duplicarElegidos() {
+        const van = grupo.filter(b => !SIN_COPIA.includes(b.tipo));
+        if (!van.length) return avisar('Este tipo de bloque no se duplica');
+        poner(van.sort((a, b) => a.z - b.z), 2);
+    }
+    function pintarPegar() {
+        const c = leerClip(), b = $('vp-dis-pegar');
+        b.hidden = !c;
+        if (c) b.querySelector('span').textContent = c.bloques.length === 1 ? 'Pegar bloque copiado' : 'Pegar ' + c.bloques.length + ' bloques copiados';
+    }
+    $('vp-dis-pegar').addEventListener('click', pegar);
+    window.addEventListener('storage', e => { if (e.key === LLAVE_CLIP) pintarPegar(); });
+
     async function quitar(b) {
         const aviso = b.tipo === 'tabla' ? 'Se quita la tabla de esta lámina (sigue en el catálogo).' : 'Se quita este bloque de la lámina.';
         const ok = await window.confirmarModal({ titulo: '¿Quitar «' + nombreDe(b) + '»?', mensaje: aviso + ' Se aplica al guardar el diseño.', aceptar: 'Sí, quitar', iconoBoton: 'fa-trash-can' });
@@ -740,15 +927,32 @@
                 '<small id="vp-c-color-estado" class="text-muted" style="display:block">' + estadoColorTareas(c) + '</small></div></div>';
             h += '<div class="campo"><label class="text-sm"><input type="checkbox" id="vp-c-sub"' + (c.subactividades ? ' checked' : '') + '> Incluir subactividades</label><p class="text-sm text-muted">Agrega debajo de cada actividad sus subactividades, con su propio inicio, fin, avance y restricciones. Se ve al guardar el diseño.</p></div>';
             h += '<div class="campo"><label>Partidas y actividades</label><p class="text-sm text-muted">Marca las partidas completas o solo algunas actividades. Se ve al guardar el diseño.</p><div id="vp-fuentes" class="vp-fuentes"></div></div>';
+            const f = c.filtro || {}, est = f.estados || [], chk = (id, on, txt) => '<label class="text-sm"><input type="checkbox" data-f="' + id + '"' + (on ? ' checked' : '') + '> ' + txt + '</label>';
+            h += campo('vp-c-rec', 'Columnas de recovery', '<select id="vp-c-rec">' + opciones([['', 'Las de la lámina (' + D.recovery.n + ')'], ...Array.from({ length: D.recovery.max + 1 }, (_, i) => [String(i), i ? String(i) : 'Ninguna'])], c.recovery == null ? '' : String(c.recovery)) + '</select>');
+            h += '<details class="campo vp-filtro" id="vp-filtro"' + (Object.keys(f).length ? ' open' : '') + '><summary><i class="fa-solid fa-filter" aria-hidden="true"></i> Mostrar solo…</summary><p class="text-sm text-muted">La tabla muestra las tareas elegidas que cumplan todo lo marcado. El dibujo del plano no cambia. En el PDF el periodo se cuenta desde la fecha de emisión.</p>' +
+                '<div class="vp-filtro-est">' + [['no_iniciada', 'No iniciadas'], ['en_proceso', 'En proceso'], ['completada', 'Completadas']].map(x => chk('e:' + x[0], est.includes(x[0]), x[1])).join('') + '</div>' +
+                '<div class="vp-dis-fila">' + campo('vp-f-periodo', 'Periodo', '<select id="vp-f-periodo" data-f="periodo">' + opciones([['', 'Cualquier fecha'], ['semana', 'Esta semana'], ['proxima', 'La próxima semana'], ['semanas', 'Las próximas semanas'], ['mes', 'Este mes']], f.periodo || '') + '</select>') +
+                campo('vp-f-semanas', 'Semanas', '<input type="number" id="vp-f-semanas" data-f="semanas" min="1" max="12" value="' + (f.semanas || 3) + '"' + (f.periodo === 'semanas' ? '' : ' disabled') + '>') + '</div>' +
+                chk('atrasadas', f.atrasadas, 'Sumar lo atrasado sin terminar').replace('<input', '<input' + (f.periodo ? '' : ' disabled')) + chk('restriccion', f.restriccion, 'Con restricción activa') + chk('critica', f.critica, 'En ruta crítica') +
+                campo('vp-f-resp', 'Responsable contiene', '<input type="text" id="vp-f-resp" data-f="responsable" maxlength="80" value="' + esc(f.responsable || '') + '">') + '</details>';
             h += '<div class="campo"><label>Columnas</label><p class="text-sm text-muted">Mueve las columnas de izquierda a derecha o agrega columnas de texto propias (se capturan en la lámina). Se ve al guardar el diseño.</p><ul id="vp-cols" class="vp-capas-lista"></ul>' +
-                '<button type="button" class="btn btn-sm btn-primary" id="vp-col-mas"><i class="fa-solid fa-plus"></i> Agregar columna de texto</button> <select id="vp-col-prog" class="vp-sel-prog" aria-label="Agregar campo del programa"></select></div>';
+                '<button type="button" class="btn btn-sm btn-primary" id="vp-col-mas"><i class="fa-solid fa-plus"></i> Agregar columna de texto</button> <select id="vp-col-prog" class="vp-sel-prog" aria-label="Agregar campo del programa"></select><p class="text-sm text-muted" id="vp-col-nota" hidden></p></div>';
         } else if (b.tipo === 'tabla') {
             const t = (D.tablas || {})[(c.tabla_id || 0)] || {};
             h += '<p class="text-sm">Tabla: <strong>' + esc(t.titulo || '') + '</strong></p><p class="text-sm"><a href="/vplan/tablas/editar?proyecto=' + D.proyecto + '&id=' + (c.tabla_id || 0) + '">Editar sus datos</a></p>' +
                 '<p class="text-sm text-muted">El tamaño de la letra se ajusta solo al espacio del bloque.</p>';
+            if (t.materiales) {
+                const m = t.materiales, oc = m.ocultas.map(x => x.toLowerCase()), chk = (k, v, on, txt) => '<label class="text-sm"><input type="checkbox" data-mat="' + k + '" value="' + esc(v) + '"' + (on ? ' checked' : '') + '> ' + esc(txt) + '</label>';
+                h += '<div class="campo vp-mat-cfg" id="vp-mat-cfg">' + chk('numerar', '1', m.numerar, 'Numerar las marcas en el plano (M-01, M-02…)') + chk('medidas', '1', m.medidas, 'Mostrar longitud y área según la escala') +
+                    '<fieldset><legend class="text-sm">Columnas visibles en la lámina</legend>' + m.columnas.map(x => chk('col', x, !oc.includes(x.toLowerCase()), x)).join('') + '</fieldset></div>';
+            }
         } else if (b.tipo === 'imagen') {
             h += '<p class="text-sm text-muted">' + (c.ref ? '<i class="fa-solid fa-link"></i> Vinculada a su simbología o símbolo: si lo editas, esta imagen se actualiza sola al abrir la lámina. ' : 'Copia de un símbolo o simbología. ') + 'Se ajusta al bloque sin deformarse; cambia el tamaño arrastrando las esquinas.</p>' +
                 campo('vp-c-alinear', 'Alineación', '<select id="vp-c-alinear">' + opciones(ALIN, c.alinear || 'centro') + '</select>');
+        } else if (b.tipo === 'qr') {
+            h += campo('vp-c-texto', 'Texto debajo', '<input type="text" id="vp-c-texto" maxlength="60" value="' + esc(c.texto || '') + '" placeholder="Automático: revisión y «Verifica si es la vigente»"' + (c.sin_texto ? ' disabled' : '') + '>') +
+                '<div class="campo"><label class="text-sm"><input type="checkbox" id="vp-c-sintexto"' + (c.sin_texto ? ' checked' : '') + '> Solo el código, sin texto</label></div>' +
+                '<p class="text-sm text-muted">Al escanearlo se abre esta lámina (hay que tener cuenta y acceso) y avisa si la hoja impresa ya no es la vigente. Para que se lea bien, déjalo de 2.5 cm o más.</p>';
         } else if (b.tipo === 'cajetin') {
             const cjs = (D.biblioteca && D.biblioteca.cajetines) || [];
             h += campo('vp-c-cajetin', 'Cajetín', '<select id="vp-c-cajetin">' + opciones(cjs.map(x => [String(x.id), x.nombre]), String(c.cajetin_id || 0)) + '</select>');
@@ -780,7 +984,9 @@
             }
             h += '<p class="text-sm text-muted">El contenido se llena solo con los datos del proyecto y se actualiza cada vez que abres la lámina. Cambia las etiquetas en <a href="/simbolos?proyecto=' + D.proyecto + '&editar=' + (c.estampa_id || 0) + '#estampas" target="_blank" rel="noopener">Símbolos › Estampas inteligentes</a>.</p>';
         } else if (b.tipo === 'plano') {
-            h += '<p class="text-sm text-muted">La imagen se ajusta al bloque sin deformarse. La imagen se cambia en «Editar lámina»; las marcas, en «Editar marcas».</p>';
+            h += '<p class="text-sm text-muted">La imagen se ajusta al bloque sin deformarse. Lo dibujado se cambia en «Dibujar».</p>' +
+                (c.adicional ? '<p class="text-sm text-muted">Guarda el diseño para poder subir su imagen.</p>'
+                    : '<button type="button" class="btn btn-sm btn-ghost" data-plano-cambiar data-plano="' + (c.plano_id || 0) + '"><i class="fa-regular fa-image"></i> Cambiar la imagen…</button>');
         } else {
             h += '<p class="text-sm text-muted">La imagen se ajusta al bloque sin deformarse. Se cambia en «Editar lámina».</p>';
         }
@@ -820,6 +1026,7 @@
         ligar('vp-c-alinear', 'change', i => { if (i.value) c.alinear = i.value; else delete c.alinear; });
         ligar('vp-c-negrita', 'change', i => c.negrita = i.checked);
         ligar('vp-c-cual', 'change', i => { c.cual = i.value; });
+        ligar('vp-c-sintexto', 'change', i => { c.sin_texto = i.checked; g('vp-c-texto').disabled = i.checked; });
         ligar('vp-c-cajetin', 'change', i => { c.cajetin_id = +i.value || 0; });
         ligar('vp-c-estampa', 'change', i => { c.estampa_id = +i.value || 0; delete c.estampa_atributos; cargarEstampa(b); pintarCampos(b); });
         ligar('vp-c-efm', 'change', i => { c.fecha_modo = i.value; if (i.value !== 'fija') c.fecha = ''; cargarEstampa(b); pintarCampos(b); });
@@ -839,6 +1046,17 @@
         });
         ligar('vp-c-titulo', 'input', i => c.titulo = i.value);
         ligar('vp-c-seq', 'change', i => c.seq = i.value);
+        ligar('vp-c-rec', 'change', i => { if (i.value === '') delete c.recovery; else c.recovery = +i.value; });
+        const mat = g('vp-mat-cfg');
+        if (mat) mat.addEventListener('change', async () => {
+            const v = k => [...mat.querySelectorAll('[data-mat="' + k + '"]')], d = new URLSearchParams({ proyecto: D.proyecto, lamina: D.lamina, tabla: c.tabla_id });
+            if (v('numerar')[0].checked) d.set('numerar', 1);
+            if (v('medidas')[0].checked) d.set('medidas', 1);
+            v('col').filter(x => !x.checked).forEach(x => d.append('ocultas[]', x.value));
+            await conServidor(d, '/api/vplan/materiales/config', 'No se pudo guardar: deja al menos una columna visible');
+            const b2 = bloques.find(x => x.tipo === 'tabla' && x.config.tabla_id === c.tabla_id);
+            if (b2) seleccionar(b2, true);
+        });
         ligar('vp-c-sub', 'change', i => c.subactividades = i.checked);
         ligar('vp-c-color', 'input', i => c.color = i.value);
         const auto = g('vp-c-color-auto');
@@ -910,7 +1128,26 @@
             sel.innerHTML = '<option value="">+ Agregar campo del programa…</option>' + faltan.map(x => '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>').join('');
             sel.disabled = !faltan.length;
         }
+        // Línea base y ruta crítica salen vacías si el proyecto no las tiene: se dice aquí, no al imprimir
+        const nota = document.getElementById('vp-col-nota'), hay = D.programaFuentes || {}, tiene = ks => orden.some(t => ks.includes(t)), av = [];
+        if (tiene(['lb_inicio', 'lb_fin', 'variacion'])) av.push(hay.linea_base ? 'Se compara con la línea base «' + hay.linea_base + '».' : 'Este proyecto aún no tiene línea base: esas columnas saldrán vacías.');
+        if ((tiene(['critica', 'holgura']) || (c.filtro || {}).critica) && !hay.dependencias) av.push('La ruta crítica necesita dependencias entre actividades (Dependencias de obra).');
+        if (nota) { nota.textContent = av.join(' '); nota.hidden = !av.length; }
     }
+    /** Lee el panel «Mostrar solo…» y lo deja en la configuración del bloque (sin claves vacías) */
+    document.addEventListener('change', e => {
+        const caja = e.target.closest && e.target.closest('#vp-filtro');
+        if (!caja || !seleccion) return;
+        const v = k => caja.querySelector('[data-f="' + k + '"]'), f = {}, per = v('periodo').value;
+        const est = ['no_iniciada', 'en_proceso', 'completada'].filter(k => v('e:' + k).checked);
+        if (est.length && est.length < 3) f.estados = est;
+        if (per) { f.periodo = per; if (per === 'semanas') f.semanas = Math.max(1, Math.min(12, +v('semanas').value || 3)); if (v('atrasadas').checked) f.atrasadas = true; }
+        ['restriccion', 'critica'].forEach(k => { if (v(k).checked) f[k] = true; });
+        if (v('responsable').value.trim()) f.responsable = v('responsable').value.trim();
+        v('semanas').disabled = per !== 'semanas'; v('atrasadas').disabled = !per;
+        if (Object.keys(f).length) seleccion.config.filtro = f; else delete seleccion.config.filtro;
+        marcarSucio(); pintarColumnas(seleccion);
+    });
     document.addEventListener('change', e => {
         const sel = e.target.closest && e.target.closest('#vp-col-prog');
         if (!sel || !sel.value || !seleccion) return;
@@ -970,7 +1207,7 @@
     }
 
     // ================== Insertar ==================
-    const DIMS = { titulo: [30, 8], logo: [14, 8], plano: [46, 60], tareas: [47, 40], simbologia: [27, 16], schedule: [16, 16], supervisor: [30, 3], fecha: [30, 3], texto: [30, 6], imagen: [10, 10], cajetin: [26, 16], estampa: [26, 16] };
+    const DIMS = { titulo: [30, 8], logo: [14, 8], plano: [46, 60], tareas: [47, 40], simbologia: [27, 16], schedule: [16, 16], supervisor: [30, 3], fecha: [30, 3], texto: [30, 6], imagen: [10, 10], cajetin: [26, 16], estampa: [26, 16], qr: [8, 14] };
 
     /** Crea un bloque nuevo (aún sin guardar) y su capa en la hoja */
     function crearBloque(tipo, config, x, y, w, h) {
@@ -989,7 +1226,11 @@
     }
     function agregarBloque(tipo, pos) {
         if (UNICOS.includes(tipo) && bloques.some(b => b.tipo === tipo)) { window.avisoModal('Bloque repetido', 'Esta lámina ya tiene un bloque de ese tipo.'); return; }
-        const b = crearBloque(tipo);
+        // El primer bloque de plano muestra el principal de la lámina; los siguientes, uno adicional con su propio dibujo
+        const planos = tipo === 'plano' ? bloques.filter(b => b.tipo === 'plano') : [];
+        if (planos.length && !D.variosPlanos) { window.avisoModal('Bloque repetido', 'Esta lámina ya tiene un bloque de ese tipo.'); return; }
+        if (planos.length >= MAX_PLANOS) { window.avisoModal('Demasiados planos', 'Una lámina puede tener hasta ' + MAX_PLANOS + ' planos.'); return; }
+        const b = crearBloque(tipo, planos.some(x => !x.config.plano_id && !x.config.adicional) ? { adicional: true } : null);
         centrarEn(b, pos);
         seleccionar(b, true);
         anotarReciente({ t: 'tipo', v: tipo });
@@ -1002,7 +1243,7 @@
         aplicar(b); llenarPosicion(b);
     };
     // Fichas de bloques: icono + nombre + para qué sirve. Se pulsa (centro) o se arrastra a la hoja.
-    const AYUDAS = { titulo: 'Proyecto y lámina', logo: 'Contratista o empresa', plano: 'Imagen del plano', tareas: 'Tabla del programa', schedule: 'Calendario del proyecto', supervisor: 'El supervisor', fecha: 'La de hoy', texto: 'Nota o leyenda' };
+    const AYUDAS = { titulo: 'Proyecto y lámina', logo: 'Contratista o empresa', plano: 'Imagen o PDF; puede haber varios', tareas: 'Tabla del programa', schedule: 'Calendario del proyecto', supervisor: 'El supervisor', fecha: 'La de hoy', texto: 'Nota o leyenda', qr: 'Avisa si la hoja impresa ya no es la vigente' };
     function actualizarInsertar() {
         const caja = $('vp-ins-bloques'); if (!caja) return;
         const q = buscaIns();
@@ -1372,6 +1613,7 @@
         const nueva = t.content.querySelector('#vp-sheet');
         if (!nueva) return;
         if (Array.isArray(d.bloques)) bloques = d.bloques.map(b => ({ ...b, config: { ...(b.config || {}) }, clave: String(b.id) }));
+        if (d.version !== undefined) D.version = d.version;
         if (d.recovery) { D.recovery.n = d.recovery.n; }
         if (d.catalogo) { D.catalogo.length = 0; d.catalogo.forEach(x => D.catalogo.push(x)); }
         if (d.tablas) { Object.keys(D.tablas).forEach(k => delete D.tablas[k]); Object.assign(D.tablas, d.tablas); }
@@ -1397,7 +1639,13 @@
             guias: guias.map(g => ({ id: g.id, eje: g.eje, pos: g.pos, visible: g.visible, bloqueada: g.bloqueada, nombre: g.nombre })),
         };
         try {
-            const d = await post('/api/vplan/diseno', { lamina: D.lamina, diseno: JSON.stringify(diseno), html: 1 });
+            const cuerpo = { lamina: D.lamina, diseno: JSON.stringify(diseno), html: 1, version: D.version || '' };
+            let d = await post('/api/vplan/diseno', cuerpo);
+            if (!d.success && d.conflicto) {   // otra sesión guardó el diseño mientras estaba abierto aquí
+                const ok = await window.confirmarModal({ titulo: 'El diseño cambió en otra sesión', mensaje: d.error + ' Si sigues, tu acomodo reemplaza al guardado. Si cancelas, recarga la página para ver el otro (tus cambios de aquí no se guardan).', aceptar: 'Reemplazar con el mío', iconoBoton: 'fa-floppy-disk' });
+                if (!ok) { msg.textContent = 'Sin guardar: el diseño cambió en otra sesión'; btn.disabled = false; return false; }
+                d = await post('/api/vplan/diseno', { ...cuerpo, forzar: 1 });
+            }
             if (!d.success) { msg.textContent = d.error || 'No se pudo guardar'; btn.disabled = false; return false; }
             sucio = false; btn.classList.remove('vp-pendiente'); btn.disabled = false;
             reemplazarHoja(d);
@@ -1452,6 +1700,9 @@
         [[
             'fa-up-down-left-right', 'Mover y redimensionar',
             'Arrastra el bloque para moverlo y sus esquinas para cambiarle el tamaño. Las <kbd>flechas</kbd> lo afinan (<kbd>Mayús</kbd> = más rápido) y <kbd>Supr</kbd> lo quita.'
+        ], [
+            'fa-object-group', 'Varios a la vez',
+            '<kbd>Mayús</kbd>+clic suma bloques y arrastrar en la hoja vacía los encierra. Se mueven, alinean y copian juntos: <kbd>Ctrl</kbd>+<kbd>C</kbd> y <kbd>Ctrl</kbd>+<kbd>V</kbd> también sirven en otra lámina del proyecto.'
         ], [
             'fa-magnifying-glass-plus', 'Zoom y paneo',
             'La <kbd>rueda</kbd> del ratón acerca o aleja hacia el cursor; mantén presionado el <kbd>botón central</kbd> y arrastra para moverte por la hoja. Las reglas siguen al zoom.'

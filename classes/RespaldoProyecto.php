@@ -32,24 +32,36 @@ class RespaldoProyecto
 
     // ---------- esquema ----------
 
-    /** ['tabla' => ['col', 'padre', 'pcol']] en orden padres→hijos; 'proyectos' va primero */
-    private static function esquema(): array
+    /** Versión del alcance: 1 = antes de 2026-12-25 (tomaba la primera llave foránea, aunque fuera opcional, y dejaba filas fuera) */
+    private const VERSION = 2;
+
+    /**
+     * ['tabla' => ['col', 'padre', 'pcol']] en orden padres→hijos; 'proyectos' va primero. De las llaves de una tabla se usa la
+     * que va directo al proyecto; si no hay, una obligatoria; y solo al final una opcional (una fila con ella vacía no se vería).
+     * `$version` = 1 reproduce el alcance de los respaldos antiguos: al restaurarlos no se borra lo que ellos no traen.
+     */
+    private static function esquema(int $version = self::VERSION): array
     {
-        static $cache = null;
-        if ($cache !== null) return $cache;
+        static $cache = [];
+        if (isset($cache[$version])) return $cache[$version];
         $bd = self::db()->query('SELECT DATABASE()')->fetch_row()[0];
-        $fks = self::filas("SELECT table_name t, column_name c, referenced_table_name rt, referenced_column_name rc FROM information_schema.key_column_usage WHERE table_schema = '" . self::esc($bd) . "' AND referenced_table_name IS NOT NULL");
+        $fks = self::filas("SELECT k.table_name t, k.column_name c, k.referenced_table_name rt, k.referenced_column_name rc, col.is_nullable nulo FROM information_schema.key_column_usage k
+            JOIN information_schema.columns col ON col.table_schema = k.table_schema AND col.table_name = k.table_name AND col.column_name = k.column_name
+            WHERE k.table_schema = '" . self::esc($bd) . "' AND k.referenced_table_name IS NOT NULL ORDER BY k.table_name, k.constraint_name");
+        $rango = fn($f) => $version < 2 ? 0 : ($f['rt'] === 'proyectos' ? 0 : ($f['nulo'] === 'NO' ? 1 : 2));
         $orden = ['proyectos' => null];
-        do {
-            $nuevo = false;
-            foreach ($fks as $f) {
-                $t = $f['t'];
-                if (isset($orden[$t]) || in_array($t, self::EXCLUIDAS, true) || !array_key_exists($f['rt'], $orden)) continue;
-                $orden[$t] = ['col' => $f['c'], 'padre' => $f['rt'], 'pcol' => $f['rc']];
-                $nuevo = true;
-            }
-        } while ($nuevo);
-        return $cache = $orden;
+        for ($r = 0; $r <= 2; $r++) {
+            do {
+                $nuevo = false;
+                foreach ($fks as $f) {
+                    $t = $f['t'];
+                    if ($rango($f) > $r || isset($orden[$t]) || in_array($t, self::EXCLUIDAS, true) || !array_key_exists($f['rt'], $orden)) continue;
+                    $orden[$t] = ['col' => $f['c'], 'padre' => $f['rt'], 'pcol' => $f['rc']];
+                    $nuevo = true;
+                }
+            } while ($nuevo);
+        }
+        return $cache[$version] = $orden;
     }
 
     /** Condición WHERE que limita una tabla a las filas del proyecto */
@@ -162,7 +174,7 @@ class RespaldoProyecto
                 if (in_array(strtolower(pathinfo($rel, PATHINFO_EXTENSION)), self::COMPRIMIDOS, true)) $zip->setCompressionName("archivos/$rel", \ZipArchive::CM_STORE);
             }
             $zip->addFromString('manifest.json', json_encode([
-                'app' => 'projectweb', 'tipo' => 'proyecto', 'version' => 1, 'proyecto_id' => $pid, 'fecha' => date('c'),
+                'app' => 'projectweb', 'tipo' => 'proyecto', 'version' => self::VERSION, 'proyecto_id' => $pid, 'fecha' => date('c'),
                 'base_datos' => $_ENV['DB_NAME'] ?? 'project', 'filas' => $conteo, 'archivos' => count($archivos),
             ], JSON_PRETTY_PRINT));
             $ok = $zip->close();   // aquí se leen los temporales
@@ -249,7 +261,7 @@ class RespaldoProyecto
 
         self::crear($pid, 'previo');
 
-        $esq = self::esquema();
+        $esq = self::esquema((int)($m['version'] ?? 1) >= 2 ? self::VERSION : 1);
         $db = self::db();
         $db->query('SET FOREIGN_KEY_CHECKS = 0');
         $db->begin_transaction();

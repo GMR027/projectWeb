@@ -111,8 +111,22 @@
             <div class="campo"><label for="supervisor">Supervisor</label><input type="text" id="supervisor" name="supervisor" value="<?php echo s($lamina->supervisor); ?>" placeholder="Ej: JUAN PÉREZ / ANA LÓPEZ"></div>
             <div class="campo">
                 <label for="plano"<?php echo glosario('plano'); ?>><?php echo s(t('Imagen del plano')); ?> (hasta Full HD o 4K)</label>
-                <input type="file" id="plano" name="plano" accept="image/*">
+                <input type="file" id="plano" name="plano" accept="image/*,application/pdf">
+                <input type="hidden" name="plano_pagina" id="plano-pagina" value="1">
+                <input type="hidden" name="plano_archivo_id" id="plano-archivo-id" value="">
+                <span class="vp-plano-origen">
+                    <?php if (herramienta_permitida('archivos')): ?><button type="button" class="btn btn-sm btn-ghost" id="plano-de-archivo"><i class="fa-solid fa-folder-open"></i> <?php echo s(t('Elegir de Archivo')); ?></button><?php endif; ?>
+                    <small class="text-muted" id="plano-elegido" role="status"><?php echo s(t('Imagen o PDF; del PDF eliges la página.')); ?></small>
+                </span>
                 <?php if ($lamina->plano): ?>
+                    <?php if ($lamina->marcas_json): [$pw, $ph] = \Classes\VplanRestricciones::dimensiones($lamina); ?>
+                    <fieldset class="vp-marcas-plano" id="vp-marcas-plano" data-w="<?php echo (float)$pw; ?>" data-h="<?php echo (float)$ph; ?>" hidden>
+                        <legend class="text-sm"><?php echo s(t('Lo dibujado sobre el plano')); ?></legend>
+                        <label class="text-sm"><input type="radio" name="marcas" value="conservar" checked> <?php echo s(t('Conservar las marcas (se ajustan al plano nuevo)')); ?></label>
+                        <label class="text-sm"><input type="radio" name="marcas" value="borrar"> <?php echo s(t('Empezar sin marcas')); ?></label>
+                        <p class="text-sm" id="vp-marcas-aviso" role="status" hidden><i class="fa-solid fa-triangle-exclamation"></i> <?php echo s(t('La imagen nueva tiene otra proporción: las marcas se centran y quizá tengas que moverlas.')); ?></p>
+                    </fieldset>
+                    <?php endif; ?>
                     <img class="vp-mini" src="/uploads/vplan/<?php echo s($lamina->plano); ?>" alt="" style="margin-top:.5rem">
                     <label class="text-sm"><input type="checkbox" name="quitar_plano" value="1"> Quitar plano (borra también las marcas dibujadas)</label>
                 <?php endif; ?>
@@ -255,3 +269,37 @@
 })();
 </script>
 <?php endif; ?>
+<script src="/vendor/vplan-plano.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/vplan-plano.js'); ?>"></script>
+<script>
+(function () {
+    // Plano: imagen, PDF (se elige la página) o documento de Archivo. Al cambiarlo se decide qué hacer con lo dibujado.
+    const f = document.getElementById('plano'), pag = document.getElementById('plano-pagina'), arch = document.getElementById('plano-archivo-id'), txt = document.getElementById('plano-elegido'), deArchivo = document.getElementById('plano-de-archivo');
+    const caja = document.getElementById('vp-marcas-plano'), aviso = document.getElementById('vp-marcas-aviso'), ayuda = txt.textContent;
+    const op = { proyecto: <?php echo (int)$proyecto->id; ?>, archivo: <?php echo herramienta_permitida('archivos') ? 'true' : 'false'; ?> };
+    const proporcion = (w, h) => { if (!caja) return; const a = caja.dataset.w / caja.dataset.h; aviso.hidden = !(a > 0) || !w || Math.abs(w / h - a) / a <= 0.02; };
+    const poner = e => {   // e = null: sin plano nuevo
+        pag.value = e ? e.pagina || 1 : 1; arch.value = e && e.archivoId ? e.archivoId : '';
+        txt.textContent = e ? e.nombre + (e.pdf ? ' · página ' + e.pagina : '') : ayuda;
+        if (caja) { caja.hidden = !e; aviso.hidden = true; }
+        if (e && e.w) proporcion(e.w, e.h);
+        else if (e && e.file && caja) {
+            const i = new Image(), u = URL.createObjectURL(e.file);
+            i.onload = () => { proporcion(i.naturalWidth, i.naturalHeight); URL.revokeObjectURL(u); };
+            i.onerror = () => URL.revokeObjectURL(u);
+            i.src = u;
+        }
+    };
+    const abrir = async file => {
+        const e = await window.VplanPlano.elegir({ ...op, file });
+        if (!e) { if (file) { f.value = ''; poner(null); } return; }
+        if (e.file) { const d = new DataTransfer(); d.items.add(e.file); f.files = d.files; } else f.value = '';
+        poner(e);
+    };
+    f.addEventListener('change', () => {
+        const file = f.files[0];
+        if (!file) return poner(null);
+        if (window.VplanPlano.esPdf(file)) abrir(file); else poner({ file, nombre: file.name });
+    });
+    if (deArchivo) deArchivo.addEventListener('click', () => abrir());
+})();
+</script>

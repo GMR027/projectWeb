@@ -59,7 +59,7 @@ class Media
         $esMiniatura = str_contains($ruta, '/min/');
         $pid = self::proyectoDe($carpeta, $archivo, $esMiniatura);
         if ($pid !== null) {
-            if (!self::puedeVerProyecto($pid)) self::prohibido();
+            if (!self::puedeVerProyecto($pid, $carpeta, $archivo)) self::prohibido();
             self::entregar($real, $ext[1]);
         }
 
@@ -94,8 +94,11 @@ class Media
             if (!empty($_SESSION['vplan_uploads'][$archivo])) return (int)$_SESSION['vplan_uploads'][$archivo];
             foreach ([
                 "SELECT proyecto_id FROM vplan_laminas WHERE plano = '$a' OR simbologia = '$a' OR marcas_png = '$a' LIMIT 1",
+                "SELECT l.proyecto_id FROM vplan_planos p JOIN vplan_laminas l ON l.id = p.lamina_id WHERE p.plano = '$a' OR p.marcas_png = '$a' LIMIT 1",
                 "SELECT g.proyecto_id FROM editor_laminas l JOIN editor_graficos g ON g.id = l.grafico_id WHERE l.marcas_png = '$a' LIMIT 1",
                 "SELECT proyecto_id FROM editor_graficos WHERE fondo_imagen = '$a' LIMIT 1",
+                // Imagen recién quitada de una lámina: sigue disponible unos días por si se deshace el cambio
+                "SELECT proyecto_id FROM vplan_archivos_sueltos WHERE archivo = '$a' LIMIT 1",
             ] as $sql) {
                 $id = (int)(self::filas($sql)[0]['proyecto_id'] ?? 0);
                 if ($id) return $id;
@@ -103,6 +106,7 @@ class Media
             foreach ([
                 "SELECT l.proyecto_id FROM vplan_bloques b JOIN vplan_laminas l ON l.id = b.lamina_id WHERE b.tipo = 'imagen' AND b.config_json LIKE '%\"archivo\":\"$a\"%' LIMIT 1",
                 "SELECT proyecto_id FROM vplan_laminas WHERE marcas_json LIKE '%$a%' LIMIT 1",
+                "SELECT l.proyecto_id FROM vplan_planos p JOIN vplan_laminas l ON l.id = p.lamina_id WHERE p.marcas_json LIKE '%$a%' LIMIT 1",
                 "SELECT g.proyecto_id FROM editor_laminas l JOIN editor_graficos g ON g.id = l.grafico_id WHERE l.marcas_json LIKE '%$a%' LIMIT 1",
             ] as $sql) {
                 $id = (int)(self::filas($sql)[0]['proyecto_id'] ?? 0);
@@ -128,10 +132,10 @@ class Media
     }
 
     /** ¿La petición puede ver ese proyecto? (sesión con acceso, o token del enlace público del cliente) */
-    private static function puedeVerProyecto(int $pid): bool
+    private static function puedeVerProyecto(int $pid, string $carpeta, string $archivo): bool
     {
         $token = texto_param($_GET['t'] ?? '');
-        if ($token !== '' && Enlaces::proyectoDeToken($token, $pid)) return true;
+        if ($token !== '' && Enlaces::permiteArchivo($token, $pid, $carpeta, $archivo)) return true;
         if (!is_auth()) return false;
         $p = Proyecto::find($pid);
         return $p && puede_ver_proyecto($p);

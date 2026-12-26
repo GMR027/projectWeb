@@ -102,6 +102,17 @@ class Dependencias
         return $out;
     }
 
+    /** Holgura (días hábiles) y ruta crítica de los nodos enlazados: ['a12' => ['holgura' => 3, 'critica' => false]]; [] con el modo apagado, sin relaciones o con un ciclo */
+    public static function holguras(Proyecto $proyecto): array
+    {
+        $pid = (int)$proyecto->id;
+        $c = self::calculo($proyecto, self::nodos($pid), self::relacionesNodos($pid));
+        if (!$c || $c['ciclo']) return [];
+        $out = [];
+        foreach ($c['acts'] as $id => $a) if ($a['holgura'] !== null) $out[$id] = ['holgura' => (int)$a['holgura'], 'critica' => (bool)$a['critica']];
+        return $out;
+    }
+
     /** Calcula con el motor las fechas, holguras y conflictos (null si el modo está apagado) */
     private static function calculo(Proyecto $proyecto, array $acts, array $rels): ?array
     {

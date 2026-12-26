@@ -48,6 +48,10 @@ class Busqueda
             'punch' => ['Punch list', 'fa-list-check', '/punch',
                 "SELECT id, titulo, ubicacion, estado FROM punch_items WHERE proyecto_id = {P} AND {W:titulo,descripcion,ubicacion,categoria,contratista,responsable}",
                 fn($f) => [$f['titulo'], trim($f['ubicacion'] . ' · ' . ($f['estado']), ' ·'), "/punch/ver?$u&id={$f['id']}"]],
+            'laminas' => ['Láminas de Vplan', 'fa-sheet-plastic', '/vplan',
+                "SELECT l.id, l.titulo, l.supervisor, l.visible, q.nombre vplan FROM vplan_laminas l LEFT JOIN vplan_paquetes q ON q.id = l.paquete_id WHERE l.proyecto_id = {P}" . \Model\VplanLamina::sqlVivas('l')
+                    . (puede_editar_herramienta(Proyecto::find($pid), 'vplan') ? '' : ' AND l.visible = 1') . ' AND {W:l.titulo,l.supervisor,q.nombre} ORDER BY l.titulo',
+                fn($f) => [$f['titulo'], trim($f['vplan'] . ((int)$f['visible'] ? '' : ' · oculta'), ' ·'), "/vplan/ver?$u&id={$f['id']}"]],
             'cambios' => ['Órdenes de cambio', 'fa-file-signature', '/cambios',
                 "SELECT id, numero, titulo, estado FROM ordenes_cambio WHERE proyecto_id = {P} AND {W:numero,titulo,descripcion,solicitante}",
                 fn($f) => [trim($f['numero'] . ' ' . $f['titulo']), $f['estado'], "/cambios/ver?$u&id={$f['id']}"]],

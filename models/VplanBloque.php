@@ -24,6 +24,7 @@ class VplanBloque extends ActiveRecord
         'imagen' => 'Símbolo o simbología',
         'cajetin' => 'Cajetín',
         'estampa' => 'Estampa inteligente',
+        'qr' => 'Código QR',
     ];
 
     public function __construct($args = [])

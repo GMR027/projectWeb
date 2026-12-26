@@ -357,7 +357,7 @@ $tool = fn(string $t, string $titulo) => '<button type="button" data-tool="' . $
             <div class="ve-f" id="p-mk-div-f"><label>Divisiones de la barra</label>
                 <input type="number" id="p-mk-div" min="1" max="20" step="1"></div>
             <div class="ve-f" id="p-mk-tipo-f"><label>Marcador vivo</label>
-                <select id="p-mk-tipo"><option value="restr">Restricción</option><option value="act">Actividad</option><option value="punch">Punch list</option><option value="rfi">RFI</option></select></div>
+                <select id="p-mk-tipo"><option value="restr">Restricción</option><option value="act">Actividad</option><option value="punch">Punch list</option><option value="rfi">RFI</option><option value="foto">Foto de evidencia</option></select></div>
             <div class="ve-f" id="p-mk-ref-f"><label>Elemento</label>
                 <select id="p-mk-ref"></select>
                 <p class="text-muted text-sm" id="p-mk-ref-info" style="margin-top:.4rem"></p></div>

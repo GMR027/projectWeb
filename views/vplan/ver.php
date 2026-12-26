@@ -7,7 +7,8 @@ $conNav = count($navLaminas) > 1 || ($paquete && $puedeEditar);
 // Un solo espacio de trabajo con tres modos: Ver · Acomodar bloques · Dibujar sobre el plano.
 // El servidor pinta el modo inicial (enlaces directos y sin JS) y lienzo-modos.js cambia sin recargar.
 $modoInicial = $modoInicial ?? 'ver';
-$puedeDibujar = $puedeEditar && !empty($lamina->plano) && !empty($config);
+$puedeDibujar = $puedeEditar && !empty($config);
+$planoActual = (int)($planoActual ?? 0);
 if ($modoInicial === 'dibujar' && !$puedeDibujar) $modoInicial = 'ver';
 if ($modoInicial === 'acomodar' && !$puedeEditar) $modoInicial = 'ver';
 $modoDiseno = $modoInicial === 'acomodar';
@@ -17,14 +18,34 @@ if ($puedeEditar) {
     $lzModos[] = ['id' => 'acomodar', 'texto' => t('Acomodar'), 'icono' => 'fa-vector-square', 'url' => $urlModo('acomodar'), 'activo' => $modoInicial === 'acomodar'];
 }
 if ($puedeDibujar) {
-    $lzModos[] = ['id' => 'dibujar', 'texto' => t('Dibujar'), 'icono' => 'fa-pen-ruler', 'url' => $urlModo('dibujar'), 'activo' => $modoInicial === 'dibujar'];
+    $lzModos[] = ['id' => 'dibujar', 'texto' => t('Dibujar'), 'icono' => 'fa-pen-ruler', 'url' => $urlModo('dibujar') . ($planoActual ? '&plano=' . $planoActual : ''), 'activo' => $modoInicial === 'dibujar'];
 }
 $lzExtra = '<button type="button" class="lz-modo" id="vp-tareas-btn" aria-expanded="false" title="' . s(t('Ver la lista de tareas de la lámina')) . '"><i class="fa-solid fa-list-check"></i> ' . s(t('Tareas')) . '</button>';
 if (puede_descargar()) {
     // Exportar sin salir de la lámina: el PDF de ESTA lámina en un clic (el Centro de Exportación sigue para todo lo demás)
     $lzExtra .= '<form method="POST" action="/exportar/generar" class="lz-form-inline">'
         . '<input type="hidden" name="proyecto_id" value="' . (int)$proyecto->id . '"><input type="hidden" name="formato" value="vplan"><input type="hidden" name="lamina_id" value="' . (int)$lamina->id . '"><input type="hidden" name="nombre_base" value="Vplan">'
-        . '<button type="submit" class="lz-modo" title="' . s(t('Descargar el PDF de esta lámina (en el Centro de Exportación hay más opciones)')) . '"><i class="fa-solid fa-file-pdf"></i> PDF</button></form>';
+        . '<button type="submit" class="lz-modo" title="' . s(t('Descargar el PDF de esta lámina (en el Centro de Exportación hay más opciones)')) . '"><i class="fa-solid fa-file-pdf"></i> PDF</button>'
+        . '<details class="gr-descargar vp-descargar"><summary class="lz-modo" title="' . s(t('Descargar en otro formato')) . '" aria-label="' . s(t('Descargar en otro formato')) . '"><i class="fa-solid fa-download"></i></summary><div class="gr-descargar-menu">'
+        . (\Classes\PdfRaster::disponible() ? '<button type="submit" name="salida" value="png"><i class="fa-regular fa-file-image"></i> ' . s(t('Imagen PNG')) . '</button>' : '')
+        . '<button type="submit" name="salida" value="xlsx"><i class="fa-regular fa-file-excel"></i> ' . s(t('Tablas en Excel')) . '</button><button type="submit" name="salida" value="ods"><i class="fa-solid fa-table"></i> ' . s(t('Tablas en ODS')) . '</button></div></details></form>';
+}
+$enPresentacion = array_values(array_filter(array_map(fn($n) => $n['lamina'], $navLaminas), fn($h) => (int)$h->visible || (int)$h->id === (int)$lamina->id)) ?: [$lamina];
+$lzExtra .= '<button type="button" class="lz-modo" id="vp-presentar" title="' . s(t('Ver las láminas a pantalla completa; se pasan con las flechas')) . '" data-presentar="' . s(json_encode([
+    'proyecto' => (int)$proyecto->id, 'actual' => (int)$lamina->id, 'laminas' => array_map(fn($h) => ['id' => (int)$h->id, 'titulo' => (string)$h->titulo], $enPresentacion),
+    'nombre' => t('Presentación'), 'ant' => t('Lámina anterior'), 'sig' => t('Lámina siguiente'), 'cerrar' => t('Salir de la presentación'), 'menos' => t('Alejar'), 'mas' => t('Acercar'), 'error' => t('No se pudo abrir esta lámina.'),
+], JSON_UNESCAPED_UNICODE)) . '"><i class="fa-solid fa-person-chalkboard"></i> ' . s(t('Presentar')) . '</button>';
+if ($puedeDibujar && count($planosDibujo) > 1) {   // con varios planos se elige sobre cuál dibujar
+    $lzExtra .= '<label class="lz-modo vp-plano-sel" title="' . s(t('Plano sobre el que se dibuja')) . '"><i class="fa-solid fa-map" aria-hidden="true"></i><select id="vp-plano-sel" aria-label="' . s(t('Plano sobre el que se dibuja')) . '">';
+    foreach ($planosDibujo as $pid => $nom) $lzExtra .= '<option value="' . (int)$pid . '"' . ($pid === $planoActual ? ' selected' : '') . '>' . s($nom) . '</option>';
+    $lzExtra .= '</select></label>';
+}
+if (\Model\VplanPlanoAdicional::disponible() && ($puedeEditar || $revision)) {
+    $lzExtra .= '<button type="button" class="lz-modo" id="vp-rev-btn" title="' . s(t('Revisiones emitidas de esta lámina')) . '"><i class="fa-solid fa-code-branch"></i> ' . s($revision ? 'Rev. ' . $revision->codigo : t('Revisiones')) . '</button>';
+}
+$reportar = $lamina->plano || $planos ? \Classes\VplanPunto::permitidos($proyecto) : [];
+if ($reportar) {
+    $lzExtra .= '<button type="button" class="lz-modo" id="vp-punto-btn" aria-pressed="false" title="' . s(t('Registrar un punch, RFI, restricción o foto tocando el plano')) . '"><i class="fa-solid fa-location-dot"></i> ' . s(t('Reportar')) . '</button>';
 }
 if ($puedeEditar) {
     $lzExtra .= '<button type="button" class="lz-modo" id="vp-nota-nueva" title="' . s(t('Crear una nota en esta lámina')) . '"><i class="fa-solid fa-note-sticky"></i> ' . s(t('Nota')) . '</button>';
@@ -37,7 +58,8 @@ $lz = [
     'chips' => array_merge(
         [['icono' => 'fa-ruler-combined', 'texto' => '<b>' . (int)$lamina->ancho_mm . ' × ' . (int)$lamina->alto_mm . '</b> mm']],
         [['icono' => 'fa-layer-group', 'texto' => '<b>' . count($navLaminas) . '</b> ' . (count($navLaminas) === 1 ? 'lámina' : 'láminas')]],
-        !empty($lamina->plano) ? [['icono' => 'fa-image', 'texto' => 'plano de fondo', 'suave' => true]] : []
+        !empty($lamina->plano) ? [['icono' => 'fa-image', 'texto' => count($planosDibujo) > 1 ? count($planosDibujo) . ' planos' : 'plano de fondo', 'suave' => true]] : [],
+        !empty($revisionCambios) ? [['icono' => 'fa-pen', 'texto' => s(t('Con cambios después de la revisión')), 'suave' => true]] : []
     ),
     'volver' => ['url' => $volver, 'texto' => $paquete ? $paquete->nombre : 'Láminas'],
     'modos' => $lzModos,
@@ -153,10 +175,14 @@ include __DIR__ . '/../lienzo/_cabecera.php';
 </script>
 <script src="/vendor/lienzo-modos.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/lienzo-modos.js'); ?>"></script>
 
+<?php if (!empty($avisoQr)): ?>
+<div class="alerta <?php echo ['ok' => 'alerta-exito', 'info' => 'alerta-info', 'aviso' => 'alerta-error'][$avisoQr['nivel']]; ?> vp-aviso-qr no-print" role="status"><span><i class="fa-solid fa-qrcode"></i> <?php echo s($avisoQr['texto']); ?></span>
+    <?php if ($avisoQr['revision'] && $avisoQr['revision']->pdf && puede_descargar()): ?><a class="btn btn-sm btn-primary" target="_blank" rel="noopener" href="/vplan/revision/pdf?<?php echo $q; ?>&revision=<?php echo (int)$avisoQr['revision']->id; ?>"><?php echo s(t('Abrir') . ' Rev. ' . $avisoQr['revision']->codigo); ?></a><?php endif; ?></div>
+<?php endif; ?>
 <?php if (!(int)$lamina->visible): ?><div class="alerta alerta-error no-print">Esta lámina está <strong>oculta</strong>: no aparece en las listas de los visitantes ni en el PDF. Muéstrala desde el gestor del Vplan.</div><?php endif; ?>
 <?php if ($puedeEditar && $desactualizada): ?>
 <div class="alerta alerta-error no-print">El avance del programa cambió desde que se dibujaron las marcas: el plano está desactualizado.
-    <a href="/vplan/ver?<?php echo $q; ?>&modo=dibujar&auto=1" class="btn btn-sm btn-primary" style="margin-left:1rem">Actualizar plano</a></div>
+    <a href="<?php echo s($desactualizada); ?>" class="btn btn-sm btn-primary" style="margin-left:1rem">Actualizar plano</a></div>
 <?php endif; ?>
 
 <?php if ($puedeEditar) include __DIR__ . '/_diseno-barra.php'; ?>
@@ -213,7 +239,7 @@ if ($puedeEditar && !$modoDiseno && empty($bloques)): ?>
     </div>
 </section>
 
-<?php if ($puedeEditar): $maxLargo = \Model\VplanNota::MAX_LARGO; include __DIR__ . '/../templates/_notas-modal.php'; endif; ?>
+<?php if ($puedeEditar): $maxLargo = \Model\VplanNota::MAX_LARGO; $notaTareas = \Model\VplanNota::conSeguimiento(); include __DIR__ . '/../templates/_notas-modal.php'; endif; ?>
 
 <script src="/vendor/notas.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/notas.js'); ?>"></script>
 <script>
@@ -266,14 +292,15 @@ if ($puedeEditar && !$modoDiseno && empty($bloques)): ?>
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && hoja.classList.contains('vp-ampliado')) cerrar(); });
 
     // ---- Notas ----
-    window.Notas.iniciar({ campo: 'lamina', id: lamina, puedeEditar, notas, urlGuardar: '/api/vplan/nota/guardar', urlEliminar: '/api/vplan/nota/eliminar' });
+    window.Notas.iniciar({ campo: 'lamina', id: lamina, puedeEditar, notas, urlGuardar: '/api/vplan/nota/guardar', urlEliminar: '/api/vplan/nota/eliminar'<?php if (\Model\VplanNota::conSeguimiento()) echo ", urlEstado: '/api/vplan/nota/estado'"; ?> });
 
     // ---- Buscar dentro de la lámina: lleva la vista al bloque y lo resalta ----
     const buscar = document.getElementById('vp-buscar'), listaBuscar = document.getElementById('vp-buscar-lista');
     if (buscar && listaBuscar) {
         const icoTipo = { tareas: 'fa-list-check', tabla: 'fa-table', titulo: 'fa-heading', texto: 'fa-font', plano: 'fa-map', logo: 'fa-copyright', estampa: 'fa-wand-magic-sparkles', cajetin: 'fa-table-list', imagen: 'fa-shapes', simbologia: 'fa-icons' };
         let hits = [];
-        const bloques = [...document.querySelectorAll('#vp-sheet .vp-blk')].map(el => ({ el: el, tipo: el.dataset.tipo || '', txt: (el.textContent || '').replace(/\s+/g, ' ').trim() })).filter(x => x.txt);
+        // Se leen al buscar: la hoja se vuelve a dibujar cuando cambian los datos y los bloques de antes ya no estarían en la página
+        const leer = () => [...document.querySelectorAll('#vp-sheet .vp-blk')].map(el => ({ el: el, tipo: el.dataset.tipo || '', txt: ((el.textContent || '') + ' ' + [...el.querySelectorAll('input:not([type=hidden]),textarea')].map(i => i.value).join(' ')).replace(/\s+/g, ' ').trim() })).filter(x => x.txt);
         const cerrarBuscar = () => { listaBuscar.hidden = true; listaBuscar.innerHTML = ''; hits = []; };
         const irA = b => {
             cerrarBuscar(); buscar.value = '';
@@ -284,13 +311,18 @@ if ($puedeEditar && !$modoDiseno && empty($bloques)): ?>
         buscar.addEventListener('input', () => {
             const q = buscar.value.trim().toLowerCase();
             if (q.length < 2) { cerrarBuscar(); return; }
-            hits = bloques.filter(x => x.txt.toLowerCase().includes(q)).slice(0, 8);
+            hits = leer().filter(x => x.txt.toLowerCase().includes(q)).slice(0, 8);
             listaBuscar.innerHTML = hits.length
                 ? hits.map((b, i) => '<button type="button" data-i="' + i + '"><i class="fa-solid ' + (icoTipo[b.tipo] || 'fa-square') + '" aria-hidden="true"></i><span>' + b.txt.slice(0, 90).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + '</span></button>').join('')
                 : '<p class="text-muted">Sin resultados</p>';
             listaBuscar.hidden = false;
         });
-        listaBuscar.addEventListener('click', e => { const b = e.target.closest('button'); if (b) irA(hits[+b.dataset.i]); });
+        listaBuscar.addEventListener('click', e => {
+            const b = e.target.closest('button'), h = b && hits[+b.dataset.i];
+            if (!h) return;
+            if (!h.el.isConnected) { const n = leer().find(x => x.txt === h.txt) || leer().find(x => x.tipo === h.tipo); if (!n) return cerrarBuscar(); h.el = n.el; }
+            irA(h);
+        });
         buscar.addEventListener('keydown', e => {
             if (e.key === 'Escape') { cerrarBuscar(); buscar.blur(); }
             if (e.key === 'Enter') { const b = listaBuscar.querySelector('button'); if (b) b.click(); }
@@ -713,38 +745,48 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.querySelectorAll('.vp-pct').forEach(colorPct);
 
-    // Subir el plano arrastrándolo al bloque (o tocándolo). Tras la primera subida se recarga una vez:
-    // la página gana el modo Dibujar (scripts y configuración que pinta el servidor).
+    // Poner o cambiar el plano de un bloque: imagen, PDF (se elige la página) o documento de Archivo.
+    // Después se recarga una vez: la página gana el modo Dibujar con la configuración que pinta el servidor.
     (function () {
-        const input = document.createElement('input');
-        input.type = 'file'; input.accept = 'image/jpeg,image/png,image/webp,image/gif'; input.hidden = true;
-        document.body.appendChild(input);
+        const base = '/vplan/ver?proyecto=<?php echo (int)$proyecto->id; ?>&id=<?php echo (int)$lamina->id; ?>';
         let subiendo = false;
-        async function subir(file, zona) {
-            if (subiendo || !file) return;
+        async function subir(elegido, zona, planoId, marcas = '') {
+            if (subiendo || !elegido) return;
             subiendo = true;
-            if (zona) { zona.disabled = true; zona.querySelector('b').textContent = 'Subiendo…'; }
+            const rotulo = zona && zona.querySelector('b');
+            const reponer = () => { subiendo = false; if (zona) zona.disabled = false; if (rotulo) rotulo.textContent = 'Arrastra aquí el plano'; };
+            if (zona) zona.disabled = true;
+            if (rotulo) rotulo.textContent = 'Subiendo…';
             try {
                 const fd = new FormData();
                 fd.append('proyecto', '<?php echo (int)$proyecto->id; ?>');
                 fd.append('id', '<?php echo (int)$lamina->id; ?>');
-                fd.append('campo', 'plano');
-                fd.append('imagen', file);
+                fd.append('plano', planoId || 0);
+                fd.append('pagina', elegido.pagina || 1);
+                if (elegido.archivoId) fd.append('archivo_id', elegido.archivoId); else fd.append('imagen', elegido.file);
+                if (marcas) fd.append('marcas', marcas);
                 const d = await (await fetch('/api/vplan/plano', { method: 'POST', body: fd })).json();
+                if (d.proporcion) {   // hay marcas y la imagen nueva tiene otra proporción: decide quien la sube
+                    const ok = await window.confirmarModal({ titulo: 'El plano nuevo tiene otra proporción', mensaje: 'Las marcas dibujadas se conservan ajustadas al tamaño nuevo y centradas; quizá tengas que moverlas.', aceptar: 'Conservar las marcas', extra: 'Empezar sin marcas' });
+                    reponer();
+                    return ok ? subir(elegido, zona, planoId, ok === 'extra' ? 'borrar' : 'conservar') : undefined;
+                }
                 if (!d.success) throw new Error(d.error || 'No se pudo subir el plano');
-                location.href = '/vplan/ver?proyecto=<?php echo (int)$proyecto->id; ?>&id=<?php echo (int)$lamina->id; ?>&modo=dibujar';
+                location.href = base + '&modo=dibujar' + (planoId ? '&plano=' + planoId : '') + (d.recomponer ? '&auto=1' : '');
             } catch (e) {
-                subiendo = false;
-                if (zona) { zona.disabled = false; zona.querySelector('b').textContent = 'Arrastra aquí el plano'; }
-                if (window.avisoModal) window.avisoModal('No se pudo subir el plano', String(e.message || e)); else alert(String(e.message || e));
+                reponer();
+                const m = e instanceof SyntaxError ? 'El servidor no respondió bien. Revisa la conexión y el tamaño del archivo.' : String(e.message || e);
+                if (window.avisoModal) window.avisoModal('No se pudo subir el plano', m); else alert(m);
             }
         }
-        document.addEventListener('click', e => {
-            const z = e.target.closest('[data-plano-drop]');
-            if (!z || subiendo) return;
-            input.onchange = () => { if (input.files[0]) subir(input.files[0], z); input.value = ''; };
-            input.click();
-        });
+        const elegir = async (z, file) => {
+            if (subiendo) return;
+            const planoId = +z.dataset.plano || 0;
+            if (window.LienzoModos && window.LienzoModos.actual() === 'acomodar' && window.__vpDiseno && window.__vpDiseno.sucio && window.__vpDiseno.sucio() && !(await window.__vpDiseno.guardar())) return;   // al terminar se recarga: no perder el acomodo
+            const e = await window.VplanPlano.elegir({ proyecto: <?php echo (int)$proyecto->id; ?>, archivo: <?php echo herramienta_permitida('archivos') ? 'true' : 'false'; ?>, file });
+            if (e) subir(e, z.matches('[data-plano-drop]') ? z : null, planoId);
+        };
+        document.addEventListener('click', e => { const z = e.target.closest('[data-plano-drop], [data-plano-cambiar]'); if (z) elegir(z); });
         document.addEventListener('dragover', e => {
             const z = e.target.closest('[data-plano-drop]');
             if (z) { e.preventDefault(); z.classList.add('vp-drop-activo'); }
@@ -758,8 +800,26 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!z) return;
             e.preventDefault();
             z.classList.remove('vp-drop-activo');
-            subir(e.dataTransfer.files && e.dataTransfer.files[0], z);
+            const f = e.dataTransfer.files && e.dataTransfer.files[0];
+            if (f) elegir(z, f);
         });
+
+        // El editor de marcas carga un plano a la vez: dibujar sobre otro abre la página con ese plano (guardando antes)
+        const actual = <?php echo $planoActual; ?>;
+        const irAPlano = async id => {
+            const url = base + '&modo=dibujar' + (id ? '&plano=' + id : '');
+            if (window.LienzoModos && !(await window.LienzoModos.ir('ver'))) return false;
+            location.href = url;
+            return true;
+        };
+        document.addEventListener('click', e => {
+            const a = e.target.closest('.vp-plano-editar');
+            if (!a || e.ctrlKey || e.metaKey || e.shiftKey || (+a.dataset.plano || 0) === actual) return;
+            e.preventDefault(); e.stopImmediatePropagation();
+            irAPlano(+a.dataset.plano || 0);
+        }, true);
+        const sel = document.getElementById('vp-plano-sel');
+        if (sel) sel.addEventListener('change', async () => { if (!(await irAPlano(+sel.value))) sel.value = String(actual); });
     })();
 
     // Los textos largos se ajustan a su contenido (sin cortarse)
@@ -771,6 +831,22 @@ document.addEventListener('DOMContentLoaded', function () {
 })();
 </script>
 <?php endif; ?>
+
+<?php if ($puedeEditar): ?><script src="/vendor/vplan-plano.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/vplan-plano.js'); ?>"></script><?php endif; ?>
+<?php if (\Model\VplanPlanoAdicional::disponible() && ($puedeEditar || $revision)) include __DIR__ . '/_revisiones.php'; ?>
+
+<?php if ($reportar):
+    $tr = in_array('restriccion', $reportar, true) ? array_map(fn($x) => [(int)$x->id, $x->nombre], \Classes\VplanPunto::tiposRestriccion()) : [];
+    $actsLamina = array_map(fn($x) => [(int)$x['actividad']->id, trim(($x['actividad']->codigo ? $x['actividad']->codigo . ' · ' : '') . $x['actividad']->nombre)], $tareas);
+    $yaEn = array_flip(array_column($actsLamina, 0));
+    $actsResto = [];
+    foreach (\Classes\Dependencias::actividades((int)$proyecto->id) as $x) if (!isset($yaEn[(int)$x['id']])) $actsResto[] = [(int)$x['id'], trim(($x['codigo'] ? $x['codigo'] . ' · ' : '') . $x['nombre'])]; ?>
+<script>
+window.VP_PUNTO = <?php echo json_encode(['proyecto' => (int)$proyecto->id, 'lamina' => (int)$lamina->id, 'planoEditor' => $planoActual, 'tipos' => array_map(fn($x) => [$x, \Classes\VplanPunto::TIPOS[$x][0], \Classes\VplanPunto::TIPOS[$x][1]], $reportar),
+    'severidades' => \Classes\Punch::SEVERIDADES, 'restricciones' => $tr, 'actividades' => $actsLamina, 'otras' => $actsResto], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+</script>
+<?php endif; ?>
+<script src="/vendor/vplan-tareas-plano.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/vplan-tareas-plano.js'); ?>"></script>
 
 <?php // La actualización en vivo de tablas se salta sola cuando el lienzo no está en modo Ver ?>
 <script>
@@ -795,6 +871,7 @@ window.TABLAS_VIVO.refrescar = async function () {
         // haber guardado/quitado una tabla de restricciones automática o recalcular bloques).
         if (window.VP_DISENO) {
             if (Array.isArray(d.bloques)) window.VP_DISENO.bloques = d.bloques.map(b => ({ ...b, config: { ...(b.config || {}) }, clave: String(b.id) }));
+            if (d.version !== undefined) window.VP_DISENO.version = d.version;
             if (d.recovery) window.VP_DISENO.recovery.n = d.recovery.n;
             if (d.catalogo) window.VP_DISENO.catalogo = d.catalogo;
             if (d.tablas) window.VP_DISENO.tablas = d.tablas;
@@ -813,6 +890,7 @@ window.TABLAS_VIVO.refrescar = async function () {
 </script>
 <script src="/vendor/tablas-vivo.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/tablas-vivo.js'); ?>"></script>
 <script src="/vendor/vplan-ajuste.js?v=<?php echo filemtime(__DIR__ . "/../../public/vendor/vplan-ajuste.js"); ?>"></script>
+<script src="/vendor/vplan-presentar.js?v=<?php echo filemtime(__DIR__ . "/../../public/vendor/vplan-presentar.js"); ?>"></script>
 <?php // gestos-lienzo, capa-superior y hoja-inferior también los carga el editor de marcas; no se repiten ?>
 <?php if (!$puedeDibujar): ?>
 <script src="/vendor/gestos-lienzo.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/gestos-lienzo.js'); ?>"></script>
@@ -824,13 +902,16 @@ window.TABLAS_VIVO.refrescar = async function () {
 <script>
 window.VP_DISENO = <?php echo json_encode([
     'lamina' => (int)$lamina->id, 'proyecto' => (int)$proyecto->id, 'volver' => '/vplan/ver?proyecto=' . $proyecto->id . '&id=' . $lamina->id,
+    'version' => (string)($lamina->version_diseno ?? ''),
     'bloques' => array_map(fn($b) => $b->aArray(), $bloques),
+    'programaFuentes' => \Classes\VplanTareas::fuentes($proyecto),
     'programaCols' => \Classes\ProgramaColumnas::titulosVplan($proyecto),   // campos del programa que se pueden agregar a una tabla de tareas
     'partidas' => $partidasDiseno,
     'presets' => \Classes\VplanDiseno::PRESETS,
     'tamano' => ['preset' => $lamina->preset, 'ancho_mm' => (int)$lamina->ancho_mm, 'alto_mm' => (int)$lamina->alto_mm],
-    'tablas' => array_reduce($tablas, function ($c, $t) { $c[(int)$t['tabla']->id] = ['titulo' => $t['tabla']->etiqueta()]; return $c; }, []),
+    'tablas' => $tablasDiseno,
     'tipos' => \Model\VplanBloque::TIPOS,
+    'variosPlanos' => \Model\VplanPlanoAdicional::disponible(),
     'guias' => $lamina->guias(),
     'catalogo' => $catalogoTablas,
     'biblioteca' => $biblioteca,

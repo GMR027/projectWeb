@@ -25,7 +25,11 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
     </div>
     <div class="la-controles">
         <a href="/vplan?<?php echo $q; ?>" class="btn btn-ghost"><i class="fa-solid fa-arrow-left"></i> Vplans</a>
+        <?php if ($laminas): ?><a href="/vplan/materiales?<?php echo $q; ?>&id=<?php echo s($paquete->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-ruler-combined"></i> <?php echo s(t('Materiales')); ?></a><?php endif; ?>
         <?php if (puede_descargar()): ?><a href="/exportar?<?php echo $q; ?>&vplan=<?php echo s($paquete->id); ?>" class="btn btn-ghost"><i class="fa-solid fa-file-pdf"></i> Exportar PDF</a><?php endif; ?>
+        <?php if (array_filter($laminas, fn($l) => (int)$l->visible)): ?><span id="vp-local" data-proyecto="<?php echo (int)$proyecto->id; ?>" data-id="<?php echo (int)$paquete->id; ?>" data-textos="<?php echo s(json_encode([
+            'guardar' => t('Guardar para usar sin conexión'), 'actualizar' => t('Actualizar la copia sin conexión'), 'guardado' => t('Guardado en este equipo el'), 'ver' => t('Ver guardadas'), 'quitar' => t('Quitar'), 'bajando' => t('Guardando…'),
+            'faltan' => t('{n} imágenes no se pudieron guardar'), 'espacio' => t('No hay espacio suficiente en este equipo.'), 'error' => t('No se pudo guardar. Revisa la conexión y vuelve a intentarlo.')], JSON_UNESCAPED_UNICODE)); ?>"><button type="button" class="btn btn-ghost" title="<?php echo s(t('Guarda las láminas visibles en este equipo, solo para consulta')); ?>"><i class="fa-solid fa-cloud-arrow-down"></i> <span><?php echo s(t('Guardar para usar sin conexión')); ?></span></button></span><?php endif; ?>
         <span class="vp-seg" role="group" aria-label="Vista de la lista">
             <button type="button" class="btn btn-sm btn-ghost" id="vp-vista-galeria" title="Tarjetas con miniatura"><i class="fa-solid fa-table-cells-large"></i> <span class="hide-m">Galería</span></button>
             <button type="button" class="btn btn-sm btn-ghost" id="vp-vista-tabla" title="Lista detallada con orden y grupos"><i class="fa-solid fa-table-list"></i> <span class="hide-m">Lista</span></button>
@@ -34,7 +38,9 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
         <a href="/vplan/crear?<?php echo $q; ?>&paquete=<?php echo s($paquete->id); ?>" class="btn btn-primary"<?php echo glosario('lamina'); ?>>+ Nueva lámina</a><?php endif; ?>
     </div>
 </div>
+<p class="vp-local" id="vp-local-estado" role="status" hidden></p>
 <?php include __DIR__ . '/_tabs.php'; ?>
+<?php if ($puedeEditar) include __DIR__ . '/_lote.php'; ?>
 
 <?php if (!$laminas): ?>
     <div class="card"><?php echo estado_vacio('fa-layer-group', 'Este Vplan aún no tiene láminas', 'Cada lámina lleva su plano, sus tablas, su título y su simbología: una por área es lo normal.', $puedeEditar ? ['texto' => '+ Nueva lámina', 'url' => '/vplan/crear?' . $q . '&paquete=' . s($paquete->id), 'icono' => 'fa-plus'] : null, $puedeEditar ? ['texto' => 'Guía de 1 minuto', 'url' => '/manual?proyecto=' . (int)$proyecto->id . '#vplan', 'icono' => 'fa-circle-play'] : null); ?></div>
@@ -85,7 +91,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
                             <div class="gr-gal-menu-in">
                                 <a href="/vplan/editar?<?php echo $q; ?>&id=<?php echo s($l->id); ?>"><i class="fa-solid fa-pen"></i> Editar datos de la lámina</a>
                                 <form method="POST" action="/vplan/lamina/duplicar" title="Copia el diseño, las tablas y la simbología; el plano se sube aparte"><input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>"><button type="submit"><i class="fa-regular fa-copy"></i> Duplicar</button></form>
-                                <form method="POST" action="/vplan/eliminar" data-confirm="¿Eliminar lámina?|Se borrarán sus imágenes y las marcas dibujadas.|Sí, eliminar">
+                                <form method="POST" action="/vplan/eliminar" data-confirm="¿Eliminar lámina?|Pasa a la papelera del Vplan con su plano y sus marcas. Puedes restaurarla durante 30 días.|Sí, eliminar">
                                     <input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>">
                                     <button type="submit" class="peligro"><i class="fa-solid fa-trash-can"></i> Eliminar</button>
                                 </form>
@@ -120,7 +126,7 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
                 <a href="/vplan/ver?<?php echo $q; ?>&id=<?php echo s($l->id); ?>" class="btn btn-sm btn-primary"><i class="fa-regular fa-eye"></i> <?php echo s(t('Abrir')); ?></a>
                 <a href="/vplan/editar?<?php echo $q; ?>&id=<?php echo s($l->id); ?>" class="vp-ib" title="Editar lámina (título, imágenes, supervisor)"><i class="fa-solid fa-pen"></i></a>
                 <form class="inline" method="POST" action="/vplan/lamina/duplicar" title="Copia el diseño, las tablas y la simbología"><input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>"><button type="submit" class="vp-ib" aria-label="Duplicar"><i class="fa-regular fa-copy"></i></button></form>
-                <form method="POST" action="/vplan/eliminar" data-confirm="¿Eliminar lámina?|Se borrarán sus imágenes y las marcas dibujadas.|Sí, eliminar"><input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>"><button type="submit" class="vp-ib vp-ib-peligro" aria-label="Eliminar"><i class="fa-solid fa-trash-can"></i></button></form>
+                <form method="POST" action="/vplan/eliminar" data-confirm="¿Eliminar lámina?|Pasa a la papelera del Vplan con su plano y sus marcas. Puedes restaurarla durante 30 días.|Sí, eliminar"><input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($l->id); ?>"><button type="submit" class="vp-ib vp-ib-peligro" aria-label="Eliminar"><i class="fa-solid fa-trash-can"></i></button></form>
             </div>
             <?php endif; ?>
         </div>
@@ -237,3 +243,4 @@ $nOcultas = count(array_filter($laminas, fn($l) => !(int)$l->visible));
 </script>
 <?php endif; ?>
 </div>
+<script src="/vendor/vplan-offline.js?v=<?php echo filemtime(__DIR__ . '/../../public/vendor/vplan-offline.js'); ?>"></script>

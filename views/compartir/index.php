@@ -52,7 +52,8 @@ $tabla = function (array $lista, string $vacio) use ($pid, $estado) { ?>
             <label>Para quién (nota interna)<input type="text" name="nombre" maxlength="150" placeholder="Dirección del cliente, supervisión…"></label>
             <label>Dura<select name="dias"><?php foreach (Enlaces::DIAS as $d => $etq): ?><option value="<?php echo $d; ?>"<?php echo $d === 15 ? ' selected' : ''; ?>><?php echo $etq; ?></option><?php endforeach; ?></select></label>
         </div>
-        <p class="co-checks"><?php foreach (Enlaces::SECCIONES as $k => $etq): ?><label class="co-check"><input type="checkbox" name="secciones[]" value="<?php echo $k; ?>" checked> <?php echo s($etq); ?></label><?php endforeach; ?></p>
+        <p class="co-checks"><?php foreach (Enlaces::SECCIONES as $k => $etq): ?><label class="co-check"><input type="checkbox" name="secciones[]" value="<?php echo $k; ?>"<?php echo in_array($k, Enlaces::APAGADAS, true) ? '' : ' checked'; ?>> <?php echo s($etq); ?></label><?php endforeach; ?></p>
+        <p class="text-muted text-sm">Con «Láminas de Vplan» se ve todo lo que esté en las láminas visibles, incluidos nombres y notas de sus tablas. Las ocultas nunca aparecen.</p>
         <button type="submit" class="btn btn-primary"><i class="fa-solid fa-link"></i> Crear enlace</button>
     </form>
     <?php $tabla($clientes, 'Aún no has creado enlaces para el cliente.'); ?>

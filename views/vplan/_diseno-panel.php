@@ -30,6 +30,22 @@ $prop = fn(array $p, bool $vert): float => $vert ? round($p[2] / max(1, $p[1]), 
 
     <section data-pan="props">
         <div class="pn-vacio" id="vp-dis-vacio"><i class="fa-regular fa-hand-pointer"></i><b>Nada seleccionado</b><p class="text-muted">Haz clic en un bloque de la hoja, o en una capa, para ver y cambiar sus propiedades.</p></div>
+        <button type="button" class="btn btn-ghost vp-dis-pegar" id="vp-dis-pegar" hidden><i class="fa-solid fa-paste"></i> <span></span></button>
+        <div id="vp-dis-varios" hidden>
+            <header class="vp-prop-cab">
+                <span class="vp-prop-ico"><i class="fa-solid fa-object-group"></i></span>
+                <div class="vp-prop-nom"><h3><span id="vp-varios-n"></span> bloques elegidos</h3><small>Mayús + clic suma o quita</small></div>
+            </header>
+            <?php foreach ([['Alinear', 'alin', [['izq', 'fa-align-left', 'Izquierda'], ['cx', 'fa-align-center', 'Centro'], ['der', 'fa-align-right', 'Derecha'], ['sup', 'fa-arrow-up', 'Arriba'], ['cy', 'fa-arrows-up-down', 'Medio'], ['inf', 'fa-arrow-down', 'Abajo']]],
+                ['Distribuir (3 o más)', 'dist', [['dh', 'fa-left-right', 'Horizontal'], ['dv', 'fa-up-down', 'Vertical']]],
+                ['Igualar tamaño', 'alin', [['ancho', 'fa-arrows-left-right', 'Mismo ancho'], ['alto', 'fa-arrows-up-down', 'Mismo alto']]],
+                ['Acciones', 'v', [['copiar', 'fa-copy', 'Copiar'], ['duplicar', 'fa-clone', 'Duplicar'], ['quitar', 'fa-trash-can', 'Quitar']]]] as [$tit, $at, $bts]): ?>
+            <div class="vp-prop-sec">
+                <h4 class="vp-prop-tit"><?php echo s($tit); ?></h4>
+                <div class="vp-prop-acc"><?php foreach ($bts as [$k, $ic, $n]): ?><button type="button" class="vp-pb<?php echo $k === 'quitar' ? ' vp-pb-peligro' : ''; ?>" data-<?php echo $at; ?>="<?php echo $k; ?>"><i class="fa-solid <?php echo $ic; ?>"></i><span><?php echo s($n); ?></span></button><?php endforeach; ?></div>
+            </div>
+            <?php endforeach; ?>
+        </div>
         <div id="vp-dis-cuerpo" hidden>
             <header class="vp-prop-cab">
                 <span class="vp-prop-ico"><i class="fa-solid fa-square" id="vp-dis-ico"></i></span>

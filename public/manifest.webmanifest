@@ -18,6 +18,7 @@
   "shortcuts": [
     { "name": "Programa de obra", "short_name": "Programa", "url": "/proyectos" },
     { "name": "Reporte diario", "short_name": "Reporte", "url": "/proyectos" },
+    { "name": "Láminas guardadas", "short_name": "Láminas", "url": "/vplan/sin-conexion" },
     { "name": "Novedades", "short_name": "Novedades", "url": "/novedades" }
   ]
 }

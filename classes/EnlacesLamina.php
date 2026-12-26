@@ -68,7 +68,7 @@ class EnlacesLamina
         }
         $db = $GLOBALS['db'];
         try {
-            $r = $db->query("SELECT id, titulo FROM vplan_laminas WHERE proyecto_id = $proyectoId ORDER BY orden, id LIMIT 200");
+            $r = $db->query("SELECT id, titulo FROM vplan_laminas WHERE proyecto_id = $proyectoId" . \Model\VplanLamina::sqlVivas() . " ORDER BY orden, id LIMIT 200");
             while ($f = $r->fetch_assoc()) $d[] = ['grupo' => 'Láminas VPlan', 'etiqueta' => $f['titulo'], 'url' => '/vplan/ver' . $q . '&id=' . (int)$f['id']];
             $r = $db->query("SELECT id, nombre FROM editor_graficos WHERE proyecto_id = $proyectoId ORDER BY id DESC LIMIT 200");
             while ($f = $r->fetch_assoc()) $d[] = ['grupo' => 'Gráficos', 'etiqueta' => $f['nombre'], 'url' => '/graficos/ver' . $q . '&id=' . (int)$f['id']];

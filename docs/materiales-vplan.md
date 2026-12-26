@@ -61,7 +61,9 @@ Cada marca guarda en su JSON (`vplan_laminas.marcas_json`):
 - `POST /api/vplan/materiales/desvincular`
 - `POST /api/vplan/materiales/vincular` (`tabla`)
 
-## Pendiente
-- Elegir qué columnas se imprimen en la lámina (hoy se imprimen todas las que caben).
-- Numerar los materiales en el plano (M-01, M-02…).
-- Longitudes/áreas automáticas con la escala y consolidado de todo el paquete.
+## Número, medidas, columnas y consolidado (2026-12-26)
+`Classes\MaterialesMedidas`. Nada se guarda en la tabla: se calcula al mostrar, al exportar y en el consolidado.
+- **Opciones** en Acomodar, al elegir la tabla de materiales (`POST /api/vplan/materiales/config`), guardadas en `vplan_tablas.punch_config`: `numerar`, `medidas` y `ocultas` (nombres de columna). Las claves `c0, c1…` siguen siendo las de SheetFlow aunque haya columnas ocultas: no recorrer por posición.
+- **Número M-01**: es el renglón en la tabla (`meta.materiales.ids`); el rótulo es una capa dinámica sobre el plano principal y los adicionales, en vista y PDF, y no se hornea en `marcas_png`. Si cambia el orden de los renglones, cambia el número.
+- **Medidas** (`cL`, `cA`, de solo lectura): líneas, flechas y cotas suman longitud; rectángulos, elipses, zonas y polígonos suman área, con la escala de cada plano (`escala.mmPorPx`; en pulgadas se muestran pies). Los símbolos no miden. Sin escala dice «sin escala».
+- **Consolidado** `/vplan/materiales?proyecto=&id=` (Excel y ODS con `formato=`, `VplanMaterialesExporter`): un renglón por actividad o subactividad de todas las láminas del Vplan, siempre en m y m². Una marca con varias actividades cuenta en cada una.

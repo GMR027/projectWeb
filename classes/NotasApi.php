@@ -8,14 +8,16 @@ class NotasApi
     /**
      * $dueno = lámina o gráfico ya autorizado; $nota = clase del modelo de la nota; $fk = columna que la liga al dueño.
      * $total = cuántas notas tiene ya el dueño; $max = tope por dueño; $unidad = «lámina» o «gráfico» para el mensaje.
+     * $extra (opcional) guarda los campos propios de esa nota; recibe la nota y si es nueva.
      */
-    public static function guardar(object $dueno, string $nota, string $fk, callable $total, int $max, string $unidad): void
+    public static function guardar(object $dueno, string $nota, string $fk, callable $total, int $max, string $unidad, ?callable $extra = null): void
     {
         $texto = trim(texto_param($_POST['descripcion'] ?? ''));
         if ($texto === '') json_respuesta(['success' => false, 'error' => 'La descripción es obligatoria'], 422);
         if (mb_strlen($texto) > $nota::MAX_LARGO) json_respuesta(['success' => false, 'error' => 'Máximo ' . $nota::MAX_LARGO . ' caracteres'], 422);
 
-        if (!empty($_POST['id'])) {
+        $nueva = empty($_POST['id']);
+        if (!$nueva) {
             $n = self::deDueno($dueno, $nota, $fk, $_POST['id']);
             if (!$n) json_respuesta(['success' => false, 'error' => 'Nota no encontrada'], 404);
             $n->descripcion = $texto;   // la fecha original se conserva
@@ -25,6 +27,7 @@ class NotasApi
             $n = new $nota([$fk => $dueno->id, 'descripcion' => $texto]);
             $n->id = $n->guardar()['id'];
         }
+        if ($extra) $extra($n, $nueva);
         json_respuesta(['success' => true, 'nota' => $n->aArray()]);
     }
 

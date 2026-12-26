@@ -145,7 +145,9 @@ class VplanTabla extends ActiveRecord
     {
         if ($this->tipo === 'otro' || $this->esMateriales() || $this->esPunchVista()) {
             $out = [];
-            foreach ($this->columnasOtro() as $i => $n) $out['c' . $i] = [$n, 'text'];
+            // La tabla de materiales puede esconder columnas en la lámina; las claves siguen siendo las de SheetFlow
+            $ocultas = $this->esMateriales() ? array_map('mb_strtolower', \Classes\MaterialesMedidas::config($this->punch_config)['ocultas']) : [];
+            foreach ($this->columnasOtro() as $i => $n) if (!in_array(mb_strtolower($n), $ocultas, true)) $out['c' . $i] = [$n, 'text'];
             return $out;
         }
         return self::CAMPOS[$this->tipo] ?? [];

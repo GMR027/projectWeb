@@ -76,7 +76,10 @@ class Comparador
 
         $items = [];
         try {
+            $extra = [];
+            foreach (\Model\VplanPlanoAdicional::deProyecto($pid) as $pl) if (!$pl->sin_bloque) $extra[(int)$pl->lamina_id][] = $pl;
             foreach (VplanLamina::deProyecto($pid) as $l) {
+                foreach ($extra[(int)$l->id] ?? [] as $i => $pl) if ($img = self::lamina($pl->marcas_png ?: $pl->plano)) $items[] = ['valor' => 'vplanp:' . (int)$pl->id, 'nombre' => (trim((string)$l->titulo) ?: 'Lámina ' . (int)$l->id) . ' · Plano ' . ($i + 2), 'ext' => $img['ext']];
                 $img = self::lamina($l->marcas_png ?: $l->plano);
                 if (!$img) continue;
                 $nombre = trim((string)$l->titulo) !== '' ? (string)$l->titulo : 'Lámina ' . (int)$l->id;
@@ -169,6 +172,14 @@ class Comparador
                 $img = self::lamina($l->marcas_png ?: $l->plano);
                 if (!$img) return null;
                 return ['ruta' => $img['ruta'], 'mime' => self::TIPOS[$img['ext']] ?? 'image/png', 'nombre' => trim((string)$l->titulo) ?: 'Lámina ' . $id, 'ext' => $img['ext']];
+
+            case 'vplanp':   // plano adicional de una lámina
+                $pl = \Model\VplanPlanoAdicional::find($id);
+                $l = $pl ? VplanLamina::find($pl->lamina_id) : null;
+                if (!$l || (int)$l->proyecto_id !== $pid) return null;
+                $img = self::lamina($pl->marcas_png ?: $pl->plano);
+                if (!$img) return null;
+                return ['ruta' => $img['ruta'], 'mime' => self::TIPOS[$img['ext']] ?? 'image/png', 'nombre' => (trim((string)$l->titulo) ?: 'Lámina ' . (int)$l->id) . ' · plano adicional', 'ext' => $img['ext']];
 
             case 'editor':
                 $l = GraficoLamina::find($id);

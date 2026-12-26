@@ -167,8 +167,16 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
                 <?php elseif ($laminasVplan): ?>
                     <input type="hidden" name="lamina_ids[]" value="<?php echo s($laminasVplan[0]->id); ?>">
                 <?php endif; ?>
+                <?php if ($laminasVplan && herramienta_permitida('vplan') && (is_admin() || ($_SESSION['rol'] ?? '') === 'cliente' || in_array('vplan', herramientas_edicion_permitidas(), true))): ?><div class="text-sm vp-exp-aviso" id="vp-exp-aviso" data-proyecto="<?php echo (int)$proyecto->id; ?>" role="status" hidden></div><?php endif; ?>
+                <label class="text-sm text-muted" for="vp_salida">Formato</label>
+                <select id="vp_salida" name="salida">
+                    <option value="pdf">PDF</option>
+                    <?php if (\Classes\PdfRaster::disponible()): ?><option value="png">Imagen PNG por lámina (ZIP si son varias)</option><?php endif; ?>
+                    <option value="xlsx">Tablas de las láminas en Excel</option>
+                    <option value="ods">Tablas de las láminas en ODS</option>
+                </select>
                 <input aria-label="Nombre del archivo a exportar" type="text" name="nombre_base" value="Vplan" placeholder="Nombre base" required>
-                <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-file-pdf"></i> Exportar Vplan</button>
+                <button type="submit" class="btn btn-primary btn-block"><i class="fa-solid fa-file-arrow-down"></i> Exportar Vplan</button>
             </form>
         </div>
 
@@ -686,5 +694,18 @@ $partidasExport = isset($proyecto) && $proyecto instanceof \Model\Proyecto ? $pr
     }));
     sincronizarFecha();
     sincronizarMarcas();
+})();
+</script>
+<script>
+(function () {
+    // Láminas cuyo dibujo usa los colores de avance y se guardó antes del último cambio: se avisa antes de exportar
+    const c = document.getElementById('vp-exp-aviso'); if (!c) return;
+    fetch('/api/vplan/desactualizadas', { method: 'POST', body: new URLSearchParams({ proyecto: c.dataset.proyecto }) }).then(r => r.json()).then(d => {
+        if (!d.success || !d.laminas.length) return;
+        const p = document.createElement('p'); p.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> '; p.append('Estas láminas tienen colores de avance anteriores al último cambio. Ábrelas para actualizarlas antes de exportar:');
+        const ul = document.createElement('ul');
+        d.laminas.forEach(l => { const li = document.createElement('li'), a = document.createElement('a'); a.href = '/vplan/ver?proyecto=' + c.dataset.proyecto + '&id=' + l.id + (l.plano ? '&plano=' + l.plano : '') + '&modo=dibujar&auto=1'; a.target = '_blank'; a.textContent = l.titulo + ' · actualizar'; a.addEventListener('click', () => li.remove()); li.append(a); ul.append(li); });
+        c.append(p, ul); c.hidden = false;
+    }).catch(() => { /* sin conexión: solo falta el aviso */ });
 })();
 </script>

@@ -11,6 +11,7 @@ class VplanPaquete extends ActiveRecord
     public $id, $proyecto_id, $nombre, $orden;
     // Unión (solo lectura)
     public $total, $visibles;
+    public $eliminada_en, $eliminada_por;   // papelera: las escribe Classes\VplanPapelera
 
     public function __construct($args = [])
     {
@@ -18,6 +19,26 @@ class VplanPaquete extends ActiveRecord
         $this->proyecto_id = $args['proyecto_id'] ?? null;
         $this->nombre = $args['nombre'] ?? '';
         $this->orden = (int)($args['orden'] ?? 0);
+    }
+
+    /** Un Vplan de la papelera no existe para el resto de la plataforma */
+    public static function find($id)
+    {
+        $p = parent::find($id);
+        return $p && $p->eliminada_en ? null : $p;
+    }
+
+    public static function conPapelera(int $id): ?self
+    {
+        return parent::find($id) ?: null;
+    }
+
+    /** Vplans en la papelera, el más reciente primero */
+    public static function enPapelera(int $proyectoId): array
+    {
+        if (!VplanLamina::conSeguridad()) return [];
+        return self::consultarSQL("SELECT p.*, COUNT(l.id) AS total FROM vplan_paquetes p LEFT JOIN vplan_laminas l ON l.paquete_id = p.id AND l.eliminada_en = p.eliminada_en
+            WHERE p.proyecto_id = $proyectoId AND p.eliminada_en IS NOT NULL GROUP BY p.id ORDER BY p.eliminada_en DESC, p.id DESC");
     }
 
     public function validar(): array
@@ -33,8 +54,8 @@ class VplanPaquete extends ActiveRecord
         self::adoptarHuerfanas($proyectoId);
         return self::consultarSQL(
             "SELECT p.*, COUNT(l.id) AS total, COALESCE(SUM(l.visible = 1), 0) AS visibles
-             FROM vplan_paquetes p LEFT JOIN vplan_laminas l ON l.paquete_id = p.id
-             WHERE p.proyecto_id = $proyectoId GROUP BY p.id ORDER BY p.orden, p.id"
+             FROM vplan_paquetes p LEFT JOIN vplan_laminas l ON l.paquete_id = p.id" . VplanLamina::sqlVivas('l') . "
+             WHERE p.proyecto_id = $proyectoId" . VplanLamina::sqlVivas('p') . " GROUP BY p.id ORDER BY p.orden, p.id"
         );
     }
 
@@ -43,7 +64,7 @@ class VplanPaquete extends ActiveRecord
     {
         $n = (int)self::$db->query("SELECT COUNT(*) FROM vplan_laminas WHERE proyecto_id = $proyectoId AND paquete_id IS NULL")->fetch_row()[0];
         if (!$n) return;
-        $p = self::consultarSQL("SELECT * FROM vplan_paquetes WHERE proyecto_id = $proyectoId ORDER BY orden, id LIMIT 1")[0] ?? null;
+        $p = self::consultarSQL("SELECT * FROM vplan_paquetes WHERE proyecto_id = $proyectoId" . VplanLamina::sqlVivas() . " ORDER BY orden, id LIMIT 1")[0] ?? null;
         if (!$p) {
             $p = new self(['proyecto_id' => $proyectoId, 'nombre' => 'Vplan']);
             $p->id = $p->guardar()['id'];
@@ -66,7 +87,7 @@ class VplanPaquete extends ActiveRecord
     {
         $laminas = VplanLamina::consultarSQL(
             "SELECT l.*, pa.nombre AS partida_nombre FROM vplan_laminas l LEFT JOIN partidas pa ON pa.id = l.partida_id
-             WHERE l.paquete_id = " . (int)$this->id . ($soloVisibles ? ' AND l.visible = 1' : '') . " ORDER BY l.orden, l.id"
+             WHERE l.paquete_id = " . (int)$this->id . ($soloVisibles ? ' AND l.visible = 1' : '') . VplanLamina::sqlVivas('l') . " ORDER BY l.orden, l.id"
         );
         return VplanLamina::ordenarPorGrupos($laminas);
     }

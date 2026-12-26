@@ -57,7 +57,8 @@ class ProgramaColumnas
     ];
 
     /** Campos del programa que una tabla de tareas del Vplan puede mostrar además de las columnas de siempre */
-    public const EN_VPLAN = ['responsable', 'rec_inicio', 'rec_fin', 'predecesora', 'sucesora', 'libre_texto', 'libre_numero', 'libre_fecha', 'indicador'];
+    public const EN_VPLAN = ['responsable', 'rec_inicio', 'rec_fin', 'predecesora', 'sucesora', 'libre_texto', 'libre_numero', 'libre_fecha', 'indicador',
+        'lb_inicio', 'lb_fin', 'variacion', 'critica', 'holgura'];   // las cinco últimas las calcula VplanTareas
     /** Campos de EN_VPLAN que se editan en línea (el resto solo se lee) */
     public const EDITABLES_VPLAN = ['responsable', 'rec_inicio', 'rec_fin', 'libre_texto', 'libre_numero', 'libre_fecha'];
 
@@ -65,7 +66,7 @@ class ProgramaColumnas
     public static function titulosVplan(Proyecto $p): array
     {
         $out = [];
-        foreach (self::EN_VPLAN as $k) $out[$k] = self::COLUMNAS[$k][0];
+        foreach (self::EN_VPLAN as $k) $out[$k] = VplanTareas::COLUMNAS[$k] ?? self::COLUMNAS[$k][0];
         foreach (self::columnas($p) as $c) if (isset($out[$c['k']])) $out[$c['k']] = $c['n'];
         return $out;
     }
@@ -89,6 +90,7 @@ class ProgramaColumnas
             'vecinas' => ['pred' => $pred, 'suc' => $suc],
             'indicador' => self::indicador($p),
             'codigos' => $codigos,
+            'proyecto' => $p,
         ];
     }
 
@@ -99,6 +101,7 @@ class ProgramaColumnas
         $num = fn($v) => $v === null || $v === '' ? '' : rtrim(rtrim(number_format((float)$v, 4, '.', ''), '0'), '.');
         $esSub = $a instanceof \Model\Subactividad;
         $nodo = ($esSub ? 's' : 'a') . (int)$a->id;
+        if (isset(VplanTareas::COLUMNAS[$k])) return VplanTareas::valor($k, $a, $ctx['proyecto']);
         switch ($k) {
             case 'responsable': case 'libre_texto':
                 return ['raw' => (string)($a->$k ?? ''), 'texto' => (string)($a->$k ?? ''), 'color' => null];

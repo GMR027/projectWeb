@@ -117,6 +117,12 @@ class VplanDiseno
         return ($caracteres * self::ANCHO_CHAR * $f + 3.6 * $p + 3) / self::PT_CM;
     }
 
+    /** Pares de columnas de recovery de un bloque de tareas: los suyos o, si no los define, los de la lámina */
+    public static function recoveryDe(array $cfg, int $deLamina): int
+    {
+        return max(0, min(VplanLamina::MAX_RECOVERY, is_numeric($cfg['recovery'] ?? null) ? (int)$cfg['recovery'] : $deLamina));
+    }
+
     /** Columnas fijas de la tabla de tareas (`rec` agrupa todas las de recovery) */
     public const COLS_BASE = ['seq', 'tarea', 'inicio', 'fin', 'rec', 'pct', 'restr'];
     /** Campos del programa (Diseñar programa) que se pueden agregar a una tabla de tareas; no salen salvo que el bloque los pida en su orden */
@@ -164,6 +170,7 @@ class VplanDiseno
             'pct' => self::colCm(4, $f, $p), 'restr' => self::colCm(10, $f, $p) * 1.05,
             'rec_inicio' => self::colCm(10 + self::EXTRA_FECHA, $f, $p), 'rec_fin' => self::colCm(10 + self::EXTRA_FECHA, $f, $p), 'libre_fecha' => self::colCm(10 + self::EXTRA_FECHA, $f, $p),
             'libre_numero' => self::colCm(9, $f, $p), 'indicador' => self::colCm(6, $f, $p), 'predecesora' => self::colCm(8, $f, $p), 'sucesora' => self::colCm(8, $f, $p),
+            'lb_inicio' => self::colCm(10, $f, $p), 'lb_fin' => self::colCm(10, $f, $p), 'variacion' => self::colCm(9, $f, $p), 'critica' => self::colCm(7, $f, $p), 'holgura' => self::colCm(8, $f, $p),
         ];
         $texto = self::colCm(14, $f, $p);
         $fijo = 0.0;
@@ -233,7 +240,7 @@ class VplanDiseno
     }
 
     /** Celdas de un renglón de tabla adicional, por columna (la 0 es el número) */
-    private static function celdasDeFila(string $tipo, array $fila, int $nCampos): array
+    private static function celdasDeFila(string $tipo, array $fila, array $campos): array
     {
         return match ($tipo) {
             'punch' => [(string)($fila['n'] ?? ''), (string)($fila['descripcion'] ?? ''), (string)($fila['inicio'] ?? ''),
@@ -241,7 +248,7 @@ class VplanDiseno
             'restricciones' => [(string)($fila['n'] ?? ''), (string)($fila['descripcion'] ?? '')],
             'secundarias' => [(string)($fila['elemento'] ?? ''), (string)($fila['fecha'] ?? ''), (string)($fila['recovery'] ?? '')],
             default => array_merge([(string)($fila['n'] ?? '')],
-                array_map(fn($i) => (string)($fila['c' . $i] ?? ''), range(0, max(0, $nCampos - 1)))),
+                array_map(fn($k) => (string)($fila[$k] ?? ''), array_keys($campos))),   // por clave: en la tabla de materiales puede haber columnas ocultas
         };
     }
 
@@ -304,13 +311,14 @@ class VplanDiseno
         // Reparto por contenido (como el navegador)
         $cols = [];
         foreach ($filas as $fila) {
-            foreach (self::celdasDeFila($tipo, $fila, $nCampos) as $c => $txt) $cols[$c][] = (string)$txt;
+            foreach (self::celdasDeFila($tipo, $fila, $campos) as $c => $txt) $cols[$c][] = (string)$txt;
         }
         foreach (self::encabezadosDeFila($tipo, $campos) as $c => $etq) $cols[$c][] = (string)$etq;
         // El campo de fecha del navegador necesita más sitio que el texto (el calendario y los espacios)
         $extra = [];
+        $claves = array_keys($campos);
         foreach (array_keys($cols) as $c) {
-            if (self::columnaEsFecha($tipo, (int)$c, $tipos)) $extra[$c] = self::EXTRA_FECHA;
+            if (self::columnaEsFecha($tipo, (int)$c, $tipos, $claves)) $extra[$c] = self::EXTRA_FECHA;
         }
         $anchos = self::anchosAuto($cols, $anchoCm, $f, $p, $extra);
         $suma = array_sum($anchos);
@@ -320,12 +328,12 @@ class VplanDiseno
         return [$out, round($accPct, 3)];
     }
 
-    /** ¿La columna es un campo de fecha? (columna 0 = el número; la 1 = c0, la 2 = c1…) */
-    private static function columnaEsFecha(string $tipo, int $columna, array $tipos): bool
+    /** ¿La columna es un campo de fecha? (columna 0 = el número; de la 1 en adelante, `$claves` en su orden) */
+    private static function columnaEsFecha(string $tipo, int $columna, array $tipos, array $claves): bool
     {
         if ($columna < 1) return false;
         if ($tipo === 'punch') return $columna === 2 || $columna === 3;   // inicio y fin
-        $t = $tipos['c' . ($columna - 1)]['t'] ?? '';
+        $t = $tipos[$claves[$columna - 1] ?? '']['t'] ?? '';
         return $t === 'fecha';
     }
 
@@ -336,7 +344,7 @@ class VplanDiseno
      */
     public static function estimarTablaDe(string $tipo, array $filas, array $campos, float $anchoCm, float $f, float $p, int $nAcciones = 1, array $tipos = []): float
     {
-        $nCampos = count($campos);
+        $claves = array_keys($campos);
         [$pct] = self::repartoColumnas($tipo, $filas, $campos, $anchoCm, $f, $p, $nAcciones, $tipos);
         $anchos = [];
         foreach ($pct as $i => $w) $anchos[$i] = $anchoCm * $w / 100;
@@ -353,10 +361,10 @@ class VplanDiseno
         foreach ($filas as $fila) {
             $lineas = 1;
             $alto = $tipo === 'restricciones' ? self::ALTO_ROMBO : self::ALTO_INPUT;
-            foreach (self::celdasDeFila($tipo, $fila, $nCampos) as $c => $txt) {
+            foreach (self::celdasDeFila($tipo, $fila, $campos) as $c => $txt) {
                 if (!isset($anchos[$c])) continue;
                 $lineas = max($lineas, self::lineas((string)$txt, $anchos[$c], $f, $p));
-                $tipoCelda = $c >= 1 ? (string)($tipos['c' . ($c - 1)]['t'] ?? '') : '';
+                $tipoCelda = $c >= 1 ? (string)($tipos[$claves[$c - 1] ?? '']['t'] ?? '') : '';
                 if ($tipoCelda === 'foto') $alto = max($alto, self::ALTO_FOTO);
                 elseif ($tipoCelda === 'semaforo') $alto = max($alto, self::ALTO_SEMAFORO);
             }

@@ -29,6 +29,7 @@ El estado de cada pendiente **se deriva de su módulo**. Las tablas de seguimien
 | `punch` | abierto/en proceso con severidad alta/crítica o `fecha_limite < hoy` | Punch |
 | `rfi` | abierto con `fecha_limite < hoy` o bloqueando una actividad pendiente | RFI |
 | `cambio` | `ordenes_cambio.estado = 'solicitada'` | Cambios |
+| `vplan_nota` | nota de una lámina visible, sin resolver y con `fecha_limite < hoy` | Vplan |
 
 Cada fuente respeta `herramienta_permitida()` (un visitante sin acceso a un módulo no ve sus pendientes) y la severidad sigue los criterios de `Salud` (`critico` si prioridad alta/crítica, vencimiento prolongado, etc.).
 

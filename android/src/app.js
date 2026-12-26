@@ -306,7 +306,7 @@ async function limpiarSesion() {
   for (const p of proyectos) await cacheBorrar('chat_' + Number(p?.proyecto?.id || 0));
   await borrarTokenSeguro();
   if (tieneTauri()) { try { await invokeTauri('limpiar_archivos'); } catch (e) {} }
-  for (const k of ['usuario', 'proyectos', 'sync', 'outbox', 'alertas_vistas', 'servidor_info', 'asistente_indice']) await cacheBorrar(k);
+  for (const k of ['usuario', 'proyectos', 'sync', 'outbox', 'alertas_vistas', 'servidor_info', 'asistente_indice', 'laminas_local']) await cacheBorrar(k);
   localStorage.removeItem('pw-dev');
   state.outbox = [];
   actualizarPendientes();
@@ -531,6 +531,7 @@ const HERRAMIENTAS_OBRA = [
   ['PU', 'Punch', 'Pendientes y cierre', '/punch'],
   ['RF', 'RFI', 'Consultas y respuestas', '/rfi'],
   ['AR', 'Archivo', 'Planos y documentos', '/archivos'],
+  ['VP', 'Láminas', 'Vplan, también sin conexión', '/vplan'],
   ['EV', 'Evidencias', 'Fotos por actividad', '/evidencias'],
   ['CO', 'Costos', 'Presupuesto y estimaciones', '/costos'],
   ['MT', 'Materiales', 'Compras y almacén', '/materiales'],
@@ -623,6 +624,7 @@ function abrirObra(id) {
     if (ruta === '/reportes') { abrirParteDiario(Number(proj.id)); return; }
     if (ruta === '/evidencias') { abrirEvidencias(Number(proj.id)); return; }
     if (ruta === '/archivos') { abrirArchivoObra(Number(proj.id)); return; }
+    if (ruta === '/vplan' && (p.laminas || []).length) { abrirArchivoObra(Number(proj.id)); return; }
     if (ruta === '/punch') { abrirPunch(Number(proj.id)); return; }
     if (ruta === '/rfi') { abrirRfi(Number(proj.id)); return; }
     if (ruta === '/seguridad') { abrirIncidentes(Number(proj.id)); return; }
@@ -1136,7 +1138,95 @@ function formIncidente(p) {
   });
 }
 
+// ---------- Láminas de Vplan: PDF guardado en el teléfono ----------
+// Cada lámina tiene una sola copia (`laminas_local`: id → { nombre, version, fecha }); al bajar otra se borra la anterior.
+
+async function laminasLocales() {
+  try { return JSON.parse(await cacheLeer('laminas_local') || '{}') || {}; } catch (e) { return {}; }
+}
+
+function laminaAlDia(l, copia) {
+  return !!copia && copia.version === l.version && new Date(copia.fecha).toDateString() === new Date().toDateString();
+}
+
+/** Devuelve { ruta, copia, nueva }. Con red baja la de hoy; si no se puede, usa la copia que haya */
+async function guardarLamina(l) {
+  const locales = await laminasLocales();
+  const previa = locales[l.id];
+  const pedir = (nombre) => invokeTauri('descargar_archivo', { url: apiUrl('/api/app/lamina?id=' + Number(l.id)), token: state.token, nombre });
+  if (previa && (!navigator.onLine || laminaAlDia(l, previa))) return { ruta: await pedir(previa.nombre), copia: previa, nueva: false };
+  const copia = { nombre: `lamina-${Number(l.id)}-${Date.now()}.pdf`, version: l.version, fecha: new Date().toISOString() };
+  let ruta;
+  try { ruta = await pedir(copia.nombre); } catch (e) {
+    if (previa) return { ruta: await pedir(previa.nombre), copia: previa, nueva: false };
+    throw e;
+  }
+  const ahora = await laminasLocales();   // otra descarga pudo terminar mientras tanto
+  ahora[l.id] = copia;
+  await cacheGuardar('laminas_local', JSON.stringify(ahora));
+  if (previa && previa.nombre !== copia.nombre) { try { await invokeTauri('borrar_archivo', { nombre: previa.nombre }); } catch (e) {} }
+  return { ruta, copia, nueva: true };
+}
+
+async function abrirLamina(l) {
+  if (!tieneTauri()) { toast('Las láminas se guardan en la app Android.'); return; }
+  if (!state.token) { toast('Conecta tu cuenta para abrir la lámina.'); return; }
+  toast(navigator.onLine ? 'Preparando la lámina…' : 'Abriendo la copia guardada…', 5000);
+  try {
+    const r = await guardarLamina(l);
+    const datos = await invokeTauri('leer_archivo', { ruta: r.ruta });
+    abrirVisor({ nombre: l.titulo, revision: l.revision, categoria: l.vplan, tamano: datos.byteLength || datos.length || 0, fecha: r.copia.fecha }, datos, 'pdf');
+    $('#toast')?.classList.remove('visible');
+    if (!laminaAlDia(l, r.copia)) toast('Copia del ' + fechaLarga(r.copia.fecha) + '. Puede haber cambios.', 6000);
+  } catch (e) {
+    toast(navigator.onLine ? 'No se pudo preparar la lámina. Inténtalo de nuevo.' : 'Esta lámina no está guardada. Necesitas conexión la primera vez.', 6500);
+  }
+}
+
+async function guardarLaminas(p, boton) {
+  if (!tieneTauri()) { toast('Las láminas se guardan en la app Android.'); return; }
+  if (!navigator.onLine || !state.token) { toast('Necesitas conexión para guardarlas.'); return; }
+  const lista = p.laminas || [];
+  boton.disabled = true;
+  let bien = 0;
+  for (const [i, l] of lista.entries()) {
+    boton.textContent = `Guardando ${i + 1} de ${lista.length}…`;
+    try { const r = await guardarLamina(l); if (laminaAlDia(l, r.copia)) bien++; } catch (e) { if (!navigator.onLine) break; }
+  }
+  boton.disabled = false;
+  toast(bien === lista.length ? 'Láminas guardadas en el teléfono.' : `Se guardaron ${bien} de ${lista.length}. Inténtalo de nuevo para el resto.`, 6000);
+  renderLaminas(p);
+}
+
+async function renderLaminas(p) {
+  const cont = $('#laminas-lista');
+  if (!cont) return;
+  const todas = p.laminas || [];
+  const q = normalizarTexto($('#archivo-buscar')?.value || '').trim();
+  const lista = q ? todas.filter((l) => normalizarTexto(`${l.titulo} ${l.vplan || ''}`).includes(q)) : todas;
+  const locales = await laminasLocales();
+  if (Number(state.proyectoId) !== Number(p.proyecto.id)) return;
+  $('#laminas-seccion').hidden = !lista.length;
+  $('#laminas-guardar').textContent = `Guardar todas (${todas.length})`;
+  $('#laminas-guardar').onclick = (e) => guardarLaminas(p, e.currentTarget);
+  // Muchas láminas empujarían los archivos hacia abajo: se muestran 5 hasta pedir el resto o buscar
+  const abiertas = !!q || state.laminasTodas === Number(p.proyecto.id) || lista.length <= 6;
+  const visibles = abiertas ? lista : lista.slice(0, 5);
+  cont.innerHTML = visibles.map((l) => `
+    <div class="archivo-item">
+      <span class="archivo-ico">VP</span>
+      <div><strong>${esc(l.titulo)}${l.revision ? ' · Rev. ' + esc(l.revision) : ''}</strong><small>${esc(l.vplan || 'Vplan')} · ${locales[l.id] ? 'Guardada el ' + esc(fechaLarga(locales[l.id].fecha)) + (locales[l.id].version === l.version ? '' : ' · hay una más nueva') : 'Sin guardar'}</small></div>
+      <button class="btn-mini" type="button" data-abrir-lamina="${Number(l.id)}">Abrir</button>
+    </div>`).join('') + (abiertas ? '' : `<button class="btn-mini" type="button" id="laminas-mas">Ver las ${lista.length} láminas</button>`);
+  $('#laminas-mas')?.addEventListener('click', () => { state.laminasTodas = Number(p.proyecto.id); renderLaminas(p); });
+  $$('[data-abrir-lamina]', cont).forEach((b) => b.addEventListener('click', async () => {
+    const l = todas.find((x) => Number(x.id) === Number(b.dataset.abrirLamina));
+    if (l) { await abrirLamina(l); renderLaminas(p); }
+  }));
+}
+
 function renderArchivoObra(p) {
+  renderLaminas(p);
   const cont = $('#archivo-lista');
   if (!cont) return;
   const archivos = p.archivos || [];

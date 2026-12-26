@@ -485,6 +485,53 @@ HTML],
 <h4>Editar las marcas</h4>
 <p>El modo <strong>Dibujar</strong> (antes <em>Editar marcas</em>) abre el mismo <a href="#editor">editor de canvas</a> que usa la sección Editor: dibujas líneas, formas, texto, <strong>cajas de texto</strong> (el texto baja a la siguiente línea dentro del ancho de la caja, sin desbordarse), tablas, hipervínculos, imágenes, etc. sobre el plano. Las imágenes y símbolos se pueden <strong>espejar</strong> (horizontal/vertical, por marca o por conjunto) y la barra «Texto y marcadores» incluye <strong>Más marcadores</strong> (nubes de revisión, notas con puntero, globos de detalle/sección/eje, sellos de estado, cota de área, norte, barra de escala y marcadores vivos de restricciones, actividades, punch o RFI). Pulsa <strong>Guardar</strong> (o Ctrl + S) para generar la imagen final de la lámina. El panel de la izquierda (<em>Propiedades</em>, <em>Alinear</em>, <em>Capas</em>, <em>Láminas</em>, <em>Materiales</em> y <em>Símbolos</em>) se puede ocultar con la flecha de su cabecera para dibujar con más espacio. En tablet y celular, <strong>pellizca con dos dedos</strong> para acercar el plano y <strong>arrastra con dos dedos</strong> para desplazarte sin cambiar de herramienta; el doble toque acerca al punto que tocaste y, si ya estaba cerca, vuelve a encuadrar.</p>
 <h4>Notas de la lámina</h4>
+<h4>Cambiar el plano sin perder lo dibujado</h4>
+<p>En <strong>Datos</strong> de la lámina sube la imagen nueva y elige <em>Conservar las marcas</em>: se ajustan solas al tamaño nuevo, igual que la escala con la que mides. Si la imagen tiene otra proporción, las marcas quedan centradas y quizá tengas que moverlas.</p>
+<h4>Mostrar solo algunas tareas</h4>
+<p>En <strong>Acomodar</strong>, elige la tabla de tareas y abre <em>Mostrar solo…</em>: por estado, por periodo (esta semana, la próxima, las próximas semanas o el mes, con lo atrasado si quieres), con restricción activa, en ruta crítica o por responsable. La tabla se actualiza sola con el tiempo; en el PDF el periodo se cuenta desde la fecha de emisión. El dibujo del plano no cambia.</p>
+<h4>Línea base, variación y ruta crítica</h4>
+<p>En <em>Agregar campo del programa</em> están <em>LB inicio</em>, <em>LB fin</em>, <em>Variación</em> (días hábiles de atraso o adelanto), <em>Crítica</em> y <em>Holgura</em>. Necesitan una línea base y dependencias entre actividades; el panel te avisa si faltan.</p>
+<h4>Del plano a la tabla y de la tabla al plano</h4>
+<p>Al señalar un renglón se resaltan las marcas ligadas a esa tarea, y al tocar una marca se resalta su renglón.</p>
+<h4>Reportar desde el plano</h4>
+<p>Pulsa <strong>Reportar</strong>, toca el lugar en el plano y registra un punch, un RFI, una restricción o una foto. Queda en su herramienta y con un marcador en ese punto. Solo aparecen las opciones que tu permiso te deja crear.</p>
+<h4>Código QR en la lámina</h4>
+<p>En <strong>Acomodar</strong>, inserta el bloque <em>Código QR</em> y déjalo de 2.5 cm o más. Quien lo escanea en obra entra con su cuenta y ve la lámina, con un aviso: si su hoja es la revisión vigente, si ya salió otra o si la lámina cambió después de imprimirse.</p>
+<h4>Presentar a pantalla completa</h4>
+<p><strong>Presentar</strong> muestra las láminas visibles del Vplan una tras otra, sin campos de captura. Avanza con las flechas del teclado, tocando los lados o deslizando; <kbd>Esc</kbd> sale.</p>
+<p>Con <strong>+</strong> y <strong>−</strong> acercas la lámina; en el celular, pellizca o toca dos veces.</p>
+<h4>Ver láminas sin conexión</h4>
+<p>En la página de un Vplan pulsa <strong>Guardar para usar sin conexión</strong>. Sus láminas visibles quedan en ese equipo y se abren en <em>Ver guardadas</em> (<code>/vplan/sin-conexion</code>), aunque no haya señal; guarda esa página en tus favoritos. Es una copia de solo lectura con su fecha a la vista: pulsa <em>Actualizar la copia</em> para traer los cambios. Se borra sola a los 15 días y al cerrar sesión.</p>
+<p>En la app Android están en <strong>Obras → Láminas</strong>, como PDF. Pulsa <em>Guardar todas</em> antes de salir a campo.</p>
+<h4>Compartir láminas con el cliente</h4>
+<p>En <strong>Compartir</strong>, marca <em>Láminas de Vplan</em> al crear el enlace. Se ven solo las visibles, sin cuenta, y con el PDF de la revisión vigente si hay una emitida. Todo lo que esté en esas láminas queda a la vista: revisa nombres y notas antes.</p>
+<h4>Descargar como imagen o en Excel</h4>
+<p>El botón de descarga junto a <strong>PDF</strong> entrega la lámina en PNG, o sus tablas en Excel u ODS (una por hoja). En el Centro de Exportación haces lo mismo con varias láminas.</p>
+<h4>Crear varias láminas a la vez</h4>
+<p>En la página de un Vplan abre <strong>Crear varias láminas</strong>, elige el diseño, marca las partidas o escribe un nombre por renglón (niveles, áreas) y pulsa <em>Crear láminas</em>. Cada una queda con su propia copia de las tablas; el plano se sube después.</p>
+<h4>Plantillas y un mismo diseño para varias láminas</h4>
+<p>En <strong>Plantillas</strong> guardas el diseño de una lámina para usarlo en todo el proyecto. Con <strong>Aplicar un diseño a varias láminas</strong> cambias el acomodo de las que marques: sus planos, tareas, tablas y textos se conservan, y el diseño anterior queda en <em>Revisiones</em>.</p>
+<h4>Mover, alinear y copiar varios bloques</h4>
+<p>En <strong>Acomodar</strong>, <kbd>Mayús</kbd>+clic suma bloques, o arrastra un recuadro en la hoja vacía. En el celular usa <em>Elegir varios</em>. El panel los alinea, distribuye o iguala. <kbd>Ctrl</kbd>+<kbd>C</kbd> y <kbd>Ctrl</kbd>+<kbd>V</kbd> los copian también a otra lámina del proyecto, y en <strong>Dibujar</strong> hacen lo mismo con las marcas. Los planos no se copian.</p>
+<h4>Notas con responsable y fecha</h4>
+<p>Una nota puede ser <em>Solo nota</em> o quedar <em>Pendiente</em> con responsable y fecha límite. Con <em>Señalar en el plano</em> le pones un pin. Si vence, aparece en <strong>Seguimiento</strong> hasta que pulses <em>Resolver</em>. Los pines no salen en el PDF.</p>
+<h4>Columnas de recovery por tabla</h4>
+<p>Cada tabla de tareas usa las columnas de recovery de la lámina, o las que elijas en sus propiedades en <strong>Acomodar</strong>.</p>
+<h4>Materiales: número, longitud y área</h4>
+<p>En <strong>Acomodar</strong>, elige la tabla de materiales para numerar las marcas en el plano (M-01, M-02…), mostrar longitud y área según la escala, y ocultar columnas. El botón <strong>Materiales</strong> del Vplan suma lo de todas sus láminas y lo descarga en Excel u ODS. Las medidas salen del dibujo: calibra antes la escala y úsalas como referencia.</p>
+<h4>Usar un PDF o un documento de Archivo como plano</h4>
+<p>Toca el hueco del plano (o <em>Cambiar la imagen</em> en las propiedades del bloque) y elige un archivo de tu equipo o un documento de <strong>Archivo</strong>. Si es un PDF con varias páginas, avanza con las flechas hasta la que quieres y pulsa <em>Usar esta página</em>.</p>
+<h4>Varios planos en una lámina</h4>
+<p>En <strong>Acomodar</strong> inserta otro bloque <em>Plano</em>, guarda y sube su imagen. Cada plano tiene su propio dibujo: con el botón <em>Dibujar en el plano</em> de cada uno, o con el selector de la barra, eliges sobre cuál trabajar. Las restricciones automáticas y la tabla de materiales usan el plano principal.</p>
+<h4>Revisiones</h4>
+<p>Con <strong>Revisiones</strong> emites la Rev. A, B, C… con su motivo. Se guarda el diseño y el dibujo de ese momento y se conserva el PDF tal como se entregó. Si la lámina cambia después, verás el aviso <em>Con cambios después de la revisión</em>. <em>Restaurar</em> devuelve el diseño y el dibujo de una revisión y antes guarda una copia automática de lo actual; las tareas, sus fechas y el contenido de las tablas no cambian. En el cajetín y las estampas puedes poner <code>{revision}</code>, <code>{revision_fecha}</code>, <code>{revision_motivo}</code> y <code>{revision_autor}</code>.</p>
+<h4>Si dos personas editan la misma lámina</h4>
+<p>Quien guarda después recibe un aviso antes de reemplazar el trabajo de la otra persona. El autoguardado se pone en pausa hasta que decidas.</p>
+<h4>Papelera</h4>
+<p>Las láminas y los Vplan eliminados se conservan <strong>30 días</strong>. Al final de la lista de Vplan abre <em>Papelera</em> para restaurarlos o borrarlos para siempre. Mientras están ahí siguen ocupando almacenamiento. Solo quien puede eliminar ve la papelera.</p>
+<h4>Datos al día</h4>
+<p>Con la lámina abierta en <em>Ver</em>, la hoja se actualiza sola cuando cambian las tareas, las restricciones o el dibujo. Los marcadores vivos (punch, RFI, actividad y restricción) muestran siempre el estado de hoy, también en el PDF. Si el dibujo usa <em>colores de avance</em> y quedó atrasado, la lámina y el Centro de Exportación te lo avisan.</p>
+<h4>Notas</h4>
 <p>En la barra de la lámina pulsa <strong>Nota</strong>: escribe una descripción y se guarda con la fecha del día. Puedes editar o borrar notas; la más reciente queda arriba.</p>
 <p class="manual-nota">Las fechas visibles en la lámina se copian con un clic + <strong>Ctrl + C</strong> y se pegan en cualquier fecha editable con <strong>Ctrl + V</strong>, igual que en el programa.</p>
 <p class="manual-nota">El botón <strong>PDF</strong> de la cabecera de la lámina descarga esa lámina en un clic. Para varias láminas o más opciones usa <em>Exportar → Vplan</em>: una lámina por página, con el tamaño de hoja de cada lámina (si mezclas tamaños, el PDF las une en orden).</p>

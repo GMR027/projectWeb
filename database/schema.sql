@@ -669,7 +669,18 @@ CREATE TABLE vplan_paquetes (
     proyecto_id INT NOT NULL,
     nombre VARCHAR(200) NOT NULL,
     orden INT NOT NULL DEFAULT 0,
+    eliminada_en DATETIME NULL,               -- con fecha = está en la papelera (ver migracion_vplan_seguridad.sql)
+    eliminada_por VARCHAR(150) NULL,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Imágenes que dejó de usar una lámina: se borran del disco días después (así «Deshacer» no las pierde)
+CREATE TABLE vplan_archivos_sueltos (
+    archivo VARCHAR(100) NOT NULL PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    desde TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vplan_sueltos (proyecto_id, desde),
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -697,6 +708,10 @@ CREATE TABLE vplan_laminas (
     orden INT NOT NULL DEFAULT 0,
     visible TINYINT NOT NULL DEFAULT 1,       -- 0 = oculta (no sale en listas ni en el PDF)
     grupo VARCHAR(100) NOT NULL DEFAULT '',   -- disciplina, nivel…: agrupa las láminas en el gestor
+    version_marcas INT UNSIGNED NOT NULL DEFAULT 1,   -- sube al guardar el dibujo (aviso si dos personas editan)
+    version_diseno INT UNSIGNED NOT NULL DEFAULT 1,   -- sube al guardar los bloques
+    eliminada_en DATETIME NULL,               -- con fecha = está en la papelera
+    eliminada_por VARCHAR(150) NULL,
     creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE,
     FOREIGN KEY (paquete_id) REFERENCES vplan_paquetes(id) ON DELETE CASCADE,
@@ -789,11 +804,63 @@ CREATE TABLE vplan_lamina_actividades (
 ) ENGINE=InnoDB;
 
 -- Notas de cada lámina
+-- Planos adicionales de una lámina (el principal está en vplan_laminas)
+CREATE TABLE vplan_planos (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lamina_id INT NOT NULL,
+    plano VARCHAR(100) DEFAULT NULL,
+    marcas_json LONGTEXT,
+    marcas_png VARCHAR(100) DEFAULT NULL,
+    marcas_estados_hash VARCHAR(64) DEFAULT NULL,
+    version_marcas INT UNSIGNED NOT NULL DEFAULT 1,
+    sin_bloque DATETIME NULL,                 -- desde cuándo ningún bloque lo muestra (se borra días después)
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vplan_planos (lamina_id),
+    FOREIGN KEY (lamina_id) REFERENCES vplan_laminas(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Revisiones emitidas: diseño y dibujo como estaban + PDF entregado
+CREATE TABLE vplan_revisiones (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lamina_id INT NOT NULL,
+    tipo VARCHAR(10) NOT NULL DEFAULT 'emitida',   -- emitida | respaldo (copia automática antes de restaurar)
+    codigo VARCHAR(20) NOT NULL,
+    motivo VARCHAR(300) NOT NULL DEFAULT '',
+    datos_json LONGTEXT NOT NULL,
+    pdf VARCHAR(100) DEFAULT NULL,                 -- storage/archivos/<proyecto>/vplan
+    versiones VARCHAR(255) NOT NULL DEFAULT '',    -- versiones de diseño y dibujo al emitir: avisa si hubo cambios después
+    autor VARCHAR(150) NOT NULL DEFAULT '',
+    autor_id INT DEFAULT NULL,
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vplan_revisiones (lamina_id, tipo, id),
+    FOREIGN KEY (lamina_id) REFERENCES vplan_laminas(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Plantillas de lámina: hoja, bloques y tablas para crear otras (ver database/migracion_vplan_productividad.sql)
+CREATE TABLE vplan_plantillas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    proyecto_id INT NOT NULL,
+    nombre VARCHAR(150) NOT NULL,
+    datos_json LONGTEXT NOT NULL,
+    autor VARCHAR(150) NOT NULL DEFAULT '',
+    creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vplan_plantillas (proyecto_id, nombre),
+    FOREIGN KEY (proyecto_id) REFERENCES proyectos(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE vplan_notas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     lamina_id INT NOT NULL,
     descripcion TEXT NOT NULL,
     fecha DATETIME NOT NULL,
+    estado VARCHAR(10) NOT NULL DEFAULT 'nota',    -- nota | pendiente | resuelta
+    responsable VARCHAR(150) NOT NULL DEFAULT '',
+    fecha_limite DATE NULL,
+    autor VARCHAR(150) NOT NULL DEFAULT '',
+    resuelta_en DATETIME NULL,
+    plano_id INT NULL,                             -- 0 = plano principal; NULL = sin punto
+    punto_x DECIMAL(7,5) NULL,                     -- fracción del plano (0 a 1)
+    punto_y DECIMAL(7,5) NULL,
     FOREIGN KEY (lamina_id) REFERENCES vplan_laminas(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 

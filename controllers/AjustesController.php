@@ -795,6 +795,18 @@ class AjustesController
                         $propias = array_map(fn($l) => (int)$l->id, \Model\VplanLamina::deProyecto((int)$proyecto->id));
                         $exporter->setLaminas(array_intersect(array_map('intval', (array)$_POST['lamina_ids']), $propias));
                     }
+                    $salidaVp = texto_param($_POST['salida'] ?? 'pdf');
+                    if (in_array($salidaVp, ['png', 'xlsx', 'ods'], true)) {
+                        $elegidas = $exporter->laminas();
+                        if (!$elegidas) throw new \Exception('No hay láminas para exportar');
+                        @set_time_limit(600);
+                        if ($salidaVp === 'png') {
+                            foreach ($elegidas as $lv) $varios[] = [(new \Classes\Exportadores\VplanPngExporter($proyecto))->setLamina((int)$lv->id, $fecha)->setMarcarSubactividades($marcarSub), $nombreBase . '-' . $lv->titulo];
+                            if (count($varios) === 1) [[$exporter, $nombreBase], $varios] = [$varios[0], []];
+                        } else {
+                            $exporter = (new \Classes\Exportadores\VplanTablasExporter($proyecto))->setLaminas($elegidas, $salidaVp);
+                        }
+                    }
                     break;
                 case 'lastplanner':
                     $exporter = (new \Classes\Exportadores\LastPlannerPdfExporter($proyecto))->setIncluirSubactividades(!empty($_POST['subactividades']))->setMarcarSubactividades($marcarSub)->setOpciones(

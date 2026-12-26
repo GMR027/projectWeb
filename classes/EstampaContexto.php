@@ -43,6 +43,12 @@ class EstampaContexto
         return array_key_exists($k, $this->cache) ? $this->cache[$k] : ($this->cache[$k] = $f());
     }
 
+    /** Revisión vigente de la lámina (la última emitida) */
+    private function revision(): ?\Model\VplanRevision
+    {
+        return $this->memo('rev', fn() => $this->lamina?->id ? \Model\VplanRevision::vigente((int)$this->lamina->id) : null);
+    }
+
     /** Fecha de corte: la elegida o la de hoy */
     public function corte(): string
     {
@@ -358,7 +364,8 @@ class EstampaContexto
             'proyecto' => (string)$p->nombre, 'codigo' => (string)$p->codigo, 'cliente' => (string)$p->empresa, 'contratista' => (string)$p->contratista,
             'ubicacion' => (string)$p->ubicacion, 'trabajo' => (string)$p->numero_trabajo,
             'titulo' => $this->lamina ? (string)$this->lamina->titulo : (string)($this->opts['titulo'] ?? ''),
-            'lamina' => $this->lamina('n'), 'total' => $this->lamina('total'), 'escala' => (string)($this->opts['escala'] ?? ''), 'revision' => (string)($this->opts['revision'] ?? ''),
+            'lamina' => $this->lamina('n'), 'total' => $this->lamina('total'), 'escala' => (string)($this->opts['escala'] ?? ''), 'revision' => (string)($this->opts['revision'] ?? '') ?: (string)($this->revision()?->codigo),
+            'revision_fecha' => substr((string)$this->revision()?->creado, 0, 10), 'revision_motivo' => (string)$this->revision()?->motivo, 'revision_autor' => (string)$this->revision()?->autor,
             'fecha' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($this->opts['fecha'] ?? '')) ? (string)$this->opts['fecha'] : date('Y-m-d'), 'corte' => $corte, 'autor' => (string)($this->opts['autor'] ?? ($_SESSION['nombre'] ?? '')),
             'inicio' => (string)$p->fecha_inicio, 'fin' => (string)$p->fecha_fin,
             'duracion' => max(0, (int)floor((strtotime($p->fecha_fin) - strtotime($p->fecha_inicio)) / 86400) + 1),

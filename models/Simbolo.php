@@ -153,6 +153,7 @@ class Simbolo extends ActiveRecord
             if (!$simbolos && !$materiales) return $out;
             $sql = 'SELECT marcas_json FROM vplan_laminas WHERE proyecto_id = ' . (int)$proyectoId . ' AND marcas_json IS NOT NULL'
                 . ' UNION ALL SELECT l.marcas_json FROM editor_laminas l JOIN editor_graficos g ON g.id = l.grafico_id WHERE g.proyecto_id = ' . (int)$proyectoId . ' AND l.marcas_json IS NOT NULL';
+            if (VplanPlanoAdicional::disponible()) $sql .= ' UNION ALL SELECT p.marcas_json FROM vplan_planos p JOIN vplan_laminas l ON l.id = p.lamina_id WHERE l.proyecto_id = ' . (int)$proyectoId . ' AND p.marcas_json IS NOT NULL';
             $r = self::$db->query($sql);
             $blobs = [];
             while ($r && ($fila = $r->fetch_row())) $blobs[] = (string)$fila[0];

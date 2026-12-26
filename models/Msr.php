@@ -335,9 +335,10 @@ class Msr extends ActiveRecord
                 HistorialCambios::escribir('msr_partidas', 'modificado', $id,
                     fn() => $db->query("UPDATE msr_partidas SET titulo = '$t', color = '$color', orden = $nPart WHERE id = $id"));
             } else {
-                HistorialCambios::escribir('msr_partidas', 'creado', 0,
-                    fn() => $db->query("INSERT INTO msr_partidas (msr_id, titulo, color, orden) VALUES ($mid, '$t', '$color', $nPart)"));
-                $id = (int)$db->insert_id;
+                HistorialCambios::escribir('msr_partidas', 'creado', 0, function () use ($db, $mid, $t, $color, $nPart, &$id) {
+                    $db->query("INSERT INTO msr_partidas (msr_id, titulo, color, orden) VALUES ($mid, '$t', '$color', $nPart)");
+                    return $id = (int)$db->insert_id;   // aquí dentro: después el historial inserta su propia fila
+                });
             }
             $conservar[] = $id;
             $nPart++;

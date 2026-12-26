@@ -3,8 +3,10 @@
 namespace Controllers;
 
 use Classes\MaterialesLamina;
+use Classes\MaterialesMedidas;
 use Model\Proyecto;
 use Model\VplanLamina;
+use Model\VplanPaquete;
 use Model\VplanTabla;
 
 /** API de la tabla de instalación de materiales de una lámina de Vplan */
@@ -98,5 +100,46 @@ class VplanMaterialesController
         $l->guardar();
         $l->agregarTabla((int)$t->id);
         self::salida($proyecto, VplanLamina::find((int)$l->id));
+    }
+
+    /** POST /api/vplan/materiales/config — qué muestra la tabla en la lámina: número M-01, longitud y área, columnas ocultas */
+    public static function configurar()
+    {
+        $proyecto = proyecto_de_peticion(true);
+        $l = self::lamina($proyecto);
+        $t = VplanTabla::find(filter_var($_POST['tabla'] ?? null, FILTER_VALIDATE_INT));
+        if (!$l || !$t || !$t->esMateriales() || !array_filter($l->tablas(), fn($x) => (int)$x->id === (int)$t->id)) json_respuesta(['success' => false, 'error' => 'Tabla no válida'], 422);
+        $c = MaterialesMedidas::config(json_encode(['numerar' => !empty($_POST['numerar']), 'medidas' => !empty($_POST['medidas']), 'ocultas' => array_values((array)($_POST['ocultas'] ?? []))], JSON_UNESCAPED_UNICODE));
+        $ver = array_diff(array_map('mb_strtolower', $t->columnasOtro()), array_map('mb_strtolower', $c['ocultas']));
+        if (!$ver) json_respuesta(['success' => false, 'error' => 'Deja al menos una columna visible'], 422);
+        $t->punch_config = json_encode($c, JSON_UNESCAPED_UNICODE);
+        $t->guardar();
+        json_respuesta(['success' => true, 'config' => $c]);
+    }
+
+    /** GET /vplan/materiales?proyecto=&id= — todo lo que ubican los planos de un Vplan; con formato=xlsx|ods se descarga */
+    public static function consolidado(\MVC\Router $router)
+    {
+        $proyecto = proyecto_de_peticion();
+        $q = VplanPaquete::find(filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT));
+        if (!$q || (int)$q->proyecto_id !== (int)$proyecto->id) {
+            header('Location: /vplan?proyecto=' . (int)$proyecto->id);
+            exit;
+        }
+        $d = MaterialesMedidas::consolidado($proyecto, $q, !puede_gestionar_proyecto($proyecto));
+        $formato = texto_param($_GET['formato'] ?? '');
+        if (in_array($formato, ['xlsx', 'ods'], true)) {
+            if (!puede_descargar()) {
+                header('Location: /vplan/materiales?proyecto=' . (int)$proyecto->id . '&id=' . (int)$q->id);
+                exit;
+            }
+            @set_time_limit(180);
+            $ruta = (new \Classes\Exportadores\VplanMaterialesExporter($proyecto))->setDatos($d, (string)$q->nombre, $formato)->generar('Materiales-en-planos');
+            $datos = (string)file_get_contents($ruta);
+            @unlink($ruta);
+            enviar_descarga($datos, $formato === 'ods' ? 'application/vnd.oasis.opendocument.spreadsheet' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', basename($ruta));
+            exit;
+        }
+        $router->render('vplan/materiales', ['titulo' => 'Materiales en los planos - ' . $q->nombre, 'proyecto' => $proyecto, 'paquete' => $q] + $d);
     }
 }

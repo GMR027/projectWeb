@@ -108,7 +108,7 @@ class HistorialCambios
         'sheetflow_hojas' => ['sheetflow', 'hoja', 'Hoja de SheetFlow', ['nombre'], null],
         'vplan_laminas' => ['vplan', 'lamina', 'Lámina de Vplan', ['titulo'], null],
         'vplan_tablas' => ['vplan', 'tabla', 'Tabla de Vplan', ['titulo'], ['vplan_laminas', 'lamina_id']],
-        'vplan_notas' => ['vplan', 'nota', 'Nota de Vplan', ['texto'], ['vplan_laminas', 'lamina_id']],
+        'vplan_notas' => ['vplan', 'nota', 'Nota de Vplan', ['descripcion'], ['vplan_laminas', 'lamina_id']],
         'view360_graficos' => ['view360', 'vista', 'Vista 360', ['nombre'], null],
         'normativa_documentos' => ['normativa', 'norma', 'Documento de normativa', ['titulo'], null],
         'normativa_aplicaciones' => ['normativa', 'vinculo', 'Vínculo de normativa', ['referencia'], null],

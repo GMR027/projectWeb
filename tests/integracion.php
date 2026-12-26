@@ -1683,6 +1683,289 @@ if ($pidR > 0) {
     $ok('Vplan: el PDF de una lámina con rombos dinámicos se genera', is_file($pdfV) && str_starts_with((string)file_get_contents($pdfV), '%PDF'));
     @unlink($pdfV);
 
+    // ---------- Vplan: versiones, papelera, imágenes sin uso y marcadores vivos ----------
+    echo "Vplan: versiones, papelera y marcadores vivos\n";
+    $L = fn(int $id) => Model\VplanLamina::find($id);
+    $ok('la migración de seguridad del Vplan está en el esquema', Model\VplanLamina::conSeguridad());
+    $vA = (string)$L($lamA)->version_marcas;
+    $ok('quien guarda primero gana y el segundo recibe conflicto', $L($lamA)->reservarVersion('marcas', $vA) === (int)$vA + 1 && $L($lamA)->reservarVersion('marcas', $vA) === null);
+    $ok('forzar reemplaza y el diseño lleva su propia versión', $L($lamA)->reservarVersion('marcas', $vA, true) === (int)$vA + 2 && (int)$L($lamA)->version_diseno === 1);
+    \Classes\Vplan::asegurarRestricciones($L($lamA), $proyR);
+    $ok('los rombos automáticos no suben la versión', (int)$L($lamA)->version_marcas === (int)$vA + 2);
+
+    $db->query("INSERT INTO punch_items (proyecto_id, titulo, estado) VALUES ($pidR, 'Punch vivo', 'abierto')");
+    $punchV = (int)$db->insert_id;
+    $lv = $L($lamA);
+    $mv = json_decode((string)$lv->marcas_json, true);
+    $mv['shapes'][] = ['id' => 'viv1', 'type' => 'vivo', 'refTipo' => 'punch', 'refId' => $punchV, 'x' => 50, 'y' => 60, 'size' => 20, 'layer' => 'z'];
+    $vivos = \Classes\MarcadoresVivos::deMarcas($pidR, $mv);
+    $ok('un marcador vivo trae la clave y el color de su punch', count($vivos) === 1 && $vivos[0]['texto'] === 'P' . $punchV && $vivos[0]['color'] === '#dc2626');
+    $ok('se dibuja en la vista y en el PDF', str_contains(\Classes\MarcadoresVivos::svg($vivos, 100, 100), 'P' . $punchV) && str_starts_with(\Classes\Exportadores\VplanPdfExporter::vivo($vivos[0]), 'data:image/png'));
+    $ok('en una capa oculta no se dibuja', \Classes\MarcadoresVivos::deMarcas($pidR, ['layers' => [['id' => 'z', 'visible' => false]]] + $mv) === []);
+
+    $h1 = \Classes\Vplan::huella($L($lamA), $proyR);
+    $ok('la huella no cambia sola', $h1 === \Classes\Vplan::huella($L($lamA), $proyR));
+    $nodoH = \Classes\Vplan::datos($L($lamA), $proyR)['tareas'][0]['actividad'];
+    $db->query("UPDATE actividades SET nombre = CONCAT(nombre, ' *') WHERE id = " . (int)$nodoH->id);
+    (new ReflectionProperty(\Classes\Vplan::class, 'actividadesDe'))->setValue(null, []);   // en la web cada consulta es otra petición
+    $ok('la huella cambia con el nombre de una tarea', $h1 !== \Classes\Vplan::huella($L($lamA), $proyR));
+
+    $suelto = bin2hex(random_bytes(16)) . '.png';
+    $usado = bin2hex(random_bytes(16)) . '.png';
+    foreach ([$suelto, $usado] as $f) file_put_contents(\Classes\Imagenes::CARPETA_VPLAN . '/' . $f, 'x');
+    \Classes\VplanArchivos::soltar($pidR, [$suelto, $usado]);
+    $db->query("UPDATE vplan_laminas SET simbologia = '$usado' WHERE id = $lamB");
+    \Classes\VplanArchivos::limpiar();
+    $ok('una imagen recién quitada no se borra', is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $suelto));
+    $db->query('UPDATE vplan_archivos_sueltos SET desde = NOW() - INTERVAL 8 DAY');
+    \Classes\VplanArchivos::limpiar();
+    $ok('a los 7 días se borra la que nadie usa y se respeta la que sí', !is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $suelto) && is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $usado));
+
+    // Filtro de la tabla de tareas, línea base y ruta crítica
+    $VT = \Classes\VplanTareas::class;
+    $ok('el filtro se sanea y vacío no filtra', $VT::filtro(['filtro' => ['estados' => ['no_iniciada', 'en_proceso', 'completada', 'x'], 'periodo' => 'ayer', 'atrasadas' => 1, 'responsable' => ' ']]) === []
+        && $VT::filtro(['filtro' => ['estados' => ['completada', ['x']], 'periodo' => 'semanas', 'semanas' => 99, 'critica' => 1]]) === ['estados' => ['completada'], 'periodo' => 'semanas', 'semanas' => 12, 'critica' => true]);
+    $ok('las semanas van de lunes a domingo desde la fecha dada', $VT::periodo(['periodo' => 'semana'], '2026-12-27') === ['2026-12-21', '2026-12-27'] && $VT::periodo(['periodo' => 'proxima'], '2026-12-28') === ['2027-01-04', '2027-01-10']
+        && $VT::periodo(['periodo' => 'semanas', 'semanas' => 2], '2026-12-30') === ['2026-12-28', '2027-01-10'] && $VT::periodo(['periodo' => 'mes'], '2026-02-10') === ['2026-02-01', '2026-02-28']);
+    $blT = array_values(array_filter($L($lamA)->bloques(), fn($b) => $b->tipo === 'tareas'))[0];
+    $cfgT = $blT->config();
+    $sinF = \Classes\Vplan::datos($L($lamA), $proyR);
+    $nodosV = fn($d) => array_merge(...array_values(array_map(fn($t) => array_merge([], ...array_map(fn($g) => array_map(fn($x) => $VT::nodo($x['actividad']), $g['tareas']), $t['grupos'])), $d['porBloque'])));
+    $antesF = $nodosV($sinF);
+    $rombosF = json_encode($rombosDeLamina($lamA));
+    $ponerFiltro = function (array $f) use ($blT, $cfgT, $L, $lamA) { $blT->setConfig($cfgT + ['filtro' => $f]); $blT->guardar(); \Classes\VplanTareas::olvidar(); };
+    $db->query("UPDATE actividades SET progreso = 100, status = 'completada' WHERE id = $actV2");
+    (new ReflectionProperty(\Classes\Vplan::class, 'actividadesDe'))->setValue(null, []);
+    $base100 = \Classes\Vplan::datos($L($lamA), $proyR);
+    $ponerFiltro(['estados' => ['no_iniciada', 'en_proceso']]);
+    $conF = \Classes\Vplan::datos($L($lamA), $proyR);
+    $ok('el filtro esconde el renglón pero conserva la huella de colores y las ligas del plano', in_array("a$actV2", $antesF, true) && !in_array("a$actV2", $nodosV($conF), true) && $conF['hash'] === $base100['hash'] && count($conF['tareas']) === count($sinF['tareas']));
+    \Classes\Vplan::asegurarRestricciones($L($lamA), $proyR);
+    $ids = fn($r) => array_map(fn($s) => [$s['restr_id'], $s['x'], $s['y']], $r);
+    $ok('sincronizar con el filtro puesto no borra ni mueve los rombos guardados', $ids($rombosDeLamina($lamA)) === $ids(json_decode($rombosF, true)));
+    $pintados = array_column($conF['marcasDinamicas']['marcas'], 'restr_id');
+    $ok('el rombo de una tarea escondida no se pinta y la lista es la misma en tabla y plano', !in_array($idRV1, $pintados, true) && count($pintados) === count($conF['restricciones']) && $pintados !== []);
+    $ponerFiltro(['restriccion' => true]);
+    $ok('filtrar por restricción activa', ($n = $nodosV(\Classes\Vplan::datos($L($lamA), $proyR))) !== [] && in_array("a$actV2", $n, true) && count($n) < count($antesF) + 1);
+    $aF = Model\Actividad::find($actV3);
+    $db->query("UPDATE actividades SET fecha_inicio = '2031-03-04', fecha_fin = '2031-03-06' WHERE id = $actV3");
+    (new ReflectionProperty(\Classes\Vplan::class, 'actividadesDe'))->setValue(null, []);
+    $ponerFiltro(['periodo' => 'semana']);
+    $ok('en el PDF el periodo se cuenta desde la fecha de emisión', $nodosV(\Classes\Vplan::datos($L($lamA), $proyR, null, '2031-03-07')) === ["a$actV3"] && !in_array("a$actV3", $nodosV(\Classes\Vplan::datos($L($lamA), $proyR)), true));
+    $ponerFiltro(['responsable' => 'nadie con este nombre']);
+    $vacia = \Classes\Vplan::datos($L($lamA), $proyR);
+    $ok('sin resultados la tabla conserva título y color', $nodosV($vacia) === [] && array_values($vacia['porBloque'])[0]['titulo'] === array_values($sinF['porBloque'])[0]['titulo'] && $vacia['colorTabla'] === $sinF['colorTabla']);
+    $blT->setConfig($cfgT); $blT->guardar();
+    $lbV = \Classes\LineasBase::capturar($proyR, 'LB Vplan', '', true);
+    $db->query("UPDATE actividades SET fecha_fin = '2031-03-11' WHERE id = $actV3");
+    $VT::olvidar();
+    $a3 = Model\Actividad::find($actV3);
+    $ok('línea base y variación en días hábiles', $VT::valor('lb_fin', $a3, $proyR)['texto'] === '06/03/31' && ($va = $VT::valor('variacion', $a3, $proyR))['raw'] === 3 && $va['mal'] && $va['texto'] === '+3 d');
+    $db->query("UPDATE actividades SET fecha_inicio = '{$aF->fecha_inicio}', fecha_fin = '{$aF->fecha_fin}' WHERE id = $actV3");
+    $db->query("UPDATE actividades SET progreso = 0, status = 'no_iniciada' WHERE id = $actV2");
+    \Classes\LineasBase::eliminar($pidR, (int)$lbV);
+    $db->query("DELETE FROM actividad_dependencias WHERE proyecto_id = $pidR");
+    $db->query("UPDATE proyectos SET modo_dependencias = 'informativo' WHERE id = $pidR");
+    $db->query("INSERT INTO actividad_dependencias (proyecto_id, predecesora_id, sucesora_id) VALUES ($pidR, $actV2, $actV3)");
+    $VT::olvidar();
+    $hV = $VT::holguras(Model\Proyecto::find($pidR));
+    $ok('ruta crítica y holgura salen de las dependencias', ($hV["a$actV3"]['critica'] ?? false) === true && isset($hV["a$actV2"]) && $VT::valor('critica', $a3, $proyR)['texto'] === 'Sí');
+    $db->query("DELETE FROM actividad_dependencias WHERE proyecto_id = $pidR");
+    $VT::olvidar();
+    $ok('sin dependencias esas columnas quedan vacías', $VT::valor('holgura', $a3, $proyR)['texto'] === '');
+    (new ReflectionProperty(\Classes\Vplan::class, 'actividadesDe'))->setValue(null, []);
+
+    // Marcas ligadas a tareas y registro desde un punto del plano
+    $zn = $VT::zonas(json_encode(['layers' => [['id' => 'o', 'visible' => false]], 'shapes' => [
+        ['id' => 'a', 'type' => 'rect', 'x' => 5, 'y' => 6, 'w' => 10, 'h' => 8, 'actividad_id' => 7],
+        ['id' => 'b', 'type' => 'line', 'x' => 0, 'y' => 0, 'points' => [0, 0, 9, 9], 'material' => ['items' => [['tipo' => 'subactividad', 'id' => 3], ['tipo' => 'actividad', 'id' => 7]]]],
+        ['id' => 'c', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 5, 'h' => 5, 'actividad_id' => 7, 'layer' => 'o'], ['id' => 'd', 'type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 5, 'h' => 5]]]), 100, 50, ['a7' => 'Muro <1>']);
+    $ok('las marcas ligadas dan su zona; las sueltas y las de capas ocultas no', substr_count($zn, '<g ') === 2 && str_contains($zn, 'data-nodos="a7"') && str_contains($zn, 'data-nodos="s3 a7"') && str_contains($zn, 'Muro &lt;1&gt;'));
+    $_SESSION['rol'] = 'admin';
+    $verAntes = (int)$L($lamA)->version_marcas;
+    $pt = \Classes\VplanPunto::crear($proyR, $L($lamA), $L($lamA), 'punch', 0.5, 0.25, ['texto' => 'Punch desde el plano', 'severidad' => 'alta', 'actividad_id' => (string)$actV2], null);
+    $mk = json_decode((string)$L($lamA)->marcas_json, true);
+    $fin1 = end($mk['shapes']);
+    $ok('un punch desde el plano deja su marcador en el punto y sube la versión', $pt['ok'] && $fin1['type'] === 'vivo' && $fin1['refTipo'] === 'punch' && abs($fin1['x'] - $mk['w'] / 2) < 1 && abs($fin1['y'] - $mk['h'] / 4) < 1 && (int)$L($lamA)->version_marcas === $verAntes + 1 && $pt['version'] === $verAntes + 1 && $pt['vivo']['item']['id'] === $fin1['refId']);
+    $nPu = (int)$db->query("SELECT MAX(id) FROM punch_items WHERE proyecto_id = $pidR")->fetch_row()[0];
+    [, , $idPu] = \Classes\Punch::guardar($pidR, ['titulo' => 'Punch con historial']);
+    $ok('crear un punch devuelve su id, no el del historial', \Classes\HistorialCambios::observa('punch_items') && $fin1['refId'] === $nPu && $idPu === (int)$db->query("SELECT id FROM punch_items WHERE titulo = 'Punch con historial'")->fetch_row()[0]);
+    $tipoOtro = (int)\Classes\VplanPunto::tiposRestriccion()[0]->id;
+    $nR = count($rombosDeLamina($lamA));
+    $pr = \Classes\VplanPunto::crear($proyR, $L($lamA), $L($lamA), 'restriccion', 0.8, 0.9, ['texto' => 'Falta andamio', 'tipo_id' => (string)$tipoOtro, 'actividad_id' => (string)$actV2], null);
+    $rA = $rombosDeLamina($lamA);
+    $nuevoR = $rA ? end($rA) : [];
+    $ok('una restricción usa su rombo numerado en el punto, sin duplicarlo', $pr['ok'] && count($rA) === $nR + 1 && abs(($nuevoR['x'] ?? 0) - $mk['w'] * 0.8) < 1 && !empty($nuevoR['restr_auto']) && $pr['marca']['id'] === $nuevoR['id']);
+    \Classes\Restricciones::eliminar(Model\Restriccion::find((int)$nuevoR['restr_id']), ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $ok('los datos que faltan no crean nada', !\Classes\VplanPunto::crear($proyR, $L($lamA), $L($lamA), 'punch', 0, 0, ['texto' => ''], null)['ok'] && !\Classes\VplanPunto::crear($proyR, $L($lamA), $L($lamA), 'evidencia', 0, 0, ['actividad_id' => (string)$actV2], null)['ok']
+        && !\Classes\VplanPunto::crear($proyR, $L($lamA), $L($lamA), 'restriccion', 0, 0, ['texto' => 'x', 'tipo_id' => (string)$tipoMat, 'actividad_id' => (string)$actV2], null)['ok'] && (int)$L($lamA)->version_marcas === $verAntes + 2);
+
+    // Respaldo por proyecto: ninguna tabla con proyecto_id puede quedar a medias (las láminas sin simbología propia no se respaldaban)
+    $rp = new ReflectionClass(\Classes\RespaldoProyecto::class);
+    $esqR = $rp->getMethod('esquema')->invoke(null);
+    $directas = array_column($db->query("SELECT DISTINCT table_name FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name = 'proyectos'")->fetch_all(), 0);
+    // Fase 4: plantillas, lote, aplicar diseño, recovery por bloque, notas y medidas
+    $PL = \Classes\VplanPlantillas::class;
+    $orig = $L($lamA);
+    [$plId] = $PL::guardar($orig, 'Plantilla CI', 'Admin CI');
+    $foto = $PL::origen($proyR, "plantilla:$plId");
+    $partCi = (int)$db->query("SELECT MIN(id) FROM partidas WHERE proyecto_id = $pidR")->fetch_row()[0];
+    $paqCi = new Model\VplanPaquete(['proyecto_id' => $pidR, 'nombre' => 'Vplan CI', 'orden' => 9]);
+    $paqCi->id = $paqCi->guardar()['id'];
+    $nLam = (int)$db->query('SELECT COUNT(*) FROM vplan_laminas')->fetch_row()[0];
+    $lote = $PL::lote($proyR, $paqCi, $foto, $PL::items($proyR, [$partCi, 99999999], "Nivel CI\n\n"), 'CI', false);
+    $nuevaP = $L($lote['ids'][0]);
+    $tar = array_values(array_filter($nuevaP->bloques(), fn($b) => $b->tipo === 'tareas'));
+    $ok('el lote crea una lámina por partida y por nombre, sin plano y con la partida en su tabla', $plId && $lote['ok'] && count($lote['ids']) === 2 && !$nuevaP->plano && (!$tar || $tar[0]->config()['fuentes'][0]['partida'] === $partCi));
+    $ok('las tablas del lote son copias propias', !array_intersect(array_map(fn($t) => (int)$t->id, $nuevaP->tablas()), array_map(fn($t) => (int)$t->id, $orig->tablas())));
+    $malo = $foto;
+    $malo['bloques'][] = ['tipo' => str_repeat('x', 60), 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1, 'config' => []];
+    $ok('si una lámina del lote falla no queda ninguna', !$PL::lote($proyR, $paqCi, $malo, [['titulo' => 'A'], ['titulo' => 'B']], '', false)['ok'] && (int)$db->query('SELECT COUNT(*) FROM vplan_laminas')->fetch_row()[0] === $nLam + 2);
+    $marcasA = json_decode((string)$orig->marcas_json, true)['shapes'] ?? null;
+    $tablasA = array_map(fn($t) => (int)$t->id, $orig->tablas());
+    $apl = $PL::aplicar($PL::foto($nuevaP), $L($lamA), $proyR, ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
+    $trasA = $L($lamA);
+    $ok('aplicar un diseño conserva plano, marcas y tablas y deja copia para volver', $apl['ok'] && $trasA->plano === $orig->plano && count(json_decode((string)$trasA->marcas_json, true)['shapes'] ?? []) === count($marcasA ?? [])
+        && !array_diff($tablasA, array_map(fn($t) => (int)$t->id, $trasA->tablas())) && (int)$db->query("SELECT COUNT(*) FROM vplan_revisiones WHERE lamina_id = $lamA AND tipo = 'respaldo'")->fetch_row()[0] > 0);
+    foreach ($lote['ids'] as $x) $L($x)->eliminar();
+    $ok('borrar la plantilla no toca las láminas', $PL::eliminar($pidR, $plId) && !$PL::eliminar($pidR, $plId) && (bool)$L($lamA));
+
+    $nt = new Model\VplanNota(['lamina_id' => $lamA, 'descripcion' => 'Nota CI', 'fecha' => date('Y-m-d H:i:s')]);
+    $nt->id = $nt->guardar()['id'];
+    $ok('una nota sin seguimiento no pide nada', Model\VplanNota::find((int)$nt->id)->estado === 'nota' && !isset(\Classes\Seguimiento::pendientes($pidR)['vplan_nota:' . $nt->id]));
+    [$sg, $sgE] = Model\VplanNota::seguimientoDe(['fecha_limite' => date('Y-m-d', strtotime('-2 days')), 'responsable' => 'Residente', 'plano_id' => '0', 'punto_x' => '0.5', 'punto_y' => '3'], [0]);
+    $nt->guardarSeguimiento($sg, 'Admin CI');
+    $db->query("UPDATE vplan_laminas SET visible = 1 WHERE id = $lamA");
+    $ok('con fecha límite queda pendiente y vencida entra en Seguimiento', $sgE === '' && $sg['estado'] === 'pendiente' && $sg['punto_y'] === 1.0 && (\Classes\Seguimiento::pendientes($pidR)['vplan_nota:' . $nt->id]['responsable_origen'] ?? '') === 'Residente');
+    $db->query("UPDATE vplan_laminas SET visible = 0 WHERE id = $lamA");
+    $oculta = isset(\Classes\Seguimiento::pendientes($pidR)['vplan_nota:' . $nt->id]);
+    $db->query("UPDATE vplan_laminas SET visible = 1 WHERE id = $lamA");
+    $nt->guardarSeguimiento(['estado' => 'resuelta']);
+    $ok('las de láminas ocultas y las resueltas no aparecen', !$oculta && !isset(\Classes\Seguimiento::pendientes($pidR)['vplan_nota:' . $nt->id]));
+    $ok('la fecha límite y el plano se validan', Model\VplanNota::seguimientoDe(['fecha_limite' => '2026-02-31'], [0])[1] !== '' && Model\VplanNota::seguimientoDe(['plano_id' => '9', 'punto_x' => '0', 'punto_y' => '0'], [0])[0]['plano_id'] === null);
+    $nt->eliminar();
+    $db->query("UPDATE vplan_laminas SET visible = {$orig->visible} WHERE id = $lamA");
+    // Fase 5: QR, enlace del cliente y descargas
+    $db->query("DELETE FROM vplan_revisiones WHERE lamina_id = $lamA AND tipo = 'emitida'");
+    $QR = \Classes\VplanQr::class;
+    $datosQr = function (string $u) { parse_str((string)parse_url($u, PHP_URL_QUERY), $x); return [(int)$x['r'], $x['v'], $x['d']]; };
+    $q0 = $datosQr($QR::url($L($lamA)));
+    $n0 = $QR::estado($L($lamA), ...$q0)['nivel'];
+    $rA = \Classes\VplanRevisiones::emitir($L($lamA), $proyR, 'QR-A', '', ['id' => (int)$u->id, 'nombre' => 'CI']);
+    $q1 = $datosQr($QR::url($L($lamA)));
+    $n1 = [$QR::estado($L($lamA), ...$q0)['nivel'], $QR::estado($L($lamA), ...$q1)['nivel']];
+    $L($lamA)->reservarVersion('diseno', '', true);
+    $q2 = $datosQr($QR::url($L($lamA)));
+    $n2 = [$QR::estado($L($lamA), ...$q1), $QR::estado($L($lamA), ...$q2)['nivel']];
+    \Classes\VplanRevisiones::emitir($L($lamA), $proyR, 'QR-B', '', ['id' => (int)$u->id, 'nombre' => 'CI']);
+    $n3 = $QR::estado($L($lamA), ...$q1);
+    $ok('el QR distingue la hoja al día, la vigente, la que lleva cambios sin emitir y la revisión vieja', $rA['ok'] && $n0 === 'info' && $n1 === ['aviso', 'ok'] && $n2[0]['nivel'] === 'ok' && str_contains($n2[0]['texto'], 'sin emitir') && $n2[1] === 'aviso'
+        && $n3['nivel'] === 'aviso' && str_contains($n3['texto'], 'QR-A') && $n3['revision']->codigo === 'QR-B', json_encode([$n0, $n1, $n2, $n3['texto']], JSON_UNESCAPED_UNICODE));
+    if (\Classes\Enlaces::disponible()) {
+        $EN = \Classes\Enlaces::class;
+        $tk = function (array $sec, string $tipo = 'cliente') use ($db, $EN, $pidR) { $EN::crear($pidR, $tipo, 'CI', $sec, 7, 'CI'); return $db->query("SELECT token FROM enlaces_proyecto WHERE proyecto_id = $pidR ORDER BY id DESC LIMIT 1")->fetch_row()[0]; };
+        $arch = str_repeat('e', 32) . '.png';
+        $prev = $L($lamA);
+        $db->query("UPDATE vplan_laminas SET simbologia = '$arch', visible = 1 WHERE id = $lamA");
+        [$tL, $tF, $tI] = [$tk(['laminas']), $tk(['fotos']), $tk([], 'ics')];
+        $ve = fn(string $t, int $p = 0) => $EN::permiteArchivo($t, $p ?: $pidR, 'vplan', $arch);
+        $r1 = [$ve($tL), $ve($tF), $ve($tI), $ve($tL, $pidR + 999), $EN::permiteArchivo($tL, $pidR, 'evidencias', $arch), $EN::permiteArchivo($tF, $pidR, 'evidencias', $arch)];
+        $db->query("UPDATE vplan_laminas SET visible = 0 WHERE id = $lamA");
+        $r2 = $ve($tL);
+        $db->query("UPDATE vplan_laminas SET visible = 1, eliminada_en = NOW() WHERE id = $lamA");
+        $r3 = $ve($tL) || in_array($lamA, array_map(fn($l) => (int)$l->id, $EN::laminas($pidR)), true);
+        $db->query("UPDATE vplan_laminas SET eliminada_en = NULL WHERE id = $lamA");
+        $db->query("UPDATE enlaces_proyecto SET revocado = 1 WHERE token = '$tL'");
+        $ok('el token del cliente solo abre lo de su sección, su proyecto y láminas visibles', $r1 === [true, false, false, false, false, true] && !$r2 && !$r3 && !$ve($tL), json_encode([$r1, $r2, $r3]));
+        $db->query("DELETE FROM enlaces_proyecto WHERE proyecto_id = $pidR AND nombre = 'CI'");
+        $db->query("UPDATE vplan_laminas SET simbologia = " . ($prev->simbologia ? "'{$prev->simbologia}'" : 'NULL') . ", visible = {$prev->visible} WHERE id = $lamA");
+    }
+    // Fase 6: láminas en el contexto de la app Android; la versión cambia con el diseño y las ocultas no salen
+    $appL = function () use ($pidR, $lamA) { $m = new \ReflectionMethod(\Classes\AppApi::class, 'laminas'); return array_column($m->invoke(null, $pidR), null, 'id')[$lamA] ?? null; };
+    $visA = (int)$L($lamA)->visible;
+    $db->query("UPDATE vplan_laminas SET visible = 1 WHERE id = $lamA");
+    $a1 = $appL();
+    $L($lamA)->reservarVersion('diseno', '', true);
+    $a2 = $appL();
+    $db->query("UPDATE vplan_laminas SET visible = 0 WHERE id = $lamA");
+    $a3 = $appL();
+    $db->query("UPDATE vplan_laminas SET visible = $visA WHERE id = $lamA");
+    $ok('la app recibe las láminas visibles y su versión cambia con el diseño', $a1 && $a2 && $a1['version'] !== $a2['version'] && $a1['titulo'] !== '' && $a3 === null, json_encode([$a1, $a2, $a3], JSON_UNESCAPED_UNICODE));
+    $tarX = $db->query("SELECT l.id FROM vplan_laminas l JOIN vplan_bloques b ON b.lamina_id = l.id WHERE l.proyecto_id = $pidR AND b.tipo = 'tareas' LIMIT 1")->fetch_row()[0] ?? null;
+    if ($tarX) {
+        $rx = (new \Classes\Exportadores\VplanTablasExporter($proyR))->setLaminas([$L((int)$tarX), $L((int)$tarX)], 'xlsx')->generar('CI');
+        $lb = \PhpOffice\PhpSpreadsheet\IOFactory::load($rx);
+        @unlink($rx);
+        $ok('las tablas salen a Excel, una por hoja y sin nombres repetidos', $lb->getSheetCount() >= 2 && count(array_unique($lb->getSheetNames())) === $lb->getSheetCount());
+    }
+    if (\Classes\PdfRaster::disponible()) {
+        $rx = (new \Classes\Exportadores\VplanPngExporter($proyR))->setLamina($lamA)->generar('CI');
+        $dm = getimagesize($rx);
+        @unlink($rx);
+        $ok('la lámina sale como PNG con su proporción', $dm && $dm[2] === IMAGETYPE_PNG && abs($dm[0] / $dm[1] - $L($lamA)->ancho_mm / $L($lamA)->alto_mm) < 0.02);
+    }
+    $ok('el respaldo del proyecto alcanza por proyecto_id las tablas que lo tienen', !array_filter($directas, fn($t) => isset($esqR[$t]) && $esqR[$t]['padre'] !== 'proyectos') && isset($esqR['vplan_planos'], $esqR['vplan_revisiones'], $esqR['vplan_bloques']));
+
+    // Planos adicionales y revisiones
+    $adic = Model\VplanPlanoAdicional::crearEn($L($lamB));
+    $imgA = \Classes\Imagenes::copiarVplan($L($lamB)->plano);
+    $adic->plano = $imgA;
+    $adic->marcas_json = json_encode(['w' => 100, 'h' => 100, 'layers' => [], 'shapes' => [['id' => 'z1', 'type' => 'rect', 'x' => 1, 'y' => 1, 'w' => 9, 'h' => 9, 'fill' => '#16a34a']]]);
+    $adic->marcas_png = \Classes\Imagenes::copiarVplan($imgA);
+    $adic->guardar();
+    $blAd = new Model\VplanBloque(['lamina_id' => $lamB, 'tipo' => 'plano', 'x' => 60, 'y' => 60, 'w' => 30, 'h' => 30, 'z' => 40]);
+    $blAd->setConfig(['plano_id' => (int)$adic->id]);
+    $blAd->guardar();
+    $dAd = \Classes\Vplan::datos($L($lamB), $proyR);
+    $ok('la lámina reúne sus planos adicionales', array_keys($dAd['planos']) === [(int)$adic->id] && (new ReflectionMethod(\Classes\Media::class, 'proyectoDe'))->invoke(null, 'vplan', $imgA) === $pidR);
+    $ok('un plano adicional tiene su propia versión', $adic->reservarVersion('marcas', '1') === 2 && $adic->reservarVersion('marcas', '1') === null);
+    $quienV = ['id' => (int)$u->id, 'nombre' => 'Admin CI'];
+    $rev = \Classes\VplanRevisiones::emitir($L($lamB), $proyR, 'A', 'Prueba', $quienV);
+    $pdfRev = $rev['ok'] ? \Classes\VplanRevisiones::rutaPdf($rev['revision'], $pidR) : null;
+    $ok('emitir guarda la revisión y congela su PDF', $rev['ok'] && $pdfRev && str_starts_with((string)file_get_contents($pdfRev), '%PDF'));
+    $ok('no se repite el código', !\Classes\VplanRevisiones::emitir($L($lamB), $proyR, 'a', '', $quienV)['ok']);
+    $ctxR = new \Classes\EstampaContexto($proyR, $L($lamB));
+    $ok('el cajetín conoce la revisión vigente', \Classes\Estampas::texto('{revision}|{revision_motivo}|{revision_autor}', $ctxR) === 'A|Prueba|Admin CI');
+    $nB = count($L($lamB)->bloques());
+    $db->query("DELETE FROM vplan_bloques WHERE lamina_id = $lamB AND tipo IN ('titulo','plano')");
+    $db->query("UPDATE vplan_planos SET marcas_json = NULL WHERE id = " . (int)$adic->id);
+    $db->query("UPDATE vplan_laminas SET titulo = 'Otro título' WHERE id = $lamB");
+    $titRev = json_decode((string)Model\VplanRevision::find($rev['revision']->id)->datos_json, true)['lamina']['titulo'];
+    $res = \Classes\VplanRevisiones::restaurar($L($lamB), $proyR, Model\VplanRevision::find($rev['revision']->id), $quienV);
+    $adR = Model\VplanPlanoAdicional::find((int)$adic->id);
+    $ok('restaurar devuelve bloques, título y dibujo', $res['ok'] && count($L($lamB)->bloques()) === $nB && $L($lamB)->titulo === $titRev && str_contains((string)$adR->marcas_json, 'z1') && is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $adR->marcas_png));
+    $ok('antes guarda el estado actual y la vigente sigue siendo la emitida', count(Model\VplanRevision::deLamina($lamB, 'respaldo')) === 1 && Model\VplanRevision::vigente($lamB)->codigo === 'A');
+    $db->query("DELETE FROM vplan_bloques WHERE lamina_id = $lamB AND config_json LIKE '%plano_id%'");
+    Model\VplanPlanoAdicional::anotarSueltos($L($lamB));
+    $db->query('UPDATE vplan_planos SET sin_bloque = NOW() - INTERVAL 8 DAY WHERE id = ' . (int)$adic->id);
+    \Classes\VplanPapelera::mantener();
+    $ok('un plano sin bloque se borra a los 7 días, pero su imagen queda si una revisión la usa', Model\VplanPlanoAdicional::find((int)$adic->id) === null && is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $imgA));
+    foreach (Model\VplanRevision::deLamina($lamB) as $rv) \Classes\VplanRevisiones::eliminar($rv, $pidR);
+    $ok('eliminar la revisión borra su PDF', !is_file((string)$pdfRev) && Model\VplanRevision::deLamina($lamB) === []);
+    @unlink(\Classes\Imagenes::CARPETA_VPLAN . '/' . $imgA);
+
+    $paqV = (int)$L($lamB)->paquete_id;
+    \Classes\VplanPapelera::lamina($L($lamB));
+    $enLista = fn(int $id) => in_array($id, array_map(fn($x) => (int)$x->id, Model\VplanLamina::deProyecto($pidR)), true);
+    $ok('eliminar manda a la papelera: no se encuentra ni se lista, pero sigue ahí', $L($lamB) === null && !$enLista($lamB) && Model\VplanLamina::conPapelera($lamB) !== null && count(\Classes\VplanPapelera::lista($pidR)) === 1);
+    \Classes\VplanPapelera::restaurarLamina(Model\VplanLamina::conPapelera($lamB));
+    $ok('restaurar la devuelve con lo suyo', $enLista($lamB) && $L($lamB)->simbologia === $usado && \Classes\VplanPapelera::lista($pidR) === []);
+    if ($paqV) {
+        $restantes = count(Model\VplanPaquete::find($paqV)->laminas());
+        \Classes\VplanPapelera::lamina($L($lamB));
+        $db->query("UPDATE vplan_laminas SET eliminada_en = NOW() - INTERVAL 2 DAY WHERE id = $lamB");
+        \Classes\VplanPapelera::paquete(Model\VplanPaquete::find($paqV));
+        $ok('el Vplan completo y la lámina eliminada antes son dos entradas', count(\Classes\VplanPapelera::lista($pidR)) === 2 && Model\VplanPaquete::find($paqV) === null);
+        \Classes\VplanPapelera::restaurarPaquete(Model\VplanPaquete::conPapelera($paqV));
+        $ok('al restaurar el Vplan no revive la eliminada por separado', count(Model\VplanPaquete::find($paqV)->laminas()) === $restantes - 1 && !$enLista($lamB));
+        \Classes\VplanPapelera::mantener();
+        $ok('antes de 30 días no se vacía sola', Model\VplanLamina::conPapelera($lamB) !== null);
+        $db->query("UPDATE vplan_laminas SET eliminada_en = NOW() - INTERVAL 31 DAY WHERE id = $lamB");
+        \Classes\VplanPapelera::mantener();
+        $ok('a los 30 días se borra con sus imágenes sin uso', Model\VplanLamina::conPapelera($lamB) === null && !is_file(\Classes\Imagenes::CARPETA_VPLAN . '/' . $usado));
+    }
+    @unlink(\Classes\Imagenes::CARPETA_VPLAN . '/' . $usado);
+
     $rV1 = Model\Restriccion::find($idRV1);
     \Classes\Restricciones::resolver($rV1, '', ['id' => (int)$u->id, 'nombre' => 'Admin CI']);
     $rV2 = Model\Restriccion::find($idRV2);

@@ -32,6 +32,48 @@ class Novedades
 
     private const ENTRADAS = [
         [
+            'fecha'  => '2026-12-26 14:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Vplan: láminas sin conexión',
+            'texto'  => 'Guarda las láminas de un Vplan en tu equipo o celular y ábrelas en obra aunque no haya señal. Son una copia de solo lectura con su fecha, y se borran al cerrar sesión. La presentación ya permite acercar la lámina.',
+        ],
+        [
+            'fecha'  => '2026-12-26 12:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Vplan: QR en las láminas, presentación y láminas para el cliente',
+            'texto'  => 'Pon un código QR en la lámina y, al escanearlo, sabrás si la hoja impresa sigue vigente. Presenta las láminas a pantalla completa, compártelas en el enlace del cliente y descárgalas en PNG, o sus tablas en Excel y ODS. Las láminas también aparecen en el buscador del proyecto.',
+        ],
+        [
+            'fecha'  => '2026-12-26 10:00',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Vplan: láminas en lote, plantillas y materiales medidos',
+            'texto'  => 'Crea varias láminas de una vez por partida, nivel o área, y lleva un mismo diseño a las que ya tienes sin perder su contenido. Mueve, alinea y copia varios bloques, también entre láminas. Las notas ya tienen responsable, fecha límite y lugar en el plano, y las vencidas salen en Seguimiento. La tabla de materiales numera las marcas y calcula longitudes y áreas con la escala.',
+        ],
+        [
+            'fecha'  => '2026-12-25 23:45',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Vplan: reporta desde el plano y filtra las tareas',
+            'texto'  => 'Toca un punto del plano para registrar un punch, un RFI, una restricción o una foto, con su marcador en ese lugar. Las tablas de tareas pueden mostrar solo lo de esta semana, lo pendiente, lo crítico o lo de un responsable, y comparar contra la línea base. Al señalar una tarea se resalta en el plano, y al revés.',
+        ],
+        [
+            'fecha'  => '2026-12-25 23:40',
+            'tipo'   => 'arreglo',
+            'titulo' => 'Punch: la foto ya se guarda al crear el pendiente',
+            'texto'  => 'Al crear un punch con foto, la foto podía perderse y se abría otro registro. Ya queda en el pendiente correcto.',
+        ],
+        [
+            'fecha'  => '2026-12-25 23:30',
+            'tipo'   => 'nuevo',
+            'titulo' => 'Vplan: revisiones, varios planos por lámina y planos desde PDF',
+            'texto'  => 'Emite la Rev. A, B, C… de una lámina: se conserva el PDF entregado y puedes volver a ese diseño y dibujo. Una lámina admite varios planos, cada uno con su propio dibujo, y el plano puede salir de un PDF (eliges la página) o de un documento de Archivo. El cajetín puede mostrar la revisión vigente.',
+        ],
+        [
+            'fecha'  => '2026-12-25 23:00',
+            'tipo'   => 'mejora',
+            'titulo' => 'Vplan: papelera, aviso si dos personas editan y plano nuevo sin perder las marcas',
+            'texto'  => 'Lo eliminado en Vplan pasa a una papelera por 30 días y se restaura con un clic. Al cambiar el plano, lo dibujado se conserva y se ajusta al tamaño nuevo. Si otra persona guardó la misma lámina, se avisa antes de reemplazar su trabajo. La hoja abierta se actualiza sola cuando cambian tareas o restricciones, y los marcadores de punch y RFI muestran el estado de hoy también en el PDF.',
+        ],
+        [
             'fecha'  => '2026-12-25 12:00',
             'tipo'   => 'nuevo',
             'titulo' => 'Decisiones: una ronda de IA y una sola lista por actividad',

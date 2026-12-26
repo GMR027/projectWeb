@@ -50,6 +50,7 @@
         t = requestAnimationFrame(correr);
     };
 
+    window.vplanAjustarEn = raiz => raiz.querySelectorAll('.vp-blk').forEach(ajustar);   // otra hoja en la misma página (presentación)
     window.vplanAjustar = blk => { if (blk) pronto(blk); else pronto(); };
     new MutationObserver(() => pronto()).observe(sheet, { childList: true, subtree: true });
     document.addEventListener('change', e => { if (e.target.closest && e.target.closest('.vp-tab')) pronto(); });

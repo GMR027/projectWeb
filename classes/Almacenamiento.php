@@ -38,11 +38,13 @@ class Almacenamiento
         foreach (Personal::deProyecto($proyectoId) as $pe) {
             if ($pe->imagen) $r['Personal (fotos)'] += self::tam(self::RAIZ . '/public/uploads/personal/' . basename($pe->imagen));
         }
-        foreach (VplanLamina::deProyecto($proyectoId) as $l) {
+        foreach (array_merge(VplanLamina::deProyecto($proyectoId), VplanLamina::enPapelera($proyectoId)) as $l) {   // la papelera sigue ocupando espacio hasta vaciarse
             $nombres = array_filter([$l->plano, $l->simbologia, $l->marcas_png]);
             $nombres = array_merge($nombres, \Model\Grafico::imagenesDe($l->marcas_json));
             foreach (array_unique($nombres) as $n) $r['Vplan (planos e imágenes)'] += self::tam(self::RAIZ . '/public/uploads/vplan/' . basename($n));
         }
+        foreach (\Model\VplanPlanoAdicional::deProyecto($proyectoId) as $pl) foreach (array_unique($pl->archivos()) as $n) $r['Vplan (planos e imágenes)'] += self::tam(self::RAIZ . '/public/uploads/vplan/' . basename($n));
+        $r['Vplan (planos e imágenes)'] += VplanRevisiones::bytes($proyectoId);
         try {   // si la tabla del Editor aún no existe (migración pendiente), no debe bloquear las demás subidas
             foreach (\Model\Grafico::deProyecto($proyectoId, null) as $g) $r['Editor (gráficos)'] += $g->bytes();
         } catch (\Throwable $e) {

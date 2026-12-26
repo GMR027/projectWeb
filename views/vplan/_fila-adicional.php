@@ -14,7 +14,7 @@ $ed = function (string $k, string $tipo, string $extra = '') use ($fila, $editab
         $raw = $fila['v' . substr($k, 1)] ?? '';
         return $raw !== '' ? '<img class="vp-foto" src="/uploads/punch/' . s(basename($raw)) . '" alt="">' : '';
     }
-    if ($m && !empty($m['ro'])) return s($v);
+    if (($m && !empty($m['ro'])) || !preg_match('/^c\d+$|^[a-z]{3,}$/', $k)) return s($v);   // «cL» y «cA» (longitud y área) se calculan de las marcas
     if ($m && in_array($m['t'], ['semaforo', 'casilla'], true) && !$editable) {   // de solo lectura: el semáforo conserva su color
         $raw = $fila['v' . substr($k, 1)] ?? '';
         return $m['t'] === 'semaforo' && $raw !== '' ? '<span class="vp-semaforo vp-sem-' . s($raw) . '">' . s($v) . '</span>' : s($v);
@@ -64,7 +64,7 @@ $est = $fila['estado'] ?? 'proceso';
     <td class="c"><?php echo $ed('recovery', 'text'); ?></td>
     <?php if ($puedeEditar): ?><td class="c no-print"><?php echo $editable ? $ed('estado', 'estado') : ''; ?></td><?php endif; ?>
 <?php else: ?>
-    <td class="c vp-n"><?php echo (int)$fila['n']; ?></td>
+    <td class="c vp-n"><?php echo s((string)$fila['n']); ?></td>
     <?php foreach ($campos as $k => $c): $ta = ($meta[$k]['t'] ?? '') === 'casilla' || ($meta[$k]['t'] ?? '') === 'semaforo'; ?><?php $es = (string)($fila['s' . substr($k, 1)] ?? ''); ?><td<?php echo ($ta || $es !== '') ? ' class="' . trim(($ta ? 'c ' : '') . ($es !== '' ? 'vp-conestilo' : '')) . '"' : ''; ?><?php echo $es !== '' ? ' style="' . s($es) . '"' : ''; ?>><?php echo $ed($k, 'text'); ?></td><?php endforeach; ?>
 <?php endif; ?>
 <?php if (!empty($acciones)): ?><td class="c no-print vp-celda-acc"><?php if ($editable && $t->tipo !== 'punchlist'): ?><button type="button" class="vp-del" title="Quitar este dato">✕</button><?php endif; ?></td><?php endif; ?>

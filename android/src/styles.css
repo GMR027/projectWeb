@@ -875,7 +875,8 @@ body.modal-abierto { overflow: hidden; }
 .visor-pantalla [hidden], .visor-zoom[hidden], .visor-pantalla .aviso[hidden] { display: none !important; }
 .visor-pantalla { padding-bottom: 1rem; }
 .visor-cab { align-items: flex-start; }
-.visor-zoom { display: flex; gap: .35rem; margin-left: auto; flex: 0 0 auto; }
+.visor-cab .visor-zoom { display: flex; gap: .35rem; margin-left: auto; flex: 0 0 auto; }
+.visor-cab h1 { font-size: 1.6rem; overflow-wrap: anywhere; }
 .visor-zoom .icono-btn { font-size: 1.5rem; line-height: 1; font-weight: 700; }
 .visor-paginas { display: flex; flex-direction: column; gap: .8rem; margin-top: .9rem; align-items: center; }
 .visor-pagina { position: relative; width: 100%; background: #fff; border-radius: .5rem; box-shadow: 0 6px 18px rgba(0,0,0,.28); min-height: 220px; overflow: hidden; }
@@ -1385,3 +1386,8 @@ button:disabled { cursor: not-allowed; }
 .herr-med-item { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); font-size: 1rem; }
 .herr-med-item span { color: var(--muted); flex: 1 1 auto; }
 .herr-med-item strong { font-variant-numeric: tabular-nums; }
+
+.laminas-seccion { display:grid; gap:.7rem; margin-bottom:1rem; }
+.laminas-seccion[hidden] { display:none; }
+.laminas-seccion h2 { margin:0; font-size:1.1rem; }
+.laminas-cab { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem; }

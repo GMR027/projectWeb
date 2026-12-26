@@ -453,6 +453,7 @@ $vp-rojo: var(--danger);
   .vp-plano-ajuste img { width: 100%; height: 100%; object-fit: contain; display: block; }
   // Rombos de restricción vinculados: capa dinámica sobre el plano (no se hornean en marcas_png)
   .vp-marcas-vivas { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .vp-vivos { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .vp-mv { position: absolute; display: grid; place-items: center; }
   .vp-mv i { position: absolute; inset: 14.65%; display: block; box-sizing: border-box; border: 1px solid #991b1b; transform: rotate(45deg); }
   .vp-mv b { position: relative; z-index: 1; font-weight: 700; line-height: 1; color: #fff; font-family: Helvetica, Arial, sans-serif; }

@@ -63,6 +63,17 @@ $fd = fn($f) => $f ? formatear_fecha($f) : '';
     </section>
 <?php endif; ?>
 
+<?php if ($laminas): ?>
+    <section class="publico-seccion" id="laminas">
+        <h2><i class="fa-solid fa-sheet-plastic"></i> Láminas</h2>
+        <div class="publico-fotos">
+            <?php foreach ($laminas as $l): $img = $l->marcas_png ?: $l->plano; ?>
+                <figure><a href="/cliente/lamina?t=<?php echo urlencode($enlace['token']); ?>&id=<?php echo (int)$l->id; ?>"><?php if ($img): ?><img class="publico-lam-img" src="/uploads/vplan/<?php echo s($img); ?>?t=<?php echo urlencode($enlace['token']); ?>" alt="" loading="lazy"><?php else: ?><span class="publico-lam-vacia"><i class="fa-solid fa-sheet-plastic"></i></span><?php endif; ?><figcaption><?php echo s($l->titulo); ?></figcaption></a></figure>
+            <?php endforeach; ?>
+        </div>
+    </section>
+<?php endif; ?>
+
 <?php if (in_array('reportes', $secciones, true)): ?>
     <section class="publico-seccion">
         <h2><i class="fa-solid fa-clipboard-list"></i> Reportes diarios</h2>

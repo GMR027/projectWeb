@@ -7,9 +7,14 @@ use Model\Partida;
 use Model\VplanLamina;
 use Model\VplanBloque;
 use Model\VplanPaquete;
+use Model\VplanPlanoAdicional;
 use Model\VplanTabla;
 use Classes\Imagenes;
 use Classes\Vplan;
+use Classes\VplanArchivos;
+use Classes\VplanPapelera;
+use Classes\VplanPlano;
+use Classes\VplanRevisiones;
 use Classes\MarcasLienzo;
 use Model\Grafico;
 
@@ -35,6 +40,7 @@ class VplanController
     {
         $proyecto = proyecto_de_peticion();
         $puedeEditar = puede_gestionar_proyecto($proyecto);
+        if ($puedeEditar) VplanPapelera::mantener();   // vacía lo que ya cumplió su plazo
         $paquetes = VplanPaquete::deProyecto((int)$proyecto->id);
         if (!$puedeEditar) $paquetes = array_values(array_filter($paquetes, fn($p) => (int)$p->visibles > 0));
         $portadas = [];
@@ -47,6 +53,7 @@ class VplanController
         $router->render('vplan/index', [
             'titulo' => 'Vplan - ' . $proyecto->nombre, 'proyecto' => $proyecto, 'paquetes' => $paquetes, 'portadas' => $portadas,
             'puedeEditar' => $puedeEditar, 'alertas' => [],
+            'papelera' => puede_borrar_contenido($proyecto) ? VplanPapelera::lista((int)$proyecto->id) : [],
         ]);
     }
 
@@ -65,6 +72,7 @@ class VplanController
         $router->render('vplan/paquete', [
             'titulo' => 'Vplan - ' . $paquete->nombre, 'proyecto' => $proyecto, 'paquete' => $paquete, 'laminas' => $laminas,
             'grupos' => $grupos, 'puedeEditar' => $puedeEditar,
+            'partidas' => $puedeEditar ? $proyecto->getPartidas() : [], 'plantillas' => $puedeEditar ? \Classes\VplanPlantillas::lista((int)$proyecto->id) : [],
         ]);
     }
 
@@ -92,11 +100,35 @@ class VplanController
     public static function paqueteEliminar()
     {
         $proyecto = proyecto_de_peticion(true);
-        if ($p = self::paqueteDe($proyecto)) {
-            foreach ($p->laminas() as $l) self::borrarLamina($l);
-            $p->eliminar();
+        if (($p = self::paqueteDe($proyecto)) && puede_borrar_contenido($proyecto)) VplanPapelera::paquete($p);
+        header('Location: /vplan?proyecto=' . $proyecto->id . ($p && VplanLamina::conSeguridad() ? '&papelera=1' : ''));
+        exit;
+    }
+
+    /** POST /vplan/papelera — accion: restaurar | borrar (una entrada) o vaciar (todas). Solo quien puede borrar contenido */
+    public static function papelera()
+    {
+        $proyecto = proyecto_de_peticion(true);
+        $pid = (int)$proyecto->id;
+        $volver = '/vplan?proyecto=' . $pid . '&papelera=1';
+        if (!puede_borrar_contenido($proyecto)) {
+            header('Location: /vplan?proyecto=' . $pid . '&error=' . urlencode('Solo el dueño del proyecto puede restaurar o vaciar la papelera'));
+            exit;
         }
-        header('Location: /vplan?proyecto=' . $proyecto->id);
+        $accion = texto_param($_POST['accion'] ?? '');
+        $id = (int)filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+        $esPaquete = ($_POST['tipo'] ?? '') === 'paquete';
+        $x = $id ? ($esPaquete ? VplanPaquete::conPapelera($id) : VplanLamina::conPapelera($id)) : null;
+        if (!$x || (int)$x->proyecto_id !== $pid || !$x->eliminada_en) $x = null;
+        if ($accion === 'vaciar') {
+            VplanPapelera::vaciar($pid);
+        } elseif ($x && $accion === 'restaurar') {
+            if ($esPaquete) VplanPapelera::restaurarPaquete($x);
+            $volver = '/vplan/paquete?proyecto=' . $pid . '&id=' . ($esPaquete ? $id : VplanPapelera::restaurarLamina($x));
+        } elseif ($x && $accion === 'borrar') {
+            $esPaquete ? VplanPapelera::borrarPaquete($x) : VplanPapelera::borrar($x);
+        }
+        header('Location: ' . $volver);
         exit;
     }
 
@@ -175,16 +207,6 @@ class VplanController
         exit;
     }
 
-    /** Borra una lámina con sus imágenes y las que usan sus marcas */
-    private static function borrarLamina(VplanLamina $l): void
-    {
-        $materiales = $l->materiales_tabla_id ? VplanTabla::find((int)$l->materiales_tabla_id) : null;
-        foreach (['plano', 'simbologia', 'marcas_png'] as $c) Imagenes::eliminarVplan($l->$c);
-        foreach (Grafico::imagenesDe($l->marcas_json) as $img) Imagenes::eliminarVplan($img);
-        $l->eliminar();
-        if ($materiales && $materiales->tipo === 'materiales') $materiales->eliminar();   // su hoja de SheetFlow se conserva
-    }
-
     public static function crear(Router $router)
     {
         $proyecto = proyecto_de_peticion(true);
@@ -253,7 +275,7 @@ class VplanController
                 elseif (!in_array($codigo, [UPLOAD_ERR_OK, UPLOAD_ERR_NO_FILE], true)) $alertas['error'][] = "No se pudo subir la imagen de $campo (error $codigo). Inténtalo de nuevo.";
             }
             foreach (['plano', 'simbologia'] as $campo) {
-                $hay = !empty($_FILES[$campo]['tmp_name']) && is_uploaded_file($_FILES[$campo]['tmp_name']);
+                $hay = $campo !== 'plano' && !empty($_FILES[$campo]['tmp_name']) && is_uploaded_file($_FILES[$campo]['tmp_name']);   // el plano se revisa aparte: puede ser PDF o de Archivo
                 if ($hay && !in_array(mime_content_type($_FILES[$campo]['tmp_name']), ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
                     $alertas['error'][] = "La imagen de $campo debe ser jpg, png, webp o gif";
                 }
@@ -263,25 +285,34 @@ class VplanController
                 if (!empty($_FILES[$campo]['tmp_name']) && is_uploaded_file($_FILES[$campo]['tmp_name'])) $bytesNuevos += (int)$_FILES[$campo]['size'];
             }
             if ($bytesNuevos && !\Classes\Almacenamiento::cabe((int)$proyecto->id, $bytesNuevos)) $alertas['error'][] = \Classes\Almacenamiento::mensajeLleno((int)$proyecto->id);
+            $rutaPlano = null;
+            $planoTemporal = false;
+            $deArchivo = (int)($_POST['plano_archivo_id'] ?? 0);
+            if (!$alertas && ($deArchivo || (!empty($_FILES['plano']['tmp_name']) && is_uploaded_file($_FILES['plano']['tmp_name'])))) {
+                [$rutaPlano, $errorPlano, $planoTemporal] = self::planoDePeticion($proyecto, $_FILES['plano'] ?? null, $deArchivo, (int)($_POST['plano_pagina'] ?? 1));
+                if ($errorPlano) $alertas['error'][] = $errorPlano;
+            }
             if (!$alertas) {
+                if ($rutaPlano) {
+                    if ($nuevo = Imagenes::guardarGrande($rutaPlano)) {
+                        VplanPlano::poner($l, $nuevo, ($_POST['marcas'] ?? '') !== 'borrar');
+                        $planoNuevo = true;
+                    }
+                    if ($planoTemporal) @unlink($rutaPlano);
+                }
                 foreach (['plano', 'simbologia'] as $campo) {
+                    if ($campo === 'plano' && $rutaPlano) continue;
                     if (!empty($_FILES[$campo]['tmp_name']) && is_uploaded_file($_FILES[$campo]['tmp_name'])) {
                         if ($nuevo = Imagenes::guardarGrande($_FILES[$campo]['tmp_name'])) {
-                            Imagenes::eliminarVplan($l->$campo);
+                            VplanArchivos::soltar((int)$proyecto->id, [$l->$campo]);
                             $l->$campo = $nuevo;
-                            if ($campo === 'plano') {   // un plano nuevo invalida las marcas dibujadas sobre el anterior
-                                Imagenes::eliminarVplan($l->marcas_png);
-                                $l->marcas_png = null;
-                                $l->marcas_json = null;
-                            }
                         }
                     } elseif (!empty($_POST['quitar_' . $campo])) {
-                        Imagenes::eliminarVplan($l->$campo);
-                        $l->$campo = null;
                         if ($campo === 'plano') {
-                            Imagenes::eliminarVplan($l->marcas_png);
-                            $l->marcas_png = null;
-                            $l->marcas_json = null;
+                            VplanPlano::quitar($l);
+                        } else {
+                            VplanArchivos::soltar((int)$proyecto->id, [$l->$campo]);
+                            $l->$campo = null;
                         }
                     }
                 }
@@ -295,7 +326,9 @@ class VplanController
                 Vplan::asegurarRestricciones($l, $proyecto);
                 // Tras crearla se entra directo al modo diseño (con la guía de 3 pasos): el usuario ve
                 // la hoja vacía y dónde meter su plano y sus tablas, no una lámina terminada de golpe.
-                header('Location: /vplan/ver?proyecto=' . $proyecto->id . '&id=' . $l->id . ($esNueva ? '&diseno=1&tour=1' : ''));
+                // Con un plano nuevo y marcas conservadas, el editor vuelve a componer la imagen (plano + marcas) y regresa solo.
+                $recomponer = !empty($planoNuevo) && $l->marcas_json ? '&modo=dibujar&auto=1' : '';
+                header('Location: /vplan/ver?proyecto=' . $proyecto->id . '&id=' . $l->id . ($esNueva ? '&diseno=1&tour=1' : $recomponer));
                 exit;
             }
         }
@@ -352,10 +385,7 @@ class VplanController
         $proyecto = proyecto_de_peticion(true);
         $l = self::laminaDe($proyecto);
         $paquete = $l ? (int)$l->paquete_id : null;
-        if ($l) {
-            self::borrarLamina($l);
-            if ($paquete) VplanLamina::normalizarPorGrupos($paquete);
-        }
+        if ($l && puede_borrar_contenido($proyecto)) VplanPapelera::lamina($l);
         header('Location: ' . ($paquete ? '/vplan/paquete?proyecto=' . $proyecto->id . '&id=' . $paquete : '/vplan?proyecto=' . $proyecto->id));
         exit;
     }
@@ -381,26 +411,85 @@ class VplanController
         $modo = (string)($_GET['modo'] ?? '');
         if (!in_array($modo, ['ver', 'acomodar', 'dibujar'], true)) $modo = !empty($_GET['diseno']) ? 'acomodar' : 'ver';
         if (!$edita && $modo !== 'ver') $modo = 'ver';
-        if ($modo === 'dibujar' && !$l->plano) $modo = 'ver';
+        $lz = self::lienzoDe($l, (int)($_GET['plano'] ?? 0));   // sobre qué plano se dibuja: el pedido, el principal o el primero que tenga imagen
+        if (!$lz || !$lz->plano || (empty($_GET['plano']) && !$l->plano)) {
+            $conImagen = array_filter($datos['planos'], fn($p) => (bool)$p->plano);
+            $lz = $l->plano ? $l : (reset($conImagen) ?: null);
+        }
+        if ($modo === 'dibujar' && !$lz) $modo = 'ver';
+        $planoId = $lz instanceof VplanPlanoAdicional ? (int)$lz->id : 0;
+        $urlLamina = '/vplan/ver?proyecto=' . $proyecto->id . '&id=' . $l->id;
+        $atrasados = array_keys(array_filter([0 => $l] + $datos['planos'], fn($x) => Vplan::coloresAtrasados($x, $datos['hash'])));
         $router->render('vplan/ver', $datos + [
             'titulo' => 'Vplan - ' . $l->titulo, 'proyecto' => $proyecto, 'lamina' => $l, 'paquete' => $paquete, 'hermanas' => $hermanas,
-            'puedeEditar' => $edita,
+            'puedeEditar' => $edita, 'tablasDiseno' => $edita ? self::tablasParaDiseno($datos['tablas']) : [],
             'modoInicial' => $modo,
-            'config' => $edita && $l->plano ? self::configMarcas($proyecto, $l, $datos, '/vplan/ver?proyecto=' . $proyecto->id . '&id=' . $l->id . '&modo=' . (!empty($_GET['auto']) ? 'ver' : 'dibujar'), !empty($_GET['auto'])) : null,
+            'avisoQr' => preg_match('/^(\d{1,10})\.([0-9a-f]{6})?\.(\d{8})?$/', texto_param($_GET['qr'] ?? ''), $qr) ? \Classes\VplanQr::estado($l, (int)$qr[1], $qr[2] ?? '', $qr[3] ?? '') : null,
+            'config' => $edita && $lz ? self::configMarcas($proyecto, $l, $datos, $urlLamina . ($planoId ? "&plano=$planoId" : '') . '&modo=' . (!empty($_GET['auto']) ? 'ver' : 'dibujar'), !empty($_GET['auto']), $lz) : null,
+            'planoActual' => $planoId,
+            'planosDibujo' => ($l->plano ? [0 => 'Plano principal'] : []) + array_intersect_key(VplanPlanoAdicional::nombres($datos['bloques']), array_filter($datos['planos'], fn($p) => (bool)$p->plano)),
+            'revision' => $vigente = \Model\VplanRevision::vigente((int)$l->id), 'revisionCambios' => $vigente && $vigente->versiones !== VplanRevisiones::versiones($l),
             'notas' => array_map(fn($n) => $n->aArray(), \Model\VplanNota::deLamina((int)$l->id)),
             'catalogo' => array_values(array_filter(VplanTabla::deProyecto((int)$proyecto->id), fn($t) => !in_array((int)$t->id, $enLamina, true))),
             'catalogoTablas' => puede_gestionar_proyecto($proyecto) ? self::catalogoTablas($proyecto, $enLamina) : [],
             'navLaminas' => self::navLaminas($hermanas),
             'biblioteca' => puede_gestionar_proyecto($proyecto) ? ['simbolos' => \Model\Simbolo::paraEditor((int)$proyecto->id), 'graficos' => \Model\Grafico::paraInsertar((int)$proyecto->id), 'cajetines' => \Model\Cajetin::paraEditor((int)$proyecto->id), 'estampas' => \Model\Estampa::paraInsertar((int)$proyecto->id)] : [],
             'partidasDiseno' => puede_gestionar_proyecto($proyecto) ? self::partidasParaDiseno($proyecto) : [],
-            'desactualizada' => $l->marcas_json && $l->marcas_estados_hash !== $datos['hash'],
+            'desactualizada' => $atrasados ? $urlLamina . ($atrasados[0] ? '&plano=' . $atrasados[0] : '') . '&modo=dibujar&auto=1' : null,
         ]);
     }
 
     /**
-     * Valida y guarda una imagen subida (plano o simbología) en la lámina. Devuelve el mensaje de error o null.
+     * Valida y guarda una imagen subida (la simbología) en la lámina. Devuelve el mensaje de error o null.
      * Mismo criterio que el formulario de la lámina: tipo real, almacenamiento y re-codificación con Imagenes.
      */
+    /** El plano sobre el que se trabaja: el de la lámina (0) o uno adicional suyo; null si no existe */
+    private static function lienzoDe(VplanLamina $l, int $planoId): VplanLamina|VplanPlanoAdicional|null
+    {
+        if ($planoId <= 0) return $l;
+        $p = VplanPlanoAdicional::find($planoId);
+        return $p && (int)$p->lamina_id === (int)$l->id ? $p : null;
+    }
+
+    /**
+     * El plano que llega en la petición: una imagen o un PDF subidos, o un documento de Archivo (`archivo_id`). De un PDF se
+     * toma la página `pagina`. @return array{0:?string,1:?string,2:bool} [ruta lista para Imagenes, error, es temporal]
+     */
+    private static function planoDePeticion(\Model\Proyecto $proyecto, ?array $file, int $archivoId, int $pagina): array
+    {
+        if ($archivoId > 0) {
+            $a = herramienta_permitida('archivos') ? \Model\Archivo::find($archivoId) : null;
+            $ruta = $a && (int)$a->proyecto_id === (int)$proyecto->id ? $a->ruta() : null;
+            if (!$ruta) return [null, 'Ese documento ya no está en Archivo.', false];
+        } else {
+            $codigo = $file['error'] ?? UPLOAD_ERR_NO_FILE;
+            if ($codigo === UPLOAD_ERR_INI_SIZE || $codigo === UPLOAD_ERR_FORM_SIZE) return [null, 'El plano pesa más de lo que permite el servidor (' . ini_get('upload_max_filesize') . ').', false];
+            if ($codigo !== UPLOAD_ERR_OK || empty($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) return [null, 'No se pudo subir el plano. Inténtalo de nuevo.', false];
+            $ruta = $file['tmp_name'];
+        }
+        if (\Classes\PdfRaster::esPdf($ruta)) {
+            if (!\Classes\PdfRaster::disponible()) return [null, 'Este servidor no puede convertir PDF a imagen. Sube el plano como imagen (PNG o JPG).', false];
+            $png = \Classes\PdfRaster::pagina($ruta, max(1, $pagina), 3840);
+            return $png ? [$png, null, true] : [null, 'No se pudo leer esa página del PDF. Revisa que exista y que el archivo no tenga contraseña.', false];
+        }
+        if (!in_array(mime_content_type($ruta), ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) return [null, 'El plano debe ser una imagen (jpg, png, webp o gif) o un PDF.', false];
+        return [$ruta, null, false];
+    }
+
+    /** GET /api/vplan/archivos — documentos de Archivo que pueden usarse como plano */
+    public static function archivosPlano()
+    {
+        $proyecto = proyecto_de_peticion(true);
+        $out = [];
+        if (herramienta_permitida('archivos')) {
+            foreach (\Model\Archivo::deProyecto((int)$proyecto->id) as $a) {
+                $ext = $a->extension();
+                if (in_array($ext, ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'], true)) $out[] = ['id' => (int)$a->id, 'nombre' => trim((string)($a->nombre ?: $a->archivo_original)), 'ext' => $ext, 'categoria' => (string)($a->categoria_nombre ?? '')];
+            }
+        }
+        json_respuesta(['success' => true, 'archivos' => $out]);
+    }
+
     private static function subirImagenLamina(\Model\Proyecto $proyecto, VplanLamina $l, string $campo, array $file): ?string
     {
         $codigo = $file['error'] ?? UPLOAD_ERR_NO_FILE;
@@ -410,13 +499,8 @@ class VplanController
         if (!\Classes\Almacenamiento::cabe((int)$proyecto->id, (int)$file['size'])) return \Classes\Almacenamiento::mensajeLleno((int)$proyecto->id);
         $nuevo = Imagenes::guardarGrande($file['tmp_name']);
         if (!$nuevo) return "No se pudo procesar la imagen de $campo.";
-        Imagenes::eliminarVplan($l->$campo);
+        VplanArchivos::soltar((int)$l->proyecto_id, [$l->$campo]);
         $l->$campo = $nuevo;
-        if ($campo === 'plano') {   // un plano nuevo invalida las marcas dibujadas sobre el anterior
-            Imagenes::eliminarVplan($l->marcas_png);
-            $l->marcas_png = null;
-            $l->marcas_json = null;
-        }
         return null;
     }
 
@@ -431,16 +515,28 @@ class VplanController
             echo json_encode(['success' => false, 'error' => 'Lámina no encontrada']);
             exit;
         }
-        $campo = ($_POST['campo'] ?? 'plano') === 'simbologia' ? 'simbologia' : 'plano';
-        if ($error = self::subirImagenLamina($proyecto, $l, $campo, $_FILES['imagen'] ?? [])) {
-            http_response_code(422);
-            echo json_encode(['success' => false, 'error' => $error]);
-            exit;
+        $rechazar = function (string $error, array $mas = [], int $codigo = 422) { json_respuesta(['success' => false, 'error' => $error] + $mas, $codigo); };
+        if (($_POST['campo'] ?? 'plano') === 'simbologia') {
+            if ($error = self::subirImagenLamina($proyecto, $l, 'simbologia', $_FILES['imagen'] ?? [])) $rechazar($error);
+            $l->guardar();
+            json_respuesta(['success' => true, 'archivo' => $l->simbologia, 'recomponer' => false] + self::cargaHoja($proyecto, $l, true));
         }
-        $l->guardar();
+        $lz = self::lienzoDe($l, (int)($_POST['plano'] ?? 0));
+        if (!$lz) $rechazar('Ese plano ya no está en la lámina. Recarga la página.', [], 404);
+        $marcas = texto_param($_POST['marcas'] ?? '');   // conservar | borrar; vacío = preguntar si la proporción cambió
+        [$ruta, $error, $temporal] = self::planoDePeticion($proyecto, $_FILES['imagen'] ?? null, (int)($_POST['archivo_id'] ?? 0), (int)($_POST['pagina'] ?? 1));
+        if ($error) $rechazar($error);
+        $cambia = $marcas === '' && VplanPlano::cambiaProporcion($lz, $ruta);
+        $lleno = !$cambia && !\Classes\Almacenamiento::cabe((int)$proyecto->id, (int)filesize($ruta));
+        $nuevo = $cambia || $lleno ? null : Imagenes::guardarGrande($ruta);
+        if ($temporal) @unlink($ruta);
+        if ($cambia) $rechazar('El plano nuevo tiene otra proporción que el anterior.', ['proporcion' => true], 409);
+        if ($lleno) $rechazar(\Classes\Almacenamiento::mensajeLleno((int)$proyecto->id));
+        if (!$nuevo) $rechazar('No se pudo procesar la imagen del plano.');
+        VplanPlano::poner($lz, $nuevo, $marcas !== 'borrar');
+        $lz->guardar();
         Vplan::asegurarRestricciones($l, $proyecto);   // si la lámina ya tenía restricciones, el plano nuevo recibe sus rombos
-        echo json_encode(['success' => true, 'archivo' => $l->$campo] + self::cargaHoja($proyecto, $l, true), JSON_UNESCAPED_UNICODE);
-        exit;
+        json_respuesta(['success' => true, 'archivo' => $lz->plano, 'plano' => (int)($_POST['plano'] ?? 0), 'recomponer' => (bool)$lz->marcas_json] + self::cargaHoja($proyecto, $l, true));
     }
 
     /**
@@ -462,25 +558,80 @@ class VplanController
             'tamano' => ['preset' => $lamina->preset, 'ancho_mm' => (int)$lamina->ancho_mm, 'alto_mm' => (int)$lamina->alto_mm],
             'guias' => $lamina->guias(),
             'recovery' => ['n' => (int)$lamina->recovery_n, 'max' => VplanLamina::MAX_RECOVERY],
-            'tablas' => array_reduce($datos['tablas'], function ($c, $t) { $c[(int)$t['tabla']->id] = ['titulo' => $t['tabla']->etiqueta()]; return $c; }, []),
+            'tablas' => self::tablasParaDiseno($datos['tablas']),
             'catalogo' => $edita ? self::catalogoTablas($proyecto, $enLamina) : [],
             'hash' => (string)($datos['hash'] ?? ''),
+            'version' => (string)($lamina->version_diseno ?? ''),
         ];
     }
 
-    /** POST /api/vplan/hoja — la hoja al día en JSON (quien solo ve la recibe sin campos editables) */
+    /** GET|POST /api/vplan/hoja — la hoja al día en JSON (quien solo ve la recibe sin campos editables) */
     public static function hojaParcial()
     {
-        $proyecto = proyecto_de_peticion(true);
+        $proyecto = proyecto_de_peticion();
         $l = self::laminaDe($proyecto);
         header('Content-Type: application/json');
         $edita = $l && puede_gestionar_proyecto($proyecto);
+        $lectura = !empty($_REQUEST['lectura']);   // presentación: sin campos editables aunque se pueda editar
         if (!$l || (!$edita && !(int)$l->visible)) {
             http_response_code(404);
             echo json_encode(['success' => false, 'error' => 'Lámina no encontrada']);
             exit;
         }
-        echo json_encode(['success' => true] + self::cargaHoja($proyecto, $l, $edita), JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true] + self::cargaHoja($proyecto, $l, $edita && !$lectura), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    /** GET /vplan/sin-conexion — láminas guardadas en el equipo; la página no trae datos, los pone el navegador */
+    public static function sinConexion(Router $router)
+    {
+        redirigir_si_no_auth();
+        $router->render('vplan/sin-conexion', ['titulo' => t('Láminas guardadas'), 'publicoLayout' => true]);
+    }
+
+    /** GET /api/vplan/sin-conexion?proyecto=&id= — láminas visibles de un Vplan para guardarlas; con acceso=1 solo dice si aún se puede ver */
+    public static function datosSinConexion()
+    {
+        if (!is_auth()) json_respuesta(['success' => false, 'error' => 'Inicia sesión para continuar'], 401);
+        $q = VplanPaquete::find(filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT));
+        $p = $q ? \Model\Proyecto::find((int)$q->proyecto_id) : null;
+        if (!$p || (int)$p->id !== (int)($_GET['proyecto'] ?? 0) || !puede_ver_proyecto($p) || !herramienta_permitida('vplan')) json_respuesta(['success' => false, 'error' => 'Vplan no encontrado'], 404);
+        $r = ['success' => true, 'usuario' => (int)$_SESSION['id'], 'id' => (int)$q->id, 'proyecto_id' => (int)$p->id];
+        if (!empty($_GET['acceso'])) json_respuesta($r);
+        $laminas = $q->laminas(true);
+        if (!$laminas) json_respuesta(['success' => false, 'error' => 'Este Vplan no tiene láminas visibles'], 422);
+        @set_time_limit(180);
+        $img = [];
+        $r += ['vplan' => (string)$q->nombre, 'proyecto' => (string)$p->nombre, 'fecha' => date('c'), 'caduca' => date('c', strtotime('+15 days')), 'laminas' => []];
+        foreach ($laminas as $l) {
+            $html = Vplan::sinEnlaces(Vplan::hojaSoloLectura($l, $p));
+            if (preg_match_all('~/(?:uploads|build/img)/[^"\')\s]+~', $html, $m)) foreach ($m[0] as $u) $img[html_entity_decode($u)] = true;
+            $r['laminas'][] = ['id' => (int)$l->id, 'titulo' => (string)$l->titulo, 'ancho' => (int)$l->ancho_mm, 'alto' => (int)$l->alto_mm, 'html' => $html];
+        }
+        header('Cache-Control: no-store');
+        json_respuesta($r + ['imagenes' => array_keys($img)]);
+    }
+
+    /**
+     * GET /vplan/qr — a donde lleva el código impreso. Sin sesión pide entrar y vuelve aquí; después abre la lámina con el
+     * aviso de si la hoja impresa sigue vigente. El código no da permisos: valen los del usuario.
+     */
+    public static function qr()
+    {
+        $dato = fn(string $k, string $re) => preg_match($re, $x = texto_param($_GET[$k] ?? '')) ? $x : '';
+        [$id, $r, $v, $d] = [(int)$dato('l', '/^\d{1,10}$/'), (int)$dato('r', '/^\d{1,10}$/'), $dato('v', '/^[0-9a-f]{6}$/'), $dato('d', '/^\d{8}$/')];
+        if (!is_auth()) {
+            $_SESSION['volver_qr'] = "/vplan/qr?l=$id&r=$r&v=$v&d=$d";
+            header('Location: /login');
+            exit;
+        }
+        $l = $id ? VplanLamina::find($id) : null;
+        $p = $l ? \Model\Proyecto::find((int)$l->proyecto_id) : null;
+        if (!$p || !puede_ver_proyecto($p) || !herramienta_permitida('vplan') || (!(int)$l->visible && !puede_gestionar_proyecto($p))) {
+            header('Location: /dashboard?error=' . urlencode(t('Esa lámina ya no está disponible o tu cuenta no tiene acceso a ella.')));
+            exit;
+        }
+        header('Location: /vplan/ver?proyecto=' . (int)$p->id . "&id=$id&qr=$r.$v.$d");
         exit;
     }
 
@@ -519,13 +670,16 @@ class VplanController
     }
 
     /** Configuración del editor de marcas (Konva): la comparten el editor del Vplan y la lámina unificada */
-    private static function configMarcas(\Model\Proyecto $proyecto, VplanLamina $l, array $datos, string $volver, bool $auto = false): array
+    private static function configMarcas(\Model\Proyecto $proyecto, VplanLamina $l, array $datos, string $volver, bool $auto = false, VplanLamina|VplanPlanoAdicional|null $lz = null): array
     {
+        $lz ??= $l;
+        $adicional = $lz instanceof VplanPlanoAdicional;
         return [
             'modo' => 'vplan',
             'lamina' => (int)$l->id, 'proyecto' => (int)$proyecto->id,
-            'plano' => '/uploads/vplan/' . $l->plano, 'nombre' => $l->titulo,
-            'marcas' => $l->marcas_json ? json_decode($l->marcas_json, true) : null,
+            'planoId' => $adicional ? (int)$lz->id : 0,
+            'plano' => '/uploads/vplan/' . $lz->plano, 'nombre' => $l->titulo,
+            'marcas' => $lz->marcas_json ? json_decode($lz->marcas_json, true) : null,
             'actividades' => array_map(fn($t) => ['id' => (int)$t['actividad']->id, 'seq' => $t['seq'], 'nombre' => $t['actividad']->nombre, 'estado' => $t['estado']], $datos['tareas']),
             'restricciones' => $datos['restricciones'],
             'simbolos' => \Model\Simbolo::paraEditor((int)$proyecto->id), 'graficos' => \Model\Grafico::paraInsertar((int)$proyecto->id),
@@ -533,8 +687,9 @@ class VplanController
             'cajetines' => \Model\Cajetin::paraEditor((int)$proyecto->id), 'proyectoNombre' => $proyecto->nombre, 'usuario' => (string)($_SESSION['nombre'] ?? ''),
             'destinos' => \Classes\EnlacesLamina::destinos((int)$proyecto->id),
             'vivos' => \Classes\MarcadoresVivos::datos((int)$proyecto->id),
-            'materiales' => \Classes\MaterialesLamina::config($proyecto, $l),
+            'materiales' => $adicional ? null : \Classes\MaterialesLamina::config($proyecto, $l),   // la tabla de instalación se arma con el plano principal
             'hash' => $datos['hash'],
+            'version' => (string)($lz->version_marcas ?? ''),   // para avisar si otra sesión guardó mientras se dibujaba
             'auto' => $auto,
             'volver' => $volver,
         ];
@@ -565,9 +720,23 @@ class VplanController
             exit;
         }
         $huella = [];
-        foreach ($l->tablas() as $t) $huella[] = [$t->id, $t->titulo, $t->campos(), $t->filas()];
-        echo json_encode(['success' => true, 'version' => md5(json_encode($huella))]);
+        foreach ($l->tablas() as $t) $huella[] = [$t->id, $t->titulo, $t->campos(), $t->filas()] + ($t->esMateriales() ? [4 => $t->punch_config] : []);
+        echo json_encode(['success' => true, 'version' => md5(json_encode([$huella, Vplan::huella($l, $proyecto)]))]);
         exit;
+    }
+
+    /** POST /api/vplan/desactualizadas — láminas visibles cuyos colores de avance son anteriores al último cambio (Centro de Exportación) */
+    public static function desactualizadas()
+    {
+        $proyecto = proyecto_de_peticion(true);
+        $out = [];
+        foreach (VplanLamina::visiblesDeProyecto((int)$proyecto->id) as $l) {
+            $planos = VplanPlanoAdicional::deLamina((int)$l->id);
+            if (!$l->marcas_json && !$planos) continue;
+            $d = Vplan::datos($l, $proyecto);
+            foreach ([0 => $l] + $d['planos'] as $id => $x) if (Vplan::coloresAtrasados($x, $d['hash'])) { $out[] = ['id' => (int)$l->id, 'titulo' => $l->titulo, 'plano' => (int)$id]; break; }
+        }
+        json_respuesta(['success' => true, 'laminas' => $out]);
     }
 
     /** Guarda las marcas (JSON) y la imagen compuesta (plano + marcas) */
@@ -581,6 +750,8 @@ class VplanController
             echo json_encode(['success' => false, 'error' => 'No autorizado']);
             exit;
         }
+        $lz = self::lienzoDe($l, (int)($_POST['plano'] ?? 0));
+        if (!$lz) json_respuesta(['success' => false, 'error' => 'Ese plano ya no está en la lámina. Recarga la página.'], 404);
         $json = texto_param($_POST['json'] ?? '');
         // Las imágenes dentro de las marcas deben ser archivos subidos por el editor
         $bin = MarcasLienzo::binarioDePost('png');
@@ -589,20 +760,26 @@ class VplanController
             echo json_encode(['success' => false, 'error' => 'Datos no válidos']);
             exit;
         }
-        $anterior = $l->marcas_png ? (int)@filesize(Imagenes::CARPETA_VPLAN . '/' . basename($l->marcas_png)) : 0;
+        $anterior = $lz->marcas_png ? (int)@filesize(Imagenes::CARPETA_VPLAN . '/' . basename($lz->marcas_png)) : 0;
         $nuevo = MarcasLienzo::guardarBinario($bin, 3840);
         if (!$nuevo) {
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => 'Imagen no válida']);
             exit;
         }
-        Imagenes::eliminarVplan($l->marcas_png);
-        // Borra del disco las imágenes que ya no usa ninguna marca
-        foreach (array_diff(Grafico::imagenesDe($l->marcas_json), Grafico::imagenesDe($json)) as $viejo) Imagenes::eliminarVplan($viejo);
-        $l->marcas_png = $nuevo;
-        $l->marcas_json = $json;
-        $l->marcas_estados_hash = Vplan::datos($l, $proyecto)['hash'];
-        $l->guardar();
+        // Con la imagen ya lista se reserva la versión: si otra sesión guardó después de abrir esta, no se pisa su trabajo
+        $version = $lz->reservarVersion('marcas', texto_param($_POST['version'] ?? ''), !empty($_POST['forzar']));
+        if ($version === null) {
+            Imagenes::eliminarVplan($nuevo);
+            json_respuesta(['success' => false, 'conflicto' => true, 'error' => 'Esta lámina se guardó desde otra sesión después de que la abrieras.'], 409);
+        }
+        Imagenes::eliminarVplan($lz->marcas_png);
+        // Las imágenes que ya no usa ninguna marca se borran días después: con «Deshacer» pueden volver
+        VplanArchivos::soltar((int)$proyecto->id, array_diff(Grafico::imagenesDe($lz->marcas_json), Grafico::imagenesDe($json)));
+        $lz->marcas_png = $nuevo;
+        $lz->marcas_json = $json;
+        $lz->marcas_estados_hash = Vplan::datos($l, $proyecto)['hash'];
+        $lz->guardar();
         // Reconciliación tras guardar el cliente: retira rombos de restricciones ya resueltas/eliminadas y
         // agrega los de restricciones nuevas sin tocar la posición de los existentes.
         Vplan::asegurarRestricciones($l, $proyecto);
@@ -611,7 +788,7 @@ class VplanController
         // La tabla de instalación de materiales se mantiene sola: si la lámina ya tiene una,
         // cada guardado de marcas agrega las actividades/subactividades nuevas (sin pisar lo capturado).
         $materiales = null;
-        if (\Classes\MaterialesLamina::tablaDe($proyecto, $l)) {
+        if ($lz === $l && \Classes\MaterialesLamina::tablaDe($proyecto, $l)) {
             try {
                 \Classes\MaterialesLamina::sincronizar($proyecto, $l, false);
                 $materiales = \Classes\MaterialesLamina::datos($proyecto, VplanLamina::find((int)$l->id));
@@ -619,7 +796,70 @@ class VplanController
                 error_log('Materiales Vplan (auto-sincronizar): ' . $e->getMessage());
             }
         }
-        echo json_encode(['success' => true] + ($materiales ? ['materiales' => $materiales] : []), JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => true, 'version' => (string)$version] + ($materiales ? ['materiales' => $materiales] : []), JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    /** Lámina y proyecto de una petición de revisiones; `$edita` exige poder editar */
+    private static function laminaRevision(bool $edita): array
+    {
+        $proyecto = proyecto_de_peticion($edita);
+        $l = self::laminaDe($proyecto);
+        if (!$l || !VplanPlanoAdicional::disponible() || (!puede_gestionar_proyecto($proyecto) && !(int)$l->visible)) json_respuesta(['success' => false, 'error' => 'Lámina no encontrada'], 404);
+        return [$proyecto, $l];
+    }
+
+    /** GET /api/vplan/revisiones — lista y código sugerido para la siguiente */
+    public static function revisiones()
+    {
+        [, $l] = self::laminaRevision(false);
+        json_respuesta(['success' => true, 'revisiones' => VplanRevisiones::lista($l), 'siguiente' => VplanRevisiones::siguiente(\Model\VplanRevision::vigente((int)$l->id)?->codigo)]);
+    }
+
+    /** POST /api/vplan/revision — accion=emitir (codigo, motivo) | restaurar (revision) */
+    public static function revision()
+    {
+        [$proyecto, $l] = self::laminaRevision(true);
+        $quien = ['id' => (int)($_SESSION['id'] ?? 0), 'nombre' => (string)($_SESSION['nombre'] ?? '')];
+        if (($_POST['accion'] ?? '') === 'restaurar') {
+            $r = \Model\VplanRevision::find((int)($_POST['revision'] ?? 0));
+            if (!$r || (int)$r->lamina_id !== (int)$l->id) json_respuesta(['success' => false, 'error' => 'Esa revisión ya no existe'], 404);
+            $res = VplanRevisiones::restaurar($l, $proyecto, $r, $quien);
+        } else {
+            Vplan::asegurarRestricciones($l, $proyecto);
+            $res = VplanRevisiones::emitir($l, $proyecto, texto_param($_POST['codigo'] ?? ''), texto_param($_POST['motivo'] ?? ''), $quien);
+        }
+        if (!$res['ok']) json_respuesta(['success' => false, 'error' => $res['error']], 422);
+        json_respuesta(['success' => true, 'omitidas' => $res['omitidas'] ?? 0, 'revisiones' => VplanRevisiones::lista(VplanLamina::find((int)$l->id))]);
+    }
+
+    /** POST /api/vplan/revision/eliminar — solo quien puede borrar contenido del proyecto */
+    public static function revisionEliminar()
+    {
+        [$proyecto, $l] = self::laminaRevision(true);
+        $r = \Model\VplanRevision::find((int)($_POST['revision'] ?? 0));
+        if (!puede_borrar_contenido($proyecto)) json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        if ($r && (int)$r->lamina_id === (int)$l->id) {
+            VplanRevisiones::eliminar($r, (int)$proyecto->id);
+            \Classes\HistorialCambios::registrar((int)$proyecto->id, 'vplan', 'eliminado', "Revisión {$r->codigo} de la lámina «{$l->titulo}» eliminada", ['codigo' => $r->codigo], null, ['lamina', (int)$l->id, (string)$l->titulo]);
+        }
+        json_respuesta(['success' => true, 'revisiones' => VplanRevisiones::lista($l)]);
+    }
+
+    /** GET /vplan/revision/pdf — el PDF tal como se entregó */
+    public static function revisionPdf()
+    {
+        [$proyecto, $l] = self::laminaRevision(false);
+        if (!puede_descargar()) json_respuesta(['success' => false, 'error' => 'No autorizado'], 403);
+        $r = \Model\VplanRevision::find((int)($_GET['revision'] ?? 0));
+        $ruta = $r && (int)$r->lamina_id === (int)$l->id ? VplanRevisiones::rutaPdf($r, (int)$proyecto->id) : null;
+        if (!$ruta) json_respuesta(['success' => false, 'error' => 'El PDF de esta revisión no está disponible'], 404);
+        $nombre = preg_replace('/[^\p{L}\p{N} ._-]+/u', '_', $l->titulo . ' - Rev ' . $r->codigo) . '.pdf';
+        header('Content-Type: application/pdf');
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Disposition: inline; filename=\"revision.pdf\"; filename*=UTF-8''" . rawurlencode($nombre));
+        header('Content-Length: ' . filesize($ruta));
+        readfile($ruta);
         exit;
     }
 
@@ -632,6 +872,7 @@ class VplanController
             $n = (int)$l->recovery_n;
             $l->recovery_n = ($_POST['accion'] ?? '') === 'quitar' ? max(0, $n - 1) : min(VplanLamina::MAX_RECOVERY, $n + 1);
             $l->guardar();
+            $l->reservarVersion('diseno', '', true);
         }
         if (!empty($_POST['ajax'])) {
             header('Content-Type: application/json');
@@ -682,6 +923,7 @@ class VplanController
                 'bajar' => $l->moverTabla((int)$t->id, 1),
                 default => $ok = false,
             };
+            if ($ok) $l->reservarVersion('diseno', '', true);   // otra sesión con el diseño abierto borraría el bloque nuevo al guardar
         }
         if (!empty($_POST['ajax'])) {
             header('Content-Type: application/json');
@@ -746,6 +988,8 @@ class VplanController
                     $fuentes[] = ['partida' => (int)$p->id, 'actividades' => $sel && count($sel) < count($ids) ? $sel : null];
                 }
                 $out = ['fuentes' => $fuentes, 'seq' => ($c['seq'] ?? '') === 'partida' ? 'partida' : 'continuo', 'subactividades' => !empty($c['subactividades']), 'titulo' => $texto('titulo', 200), 'color' => self::hex($c['color'] ?? '')];
+                if ($filtro = \Classes\VplanTareas::filtro($c)) $out['filtro'] = $filtro;
+                if (is_numeric($c['recovery'] ?? null)) $out['recovery'] = \Classes\VplanDiseno::recoveryDe($c, 0);
                 $cols = \Classes\VplanDiseno::columnasTexto($c);
                 if ($cols) {   // columnas de texto propias y el orden horizontal de todas las columnas
                     $out['columnas'] = $cols;
@@ -773,9 +1017,39 @@ class VplanController
                 return ['estampa_id' => $ok ? $eid : 0, 'fecha_modo' => ($c['fecha_modo'] ?? '') === 'fija' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? 'fija' : 'hoy',
                     'fecha' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) ? $f : '', 'actividad_id' => $act > 0 && Partida::consultarSQL("SELECT p.* FROM partidas p JOIN actividades a ON a.partida_id = p.id WHERE a.id = $act AND p.proyecto_id = " . (int)$proyecto->id) ? $act : 0,
                     'estampa_atributos' => $atrs];
-            default:   // plano, simbologia, schedule
+            case 'qr':
+                return ['texto' => str_replace("\n", ' ', $texto('texto', 60)), 'sin_texto' => !empty($c['sin_texto'])];
+            case 'plano':   // sin plano_id = el principal; `adicional` pide crear su registro al guardar
+                $pid = (int)($c['plano_id'] ?? 0);
+                if ($pid) return self::lienzoDe($l, $pid) ? ['plano_id' => $pid] : ['adicional' => true];
+                return !empty($c['adicional']) ? ['adicional' => true] : [];
+            default:   // simbologia, schedule
                 return $alinear ? ['alinear' => $alinear] : [];
         }
+    }
+
+    /** Datos de las tablas de la lámina para el panel de Acomodar: título y, en la de materiales, qué muestra */
+    private static function tablasParaDiseno(array $tablas): array
+    {
+        $out = [];
+        foreach ($tablas as $t) {
+            $x = $t['tabla'];
+            $out[(int)$x->id] = ['titulo' => $x->etiqueta(), 'tipo' => $x->tipo] + ($x->esMateriales() ? ['materiales' => \Classes\MaterialesMedidas::config($x->punch_config) + ['columnas' => $x->columnasOtro()]] : []);
+        }
+        return $out;
+    }
+
+    /** Copia independiente de una tabla del proyecto, ya ligada a la lámina (sin bloque todavía); null si ahí no se puede */
+    private static function copiarTabla(VplanLamina $l, int $id): ?int
+    {
+        $t = $id ? VplanTabla::find($id) : null;
+        if (!$t || (int)$t->proyecto_id !== (int)$l->proyecto_id || $t->esMateriales()) return null;
+        // La de restricciones se numera por lámina: dos dirían lo mismo
+        if ($t->tipo === 'restricciones' && array_filter($l->tablas(), fn($x) => $x->tipo === 'restricciones')) return null;
+        $n = $t->duplicar();
+        if ($t->esAutoGenerada()) $n->marcarAutoGenerada(true);
+        VplanLamina::ejecutar('INSERT INTO vplan_lamina_tablas (lamina_id, tabla_id, orden) SELECT ' . (int)$l->id . ', ' . (int)$n->id . ', COALESCE(MAX(orden), 0) + 1 FROM vplan_lamina_tablas WHERE lamina_id = ' . (int)$l->id);
+        return (int)$n->id;
     }
 
     /**
@@ -798,14 +1072,20 @@ class VplanController
             echo json_encode(['success' => false, 'error' => 'Diseño no válido']);
             exit;
         }
+        if ($l->reservarVersion('diseno', texto_param($_POST['version'] ?? ''), !empty($_POST['forzar'])) === null) {
+            json_respuesta(['success' => false, 'conflicto' => true, 'error' => 'El diseño de esta lámina se guardó desde otra sesión después de que la abrieras.'], 409);
+        }
         $actuales = [];
         foreach ($l->bloques() as $b) $actuales[(int)$b->id] = $b;
+        $imagenesDe = fn(array $bs) => array_filter(array_map(fn($b) => $b->tipo === 'imagen' ? ($b->config()['archivo'] ?? '') : '', $bs));
+        $imagenesAntes = $imagenesDe($actuales);
         $miembros = array_map(fn($t) => (int)$t->id, $l->tablas());
         $antes = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? [($b->config()['fuentes'] ?? []), !empty($b->config()['subactividades'])] : null, $l->bloques())));
 
         $conservados = [];
         $nuevos = [];
         $clavePorBloque = [];   // clave del cliente => id guardado (para que el modo diseño actualice su modelo sin recargar)
+        $planosVistos = [];
         $z = 0;
         foreach ($datos['bloques'] as $in) {
             $tipo = (string)($in['tipo'] ?? '');
@@ -813,10 +1093,26 @@ class VplanController
             $id = (int)($in['id'] ?? 0);
             $b = $actuales[$id] ?? null;
             if ($b && $b->tipo !== $tipo) $b = null;
-            if (!$b && $tipo === 'tabla') continue;   // las tablas se agregan desde su lista, no con el diseñador
+            if (!$b && $tipo === 'tabla') {   // las tablas se agregan desde su lista; aquí solo llegan las que se pegaron de otro bloque
+                $copia = !empty($in['config']['copiar']) ? self::copiarTabla($l, (int)($in['config']['tabla_id'] ?? 0)) : null;
+                if (!$copia) continue;
+                $in['config']['tabla_id'] = $miembros[] = $copia;
+            }
             $b ??= new VplanBloque(['lamina_id' => $l->id, 'tipo' => $tipo]);
             $cfg = self::configDeBloque($tipo, (array)($in['config'] ?? []), $proyecto, $l);
             if (!empty($in['config']['oculto'])) $cfg['oculto'] = true;
+            if ($tipo === 'plano') {   // un solo bloque para el principal y uno por cada plano adicional
+                if (!empty($cfg['adicional'])) {
+                    unset($cfg['adicional']);
+                    $previo = $b->id ? (int)($b->config()['plano_id'] ?? 0) : 0;
+                    $nuevoPlano = $previo ? self::lienzoDe($l, $previo) : (count($planosVistos) <= VplanPlanoAdicional::MAX ? VplanPlanoAdicional::crearEn($l) : null);
+                    if (!$nuevoPlano) continue;
+                    $cfg['plano_id'] = (int)$nuevoPlano->id;
+                }
+                $clavePlano = (int)($cfg['plano_id'] ?? 0);
+                if (isset($planosVistos[$clavePlano])) continue;
+                $planosVistos[$clavePlano] = true;
+            }
             if ($tipo === 'tabla' && !in_array($cfg['tabla_id'], $miembros, true)) continue;
             $clamp = fn($v, $min, $max) => round(max($min, min($max, is_numeric($v) ? (float)$v : $min)), 3);
             $b->w = $clamp($in['w'] ?? 10, 1, 100);
@@ -854,6 +1150,8 @@ class VplanController
             $l->guias_json = $guias ? json_encode($guias, JSON_UNESCAPED_UNICODE) : null;
         }
         $l->olvidarBloques();
+        VplanPlanoAdicional::anotarSueltos($l);
+        VplanArchivos::soltar((int)$proyecto->id, array_diff($imagenesAntes, $imagenesDe($l->bloques())));
         $despues = md5(json_encode(array_map(fn($b) => $b->tipo === 'tareas' ? [($b->config()['fuentes'] ?? []), !empty($b->config()['subactividades'])] : null, $l->bloques())));
         if ($antes !== $despues) $l->restr_auto = 0;   // otras actividades: se reevalúan las restricciones
         $l->guardar();
@@ -916,7 +1214,7 @@ class VplanController
                     if ($b->tipo === 'tareas') {
                         $td = $datos['porBloque'][spl_object_id($b)] ?? null;
                         if (!$td) continue;
-                        $fz = \Classes\VplanDiseno::ESCALAS[\Classes\VplanDiseno::escalaTareas($hoja, $b, $td, (int)$datos['nRec'])][1];
+                        $fz = \Classes\VplanDiseno::ESCALAS[\Classes\VplanDiseno::escalaTareas($hoja, $b, $td, (int)$td['nRec'])][1];
                     } else {
                         $bt = $datos['tablasPorId'][(int)($b->config()['tabla_id'] ?? 0)] ?? null;
                         if (!$bt) continue;
@@ -949,10 +1247,25 @@ class VplanController
                 $b->lamina_id = $l->id;
                 $b->guardar();
             }
+            VplanPlanoAdicional::anotarSueltos($l);
             $l->olvidarBloques();
+            $l->reservarVersion('diseno', '', true);
         }
         header('Location: /vplan/ver?proyecto=' . $proyecto->id . '&id=' . ($l->id ?? '') . '&diseno=1');
         exit;
+    }
+
+    /** POST /api/vplan/punto — registra un punch, RFI, restricción o foto desde un punto del plano y deja su marcador */
+    public static function punto()
+    {
+        $proyecto = proyecto_de_peticion(true);
+        $l = self::laminaDe($proyecto);
+        $lz = $l ? self::lienzoDe($l, (int)($_POST['plano'] ?? 0)) : null;
+        if (!$lz) json_respuesta(['success' => false, 'error' => 'La lámina o el plano ya no existen. Recarga la página.'], 404);
+        $d = [];
+        foreach (['texto', 'detalle', 'actividad_id', 'severidad', 'responsable', 'fecha_limite', 'tipo_id'] as $k) $d[$k] = texto_param($_POST[$k] ?? '');
+        $r = \Classes\VplanPunto::crear($proyecto, $l, $lz, texto_param($_POST['tipo'] ?? ''), (float)texto_param($_POST['x'] ?? ''), (float)texto_param($_POST['y'] ?? ''), $d, is_array($_FILES['foto'] ?? null) && !is_array($_FILES['foto']['name']) ? $_FILES['foto'] : null);
+        json_respuesta(['success' => $r['ok']] + $r, $r['ok'] ? 200 : 422);
     }
 
     /** Guarda una fecha de recovery de una actividad en la lámina */

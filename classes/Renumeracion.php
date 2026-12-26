@@ -407,7 +407,7 @@ class Renumeracion
             $p = $uno("SELECT * FROM partidas WHERE id = $id AND proyecto_id = $pid");
             if (!$p) return null;
             $lineas = [['Actividades', (string)$n("SELECT COUNT(*) n FROM actividades WHERE partida_id = $id")], ['Fechas', ($p['fecha_inicio'] ?: '—') . ' → ' . ($p['fecha_fin'] ?: '—')],
-                ['Láminas Vplan ligadas', (string)$n("SELECT COUNT(*) n FROM vplan_laminas WHERE partida_id = $id")]];
+                ['Láminas Vplan ligadas', (string)$n("SELECT COUNT(*) n FROM vplan_laminas WHERE partida_id = $id" . \Model\VplanLamina::sqlVivas())]];
             if (trim((string)$p['descripcion']) !== '') $lineas[] = ['Descripción', mb_substr(trim($p['descripcion']), 0, 240)];
             return ['titulo' => $p['codigo'] . ' ' . $p['nombre'], 'lineas' => $lineas, 'menciones' => self::menciones($pid, $p['codigo'])];
         }
@@ -431,7 +431,7 @@ class Renumeracion
         $cuenta = function (string $sql) use ($db) { try { $r = $db->query($sql); return $r ? (int)$r->fetch_assoc()['n'] : 0; } catch (\Throwable $e) { return 0; } };
         $out = [
             ['Bitácora', $cuenta("SELECT COUNT(*) n FROM bitacora WHERE proyecto_id = $pid AND descripcion REGEXP '$re'")],
-            ['Notas de láminas', $cuenta("SELECT COUNT(*) n FROM vplan_notas v JOIN vplan_laminas l ON l.id = v.lamina_id WHERE l.proyecto_id = $pid AND v.descripcion REGEXP '$re'")],
+            ['Notas de láminas', $cuenta("SELECT COUNT(*) n FROM vplan_notas v JOIN vplan_laminas l ON l.id = v.lamina_id WHERE l.proyecto_id = $pid AND v.descripcion REGEXP '$re'" . \Model\VplanLamina::sqlVivas('l'))],
             ['Minutas', $cuenta("SELECT COUNT(*) n FROM minutas WHERE proyecto_id = $pid AND CONCAT(COALESCE(temas_json,''), COALESCE(compromisos_json,'')) REGEXP '$re'")],
         ];
         return array_values(array_filter($out, fn($m) => $m[1] > 0));

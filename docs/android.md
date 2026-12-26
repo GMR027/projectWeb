@@ -63,6 +63,7 @@ cookies. Apache debe exponer `Authorization` a PHP (`SetEnvIf` en `docker/apache
 | GET | `/api/app/parte?id=` | Detalle de un parte para abrirlo o corregirlo en la app |
 | POST | `/api/app/enlace` | URL de un solo uso para abrir una herramienta web con la sesión del usuario |
 | GET | `/api/app/archivo?id=` | Descarga un documento con el token (también acepta `?token=` para el visor del sistema) |
+| GET | `/api/app/lamina?id=` | PDF al día de una lámina visible de Vplan |
 | GET | `/api/app/sesiones` | Dispositivos con sesión |
 | POST | `/api/app/sesiones/cerrar` | Cierra una sesión |
 | GET | `/api/app/chat` | Historial de la conversación de una obra |
@@ -206,6 +207,13 @@ Las herramientas viven solo en la app Android. No se envían a `/api/app/sync`, 
 - El comando `leer_archivo` entrega los bytes al WebView y solo acepta rutas dentro de `files/archivos`.
 - El endpoint `GET /api/app/archivo?id=...` valida el proyecto y el token; PDF e imágenes se sirven inline.
 - No se descarga todo el Archivo automáticamente: se baja lo que el usuario abre. Para planos grandes se recomienda Wi-Fi. Al cerrar sesión se borran los documentos descargados (`limpiar_archivos`); el modelo de IA se conserva.
+
+### Láminas de Vplan (0.2.22)
+
+- La pantalla **Archivo** muestra arriba las láminas visibles del snapshot (`laminas`, hasta 200: título, Vplan, revisión y `version`). También se llega con **Láminas** en el hub; si la obra no tiene, abre la web.
+- **Abrir** baja el PDF con `GET /api/app/lamina?id=` y lo muestra en el visor. **Guardar todas** baja las que falten. El PDF se genera al momento, así que lleva el avance de ese día.
+- Hay una sola copia por lámina (`laminas_local`: archivo, versión y fecha). Con señal se renueva si cambió la `version` o si es de otro día; sin señal se abre la guardada y se avisa su fecha. Al bajar otra, `borrar_archivo` quita la anterior.
+- Cerrar sesión borra las copias (`limpiar_archivos`).
 
 ### Evidencias nativas
 

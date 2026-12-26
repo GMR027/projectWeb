@@ -426,6 +426,17 @@ function es_colaborador($proyecto = null): bool
     return $cache[$pid];
 }
 
+/**
+ * ¿Puede editar en OTRA herramienta que la de la ruta actual? `puede_gestionar_proyecto()` mira la ruta; esto sirve cuando una
+ * herramienta crea registros de otra (p. ej. un punch desde el plano del Vplan).
+ */
+function puede_editar_herramienta($proyecto, string $clave): bool
+{
+    if (!$proyecto || !is_auth() || !puede_ver_proyecto($proyecto)) return false;
+    if (es_colaborador($proyecto)) return in_array($clave, herramientas_edicion_permitidas(), true);
+    return !is_visitante() && puede_gestionar_proyecto($proyecto);
+}
+
 /** Herramientas que el colaborador en sesión puede editar ([] = ninguna) */
 function herramientas_edicion_permitidas(): array
 {

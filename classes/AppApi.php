@@ -61,6 +61,7 @@ class AppApi
             ['GET', '/sesiones', 'sesiones'],
             ['POST', '/sesiones/cerrar', 'cerrarSesion'],
             ['GET', '/archivo', 'archivoGet'],
+            ['GET', '/lamina', 'laminaGet'],
             ['GET', '/parte', 'parteGet'],
             ['POST', '/enlace', 'enlace'],
             ['GET', '/chat', 'chatGet'],
@@ -480,6 +481,47 @@ class AppApi
         exit;
     }
 
+    /** Láminas de Vplan visibles, para guardarlas como PDF en el teléfono. `version` cambia con el diseño, el dibujo o la revisión */
+    private static function laminas(int $pid): array
+    {
+        if (!herramienta_permitida('vplan')) return [];
+        try {
+            $vplans = array_column(self::filas("SELECT id, nombre FROM vplan_paquetes WHERE proyecto_id = $pid"), 'nombre', 'id');
+            return array_map(function ($l) use ($vplans) {
+                $r = \Model\VplanRevision::vigente((int)$l->id);
+                return ['id' => (int)$l->id, 'titulo' => (string)$l->titulo, 'vplan' => (string)($vplans[(int)$l->paquete_id] ?? ''), 'revision' => $r ? (string)$r->codigo : '',
+                    'version' => substr(md5(VplanRevisiones::versiones($l) . '|' . ($r ? (int)$r->id : 0)), 0, 8)];
+            }, array_slice(\Model\VplanLamina::visiblesDeProyecto($pid), 0, 200));
+        } catch (\Throwable $e) {
+            error_log('App láminas: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /** GET /api/app/lamina?id= — PDF al día de una lámina visible */
+    private static function laminaGet(): never
+    {
+        $l = \Model\VplanLamina::find((int)($_GET['id'] ?? 0));
+        $p = $l ? Proyecto::find((int)$l->proyecto_id) : null;
+        if (!$p || !(int)$l->visible || !puede_ver_proyecto($p) || !herramienta_permitida('vplan')) self::error(404, 'no_encontrado', 'La lámina no existe o no tienes acceso.');
+        @set_time_limit(120);
+        try {
+            $ruta = (new Exportadores\VplanPdfExporter($p))->setLaminas([(int)$l->id])->generar('app-' . bin2hex(random_bytes(6)));
+            $pdf = (string)file_get_contents($ruta);
+            @unlink($ruta);
+        } catch (\Throwable $e) {
+            error_log('App lámina ' . (int)$l->id . ': ' . $e->getMessage());
+            self::error(500, 'sin_pdf', 'No se pudo preparar el PDF de la lámina.');
+        }
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . strlen($pdf));
+        header('Content-Disposition: inline; filename="lamina-' . (int)$l->id . '.pdf"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store');
+        echo $pdf;
+        exit;
+    }
+
     private static function chatGet(): never
     {
         if (!Asistente::disponible()) self::error(503, 'asistente_no_disponible', 'El historial del asistente aún no está habilitado.');
@@ -720,6 +762,7 @@ class AppApi
                 'tamano' => (int)$a->tamano,
                 'extension' => strtolower(pathinfo((string)$a->archivo_original, PATHINFO_EXTENSION)),
             ], array_slice(Archivo::deProyecto($pid), 0, 300)),
+            'laminas' => self::laminas($pid),
             'parte' => [
                 'personal' => array_map(fn($x) => [
                     'id' => (int)$x->id,

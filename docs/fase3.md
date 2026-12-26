@@ -44,6 +44,7 @@ _Se lee solo al tocar estos módulos._ Migración: `database/migracion_fase3.sql
 
 ## 3.4 / 3.5 Enlaces
 - `enlaces_proyecto(tipo cliente|ics, token 40 hex, secciones, expira, revocado, accesos, ultimo_acceso)`. `Enlaces::resolver()` valida token, tipo, caducidad y revocación y cuenta el acceso. El token viaja en la URL (`t=`); no hay lista de enlaces pública.
+- Láminas de Vplan en el enlace: sección `laminas`, apagada por defecto; imágenes y permisos en `Enlaces::permiteArchivo()` (ver `docs/vplan.md` → Compartir).
 - **Cliente:** `layout-publico.php` (`'publicoLayout' => true` en `Router::render`; `noindex`, `no-store`). Secciones `avance` (Curva S, partidas, próximas 3 semanas e hitos), `fotos` (evidencias + fotos de reportes) y `reportes` (sin nombres de personal). Nunca muestra costos, personal ni documentos.
 - **.ics:** `CalendarioIcs::generar()`: actividades pendientes de la semana pasada a las próximas 4, todos los hitos y la fecha límite de RFI abiertos; eventos de día completo con UID estable (`act-ID`, `hito-ID`, `rfi-ID`) y `REFRESH-INTERVAL` de 6 h. La ruta no lleva extensión (`/calendario/ics`) porque `php -S` devuelve 404 a URLs con extensión que no existen.
 - `enlaces_proyecto` está en `RespaldoProyecto::EXCLUIDAS`: los enlaces no se respaldan ni se restauran.

@@ -60,7 +60,10 @@ class AuthController
                             $_SESSION['debe_cambiar'] = Usuario::debeCambiarPassword((int)$usuarioDB->id);
                             \Model\Usuario::marcarUltimoAcceso((int)$usuarioDB->id);
                             \Classes\Accesos::registrar((int)$usuarioDB->id, (string)$usuarioDB->email, 'ok');
-                            header('Location: ' . (!empty($_SESSION['debe_cambiar']) ? '/cuenta/password?obligatorio=1' : '/dashboard'));
+                            // Quien escaneó el QR de una lámina sin sesión vuelve a ella después de entrar
+                            $volver = (string)($_SESSION['volver_qr'] ?? '');
+                            unset($_SESSION['volver_qr']);
+                            header('Location: ' . (!empty($_SESSION['debe_cambiar']) ? '/cuenta/password?obligatorio=1' : (str_starts_with($volver, '/vplan/qr?') ? $volver : '/dashboard')));
                             exit;
                         } else {
                             LoginLimite::fallo($ip, $email);

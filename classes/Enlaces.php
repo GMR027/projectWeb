@@ -12,7 +12,11 @@ class Enlaces
 {
     use AccesoDb;
 
-    public const SECCIONES = ['avance' => 'Avance del programa', 'fotos' => 'Fotos de evidencia', 'reportes' => 'Reportes diarios'];
+    public const SECCIONES = ['avance' => 'Avance del programa', 'fotos' => 'Fotos de evidencia', 'reportes' => 'Reportes diarios', 'laminas' => 'Láminas de Vplan'];
+    /** Secciones que hay que marcar a propósito al crear el enlace */
+    public const APAGADAS = ['laminas'];
+    /** Carpetas de `uploads` que abre cada sección */
+    private const CARPETAS = ['fotos' => ['evidencias', 'reportes'], 'laminas' => ['vplan', 'punch', 'materiales', 'simbolos']];
     public const DIAS = [7 => '7 días', 15 => '15 días', 30 => '30 días', 90 => '90 días'];
 
     public static function disponible(): bool
@@ -59,15 +63,53 @@ class Enlaces
         return $e;
     }
 
-    /**
-     * Proyecto de un token vigente, sin contar el acceso. Lo usa `Classes\Media` para las fotos que se
-     * muestran en la página pública del cliente (cada imagen no debe inflar el contador de visitas).
-     */
-    public static function proyectoDeToken(string $token, int $proyectoId): bool
+    /** Enlace de cliente vigente sin contar el acceso: imágenes y páginas interiores no deben inflar las visitas */
+    public static function vigente(string $token): ?array
     {
-        if (!preg_match('/^[0-9a-f]{40}$/', $token)) return false;
-        $e = self::filas("SELECT proyecto_id FROM enlaces_proyecto WHERE token = '" . self::esc($token) . "' AND revocado = 0 AND (expira IS NULL OR expira > NOW()) LIMIT 1")[0] ?? null;
-        return $e && (int)$e['proyecto_id'] === $proyectoId;
+        if (!preg_match('/^[0-9a-f]{40}$/', $token)) return null;
+        return self::filas("SELECT * FROM enlaces_proyecto WHERE token = '$token' AND tipo = 'cliente' AND revocado = 0 AND (expira IS NULL OR expira > NOW()) LIMIT 1")[0] ?? null;
+    }
+
+    public static function secciones(array $e): array
+    {
+        return array_values(array_filter(explode(',', (string)$e['secciones'])));
+    }
+
+    /** ¿El token deja ver esta imagen? Solo las de su proyecto y de las secciones que comparte (lo usa `Classes\Media`) */
+    public static function permiteArchivo(string $token, int $pid, string $carpeta, string $archivo): bool
+    {
+        $e = self::vigente($token);
+        if (!$e || (int)$e['proyecto_id'] !== $pid) return false;
+        foreach (self::secciones($e) as $sec) {
+            if (!in_array($carpeta, self::CARPETAS[$sec] ?? [], true)) continue;
+            if ($carpeta !== 'vplan' || self::enLaminaVisible($pid, $archivo)) return true;
+        }
+        return false;
+    }
+
+    private static function enLaminaVisible(int $pid, string $archivo): bool
+    {
+        $a = self::esc($archivo);
+        $l = "l.proyecto_id = $pid AND l.visible = 1" . \Model\VplanLamina::sqlVivas('l');
+        $sql = ["SELECT 1 FROM vplan_laminas l WHERE $l AND (l.plano = '$a' OR l.simbologia = '$a' OR l.marcas_png = '$a') LIMIT 1",   // sqlVivas en $l
+            "SELECT 1 FROM vplan_bloques b JOIN vplan_laminas l ON l.id = b.lamina_id WHERE $l AND b.tipo = 'imagen' AND b.config_json LIKE '%\"archivo\":\"$a\"%' LIMIT 1",   // sqlVivas en $l
+            "SELECT 1 FROM editor_laminas e JOIN vplan_laminas l ON l.simbologia_grafico_id = e.grafico_id WHERE $l AND e.marcas_png = '$a' LIMIT 1"];   // sqlVivas en $l
+        if (\Model\VplanPlanoAdicional::disponible()) $sql[] = "SELECT 1 FROM vplan_planos p JOIN vplan_laminas l ON l.id = p.lamina_id WHERE $l AND (p.plano = '$a' OR p.marcas_png = '$a') LIMIT 1";   // sqlVivas en $l
+        foreach ($sql as $q) if (self::filas($q)) return true;
+        return false;
+    }
+
+    /** Láminas visibles, en el orden de los Vplan */
+    public static function laminas(int $pid): array
+    {
+        return \Model\VplanLamina::visiblesDeProyecto($pid);
+    }
+
+    /** La hoja para el cliente: imágenes con el token y sin enlaces a la plataforma (pedirían iniciar sesión) */
+    public static function hojaPublica(string $html, string $token): string
+    {
+        $html = preg_replace('~(/uploads/[a-z_]+/(?:min/)?[A-Za-z0-9._-]+)(?:\?[^"\')\s]*)?~', '$1?t=' . urlencode($token), $html);
+        return Vplan::sinEnlaces($html);
     }
 
     public static function url(array $e): string

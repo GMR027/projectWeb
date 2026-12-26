@@ -108,7 +108,7 @@ class MapaAvance
     public static function mapear(int $pid, int $lamina, string $capa, int $actividad): bool
     {
         $db = self::db();
-        if (!self::filas("SELECT 1 FROM vplan_laminas WHERE id = $lamina AND proyecto_id = $pid")) return false;
+        if (!self::filas("SELECT 1 FROM vplan_laminas WHERE id = $lamina AND proyecto_id = $pid" . \Model\VplanLamina::sqlVivas())) return false;
         $capa = mb_substr(preg_replace('/[^A-Za-z0-9_-]/', '', $capa), 0, 40);
         $db->query("DELETE FROM mapa_avance_capas WHERE proyecto_id = $pid AND lamina_id = $lamina AND capa_id = '$capa'");
         if ($actividad > 0) {
@@ -129,12 +129,21 @@ class MapaAvance
         $map = [];
         foreach (self::mapeos($pid) as $m) $map[(int)$m['lamina_id']][(string)$m['capa_id']][] = (int)$m['actividad_id'];
         $vinc = [];
-        foreach (self::filas("SELECT la.lamina_id, la.actividad_id FROM vplan_lamina_actividades la JOIN vplan_laminas l ON l.id = la.lamina_id WHERE l.proyecto_id = $pid") as $f) $vinc[(int)$f['lamina_id']][] = (int)$f['actividad_id'];
+        foreach (self::filas("SELECT la.lamina_id, la.actividad_id FROM vplan_lamina_actividades la JOIN vplan_laminas l ON l.id = la.lamina_id WHERE l.proyecto_id = $pid" . \Model\VplanLamina::sqlVivas('l')) as $f) $vinc[(int)$f['lamina_id']][] = (int)$f['actividad_id'];
         $laminas = [];
         $acts = [];
-        foreach (self::filas("SELECT id, titulo, marcas_json FROM vplan_laminas WHERE proyecto_id = $pid ORDER BY orden, id") as $l) {
+        $extra = [];
+        foreach (\Model\VplanPlanoAdicional::deProyecto($pid) as $pl) if (!$pl->sin_bloque && $pl->marcas_json) $extra[(int)$pl->lamina_id][(int)$pl->id] = $pl->marcas_json;
+        foreach (self::filas("SELECT id, titulo, marcas_json FROM vplan_laminas WHERE proyecto_id = $pid" . \Model\VplanLamina::sqlVivas() . " ORDER BY orden, id") as $l) {
             $lid = (int)$l['id'];
             $pe = self::pesos($l['marcas_json']);
+            $n = 1;
+            foreach ($extra[$lid] ?? [] as $planoId => $json) {   // cada plano adicional tiene sus propias capas
+                $n++;
+                $x = self::pesos($json);
+                foreach ($x['capas'] as $capa => $w) $pe['capas']["p$planoId-$capa"] = $w;
+                foreach (array_keys($x['capas'] + $x['capasInfo']) as $capa) $pe['capasInfo']["p$planoId-$capa"] = "Plano $n · " . ($x['capasInfo'][$capa] ?? 'sin capa');
+            }
             $explicitas = array_filter(array_keys($map[$lid] ?? []), fn($c) => $c !== '');
             $porAct = [];   // actividad => pesos
             $resto = null;

@@ -171,15 +171,20 @@ class Vplan
      * sus subactividades debajo de cada una). Numeración (SEQ):
      *  - 'continuo' (por defecto): 1..n en el bloque; las subactividades son 4.1, 4.2…
      *  - 'partida': la original de cada actividad dentro de su partida, con un renglón de subtítulo por partida.
-     * @return array{grupos: array, subtitulos: bool, titulo: string, color: array, seq: string}
+     * Con `config.filtro` solo salen las que lo cumplen a la fecha indicada (hoy, o la de emisión en el PDF); `$filtrar` = false las da todas.
+     * Una actividad que no lo cumple se conserva como contexto si alguna de sus subactividades sí.
+     * @return array{grupos: array, subtitulos: bool, titulo: string, color: array, seq: string, filtro: array}
      */
-    public static function tareasDeBloque(VplanBloque $b, Proyecto $proyecto): array
+    public static function tareasDeBloque(VplanBloque $b, Proyecto $proyecto, ?string $fecha = null, bool $filtrar = true): array
     {
         $cfg = $b->config();
         $modo = ($cfg['seq'] ?? 'continuo') === 'partida' ? 'partida' : 'continuo';
         $incluirSub = !empty($cfg['subactividades']);
         $subs = $incluirSub ? self::subactividadesDeProyecto((int)$proyecto->id) : [];
+        $filtro = VplanTareas::filtro($cfg);
+        $pasa = $filtro && $filtrar ? VplanTareas::prueba($filtro, $proyecto, $fecha) : null;
         $grupos = [];
+        $partidas = [];   // también las que el filtro deja sin renglones: dan nombre y color a la tabla
         $vistas = [];
         $n = 0;
         foreach ((array)($cfg['fuentes'] ?? []) as $f) {
@@ -188,33 +193,40 @@ class Vplan
             $todas = self::actividadesDePartida($partida);
             $sel = isset($f['actividades']) && is_array($f['actividades']) && $f['actividades'] ? array_flip(array_map('intval', $f['actividades'])) : null;
             $tareas = [];
+            $tiene = false;
             foreach ($todas as $i => $a) {
                 if (($sel && !isset($sel[(int)$a->id])) || isset($vistas[(int)$a->id])) continue;
-                $vistas[(int)$a->id] = true;
+                $vistas[(int)$a->id] = $tiene = true;
+                $hijas = $incluirSub ? ($subs[(int)$a->id] ?? []) : [];
+                if ($pasa) {
+                    $hijas = array_filter($hijas, $pasa);   // conserva la posición: 4.2 sigue siendo 4.2
+                    if (!$hijas && !$pasa($a)) continue;
+                }
                 $n++;
                 $seq = $modo === 'partida' ? $i + 1 : $n;
                 $tareas[] = [
                     'actividad' => $a, 'tipo' => 'actividad', 'padre' => null,
                     'con_sub' => !empty($subs[(int)$a->id]), 'seq' => $seq, 'estado' => self::estado($a),
                 ];
-                if (!$incluirSub) continue;
-                foreach ($subs[(int)$a->id] ?? [] as $j => $s) {
+                foreach ($hijas as $j => $s) {
                     $tareas[] = [
                         'actividad' => $s, 'tipo' => 'subactividad', 'padre' => $a,
                         'con_sub' => false, 'seq' => $seq . '.' . ($j + 1), 'estado' => self::estado($s),
                     ];
                 }
             }
+            if ($tiene) $partidas[] = $partida;
             if (!$tareas) continue;
             $grupos[] = ['partida' => $partida, 'tareas' => $tareas];
         }
         $titulo = trim((string)($cfg['titulo'] ?? ''));
-        if ($titulo === '') $titulo = implode(' / ', array_map(fn($g) => $g['partida']->nombre, $grupos));
+        if ($titulo === '') $titulo = implode(' / ', array_map(fn($p) => $p->nombre, $partidas));
         $color = trim((string)($cfg['color'] ?? ''));
         return [
+            'filtro' => $filtro,
             'grupos' => $grupos, 'subtitulos' => $modo === 'partida' && count($grupos) > 1, 'seq' => $modo,
             'titulo' => mb_strtoupper($titulo),
-            'color' => self::colorTabla($color !== '' ? $color : ($grupos ? $grupos[0]['partida']->color_bg : null)),
+            'color' => self::colorTabla($color !== '' ? $color : ($partidas ? $partidas[0]->color_bg : null)),
         ];
     }
 
@@ -305,18 +317,26 @@ class Vplan
 
     /**
      * Nodos que muestra una lámina en orden de lectura: 'a<id>' para actividades y 's<id>' para subactividades
-     * (solo cuando el bloque de tareas las incluye). Es la misma lista que numera las restricciones.
+     * (solo cuando el bloque de tareas las incluye). Sin `$filtrar` incluye lo que esconde el filtro del bloque: es la lista
+     * que mantiene los rombos guardados. Con `$filtrar` es la que se ve y numera las restricciones.
      */
-    public static function nodosDeLamina(VplanLamina $lamina, Proyecto $proyecto, ?array $bloques = null): array
+    public static function nodosDeLamina(VplanLamina $lamina, Proyecto $proyecto, ?array $bloques = null, bool $filtrar = false): array
     {
         $bloques ??= $lamina->bloques();
         $nodos = [];
         foreach (self::tareasEnOrden($bloques) as $b) {
-            foreach (self::tareasDeBloque($b, $proyecto)['grupos'] as $g) {
+            foreach (self::tareasDeBloque($b, $proyecto, null, $filtrar)['grupos'] as $g) {
                 foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
             }
         }
         return $nodos;
+    }
+
+    /** ¿Algún bloque de tareas de la lámina tiene filtro? */
+    public static function conFiltro(array $bloques): bool
+    {
+        foreach (self::tareasEnOrden($bloques) as $b) if (VplanTareas::filtro($b->config())) return true;
+        return false;
     }
 
     /** Bloques de tareas ordenados como se leen en la hoja (arriba→abajo, izquierda→derecha) */
@@ -386,7 +406,63 @@ class Vplan
         return $n <= 1 ? 'RECOVERY' : 'RECOVERY ' . str_pad((string)$n, 2, '0', STR_PAD_LEFT);
     }
 
-    public static function datos(VplanLamina $lamina, Proyecto $proyecto, ?array $bloques = null): array
+    /** ¿Alguna marca toma el color del avance de su actividad? (mismo criterio que `crearNodo` del editor) */
+    public static function usaColoresDeAvance(?string $marcas): bool
+    {
+        if (!$marcas || !str_contains($marcas, '"actividad_id"')) return false;
+        foreach ((array)(json_decode($marcas, true)['shapes'] ?? []) as $s) {
+            if (is_array($s) && !empty($s['actividad_id']) && (empty($s['material']['items']) || !empty($s['mat_colorEstado']))) return true;
+        }
+        return false;
+    }
+
+    /** La imagen guardada (plano + marcas) falta, o se hizo con un avance anterior al de hoy */
+    public static function coloresAtrasados(VplanLamina|\Model\VplanPlanoAdicional $l, string $hash): bool
+    {
+        if (!$l->marcas_json || !$l->plano) return false;
+        return !$l->marcas_png || (self::usaColoresDeAvance($l->marcas_json) && $l->marcas_estados_hash !== $hash);
+    }
+
+    /**
+     * Huella de lo que la hoja toma del resto de la plataforma (tareas con sus fechas y avance, restricciones, marcadores)
+     * y de lo que otra sesión guardó en ella. Quien tiene la lámina abierta la consulta para refrescarse sola.
+     */
+    public static function huella(VplanLamina $lamina, Proyecto $proyecto): string
+    {
+        $d = self::datos($lamina, $proyecto);
+        $partes = [array_values($d['porBloque']), $d['restricciones'], $d['marcasDinamicas'], $d['marcasPlanos'], array_map(fn($p) => [$p->plano, $p->marcas_png, $p->version_marcas], $d['planos']), $lamina->titulo, $lamina->supervisor, $lamina->plano, $lamina->version_marcas, $lamina->version_diseno];
+        foreach ($d['bloques'] as $b) {   // línea base y ruta crítica también cambian sin tocar la actividad
+            if ($b->tipo !== 'tareas' || !isset($d['porBloque'][spl_object_id($b)])) continue;
+            $cols = array_intersect(VplanDiseno::ordenTareas($b->config()), array_keys(VplanTareas::COLUMNAS));
+            foreach ($cols ? $d['porBloque'][spl_object_id($b)]['grupos'] : [] as $g) foreach ($g['tareas'] as $t) foreach ($cols as $k) $partes[] = VplanTareas::valor($k, $t['actividad'], $proyecto)['texto'];
+        }
+        foreach ($d['bloques'] as $b) {
+            if (!in_array($b->tipo, ['estampa', 'cajetin'], true)) continue;
+            // Las estampas pueden citar cualquier actividad del proyecto: basta un resumen del programa
+            $r = $GLOBALS['db']->query('SELECT COUNT(*), SUM(CRC32(CONCAT_WS("|", a.id, a.nombre, a.progreso, a.status, a.fecha_inicio, a.fecha_fin))) FROM actividades a JOIN partidas p ON p.id = a.partida_id WHERE p.proyecto_id = ' . (int)$proyecto->id);
+            $partes[] = $r ? $r->fetch_row() : null;
+            break;
+        }
+        return md5((string)json_encode($partes, JSON_PARTIAL_OUTPUT_ON_ERROR));
+    }
+
+    /** La hoja sin enlaces a la plataforma: donde no hay sesión o no hay red no llevan a ningún lado */
+    public static function sinEnlaces(string $html): string
+    {
+        return preg_replace(['~<a\b[^>]*?(\sclass="[^"]*")[^>]*>~i', '~<a\b[^>]*>~i', '~</a>~i'], ['<span$1>', '<span>', '</span>'], $html);
+    }
+
+    /** La hoja como la ve quien no edita: presentación, enlace del cliente y tablas a Excel */
+    public static function hojaSoloLectura(VplanLamina $lamina, Proyecto $proyecto): string
+    {
+        extract(self::datos($lamina, $proyecto) + ['puedeEditar' => false, 'modoDiseno' => false]);
+        ob_start();
+        include __DIR__ . '/../views/vplan/_hoja.php';
+        return (string)ob_get_clean();
+    }
+
+    /** `$fecha`: la de emisión del PDF, para los filtros por periodo (en pantalla, hoy) */
+    public static function datos(VplanLamina $lamina, Proyecto $proyecto, ?array $bloques = null, ?string $fecha = null): array
     {
         $bloques ??= $lamina->bloques();
         try { $lamina->sincronizarImagenes($bloques); } catch (\Throwable $e) { error_log('Vplan imágenes vinculadas: ' . $e->getMessage()); }
@@ -398,21 +474,28 @@ class Vplan
         // Qué muestra cada bloque de tareas y, con todo junto, las restricciones numeradas de la lámina
         $bt = self::tareasEnOrden($bloques);
         $base = [];
+        $todas = [];        // sin filtrar: colores de avance y ligas de las marcas no dependen de lo que muestre la tabla
         $nodos = [];
         foreach ($bt as $b) {
-            $base[spl_object_id($b)] = self::tareasDeBloque($b, $proyecto);
+            $base[spl_object_id($b)] = self::tareasDeBloque($b, $proyecto, $fecha);
+            $todas[spl_object_id($b)] = $base[spl_object_id($b)]['filtro'] ? self::tareasDeBloque($b, $proyecto, null, false) : $base[spl_object_id($b)];
             foreach ($base[spl_object_id($b)]['grupos'] as $g) {
                 foreach ($g['tareas'] as $t) $nodos[] = (($t['tipo'] ?? 'actividad') === 'subactividad' ? 's' : 'a') . (int)$t['actividad']->id;
             }
         }
         ['lista' => $listaRestr, 'porNodo' => $numPorNodo] = self::restriccionesDeNodos((int)$proyecto->id, $nodos);
+        $ocultas = [];      // restricciones de renglones que el filtro esconde: su rombo tampoco se pinta
+        if (self::conFiltro($bloques)) {
+            $ocultas = array_diff(array_column(self::restriccionesDeNodos((int)$proyecto->id, self::nodosDeLamina($lamina, $proyecto, $bloques))['lista'], 'id'), array_column($listaRestr, 'id'));
+        }
 
-        $nRec = max(0, min(VplanLamina::MAX_RECOVERY, (int)$lamina->recovery_n));
+        $nLamina = max(0, min(VplanLamina::MAX_RECOVERY, (int)$lamina->recovery_n));
         $hash = [];
         $tareas = [];       // todas las actividades de la lámina, una vez (para el editor de marcas)
         $porBloque = [];
         foreach ($bt as $b) {
             $td = $base[spl_object_id($b)];
+            $nRec = $td['nRec'] = VplanDiseno::recoveryDe($b->config(), $nLamina);
             foreach ($td['grupos'] as &$g) {
                 foreach ($g['tareas'] as &$t) {
                     $a = $t['actividad'];
@@ -430,18 +513,27 @@ class Vplan
                         'restricciones' => $numPorNodo[$nodo] ?? [],
                     ];
                     if (!$esSub && !isset($tareas[(int)$a->id])) $tareas[(int)$a->id] = $t;
-                    $hash[] = ($esSub ? 's' : 'a') . (int)$a->id . ':' . $a->progreso . ':' . $a->status;
                 }
                 unset($t);
             }
             unset($g);
             $porBloque[spl_object_id($b)] = $td;
         }
+        foreach ($bt as $b) foreach ($todas[spl_object_id($b)]['grupos'] as $g) foreach ($g['tareas'] as $t) {
+            $a = $t['actividad'];
+            $hash[] = VplanTareas::nodo($a) . ':' . $a->progreso . ':' . $a->status;
+            if ($t['tipo'] === 'actividad') $tareas[(int)$a->id] ??= $t + ['rec' => [], 'textos' => [], 'restricciones' => []];
+        }
 
         $tablas = [];
         $tablasPorId = [];
+        $numeros = [];      // renglón de cada material, para rotular sus marcas
+        $enBloque = [];     // planos adicionales que algún bloque muestra
+        foreach ($bloques as $b) if ($b->tipo === 'plano' && !empty($b->config()['plano_id'])) $enBloque[(int)$b->config()['plano_id']] = true;
+        $planos = $enBloque && $lamina->id ? array_intersect_key(\Model\VplanPlanoAdicional::deLamina((int)$lamina->id), $enBloque) : [];
         foreach ($lamina->tablas() as $t) {
             $filas = $t->filas();
+            $campos = $t->campos();
             if ($t->tipo === 'restricciones') {
                 $n = count($listaRestr);
                 $filas = array_merge($listaRestr, array_map(function ($f, $i) use (&$n) {
@@ -459,15 +551,23 @@ class Vplan
                     if ($k !== '' && !empty($colores[$k])) $f['s0'] = 'border-left:4px solid ' . $colores[$k] . ';';
                 }
                 unset($f);
+                [$campos, $filas] = MaterialesMedidas::enTabla($t, $ids, $campos, $filas, array_merge([$lamina->marcas_json], array_map(fn($x) => $x->marcas_json, array_values($planos))));
+                if (MaterialesMedidas::config($t->punch_config)['numerar']) foreach (array_values($ids) as $i => $k) if ($k) $numeros[(string)$k] ??= $i + 1;
             }
-            $tablas[] = $tablasPorId[(int)$t->id] = ['tabla' => $t, 'campos' => $t->campos(), 'filas' => $filas, 'base' => $t->tipo === 'restricciones' ? count($listaRestr) : 0];
+            $tablas[] = $tablasPorId[(int)$t->id] = ['tabla' => $t, 'campos' => $campos, 'filas' => $filas, 'base' => $t->tipo === 'restricciones' ? count($listaRestr) : 0];
         }
 
         $primero = $bt ? $porBloque[spl_object_id($bt[0])] : null;
+        // Sobre cada plano: rombos, marcadores y números de material, con los datos de hoy
+        $sobre = function ($x) use ($listaRestr, $ocultas, $numeros) {
+            $mv = VplanRestricciones::marcasDinamicas($x, $listaRestr, $ocultas);
+            return $mv + ['etiquetas' => MaterialesMedidas::etiquetas($x->marcas_json, $numeros, (float)$mv['w'], (float)$mv['h'])];
+        };
         return [
             'partida' => $partida, 'bloques' => $bloques, 'porBloque' => $porBloque, 'tareas' => array_values($tareas),
-            'nRec' => $nRec, 'restricciones' => $listaRestr,
-            'marcasDinamicas' => VplanRestricciones::marcasDinamicas($lamina, $listaRestr),
+            'nRec' => $nLamina, 'restricciones' => $listaRestr,
+            'marcasDinamicas' => $sobre($lamina),
+            'planos' => $planos, 'marcasPlanos' => array_map($sobre, $planos),
             'tablas' => $tablas, 'tablasPorId' => $tablasPorId, 'hash' => md5(implode('|', $hash)),
             'colorTabla' => $primero ? $primero['color'] : self::colorTabla($partida ? $partida->color_bg : null),
         ];

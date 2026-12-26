@@ -8,9 +8,10 @@ use Model\VplanBloque;
 $fd = fn($f) => $f ? formatear_fecha($f) : '';
 $cq = fn(float $pt) => round($pt / 1224.57 * 100, 4) . 'cqw';   // pt de referencia (tabloide) -> ancho del lienzo
 $nRec = (int)$nRec;
-$planoImg = $lamina->marcas_png ?: $lamina->plano;
-$lkW = $lkH = 0.0;
-$enlaces = $lamina->marcas_png ? \Classes\EnlacesLamina::de($lamina->marcas_json, $lkW, $lkH) : [];
+// Nombre de cada tarea, para el rótulo de las marcas ligadas a ella
+$nombresTareas = [];
+foreach ($tareas ?? [] as $x) $nombresTareas['a' . (int)$x['actividad']->id] = $x['actividad']->nombre;
+foreach ($porBloque as $x) foreach ($x['grupos'] as $y) foreach ($y['tareas'] as $z) $nombresTareas[\Classes\VplanTareas::nodo($z['actividad'])] = $z['actividad']->nombre;
 $paletaEstadoProyecto = \Classes\ColoresEstado::configuradoAvance($proyecto);
 // Colores de estado de la simbología del schedule: los usan la tabla y el rombo de restricciones (con el semáforo del tema como respaldo)
 $varsEstado = '';
@@ -69,16 +70,22 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
             <div class="vp-img" style="justify-content:<?php echo $alinear[$al]; ?>"><?php if ($logo): ?><img src="/build/img/logos/<?php echo s($logo); ?>" alt=""><?php endif; ?></div>
             <?php break;
         case 'plano':
+            // El principal vive en la lámina; un bloque con plano_id muestra uno adicional
+            $planoId = (int)($cfg['plano_id'] ?? 0);
+            $lz = $planoId ? ($planos[$planoId] ?? null) : $lamina;
+            $planoImg = $lz ? ($lz->marcas_png ?: $lz->plano) : null;
+            $lkW = $lkH = 0.0;
+            $enlaces = $lz && $lz->marcas_png ? \Classes\EnlacesLamina::de($lz->marcas_json, $lkW, $lkH) : [];
             $fit = $ajuste($planoImg, $b);
             // El enlace para dibujar se renderiza siempre (el CSS lo oculta en Acomodar, donde manda la capa de diseño)
-            if ($puedeEditar && $lamina->plano): ?>
-                <div class="vp-plano-esq no-print"><a href="/vplan/editor?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>" class="vp-plano-editar" data-lz-modo="dibujar" data-lz-url="/vplan/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>&modo=dibujar" title="Dibujar sobre este plano (líneas, formas, textos, materiales)"><i class="fa-solid fa-pen-ruler"></i> Dibujar en el plano</a></div>
+            if ($puedeEditar && $lz && $lz->plano): ?>
+                <div class="vp-plano-esq no-print"><a href="/vplan/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>&modo=dibujar<?php echo $planoId ? '&plano=' . $planoId : ''; ?>" class="vp-plano-editar" data-plano="<?php echo $planoId; ?>" data-lz-modo="dibujar" data-lz-url="/vplan/ver?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($lamina->id); ?>&modo=dibujar<?php echo $planoId ? '&plano=' . $planoId : ''; ?>" title="Dibujar sobre este plano (líneas, formas, textos, materiales)"><i class="fa-solid fa-pen-ruler"></i> Dibujar en el plano</a></div>
             <?php endif;
             if ($fit): ?>
-                <?php $mv = $marcasDinamicas ?? []; $mvW = (float)($mv['w'] ?? 0); $mvH = (float)($mv['h'] ?? 0); $mvMarks = $mv['marcas'] ?? []; ?>
-                <div class="vp-plano-ajuste" style="left:<?php echo round((100 - $fit[0]) / 2, 3); ?>%;top:<?php echo round((100 - $fit[1]) / 2, 3); ?>%;width:<?php echo $fit[0]; ?>%;height:<?php echo $fit[1]; ?>%">
+                <?php $mv = ($planoId ? ($marcasPlanos[$planoId] ?? []) : ($marcasDinamicas ?? [])); $mvW = (float)($mv['w'] ?? 0); $mvH = (float)($mv['h'] ?? 0); $mvMarks = $mv['marcas'] ?? []; ?>
+                <div class="vp-plano-ajuste" data-plano="<?php echo $planoId; ?>" style="left:<?php echo round((100 - $fit[0]) / 2, 3); ?>%;top:<?php echo round((100 - $fit[1]) / 2, 3); ?>%;width:<?php echo $fit[0]; ?>%;height:<?php echo $fit[1]; ?>%">
                     <?php if ($enlaces): ?><div class="vp-lk-wrap"><?php endif; ?><img src="/uploads/vplan/<?php echo s($planoImg); ?>" alt="Plano"><?php if ($enlaces): echo \Classes\EnlacesLamina::html($enlaces, $lkW, $lkH); ?></div><?php endif; ?>
-                    <?php if ($mvMarks && $mvW > 0 && $mvH > 0): ?>
+                    <?php if (($mvMarks || !empty($mv['vivos']) || !empty($mv['etiquetas'])) && $mvW > 0 && $mvH > 0): ?>
                     <div class="vp-marcas-vivas" aria-hidden="true">
                         <?php foreach ($mvMarks as $m):
                             $mw = round(2 * (float)$m['size'] / $mvW * 100, 4);
@@ -93,14 +100,16 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
                             <b style="font-size:<?php echo $mfs; ?>cqw"><?php echo (int)$m['n']; ?></b>
                         </div>
                         <?php endforeach; ?>
+                        <?php echo \Classes\MaterialesMedidas::svg($mv['etiquetas'] ?? [], $mvW, $mvH), \Classes\MarcadoresVivos::svg($mv['vivos'] ?? [], $mvW, $mvH); ?>
                     </div>
                     <?php endif; ?>
+                    <?php echo \Classes\VplanTareas::zonas($lz->marcas_json, $mvW, $mvH, $nombresTareas); ?>
                 </div>
             <?php elseif ($puedeEditar): ?>
-                <button type="button" class="vp-plano-drop no-print" data-plano-drop>
+                <button type="button" class="vp-plano-drop no-print" data-plano-drop data-plano="<?php echo $planoId; ?>">
                     <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i>
                     <b>Arrastra aquí el plano</b>
-                    <span>o toca para elegir la imagen (jpg, png, webp o gif)</span>
+                    <span>o toca para elegir una imagen, un PDF o un documento de Archivo</span>
                 </button>
             <?php else: ?><p class="vp-vacio-blk">Sin imagen de plano.</p><?php endif;
             break;
@@ -128,6 +137,7 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
             break;
         case 'tareas':
             $td = $porBloque[$porId] ?? ['grupos' => [], 'subtitulos' => false, 'titulo' => '', 'color' => Vplan::colorTabla(null), 'seq' => 'continuo'];
+            $nRec = (int)($td['nRec'] ?? 0);   // cada tabla puede llevar los suyos
             [, $f, $p] = VplanDiseno::ESCALAS[VplanDiseno::escalaTareas($lamina, $b, $td, $nRec)];
             $orden = VplanDiseno::ordenTareas($b->config());
             $ctx = array_column(VplanDiseno::columnasTexto($b->config()), 'titulo', 'id');
@@ -142,7 +152,7 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
             <table class="vp-tabla vp-programa" style="--vp-c:<?php echo s($td['color'][0]); ?>;--vp-t:<?php echo s($td['color'][1]); ?>">
                 <colgroup><?php foreach ($cw as $w): ?><col style="width:<?php echo $w; ?>%"><?php endforeach; ?></colgroup>
                 <thead>
-                    <tr><th colspan="<?php echo $cols; ?>" class="vp-adic-titulo"><?php echo s($td['titulo'] ?: 'SIN ACTIVIDADES'); ?></th></tr>
+                    <tr><th colspan="<?php echo $cols; ?>" class="vp-adic-titulo"><?php echo s($td['titulo'] ?: 'SIN ACTIVIDADES'); if ($puedeEditar && !empty($td['filtro'])): ?> <span class="vp-filtro-marca no-print" title="Esta tabla solo muestra: <?php echo s(\Classes\VplanTareas::describir($td['filtro'])); ?>"><i class="fa-solid fa-filter" aria-hidden="true"></i></span><?php endif; ?></th></tr>
                     <tr>
                         <?php foreach ($orden as $o):
                             if ($o === 'rec') { for ($r = 1; $r <= $nRec; $r++): ?><th colspan="2"><?php echo Vplan::etiquetaRecovery($r); ?></th><?php endfor; continue; }
@@ -203,10 +213,11 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
                                     }
                                 ?></td><?php break;
                                 case 'restr': ?><td class="c"><?php if ($t['restricciones']): foreach ($t['restricciones'] as $n): ?><span class="vp-rombo"><b><?php echo (int)$n; ?></b></span><?php endforeach; elseif ($t['estado'] === 'completo'): ?>COMPLETE<?php endif; ?></td><?php break;
-                                case 'responsable': case 'libre_texto': case 'libre_numero': case 'rec_inicio': case 'rec_fin': case 'libre_fecha': case 'predecesora': case 'sucesora': case 'indicador':
+                                case 'responsable': case 'libre_texto': case 'libre_numero': case 'rec_inicio': case 'rec_fin': case 'libre_fecha': case 'predecesora': case 'sucesora': case 'indicador': case 'lb_inicio': case 'lb_fin': case 'variacion': case 'critica': case 'holgura':
                                     $vp = \Classes\ProgramaColumnas::valorVplan($o, $a, $prg);
                                     $tipoIn = ['responsable' => 'text', 'libre_texto' => 'text', 'libre_numero' => 'number', 'rec_inicio' => 'date', 'rec_fin' => 'date', 'libre_fecha' => 'date'][$o] ?? '';
-                                    if ($o === 'indicador'): ?><td class="c"><?php if ($vp['color']): ?><span class="vp-ind" style="background:<?php echo s($vp['color']); ?>" title="<?php echo s($vp['texto']); ?>"></span><?php endif; ?></td><?php
+                                    if (isset(\Classes\VplanTareas::COLUMNAS[$o])): ?><td class="c<?php echo !empty($vp['mal']) ? ' vp-mal' : ''; ?>"><?php echo s($vp['texto']); ?></td><?php
+                                    elseif ($o === 'indicador'): ?><td class="c"><?php if ($vp['color']): ?><span class="vp-ind" style="background:<?php echo s($vp['color']); ?>" title="<?php echo s($vp['texto']); ?>"></span><?php endif; ?></td><?php
                                     elseif ($puedeEditar && $tipoIn): ?><td<?php echo $tipoIn === 'text' ? '' : ' class="c"'; ?>><input type="<?php echo $tipoIn; ?>" class="vp-rec vp-prg-campo" <?php echo $esSub ? 'data-subactividad="' . (int)$a->id . '"' : 'data-actividad="' . (int)$a->id . '"'; ?> data-campo="<?php echo s($o); ?>" data-titulo="<?php echo s($ttlPrg[$o] ?? $o); ?>" value="<?php echo s($vp['raw']); ?>"<?php echo $tipoIn === 'number' ? ' step="any"' : ($tipoIn === 'text' ? ' maxlength="255"' : ''); ?>></td><?php
                                     else: ?><td<?php echo $tipoIn === 'text' || $tipoIn === '' && $o !== 'indicador' ? '' : ' class="c"'; ?>><?php echo s($vp['texto']); ?></td><?php endif;
                                     break;
@@ -216,7 +227,7 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
                     </tr>
                     <?php endforeach; ?>
                 <?php endforeach; ?>
-                <?php if (!$td['grupos']): ?><tr><td colspan="<?php echo $cols; ?>" class="text-muted">Sin actividades. En modo diseño, elige las partidas de este bloque.</td></tr><?php endif; ?>
+                <?php if (!$td['grupos']): ?><tr><td colspan="<?php echo $cols; ?>" class="text-muted"><?php echo $td['filtro'] ?? [] ? 'Ninguna tarea cumple el filtro de esta tabla.' : 'Sin actividades. En modo diseño, elige las partidas de este bloque.'; ?></td></tr><?php endif; ?>
                 </tbody>
             </table></div>
             <?php break;
@@ -251,6 +262,13 @@ $ajuste = function (?string $archivo, VplanBloque $b) use ($lamina): ?array {
             if ($est && (int)$est->proyecto_id === (int)$proyecto->id) echo \Classes\Estampas::renderGuardada($est, $proyecto, $lamina, Vplan::opcionesEstampa($cfg), 'cq');
             else echo '<p class="vp-vacio-blk">Estampa no disponible</p>';
             break;
+        case 'qr':
+            if (!\Classes\VplanQr::disponible()) { echo '<p class="vp-vacio-blk">Código QR no disponible en este servidor</p>'; break; }
+            $qrTxt = \Classes\VplanQr::texto($b, $lamina);
+            $qrM = \Classes\VplanQr::medidas((float)$b->w * $lamina->ancho_mm / 100, (float)$b->h * $lamina->alto_mm / 100, $qrTxt);
+            $qrU = fn(float $mm) => round($mm / $lamina->ancho_mm * 100, 4) . 'cqw'; ?>
+            <div class="vp-qr"><span style="width:<?php echo $qrU($qrM['lado']); ?>;height:<?php echo $qrU($qrM['lado']); ?>"><?php echo \Classes\VplanQr::svg(\Classes\VplanQr::url($lamina)); ?></span><?php if ($qrTxt !== ''): ?><small style="font-size:<?php echo $qrU($qrM['letra']); ?>"><?php echo s($qrTxt); ?></small><?php endif; ?></div>
+            <?php break;
     endswitch; ?>
     </div>
 <?php endforeach; ?>

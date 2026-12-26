@@ -52,6 +52,7 @@
     if (tipo === 'act') return v.actividades || [];
     if (tipo === 'punch') return v.punch || [];
     if (tipo === 'rfi') return v.rfis || [];
+    if (tipo === 'foto') return v.evidencias || [];
     return [];
   }
   function vivoInfo(d) {
@@ -1444,8 +1445,26 @@
     commit([...clone(state.shapes), ...nuevos]);
   }
   function duplicar() { const ds = elegidas().map(forma).filter(d => !(d && d.type === 'restr' && d.restr_auto)); if (ds.length) agregarYElegir(clonarMarcas(ds, 30)); }
-  function copiar() { const ds = elegidas().map(forma).filter(d => !(d && d.type === 'restr' && d.restr_auto)); if (ds.length) state.clip = clone(ds); }
-  function pegar() { if (!state.clip) return; const nuevos = clonarMarcas(state.clip, 40); state.clip = clone(nuevos); agregarYElegir(nuevos); }
+  function copiar() { const ds = elegidas().map(forma).filter(d => !(d && d.type === 'restr' && d.restr_auto)); if (!ds.length) return; state.clip = clone(ds); guardarClip(); }
+  // El portapapeles también queda en el navegador, por proyecto: sirve para pegar en otra lámina o en otra pestaña
+  const LLAVE_CLIP = 'vp-marcas-' + (C.modo || 'editor') + '-' + (C.proyecto || 0);
+  let clipEn = 0;
+  function guardarClip() { clipEn = Date.now(); try { localStorage.setItem(LLAVE_CLIP, JSON.stringify({ t: clipEn, marcas: state.clip })); } catch (_) { /* lleno o bloqueado: queda el de esta página */ } }
+  function clipDeOtra() {
+    try { const c = JSON.parse(localStorage.getItem(LLAVE_CLIP) || 'null'); return c && c.t > clipEn && Array.isArray(c.marcas) && c.marcas.length && c.marcas.every(m => m && m.type) ? c : null; } catch (_) { return null; }
+  }
+  function pegar() {
+    const otra = clipDeOtra();
+    if (otra) {   // de otro lienzo: mismo lugar y tamaño, en la capa activa y sin quedar fuera del dibujo
+      const nuevas = clonarMarcas(otra.marcas, 0).slice(0, 500);
+      const minX = Math.min(...nuevas.map(m => m.x)), minY = Math.min(...nuevas.map(m => m.y)), dx = minX > state.W * 0.95 || minX < 0 ? state.W * 0.05 - minX : 0, dy = minY > state.H * 0.95 || minY < 0 ? state.H * 0.05 - minY : 0;
+      nuevas.forEach(m => { m.x += dx; m.y += dy; delete m.layer; });
+      state.clip = clone(nuevas); clipEn = otra.t;
+      return agregarYElegir(nuevas);
+    }
+    if (!state.clip) return;
+    const nuevos = clonarMarcas(state.clip, 40); state.clip = clone(nuevos); agregarYElegir(nuevos);
+  }
   function agrupar() { const ids = new Set(elegidas()); if (ids.size < 2) return; const g = 'g' + uid(); const nuevas = clone(state.shapes); nuevas.forEach(x => { if (ids.has(x.id)) x.grp = g; }); commit(nuevas); }
   function desagrupar() { const ids = new Set(elegidas()); const nuevas = clone(state.shapes); nuevas.forEach(x => { if (ids.has(x.id)) delete x.grp; }); commit(nuevas); }
 
@@ -2454,7 +2473,8 @@
     ({ w: ancho, h: alto } = lienzoSeguro(ancho, alto));   // nunca dibujar en un canvas que quedará en blanco
     let shapes = datos ? datos.shapes : state.shapes;
     // Los rombos vinculados a restricciones son capa dinámica: no se hornean en marcas_png (Ver/PDF los dibujan al vuelo)
-    if (sinVinculadas) shapes = (shapes || []).filter(s => !(s && s.type === 'restr' && (s.restr_id || s.restr_auto)));
+    // Lo mismo con los marcadores vivos del Vplan: así muestran el estado de hoy sin volver a guardar el dibujo.
+    if (sinVinculadas) shapes = (shapes || []).filter(s => !(s && ((s.type === 'restr' && (s.restr_id || s.restr_auto)) || (s.type === 'vivo' && C.modo === 'vplan'))));
     const layers = datos ? datos.layers || [] : state.layers, escala = datos ? datos.escala || null : state.escala;
     await Promise.all(shapes.filter(s => s.type === 'image').map(s => new Promise(res => {
       const e = imgCache[s.src]; if (e && e.ok) return res();
@@ -2528,6 +2548,7 @@
         const png = await renderizar({ ancho: state.W, alto: state.H, mime: C.guardado === 'png' ? 'image/png' : 'image/jpeg', calidad: 0.92, datos, sinVinculadas: true });
         const cuerpo = { lamina: C.lamina, json: JSON.stringify({ v: 2, w: state.W, h: state.H, shapes: datos.shapes, layers: datos.layers, escala: datos.escala || null, guides: datos.guides || [] }) };
         if (sl) { cuerpo.hoja = sl.id; cuerpo.version = sl.version || ''; }
+        else if (C.modo === 'vplan') { cuerpo.version = C.version || ''; if (C.planoId) cuerpo.plano = C.planoId; }
         const enviar = async () => {
           // El lienzo viaja como archivo binario: ahorra el +33 % del base64 y el escape de la URL.
           const fd = new FormData();
@@ -2545,6 +2566,7 @@
         }
         if (!d.success) { status('Error: ' + (d.error || 'no se pudo guardar')); return false; }
         if (sl) { sl.dirty = false; if (d.version) sl.version = d.version; }
+        else if (d.version) C.version = d.version;
         // En Vplan, el servidor mantiene sola la tabla de materiales al guardar: el panel se refresca con lo que devuelve
         if (d.materiales) document.dispatchEvent(new CustomEvent('vplan:marcas-guardadas', { detail: d }));
       }
@@ -3424,8 +3446,18 @@
       state.slides.forEach(x => { if (tieneContenido(x)) x.dirty = true; });
       guardar().then(() => { try { history.replaceState(null, '', location.href.replace(/[?&]regen=1/, '')); } catch (_) {} });
     }
-    window.__vplan = { state, guardar, encuadrar, insertarCajetin, presentar, importarSimbolos, setTool, selectIds, alinear, distribuir, agrupar, desagrupar, irALamina, zipSinComprimir, nodes: () => nodes, editarCelda, select, celdasSel: () => celdasSel, capaActiva: () => capaActiva, renderizar,
+    // Marca creada fuera del editor («Reportar» en la vista): entra al dibujo abierto con la versión que ya tiene en el servidor
+    const agregarExterna = (marca, vivo, version) => {
+      if (vivo) { const v = C.vivos || (C.vivos = {}); (v[vivo.lista] = v[vivo.lista] || []).unshift(vivo.item); }
+      if (version) C.version = version;
+      const pendiente = sucio, m = { ...marca, layer: state.layers.some(l => l.id === marca.layer) ? marca.layer : capaActiva };
+      commit([...clone(state.shapes).filter(s => s.id !== m.id), m]);
+      if (!pendiente) dirty(false);   // ya está guardada en el servidor
+    };
+    window.__vplan = { agregarExterna, state, guardar, encuadrar, insertarCajetin, presentar, importarSimbolos, setTool, selectIds, alinear, distribuir, agrupar, desagrupar, irALamina, zipSinComprimir, nodes: () => nodes, editarCelda, select, celdasSel: () => celdasSel, capaActiva: () => capaActiva, renderizar,
       commit, render, renderOverlays, dirty, panel, materialActivo, nodo: id => nodes[id] };   // materiales y pruebas
+    // Al salir de «Dibujar» hacia Ver o Acomodar se guarda lo pendiente; si no se pudo, se queda aquí con el mensaje a la vista
+    if (C.modo === 'vplan' && window.LienzoModos && window.LienzoModos.guardia) window.LienzoModos.guardia('dibujar', () => sucio ? guardar() : true);
     if (C.auto) guardar().then(ok => { if (ok) location.href = C.volver; });
     document.dispatchEvent(new CustomEvent('vplan:listo'));
   }

@@ -108,6 +108,13 @@ for t in inconsistencias analisis_materiales_hallazgos; do
   echo "UPDATE $t SET grupo = categoria WHERE grupo = '';" | sql
 done
 
+# Vplan · versiones, papelera y limpieza diferida (idempotente)
+echo ">> migracion_vplan_seguridad"; sql < migracion_vplan_seguridad.sql
+# Vplan · planos adicionales y revisiones (idempotente)
+echo ">> migracion_vplan_planos_revisiones"; sql < migracion_vplan_planos_revisiones.sql
+# Vplan · plantillas de lámina y seguimiento de notas (idempotente)
+echo ">> migracion_vplan_productividad"; sql < migracion_vplan_productividad.sql
+
 # Instaladores de la app de escritorio (Ajustes → App de escritorio)
 R=../desktop/release
 POD=$(kubectl -n $NS get pod -o name | grep 'pod/projectweb-' | head -1 | sed 's#pod/##')

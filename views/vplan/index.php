@@ -48,7 +48,7 @@
             <a href="/vplan/paquete?proyecto=<?php echo s($proyecto->id); ?>&id=<?php echo s($p->id); ?>" class="btn btn-sm btn-primary"><i class="fa-solid fa-folder-open"></i> Abrir</a>
             <?php if ($puedeEditar): ?>
             <button type="button" class="vp-ib vp-renombrar-btn" title="Cambiar el título" aria-label="Cambiar el título de <?php echo s($p->nombre); ?>"><i class="fa-solid fa-pen"></i></button>
-            <form method="POST" action="/vplan/paquete/eliminar" style="display:inline" data-confirm="¿Eliminar el Vplan «<?php echo s($p->nombre); ?>»?|Se borrarán sus <?php echo (int)$p->total; ?> lámina(s) con sus imágenes y marcas. Esta acción no se puede deshacer.|Sí, eliminar">
+            <form method="POST" action="/vplan/paquete/eliminar" style="display:inline" data-confirm="¿Eliminar el Vplan «<?php echo s($p->nombre); ?>»?|Sus <?php echo (int)$p->total; ?> lámina(s) pasan a la papelera. Puedes restaurarlas durante 30 días.|Sí, eliminar">
                 <input type="hidden" name="proyecto" value="<?php echo s($proyecto->id); ?>"><input type="hidden" name="id" value="<?php echo s($p->id); ?>">
                 <button type="submit" class="vp-ib vp-ib-peligro" title="Eliminar Vplan" aria-label="Eliminar <?php echo s($p->nombre); ?>"><i class="fa-solid fa-trash-can"></i></button>
             </form>
@@ -70,6 +70,7 @@
     <?php endif; ?>
 </div>
 <?php endif; ?>
+<?php $papelera = $papelera ?? []; include __DIR__ . '/_papelera.php'; ?>
 </div>
 <aside class="vplan-hub-aside">
     <section class="card suite-panel vplan-guia">

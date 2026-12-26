@@ -95,8 +95,12 @@ class Punch
             Webhooks::emitir($pid, 'punch.actualizado', ['id' => $idExp, 'titulo' => $titulo, 'severidad' => $sev]);
             return [true, 'Pendiente actualizado.', $idExp];
         }
-        HistorialCambios::escribir('punch_items', 'creado', 0, fn() => $db->query("INSERT INTO punch_items SET proyecto_id = $pid, $campos, origen = '" . (in_array($origen, ['manual', 'inspeccion', 'ia'], true) ? $origen : 'manual') . "', creado_por = '" . self::esc(mb_substr(usuario_actual()['nombre'] ?? '', 0, 150)) . "'"));
-        $nuevo = (int)$db->insert_id;   // antes de emitir: el aviso hace consultas
+        // El id se lee dentro de la escritura: después, el historial inserta su propia fila y `insert_id` ya es el suyo
+        $nuevo = 0;
+        HistorialCambios::escribir('punch_items', 'creado', 0, function () use ($db, $pid, $campos, $origen, &$nuevo) {
+            $db->query("INSERT INTO punch_items SET proyecto_id = $pid, $campos, origen = '" . (in_array($origen, ['manual', 'inspeccion', 'ia'], true) ? $origen : 'manual') . "', creado_por = '" . self::esc(mb_substr(usuario_actual()['nombre'] ?? '', 0, 150)) . "'");
+            return $nuevo = (int)$db->insert_id;
+        });
         Webhooks::emitir($pid, 'punch.creado', ['id' => $nuevo, 'titulo' => $titulo, 'severidad' => $sev, 'ubicacion' => (string)($d['ubicacion'] ?? ''), 'responsable' => (string)($d['responsable'] ?? '')]);
         return [true, 'Pendiente registrado.', $nuevo];
     }
