@@ -359,6 +359,11 @@ npx tauri android init      # ya ejecutado; regenera gen/android si hace falta
 `llvm-*` del NDK: OpenSSL (que usa SQLCipher) las busca con ese prefijo y el NDK moderno
 solo trae `llvm-*`. Sin ese paso el build falla en `make install_dev`.
 
+**No exportes `NDK_HOME`:** Tauri usa entonces el NDK más nuevo instalado (28.2), que alinea a 16 KB. Con el 27.1
+`libapp_lib.so` queda a 4 KB (`0x1000`) y la app puede no abrir en teléfonos con páginas de 16 KB. Antes de publicar,
+`llvm-readelf -lW libapp_lib.so | grep LOAD` debe terminar en `0x4000`. Si compilas en una copia de `android/`, borra
+`gen/android/.gradle`: guarda rutas de la carpeta original.
+
 Salida típica:
 `android/src-tauri/gen/android/app/build/outputs/apk/...`
 
